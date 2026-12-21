@@ -8,6 +8,7 @@ import { logger } from "#lib/server/server-logger.ts"
 import { resolveUsageCostMicroCents } from "#lib/server/usage-pricing.ts"
 import { createdOnce } from "#lib/server/created-once.ts"
 import { internalEnterpriseData } from "#lib/server/internal-reply.ts"
+import { EngineBuiltInAgents } from "#lib/server/engine-built-in-agents.ts"
 
 export function createEvaluationsHost(): EvaluationsConsoleHost {
   return {
@@ -26,6 +27,7 @@ export function createEvaluationsHost(): EvaluationsConsoleHost {
     readLockAcquired,
     evaluationsLicensed: async (tenantId) =>
       hasLicenseFeature(await getEffectiveLicenseContext(tenantId), "evaluations"),
+    isEngineBuiltInAgent: EngineBuiltInAgents.isEngineBuiltIn,
     resolveUsageCostMicroCents,
     internalData: internalEnterpriseData,
   }

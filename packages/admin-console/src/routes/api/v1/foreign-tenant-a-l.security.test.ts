@@ -29,6 +29,10 @@ const BODIES: Readonly<Record<string, Record<string, unknown>>> = {
   "PATCH /api/v1/departments/[id]": { name: "Finance" },
   "PATCH /api/v1/enrollment-activations/[id]/user-key-cap": { cap: null },
   "PATCH /api/v1/integration-access-keys/[id]": { label: "Build agent" },
+  "PATCH /api/v1/integration-key-policies/[id]": { enabled: false },
+  "POST /api/v1/integration-key-policies/[id]/approvals": { userId: SAMPLE_UUID },
+  "PATCH /api/v1/integration-key-policies/[id]/approvals/[approvalId]": { enabled: false },
+  "PATCH /api/v1/integration-service-accounts/[id]": { label: "Build agent" },
   "POST /api/v1/user-keys/[id]/revocation": { block: true },
   "POST /api/v1/integration-access-keys/[id]/rotations": { overlapSeconds: 0 },
 }

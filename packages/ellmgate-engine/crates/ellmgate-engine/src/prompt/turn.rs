@@ -65,74 +65,12 @@ pub(super) fn resolve_model_ids(model: &Value) -> (String, String) {
     }
 }
 
-pub(super) struct TurnTools {
-    pub(super) tool_defs: Vec<Value>,
-    pub(super) declarative_keys: std::collections::HashSet<String>,
-    pub(super) mcp_keys: std::collections::HashSet<String>,
-}
-
-fn tool_name(definition: &Value) -> &str {
-    definition
-        .get("function")
-        .and_then(|function| function.get("name"))
-        .or_else(|| definition.get("name"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-}
-
-pub(super) fn turn_tools(
-    directory: &str,
-    mcp_inventory: &crate::mcp_client::Inventory,
-) -> TurnTools {
-    let mut tool_defs = tools::definitions();
-    tool_defs.push(tools::question_tool::definition());
-    tool_defs.extend(crate::mode_switch::definitions());
-    tool_defs.extend(crate::tools::task_teammate::definitions(directory));
-    tool_defs.extend(crate::tools::memory_tool::definitions(directory));
-    tool_defs.extend(
-        crate::tool_seam::definitions(&crate::config_get::config_get_internal(directory))
-            .iter()
-            .map(crate::tool_seam::ExtensionToolDefinition::function),
-    );
-    tool_defs.extend(crate::declarative::plugins::definitions(directory));
-    tool_defs.extend(mcp_inventory.definitions());
-    let tool_defs = crate::bot_seam::hooks().narrow_tools(tool_defs, &|name| {
-        mcp_inventory
-            .tool(name)
-            .map(|tool| tool.server_name.clone())
-    });
-    let declarative_keys: std::collections::HashSet<String> =
-        crate::declarative::plugins::keys(directory)
-            .into_iter()
-            .collect();
-    let mcp_keys: std::collections::HashSet<String> = mcp_inventory.keys().into_iter().collect();
-    let elevated = crate::elevated_execution::assess();
-    let tool_defs: Vec<Value> = tool_defs
-        .into_iter()
-        .filter(|definition| {
-            let name = tool_name(definition);
-            crate::elevated_execution::offered(&elevated, name, mcp_keys.contains(name))
-        })
-        .collect();
-    let controls = crate::capability::controls::active();
-    let tool_defs = if controls.is_empty() {
-        tool_defs
-    } else {
-        tool_defs
-            .into_iter()
-            .filter(|definition| {
-                let name = tool_name(definition);
-                let external = mcp_keys.contains(name) || declarative_keys.contains(name);
-                controls.offers(name, external)
-            })
-            .collect()
-    };
-    TurnTools {
-        tool_defs,
-        declarative_keys,
-        mcp_keys,
-    }
-}
+pub(super) use crate::harness::tool_name;
+#[cfg(test)]
+pub(super) use crate::turn_tools::assembled_tools;
+#[cfg(test)]
+pub(super) use crate::turn_tools::turn_tools;
+pub(super) use crate::turn_tools::{ToolRequest, TurnTools, session_turn_tools};
 
 pub(super) struct TurnPromptScope<'a> {
     pub(super) session_id: &'a str,
@@ -140,7 +78,15 @@ pub(super) struct TurnPromptScope<'a> {
     pub(super) provider_id: &'a str,
     pub(super) directory: &'a str,
     pub(super) cwd: &'a str,
+    pub(super) agent: &'a str,
     pub(super) agent_prompt: Option<&'a str>,
+    pub(super) offered: &'a std::collections::HashSet<String>,
+}
+
+fn with_prompt_sections(system: Vec<String>, sections: Vec<String>) -> Vec<String> {
+    sections.into_iter().fold(system, |system, section| {
+        crate::system_prompt::with_memory_block(system, Some(section))
+    })
 }
 
 pub(super) fn turn_system_prompt(
@@ -158,13 +104,20 @@ pub(super) fn turn_system_prompt(
         is_git,
         scope.agent_prompt,
     );
+    let system = with_prompt_sections(
+        system,
+        crate::harness::prompt::for_agent(scope.agent, scope.offered),
+    );
     clock.mark("system_prompt");
     let system = crate::system_prompt::with_memory_block(
         system,
         crate::memory::system_prompt_block(&state.storage, scope.directory),
     );
     clock.mark("memory");
-    system
+    crate::system_prompt::with_memory_block(
+        system,
+        crate::lessons::block_for_turn(state, scope.directory, scope.session_id, scope.agent),
+    )
 }
 
 pub(super) struct TurnTotals<'a> {

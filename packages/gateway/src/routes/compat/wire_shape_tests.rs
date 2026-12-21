@@ -113,6 +113,7 @@ fn the_chat_completion_object_carries_the_specification_nullables() {
     let json = json_of(openai_chat_completion(
         &meta,
         "hello",
+        None,
         &[],
         &usage(),
         "stop",

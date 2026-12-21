@@ -1,3 +1,4 @@
+use crate::preview_origin::PreviewOrigin;
 use crate::upstream_proxy::UpstreamProxies;
 use crate::web_policy::WebPolicy;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ pub struct ProxyConfig {
     pub report_decisions: bool,
     pub deny_loopback: bool,
     pub internet_only: bool,
+    pub preview_loopback: Option<PreviewOrigin>,
     pub upstream: Option<Arc<UpstreamProxies>>,
 }
 
@@ -40,6 +42,7 @@ impl ProxyConfig {
             report_decisions: false,
             deny_loopback: false,
             internet_only: false,
+            preview_loopback: None,
             upstream: None,
         }
     }
@@ -62,7 +65,17 @@ impl ProxyConfig {
         }
     }
 
+    pub fn with_preview_loopback(self, preview_loopback: Option<PreviewOrigin>) -> Self {
+        Self {
+            preview_loopback,
+            ..self
+        }
+    }
+
     pub fn permits_port(&self, port: u16) -> bool {
+        if let Some(origin) = self.preview_loopback {
+            return port == origin.port();
+        }
         self.open_egress || crate::http_parse::is_allowed_port_with(port, &self.extra_ports)
     }
 

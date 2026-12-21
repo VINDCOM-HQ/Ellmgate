@@ -6,6 +6,7 @@ import { db } from "#db"
 import { agentPersonaTable, llmConfigTable } from "#schema"
 import { buildTaskToolDefinition } from "./task-tool-definition"
 import { parseTaskToolArguments, type TaskToolArgs } from "./task-args"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export { buildTaskToolDefinition }
 export { parseTaskToolArguments, taskArgsSchema, type TaskToolArgs } from "./task-args"
@@ -60,6 +61,7 @@ export const databaseSubagentTaskStore: SubagentTaskStore = {
           eq(agentPersonaTable.tenantId, tenantId),
           eq(agentPersonaTable.name, name),
           eq(agentPersonaTable.enabled, true),
+          EditionLimitState.excludingPersonas(await EditionLimitState.pausedPersonaIds(tenantId)),
         ),
       )
       .limit(1)
@@ -75,6 +77,7 @@ export const databaseSubagentTaskStore: SubagentTaskStore = {
           eq(llmConfigTable.providerId, providerId),
           eq(llmConfigTable.modelId, modelId),
           eq(llmConfigTable.enabled, true),
+          EditionLimitState.excludingModels(await EditionLimitState.pausedModelIds(tenantId)),
         ),
       )
       .limit(1)

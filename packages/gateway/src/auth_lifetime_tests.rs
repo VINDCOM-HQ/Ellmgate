@@ -77,7 +77,9 @@ async fn a_token_without_an_issue_time_is_refused_however_soon_it_expires() {
 async fn a_token_without_iat_is_bounded_from_its_nbf() {
     let key = test_key("idp-1");
     let server = jwks_server(json!({ "keys": [key.jwk.clone()] })).await;
-    let verifier = managed(vec![idp_entry(&server.url)]);
+    let verifier = managed(vec![idp_entry(&server.url).with_access_token_profile(
+        crate::trusted_issuers::registry::AccessTokenProfile::Entra,
+    )]);
     let not_before = now() - 60;
     let without_iat = |lifetime: i64| {
         let mut claims = claims(IDP_ISSUER, "agent-client");
@@ -85,18 +87,23 @@ async fn a_token_without_iat_is_bounded_from_its_nbf() {
             object.remove("iat");
         }
         claims["nbf"] = json!(not_before);
+        claims["scp"] = json!("gateway.invoke");
         claims["exp"] = json!(not_before + lifetime);
         claims
     };
     assert!(
         verifier
-            .verify(&mint(&key, &without_iat(3600)))
+            .verify(&mint_typed(&key, &without_iat(3600), Some("JWT")))
             .await
             .is_ok()
     );
     assert!(lifetime_exceeded(
         &verifier
-            .verify(&mint(&key, &without_iat(MAX_TOKEN_LIFETIME_SECONDS + 1)))
+            .verify(&mint_typed(
+                &key,
+                &without_iat(MAX_TOKEN_LIFETIME_SECONDS + 1),
+                Some("JWT")
+            ))
             .await
     ));
 }

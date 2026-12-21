@@ -198,18 +198,13 @@ impl AppState {
                 self.permissions.retain(|p| p.id != resolved.approval_id);
             }
             EngineEvent::QuestionRequested(requested) => {
-                let question = &requested.question;
-                if !question.items.is_empty() && !self.questions.iter().any(|q| q.id == question.id)
-                {
-                    self.questions
-                        .push_back(QuestionState::new(question.clone()));
-                }
+                self.question_requested(requested.question.clone());
             }
             EngineEvent::QuestionAnswered(answered) => {
-                self.questions.retain(|q| q.id != answered.question_id);
+                self.question_resolved(&answered.question_id);
             }
             EngineEvent::QuestionDismissed(dismissed) => {
-                self.questions.retain(|q| q.id != dismissed.question_id);
+                self.question_resolved(&dismissed.question_id);
             }
             EngineEvent::ClientCommandRequested(request) => {
                 self.apply_client_command(&request.command)
@@ -260,6 +255,7 @@ impl AppState {
 
     pub(crate) fn apply_server_event(&mut self, event: &EngineEvent) {
         self.note_server_activity(std::time::Instant::now());
+        self.note_harness_event(event);
         if self.apply_interaction_event(event) || self.transcript.is_none() {
             return;
         }

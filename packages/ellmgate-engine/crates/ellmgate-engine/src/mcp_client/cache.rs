@@ -75,9 +75,13 @@ async fn fetch_inventory(
     persona: Option<&str>,
 ) -> FetchOutcome {
     let url = inventory_url(&endpoint.base_url, persona);
-    let mut request = crate::house_headers::house(client.get(&url))
+    let Ok(request) =
+        crate::gateway_device::request(client, reqwest::Method::GET, &url, &endpoint.token)
+    else {
+        return FetchOutcome::Failed(McpInventoryProblem::GatewayUnavailable);
+    };
+    let mut request = request
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers("GET", &url, &endpoint.token))
         .timeout(Duration::from_millis(INVENTORY_TIMEOUT_MS));
     if let Some(etag) = etag {
         request = request.header(header::IF_NONE_MATCH, etag);

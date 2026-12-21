@@ -3,6 +3,7 @@ import { z } from "zod"
 import { PasswordScreen } from "#lib/server/password-screen.ts"
 import { BreachedPasswordLookup } from "#lib/server/breached-password-lookup.ts"
 import { Tenant } from "@vindcom/platform-core/schemas/tenant"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const UNASSIGNED_CODE_POINT = /\p{Cn}/u
 const NORMALISATION_FORM = "NFC"
@@ -11,7 +12,7 @@ export namespace LocalAuth {
   export const MIN_PASSWORD_LENGTH = 12
   export const MAX_PASSWORD_LENGTH = 128
   export const MAX_PASSWORD_INPUT_LENGTH = 1024
-  export const LOCAL_ADMIN_GROUP = "local_admin_group"
+  export const LOCAL_ADMIN_GROUP = ReservedGroups.LOCAL_ADMIN_GROUP
 
   const ARGON2_OPTIONS = {
     memoryCost: 19456,

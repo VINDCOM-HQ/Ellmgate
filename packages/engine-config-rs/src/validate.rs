@@ -23,6 +23,7 @@ pub enum IssueCode {
     MissingRoutingRules,
     EffortOutOfRange,
     InvalidLimit,
+    DigestMismatch,
 }
 
 impl IssueCode {
@@ -42,6 +43,7 @@ impl IssueCode {
             IssueCode::MissingRoutingRules => "missing_routing_rules",
             IssueCode::EffortOutOfRange => "effort_out_of_range",
             IssueCode::InvalidLimit => "invalid_limit",
+            IssueCode::DigestMismatch => "digest_mismatch",
         }
     }
 }

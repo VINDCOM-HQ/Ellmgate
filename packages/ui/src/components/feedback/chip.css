@@ -1,4 +1,6 @@
 [data-component="chip"] {
+  --chip-tone: var(--muted-foreground);
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -17,5 +19,36 @@
     height: 22px;
     padding-inline: 8px;
     font-size: var(--type-md);
+  }
+
+  &[data-tone] {
+    border-color: color-mix(in srgb, var(--chip-tone) 30%, transparent);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--chip-tone) 11%, var(--card));
+  }
+
+  &[data-tone="success"] {
+    --chip-tone: var(--success);
+    color: var(--badge-success-text);
+  }
+
+  &[data-tone="warning"] {
+    --chip-tone: var(--warning);
+    color: var(--badge-warning-text);
+  }
+
+  &[data-tone="danger"] {
+    --chip-tone: var(--destructive);
+    color: var(--badge-danger-text);
+  }
+
+  &[data-tone="info"] {
+    --chip-tone: var(--info);
+    color: var(--badge-info-text);
+  }
+
+  &[data-tone="brand"] {
+    --chip-tone: var(--primary);
+    color: var(--foreground);
   }
 }

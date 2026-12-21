@@ -244,6 +244,7 @@ fn the_splice_never_orphans_a_tool_result_from_its_call() {
     let upstream = vec![
         text(MessageRole::User, "u1"),
         ChatMessage {
+            reasoning: None,
             role: MessageRole::Assistant,
             content: String::new(),
             tool_calls: Some(Vec::new()),
@@ -251,6 +252,7 @@ fn the_splice_never_orphans_a_tool_result_from_its_call() {
             attachments: Vec::new(),
         },
         ChatMessage {
+            reasoning: None,
             role: MessageRole::Tool,
             content: "result".into(),
             tool_calls: None,
@@ -607,6 +609,7 @@ async fn the_summary_request_never_carries_attachment_bytes() {
     let model = conversation_model();
     let conversation = vec![
         ChatMessage {
+            reasoning: None,
             attachments: vec![crate::providers::Attachment {
                 filename: "shot.png".into(),
                 mime_type: "image/png".into(),

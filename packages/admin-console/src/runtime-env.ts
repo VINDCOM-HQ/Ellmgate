@@ -1,13 +1,15 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { existsSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { z } from "zod"
+import { redisUrlSatisfiesTlsRequirement } from "../scripts/redis-tls"
 import { clearIdentityEnvVarsNotAssignedInFiles } from "./lib/server/clear-identity-env-from-dotenv"
 import { getAssignedKeysCached, hasAnyDotenvFileInPackage } from "./lib/server/env-dotenv-assignment-keys"
 import { normalizePrivateEnv } from "./lib/server/env-normalize"
 import { loadPackageDotenv, packageDotenvDisabled } from "./lib/server/package-dotenv"
 import { applyIdentityProviderEnvRules } from "./lib/server/identity-provider-env-rules"
-import { gatewayUrlSchema } from "./lib/server/gateway-url-config"
+import { gatewayUrlEnvSchema } from "./lib/server/gateway-url-config"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -115,15 +117,7 @@ export function gatewayServiceTokensAreDistinct(tokens: {
   return !inbound || !outbound || inbound !== outbound
 }
 
-export function redisUrlSatisfiesTlsRequirement(args: {
-  redisUrl: string
-  secureCookies: "true" | "false"
-  requireRedisTls?: "true" | "false"
-}): boolean {
-  const requireTls = args.requireRedisTls ? args.requireRedisTls === "true" : args.secureCookies === "true"
-  if (!requireTls) return true
-  return !args.redisUrl.startsWith("redis://")
-}
+export { redisUrlSatisfiesTlsRequirement }
 
 export const PASSWORD_BREACH_LOOKUP_MODES = ["off", "hibp"] as const
 export type PasswordBreachLookupMode = (typeof PASSWORD_BREACH_LOOKUP_MODES)[number]
@@ -153,10 +147,11 @@ export const keyProviderSchema = z.enum(KEY_PROVIDERS)
 
 const secureCookiesSchema = z.enum(["true", "false"]).default("true")
 
-const envSchema = z
-  .object({
+const envSchema = gatewayUrlEnvSchema
+  .safeExtend({
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
     REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+    REDIS_TLS_CA_FILE: z.string().optional(),
     SSO_PROVIDER: z.enum(["entra", "google", "okta", "auth0", "keycloak", "oidc"]).optional(),
     SSO_CLIENT_ID: z.string().min(1).optional(),
     SSO_CLIENT_SECRET: z.string().min(1).optional(),
@@ -193,13 +188,40 @@ const envSchema = z
     CONSOLE_TO_GATEWAY_TOKEN: z.string().min(32, "CONSOLE_TO_GATEWAY_TOKEN must be at least 32 characters").optional(),
     GATEWAY_DATABASE_URL: z.string().url().optional(),
     GATEWAY_DATABASE_ROLE: z.string().optional(),
-    GATEWAY_URL: gatewayUrlSchema,
     ADDITIONAL_CORS_ORIGINS: z.string().optional(),
     SECURE_COOKIES: secureCookiesSchema,
     REQUIRE_REDIS_TLS: z.enum(["true", "false"]).optional(),
     ACTIVATION_SERVER_URL: z.string().url().optional(),
     ADMIN_SETUP_TOKEN: adminSetupTokenSchema,
     PASSWORD_BREACH_LOOKUP: passwordBreachLookupSchema,
+  })
+  .superRefine((data, context) => {
+    const environment = {
+      ...process.env,
+      ELLMGATE_ENV: data.ELLMGATE_ENV ?? process.env.ELLMGATE_ENV,
+      NODE_ENV: data.NODE_ENV ?? process.env.NODE_ENV,
+    }
+    for (const key of [
+      "ADMIN_CONSOLE_URL",
+      "SSO_DISCOVERY_URL",
+      "VAULT_ADDR",
+      "AZURE_KEYVAULT_KEY_URL",
+      "OP_CONNECT_URL",
+      "BWS_API_URL",
+      "ACTIVATION_SERVER_URL",
+    ] as const) {
+      const value = data[key]
+      if (!value) continue
+      try {
+        requireHttpTransport(value, environment)
+      } catch {
+        context.addIssue({
+          code: "custom",
+          path: [key],
+          message: "HTTPS is required outside explicit development mode.",
+        })
+      }
+    }
   })
   .refine((data) => !!data.SSO_PROVIDER === !!data.SSO_CLIENT_ID, {
     message:
@@ -210,14 +232,16 @@ const envSchema = z
     (data) =>
       redisUrlSatisfiesTlsRequirement({
         redisUrl: data.REDIS_URL,
+        environment: {
+          ...process.env,
+          ELLMGATE_ENV: data.ELLMGATE_ENV ?? process.env.ELLMGATE_ENV,
+          NODE_ENV: data.NODE_ENV ?? process.env.NODE_ENV,
+        },
         secureCookies: data.SECURE_COOKIES,
         requireRedisTls: data.REQUIRE_REDIS_TLS,
       }),
     {
-      message:
-        "REDIS_URL must use TLS (rediss://) when SECURE_COOKIES=true. " +
-        "Plaintext redis:// exposes session tokens at-rest credentials on the transport link. " +
-        "Use rediss:// in production, or set REQUIRE_REDIS_TLS=false only if TLS is terminated out-of-band.",
+      message: "REDIS_URL must use TLS (rediss://) outside explicit development mode.",
       path: ["REDIS_URL"],
     },
   )

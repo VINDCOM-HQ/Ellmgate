@@ -244,6 +244,11 @@ pub(super) async fn send(
     hop: Hop<'_>,
     trust: Arc<rustls::ClientConfig>,
 ) -> Result<Reply, String> {
+    if !ellmgate_engine_api::launch::development_transport() && hop.url.scheme() != "https" {
+        return Err(String::from(
+            "declarative requests require HTTPS outside explicit development",
+        ));
+    }
     let run = async {
         let mut stream = open_any(proxy, hop.addresses, &trust).await?;
         if hop.url.scheme() == "https" {

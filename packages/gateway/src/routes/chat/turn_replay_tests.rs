@@ -129,14 +129,47 @@ fn sealed_parameters_open_only_for_their_owner() {
     let sealed = stored
         .seal(&kek, &owner)
         .unwrap_or_else(|error| panic!("{error:?}"));
-    let opened = StoredTurnParameters::open(&kek, &owner, &sealed.ciphertext, &sealed.nonce)
-        .unwrap_or_else(|error| panic!("{error:?}"));
+    let opened = StoredTurnParameters::open_for_owner(
+        &kek,
+        owner.tenant(),
+        owner.user(),
+        &sealed.ciphertext,
+        &sealed.nonce,
+    )
+    .unwrap_or_else(|error| panic!("{error:?}"));
     assert_eq!(opened, stored);
-    assert!(StoredTurnParameters::open(&kek, &other, &sealed.ciphertext, &sealed.nonce).is_err());
+    assert!(
+        StoredTurnParameters::open_for_owner(
+            &kek,
+            other.tenant(),
+            other.user(),
+            &sealed.ciphertext,
+            &sealed.nonce
+        )
+        .is_err()
+    );
     let mut tampered = sealed.ciphertext.clone();
     tampered[0] ^= 1;
-    assert!(StoredTurnParameters::open(&kek, &owner, &tampered, &sealed.nonce).is_err());
-    assert!(StoredTurnParameters::open(&kek, &owner, &sealed.ciphertext, &[0_u8; 3]).is_err());
+    assert!(
+        StoredTurnParameters::open_for_owner(
+            &kek,
+            owner.tenant(),
+            owner.user(),
+            &tampered,
+            &sealed.nonce
+        )
+        .is_err()
+    );
+    assert!(
+        StoredTurnParameters::open_for_owner(
+            &kek,
+            owner.tenant(),
+            owner.user(),
+            &sealed.ciphertext,
+            &[0_u8; 3]
+        )
+        .is_err()
+    );
 }
 
 #[test]
@@ -234,7 +267,7 @@ async fn stored_user_turn(
             parent_id: None,
             tokens_prompt: 0,
             tokens_completion: 0,
-            turn_parameters: parameters,
+            turn_parameters: parameters.map(super::MessageTurnMetadata::Replay),
         },
     )
     .await

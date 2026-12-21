@@ -59,18 +59,31 @@ export function resolveFlowSetting(configured: unknown, environment: string | un
   return configured === undefined ? parseFlowSetting(environment) : parseFlowSetting(configured)
 }
 
-export function usableForwardedRedirect(localRedirect: string, externalRedirect: string): string | null {
+function releaseBuild(): boolean {
+  return typeof ELLMGATE_RELEASE_BUILD !== "undefined" && ELLMGATE_RELEASE_BUILD === true
+}
+
+export function allowsDevelopmentHttpRedirect(release: boolean = releaseBuild()): boolean {
+  return !release && process.env.ELLMGATE_ENV === "development" && process.env.NODE_ENV !== "production"
+}
+
+export function usableForwardedRedirect(
+  localRedirect: string,
+  externalRedirect: string,
+  release: boolean = releaseBuild(),
+): string | null {
   try {
     const local = new URL(localRedirect)
     const external = new URL(externalRedirect)
     const usable =
-      external.protocol === "http:" &&
+      external.protocol === local.protocol &&
+      (external.protocol === "https:" || (allowsDevelopmentHttpRedirect(release) && external.protocol === "http:")) &&
       LOOPBACK_HOSTS.has(external.hostname) &&
       external.port === local.port &&
       external.pathname === local.pathname &&
       external.username === "" &&
       external.password === ""
-    return usable ? `http://127.0.0.1:${local.port}${local.pathname}` : null
+    return usable ? `${local.protocol}//127.0.0.1:${local.port}${local.pathname}` : null
   } catch {
     return null
   }

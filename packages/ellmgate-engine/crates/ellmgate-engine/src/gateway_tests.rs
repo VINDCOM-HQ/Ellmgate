@@ -113,7 +113,7 @@ async fn spawn_raw_http_response(response: &'static str) -> String {
             let _ = stream.shutdown().await;
         }
     });
-    format!("http://{addr}")
+    crate::gateway_device::fixture_url(addr)
 }
 
 #[tokio::test]
@@ -137,7 +137,7 @@ async fn every_chat_request_tells_the_gateway_the_engine_compacts_itself() {
     let (tx, _rx) = mpsc::channel(8);
     stream_completion(
         &client,
-        &format!("http://{addr}"),
+        &crate::gateway_device::fixture_url(addr),
         "token",
         &sample_turn(),
         tx,

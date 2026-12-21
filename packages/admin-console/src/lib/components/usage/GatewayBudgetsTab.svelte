@@ -1,199 +1,231 @@
 <script lang="ts">
-  import { GATEWAY_ADMIN_GOVERNANCE_BLOCKED_CONTROLS, GATEWAY_ADMIN_GOVERNANCE_COPY } from "#lib/utils/gateway-admin-governance.ts"
+  import { ChevronRight, Plus, Wallet, X } from "@lucide/svelte"
+  import EmptyState from "#lib/components/EmptyState.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterSearch from "#lib/components/filters/FilterSearch.svelte"
+  import BudgetMeterBar from "./BudgetMeterBar.svelte"
   import { budgetScopeLabel, type BudgetScopeNames } from "#lib/gateway-budget-form.ts"
-  import type { DepartmentRow, GatewayBudgetForm, GatewayBudgetPolicyRow, IntegrationKeyOption, RoleRow, UserRow } from "./usage-types.ts"
+  import { budgetPeriodLabel, budgetRow, filterBudgetRows, type BudgetStatusFilter } from "#lib/gateway-budget-view.ts"
+  import { USAGE_DOCS, USAGE_LIMITS_READ_ONLY } from "./usage-copy.ts"
+  import type { GatewayBudgetPolicyRow } from "./usage-types.ts"
 
   let {
-    permissionFlags,
-    gatewayBudgetForm = $bindable(),
-    gatewayBudgetPolicies,
-    integrationKeyOptions,
-    roles,
-    departments,
-    users,
-    saveGatewayBudgetPolicy,
-    deleteGatewayBudgetPolicy,
+    canManage,
+    policies,
+    names,
+    loading,
+    integrationKeyId = null,
   }: {
-    permissionFlags: Readonly<Record<string, boolean>>
-    gatewayBudgetForm: GatewayBudgetForm
-    gatewayBudgetPolicies: readonly GatewayBudgetPolicyRow[]
-    integrationKeyOptions: readonly IntegrationKeyOption[]
-    roles: readonly RoleRow[]
-    departments: readonly DepartmentRow[]
-    users: readonly UserRow[]
-    saveGatewayBudgetPolicy: () => void
-    deleteGatewayBudgetPolicy: (id: string) => Promise<void>
+    canManage: boolean
+    policies: readonly GatewayBudgetPolicyRow[]
+    names: BudgetScopeNames
+    loading: boolean
+    integrationKeyId?: string | null
   } = $props()
 
-  const names = $derived<BudgetScopeNames>({
-    users: new Map(users.map((user) => [user.id, user.displayName || user.email])),
-    roles: new Map(roles.map((role) => [role.id, role.name])),
-    departments: new Map(departments.map((department) => [department.id, department.name])),
-    keys: new Map(integrationKeyOptions.map((key) => [key.id, key.label])),
-  })
+  let query = $state("")
+  let status = $state<BudgetStatusFilter>("")
+  let keyDismissed = $state(false)
+  const activeKey = $derived(keyDismissed ? null : integrationKeyId)
+
+  const statusOptions: ReadonlyArray<{ value: BudgetStatusFilter; label: string }> = [
+    { value: "", label: "Any status" },
+    { value: "attention", label: "Near or over" },
+    { value: "active", label: "Enabled" },
+    { value: "disabled", label: "Disabled" },
+  ]
+
+  const rows = $derived(policies.map((policy) => budgetRow(policy, budgetScopeLabel(policy, names))))
+  const visible = $derived(filterBudgetRows(rows, { query, status, integrationKeyId: activeKey }))
+  const activeCount = $derived((query.trim() ? 1 : 0) + (status ? 1 : 0) + (activeKey ? 1 : 0))
+  const newHref = $derived(activeKey ? `/usage/gateway-budgets/new?integrationKeyId=${encodeURIComponent(activeKey)}` : "/usage/gateway-budgets/new")
+
+  function clearFilters() {
+    query = ""
+    status = ""
+    clearKeyFilter()
+  }
+
+  function clearKeyFilter() {
+    keyDismissed = true
+  }
 </script>
 
-<div class="space-y-4" data-testid="usage-gateway-request-count-budgets">
-  <p class="text-sm text-[var(--ellmgate-text-secondary)]" data-testid="usage-gateway-budgets-every-caller">
-    Budgets cover every caller: integration keys, people signed in to the WebUI, and the TUI, Desktop app and VS Code extension. Each request reserves against every matching budget and token limit before it reaches the model, including streamed chat, Responses and embeddings.
-  </p>
-  <p class="text-sm text-[var(--ellmgate-text-secondary)]" data-testid="usage-gateway-budgets-soft">
-    A hard limit refuses requests once it is reached. A soft limit lets requests continue: the first request that reaches it in each period carries a budget warning for the client, and the console records an audit event and marks the budget below.
-  </p>
-  <p class="text-sm text-[var(--ellmgate-text-secondary)]" data-testid="usage-gateway-token-cost-blocked">
-    Token and estimated-cost limits require a bounded request and configured model pricing. Unknown usage retains its reservation. Cost limits use estimates, not provider invoices.
-  </p>
-  {#if permissionFlags.manage_usage}
-  <div class="card p-4 space-y-3">
-    <h3 class="font-semibold text-[var(--ellmgate-text)]">Save budget policy</h3>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <div>
-        <label for="gw-budget-scope" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Applies to</label>
-        <select id="gw-budget-scope" class="select-field" bind:value={gatewayBudgetForm.scopeType}>
-          <option value="tenant">Everyone</option>
-          <option value="user">A user</option>
-          <option value="role">A role</option>
-          <option value="department">A department and its sub-departments</option>
-          <option value="integration_key">An integration key</option>
-        </select>
-      </div>
-      {#if gatewayBudgetForm.scopeType === "integration_key"}
-      <div>
-        <label for="gw-budget-key" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Integration key</label>
-        <select id="gw-budget-key" class="select-field" bind:value={gatewayBudgetForm.integrationAccessKeyId}>
-          <option value="">Select key...</option>
-          {#each integrationKeyOptions as key}
-            <option value={key.id}>{key.label}</option>
-          {/each}
-        </select>
-      </div>
-      {:else if gatewayBudgetForm.scopeType === "user"}
-      <div>
-        <label for="gw-budget-user" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">User</label>
-        <select id="gw-budget-user" class="select-field" bind:value={gatewayBudgetForm.userId}>
-          <option value="">Select user...</option>
-          {#each users as user}
-            <option value={user.id}>{user.displayName || user.email}</option>
-          {/each}
-        </select>
-      </div>
-      {:else if gatewayBudgetForm.scopeType === "role"}
-      <div>
-        <label for="gw-budget-role" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Role</label>
-        <select id="gw-budget-role" class="select-field" bind:value={gatewayBudgetForm.roleId}>
-          <option value="">Select role...</option>
-          {#each roles as role}
-            <option value={role.id}>{role.name}</option>
-          {/each}
-        </select>
-      </div>
-      {:else if gatewayBudgetForm.scopeType === "department"}
-      <div>
-        <label for="gw-budget-department" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Department</label>
-        <select id="gw-budget-department" class="select-field" bind:value={gatewayBudgetForm.departmentId}>
-          <option value="">Select department...</option>
-          {#each departments as department}
-            <option value={department.id}>{department.name}</option>
-          {/each}
-        </select>
-      </div>
-      {/if}
-      <div>
-        <label for="gw-budget-period" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Period</label>
-        <select id="gw-budget-period" class="select-field" bind:value={gatewayBudgetForm.periodType}>
-          <option value="daily">Daily</option>
-          <option value="monthly">Monthly</option>
-        </select>
-      </div>
-      <div>
-        <label for="gw-budget-limit" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Request limit (optional)</label>
-        <input id="gw-budget-limit" type="text" inputmode="numeric" class="input-field w-full" bind:value={gatewayBudgetForm.requestLimit} placeholder="No request limit" />
-      </div>
-      <div>
-        <label for="gw-budget-token-limit" class="block text-xs font-medium mb-1">Token limit (optional)</label>
-        <input id="gw-budget-token-limit" type="text" inputmode="numeric" class="input-field w-full" bind:value={gatewayBudgetForm.tokenLimit} placeholder="No token limit" />
-      </div>
-      <div>
-        <label for="gw-budget-cost-limit" class="block text-xs font-medium mb-1">Estimated cost limit in USD (optional)</label>
-        <input id="gw-budget-cost-limit" type="text" inputmode="decimal" class="input-field w-full" bind:value={gatewayBudgetForm.costUsd} placeholder="No cost limit" />
-      </div>
-      <div>
-        <label for="gw-budget-provider" class="block text-xs font-medium mb-1">Provider ID (optional)</label>
-        <input id="gw-budget-provider" class="input-field w-full" bind:value={gatewayBudgetForm.provider} placeholder="All providers" />
-      </div>
-      <div>
-        <label for="gw-budget-model" class="block text-xs font-medium mb-1">Model ID (optional)</label>
-        <input id="gw-budget-model" class="input-field w-full" bind:value={gatewayBudgetForm.model} placeholder="All models" />
-      </div>
-      <div class="flex items-end gap-4">
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" bind:checked={gatewayBudgetForm.hardLimitEnabled} />
-          Hard limit (refuse requests once reached)
-        </label>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" bind:checked={gatewayBudgetForm.enabled} />
-          Enabled
-        </label>
-      </div>
-    </div>
-    <button class="btn-primary" type="button" onclick={() => void saveGatewayBudgetPolicy()}>Save budget policy</button>
+<div class="space-y-4" data-testid="usage-gateway-budgets">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-[var(--ellmgate-text-secondary)]">
+      Request, token and cost caps the gateway enforces for every caller.
+      <a href={USAGE_DOCS.gatewayBudgets} target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-[var(--ellmgate-text)]">How budgets work</a>
+    </p>
+    {#if canManage}
+      <a href={newHref} class="btn-primary flex items-center gap-2"><Plus class="h-4 w-4" /> Add budget</a>
+    {/if}
   </div>
+  {#if !canManage}
+    <p class="text-xs text-[var(--ellmgate-text-secondary)]">{USAGE_LIMITS_READ_ONLY}</p>
   {/if}
-  <div class="card overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="data-table w-full text-left text-sm">
-        <thead>
-          <tr>
-            <th class="px-4 py-3">Applies to</th>
-            <th class="px-4 py-3">Period</th>
-            <th class="px-4 py-3">Request limit</th>
-            <th class="px-4 py-3">Token limit</th>
-            <th class="px-4 py-3">Estimated USD limit</th>
-            <th class="px-4 py-3">Model scope</th>
-            <th class="px-4 py-3">Limit type</th>
-            <th class="px-4 py-3">Status</th>
-            <th class="px-4 py-3">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each gatewayBudgetPolicies as policy}
-            <tr>
-              <td class="px-4 py-2">{budgetScopeLabel(policy, names)}</td>
-              <td class="px-4 py-2 capitalize">{policy.periodType}</td>
-              <td class="px-4 py-2">{policy.requestLimit ?? "None"}</td>
-              <td class="px-4 py-2">{policy.tokenLimit ?? "None"}</td>
-              <td class="px-4 py-2">{policy.estimatedCostLimitMicroCents == null ? "None" : (policy.estimatedCostLimitMicroCents / 100_000_000).toFixed(4)}</td>
-              <td class="px-4 py-2">{policy.provider ?? "*"}/{policy.model ?? "*"}</td>
-              <td class="px-4 py-2">{policy.hardLimitEnabled ? "Hard" : "Soft"}</td>
-              <td class="px-4 py-2" data-testid="usage-gateway-budget-status">
-                {#if !policy.enabled}
-                  Disabled
-                {:else if policy.softLimitReachedAt}
-                  <span class="text-[var(--ellmgate-warning)]">Soft limit reached {new Date(policy.softLimitReachedAt).toLocaleString()}</span>
-                {:else}
-                  Enabled
-                {/if}
-              </td>
-              <td class="px-4 py-2">
-                {#if permissionFlags.manage_usage}<button class="btn-ghost" type="button" onclick={() => void deleteGatewayBudgetPolicy(policy.id)}>Delete</button>{:else}Read only{/if}
-              </td>
-            </tr>
-          {:else}
-            <tr>
-              <td class="px-4 py-6 text-[var(--ellmgate-text-secondary)]" colspan="9">No Gateway budget policies yet.</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div class="card p-4 space-y-2" data-testid="usage-gateway-blocked-controls">
-    <h3 class="font-semibold text-[var(--ellmgate-text)]">Gateway capabilities not available in this edition</h3>
-    <p class="text-sm text-[var(--ellmgate-text-secondary)]">{GATEWAY_ADMIN_GOVERNANCE_COPY.blockedControls}</p>
-    <ul class="text-sm text-[var(--ellmgate-text-secondary)] list-disc pl-5">
-      {#each GATEWAY_ADMIN_GOVERNANCE_BLOCKED_CONTROLS as item}
-        <li>{item.label}: {item.posture}</li>
+
+  <FilterBar shown={visible.length} total={rows.length} noun={{ one: "budget", many: "budgets" }} {activeCount} onClear={clearFilters}>
+    {#snippet search()}
+      <FilterSearch bind:value={query} placeholder="Search who or which model" label="Search budgets" />
+    {/snippet}
+    {#snippet filters()}
+      <FilterMenu label="Status" bind:value={status} options={statusOptions} defaultValue="" />
+      {#if activeKey}
+        <span class="budget-key-chip">
+          Key: {names.keys.get(activeKey) ?? activeKey}
+          <button type="button" class="budget-key-chip-clear" aria-label="Show budgets for every caller" title="Show budgets for every caller" onclick={clearKeyFilter}>
+            <X class="h-3.5 w-3.5" />
+          </button>
+        </span>
+      {/if}
+    {/snippet}
+  </FilterBar>
+
+  {#if loading}
+    <div class="card divide-y divide-[var(--ellmgate-border)]" aria-busy="true">
+      {#each [0, 1, 2] as row (row)}
+        <div class="flex items-center gap-4 px-5 py-4">
+          <div class="skeleton h-3.5 w-48"></div>
+          <div class="skeleton h-2 flex-1"></div>
+        </div>
       {/each}
-    </ul>
-  </div>
+    </div>
+  {:else if visible.length === 0}
+    <div class="card">
+      <EmptyState
+        icon={Wallet}
+        title={rows.length > 0 ? "No budgets match these filters" : "No gateway budgets yet"}
+        message={rows.length > 0 ? "Change or clear the filters to see more budgets." : canManage ? "Add a budget to cap requests, tokens or cost." : "Nobody has set a budget yet."}
+      />
+    </div>
+  {:else}
+    <section class="card overflow-hidden" aria-label="Gateway budgets">
+      <div class="budget-row budget-row-head" aria-hidden="true">
+        <span>Applies to</span>
+        <span>Used this period</span>
+        <span>Enforcement</span>
+        <span>Status</span>
+        <span></span>
+      </div>
+      <ul class="divide-y divide-[var(--ellmgate-border)]">
+        {#each visible as row (row.policy.id)}
+          <li>
+            <a href="/usage/gateway-budgets/{encodeURIComponent(row.policy.id)}" class="budget-row" aria-label="Open budget for {row.scope}">
+              <span class="min-w-0">
+                <span class="block truncate font-medium text-[var(--ellmgate-text)]">{row.scope}</span>
+                <span class="block truncate text-xs text-[var(--ellmgate-text-secondary)]">
+                  {budgetPeriodLabel(row.policy.periodType)}{row.modelScope ? ` · ${row.modelScope}` : " · all models"}
+                </span>
+              </span>
+              <span class="budget-row-meters">
+                {#each row.meters as meter (meter.kind)}
+                  <BudgetMeterBar {meter} compact />
+                {/each}
+              </span>
+              <span class="budget-row-enforcement">
+                <span class="badge {row.policy.hardLimitEnabled ? 'badge-blue' : 'badge-gray'}">{row.policy.hardLimitEnabled ? "Hard" : "Soft"}</span>
+              </span>
+              <span class="budget-row-status" data-testid="usage-gateway-budget-status">
+                <span class="badge badge-{row.status.tone}" title={row.status.detail ?? undefined}>
+                  <span class="status-dot" data-tone={row.status.tone === "gray" ? undefined : row.status.tone} aria-hidden="true"></span>
+                  {row.status.label}
+                </span>
+              </span>
+              <span class="budget-row-chevron" aria-hidden="true"><ChevronRight class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" strokeWidth={2} /></span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </div>
+
+<style>
+  .budget-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 2fr) 6rem 9.5rem 1rem;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 0.875rem 1.25rem;
+    text-decoration: none;
+    color: inherit;
+    transition: background-color 0.15s ease;
+  }
+
+  a.budget-row:hover {
+    background: color-mix(in srgb, var(--ellmgate-primary) 5%, transparent);
+  }
+
+  a.budget-row:focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: -2px;
+  }
+
+  .budget-row-head {
+    padding-block: 0.625rem;
+    border-bottom: 1px solid var(--ellmgate-border);
+    background: color-mix(in srgb, var(--ellmgate-background) 55%, var(--ellmgate-surface));
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ellmgate-text-secondary);
+  }
+
+  .budget-row-meters {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .budget-key-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2.25rem;
+    padding-inline: 0.75rem 0.375rem;
+    border: 1px solid color-mix(in srgb, var(--ellmgate-primary) 35%, var(--ellmgate-border));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ellmgate-primary) 8%, var(--ellmgate-surface));
+    font-size: 0.8125rem;
+    color: var(--ellmgate-text);
+  }
+
+  .budget-key-chip-clear {
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: 999px;
+    color: var(--ellmgate-text-secondary);
+  }
+
+  .budget-key-chip-clear:hover {
+    color: var(--ellmgate-text);
+    background: color-mix(in srgb, var(--ellmgate-text) 8%, transparent);
+  }
+
+  @media (max-width: 900px) {
+    .budget-row {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0.75rem;
+    }
+
+    .budget-row-head {
+      display: none;
+    }
+
+    .budget-row-meters {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+
+    .budget-row-enforcement {
+      display: none;
+    }
+
+    .budget-row-chevron {
+      display: none;
+    }
+  }
+</style>

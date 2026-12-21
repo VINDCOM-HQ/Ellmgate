@@ -187,3 +187,256 @@ fn an_admin_authored_intent_rule_does_not_deny_a_non_matching_path() {
     let matched = evaluate_intent("bash", &intent, &[&ruleset]);
     assert_eq!(matched.get("action").and_then(Value::as_str), Some("ask"));
 }
+
+fn catch_all(action: &str) -> Value {
+    json!({ "permission": "*", "pattern": "*", "action": action })
+}
+
+fn strictest(contexts: Vec<(String, Value)>) -> String {
+    let decisions: Vec<Value> = contexts.into_iter().map(|(_, rule)| rule).collect();
+    combine_decisions(&decisions)
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or("ask")
+        .to_string()
+}
+
+fn shell_decision(command: &str, ruleset: &[Value]) -> String {
+    let normalised =
+        crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+    strictest(build_contexts_with(
+        TargetKind::Text,
+        "bash",
+        &[command.to_string()],
+        ruleset,
+        &[],
+        Some(&normalised),
+    ))
+}
+
+fn bounded_decision(command: &str, ruleset: &[Value], ceilings: &[Vec<Value>]) -> String {
+    let normalised =
+        crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+    let contexts = build_contexts_with(
+        TargetKind::Text,
+        "bash",
+        &[command.to_string()],
+        ruleset,
+        &[],
+        Some(&normalised),
+    );
+    let bounded = contexts
+        .into_iter()
+        .map(|(pattern, decided)| {
+            let limited = ceiling::bounded(
+                (TargetKind::Text, "bash", &pattern),
+                Some(&normalised),
+                ceilings,
+                &[],
+                decided,
+            );
+            (pattern, limited)
+        })
+        .collect();
+    strictest(bounded)
+}
+
+const ORDINARY_SIDE_EFFECTS: [&str; 6] = [
+    "mkdir x",
+    "cat README.md",
+    "curl https://example.com",
+    "cp README.md docs/README.md",
+    "rm src/old.ts",
+    "npm test 2>&1 | tee test.log",
+];
+
+#[test]
+fn a_catch_all_allow_lets_ordinary_reads_writes_and_fetches_run_without_a_prompt() {
+    for command in ORDINARY_SIDE_EFFECTS {
+        assert_eq!(
+            shell_decision(command, &[catch_all("allow")]),
+            "allow",
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn a_tool_level_bash_allow_does_not_by_itself_allow_side_effects() {
+    let ruleset = [json!({ "permission": "bash", "pattern": "*", "action": "allow" })];
+    for command in ORDINARY_SIDE_EFFECTS {
+        assert_eq!(shell_decision(command, &ruleset), "ask", "{command}");
+    }
+}
+
+#[test]
+fn a_command_pattern_allow_after_the_catch_all_is_not_a_catch_all_and_keeps_the_ask() {
+    let ruleset = [
+        catch_all("allow"),
+        json!({ "permission": "bash", "pattern": "mkdir *", "action": "allow" }),
+    ];
+    assert_eq!(shell_decision("mkdir x", &ruleset), "ask");
+    assert_eq!(shell_decision("cat README.md", &ruleset), "allow");
+}
+
+#[test]
+fn a_later_bash_ask_decides_the_call_so_its_intents_still_ask() {
+    let ruleset = [
+        catch_all("allow"),
+        json!({ "permission": "bash", "pattern": "*", "action": "ask" }),
+    ];
+    for command in ORDINARY_SIDE_EFFECTS {
+        assert_eq!(shell_decision(command, &ruleset), "ask", "{command}");
+    }
+}
+
+#[test]
+fn a_catch_all_ask_or_deny_gives_the_intents_the_same_action() {
+    assert_eq!(shell_decision("mkdir x", &[catch_all("ask")]), "ask");
+    assert_eq!(shell_decision("mkdir x", &[catch_all("deny")]), "deny");
+}
+
+#[test]
+fn explore_shaped_rules_still_ask_before_rm() {
+    let ruleset = [
+        catch_all("deny"),
+        json!({ "permission": "bash", "pattern": "*", "action": "allow" }),
+        json!({ "permission": "read", "pattern": "*", "action": "allow" }),
+    ];
+    assert_eq!(shell_decision("rm notes.txt", &ruleset), "ask");
+    assert_eq!(shell_decision("mkdir x", &ruleset), "ask");
+}
+
+#[test]
+fn an_intent_rule_still_governs_its_intent_under_a_catch_all_allow() {
+    let ruleset = [
+        catch_all("allow"),
+        json!({ "permission": "*", "intent": "write", "pathPattern": "secrets/*", "pattern": "*", "action": "ask" }),
+        json!({ "permission": "*", "intent": "network", "pattern": "*", "action": "deny", "managed": true }),
+    ];
+    assert_eq!(shell_decision("mkdir secrets/new", &ruleset), "ask");
+    assert_eq!(shell_decision("mkdir build", &ruleset), "allow");
+    assert_eq!(shell_decision("curl https://example.com", &ruleset), "deny");
+}
+
+#[test]
+fn protected_places_stay_denied_under_a_catch_all_allow() {
+    for command in [
+        "rm -rf .git/hooks",
+        "cp pypirc.example .pypirc",
+        "cp cert.p12 backup.p12",
+        "touch .ellmgate/state",
+    ] {
+        assert_eq!(
+            shell_decision(command, &[catch_all("allow")]),
+            "deny",
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn a_read_only_ceiling_still_refuses_writes_under_a_catch_all_allow() {
+    let ceilings = [crate::delegation::read_only_rules()];
+    assert_eq!(
+        bounded_decision("mkdir x", &[catch_all("allow")], &ceilings),
+        "deny"
+    );
+    assert_eq!(
+        bounded_decision("rm src/old.ts", &[catch_all("allow")], &ceilings),
+        "deny"
+    );
+    assert_eq!(
+        bounded_decision("cat README.md", &[catch_all("allow")], &ceilings),
+        "allow"
+    );
+}
+
+#[test]
+fn a_ceiling_without_a_catch_all_keeps_a_catch_all_child_asking() {
+    let parent = vec![json!({ "permission": "bash", "pattern": "*", "action": "allow" })];
+    assert_eq!(
+        bounded_decision("mkdir x", &[catch_all("allow")], &[parent]),
+        "ask"
+    );
+    let open_parent = vec![catch_all("allow")];
+    assert_eq!(
+        bounded_decision("mkdir x", &[catch_all("allow")], &[open_parent]),
+        "allow"
+    );
+}
+
+#[test]
+fn only_a_rule_for_every_tool_and_target_without_intent_fields_is_a_catch_all() {
+    let tagged = json!({ "permission": "*", "pattern": "*", "action": "allow", "managed": true, "managedLayer": "persona", "position": 3, "ruleId": "r1" });
+    assert_eq!(intent::catch_all_decision(&tagged), Some(tagged.clone()));
+    for narrower in [
+        json!({ "permission": "bash", "pattern": "*", "action": "allow" }),
+        json!({ "permission": "*", "pattern": "git *", "action": "allow" }),
+        json!({ "permission": "*", "pattern": "*", "intent": "write", "action": "allow" }),
+        json!({ "permission": "*", "pattern": "*", "pathPattern": "src/*", "action": "allow" }),
+        json!({ "permission": "*", "pattern": "*", "urlPattern": "https://*", "action": "allow" }),
+        json!({ "permission": "*", "pattern": "*", "envPattern": "PATH", "action": "allow" }),
+    ] {
+        assert_eq!(intent::catch_all_decision(&narrower), None, "{narrower}");
+    }
+}
+
+const SETUP_SECRET_WRITES: [&str; 6] = [
+    "cp .npmrc.example .npmrc",
+    "tee .npmrc",
+    "cp certs/dev.pem dev.pem",
+    "rm server.key",
+    "cp backup/id_rsa id_rsa",
+    "mv tmp.pub id_ed25519.pub",
+];
+
+#[test]
+fn setup_style_secret_files_are_no_longer_a_built_in_deny() {
+    for command in SETUP_SECRET_WRITES {
+        assert_eq!(
+            shell_decision(command, &[catch_all("allow")]),
+            "allow",
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn setup_style_secret_files_are_marked_for_the_forced_secret_file_ask() {
+    for command in SETUP_SECRET_WRITES {
+        let normalised =
+            crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+        assert!(changes_secret_file(&normalised), "{command}");
+    }
+    for command in ["cp backup/id_rsa ./id_rsa", "tee ./.env", "rm ././dev.key"] {
+        let normalised =
+            crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+        assert!(changes_secret_file(&normalised), "{command}");
+    }
+    for command in ["cat .npmrc", "cat dev.pem", "mkdir certs"] {
+        let normalised =
+            crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+        assert!(!changes_secret_file(&normalised), "{command}");
+    }
+}
+
+#[test]
+fn a_secret_file_in_any_sub_folder_is_marked_for_the_forced_ask() {
+    for command in [
+        "tee apps/api/.env",
+        "cp a config/.env",
+        "tee sub/.npmrc",
+        "cp a keys/dev.key",
+        "rm deploy/certs/site.pem",
+    ] {
+        let normalised =
+            crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+        assert!(changes_secret_file(&normalised), "{command}");
+    }
+    for command in ["tee src/keys.ts", "cp a docs/env.md", "cat apps/api/.env"] {
+        let normalised =
+            crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+        assert!(!changes_secret_file(&normalised), "{command}");
+    }
+}

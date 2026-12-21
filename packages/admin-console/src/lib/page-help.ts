@@ -32,12 +32,12 @@ const PAGE_HELP: PageHelpEntry[] = [
   {
     route: "/users",
     title: "Users",
-    summary: "Tenant users synced from the identity provider with department assignments and integration keys.",
+    summary: "Tenant users with their roles, department assignments and integration keys.",
   },
   {
     route: "/roles",
     title: "Roles",
-    summary: "RBAC roles mapped from IdP groups with permission flags controlling console and API access.",
+    summary: "RBAC roles with permission flags controlling console and API access, and who holds each role.",
   },
   {
     route: "/models",
@@ -103,7 +103,7 @@ const PAGE_HELP: PageHelpEntry[] = [
     route: "/memory",
     title: "Context and sessions",
     summary:
-      "Automatic compaction, its threshold and model, output pruning, and how long conversations are kept on computers and on the server.",
+      "Automatic compaction, its threshold and model, output pruning, how long conversations are kept on computers and on the server, and workspace memory.",
   },
   {
     route: "/observability/explore",
@@ -141,7 +141,8 @@ const PAGE_HELP: PageHelpEntry[] = [
   {
     route: "/settings",
     title: "Settings",
-    summary: "Tenant-wide settings including timeouts, default persona, IdP linkage, and operational preferences.",
+    summary:
+      "Deployment-wide settings in sections: tenant, sign-in sessions, encryption and keys, config signing, enrolled devices, session exports, network proxy, email, logging and system status.",
   },
   {
     route: "/wiki",

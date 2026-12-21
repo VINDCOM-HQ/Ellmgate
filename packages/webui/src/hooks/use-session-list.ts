@@ -2,12 +2,11 @@ import { createMemo, createSignal } from "solid-js"
 import type { useAdminChatModels } from "@/hooks/use-admin-chat-models"
 import type { useGatewayChat } from "@/hooks/use-gateway-chat"
 import { removeLegacyPinnedKeys } from "@/app-helpers"
-import { folderNameFrom } from "@/components/session-folder-menu"
 import type { ThreadSession } from "@/types/chat-thread"
 
 export type SessionListOptions = {
   chat: ReturnType<typeof useGatewayChat>
-  models: ReturnType<typeof useAdminChatModels>
+  models: Pick<ReturnType<typeof useAdminChatModels>, "selection">
 }
 
 export function useSessionList(options: SessionListOptions) {
@@ -44,6 +43,8 @@ export function useSessionList(options: SessionListOptions) {
     await chat.editUserMessage(messageId, text, models.selection()?.modelId)
   }
 
+  const [activeFolderFilter, setActiveFolderFilter] = createSignal<string | "ungrouped" | null>(null)
+
   const filteredSessions = createMemo((): ThreadSession[] | undefined => {
     const all = sessionListSafe()
     if (!all) return all
@@ -57,29 +58,56 @@ export function useSessionList(options: SessionListOptions) {
           ? active.filter((s) => chat.folderIdOf(s.id) == null)
           : active.filter((s) => chat.folderIdOf(s.id) === folderF)
     const q = sessionQuery().trim().toLowerCase()
-    return q ? byFolder.filter((s) => (s.title ?? "").toLowerCase().includes(q)) : byFolder
+    return q
+      ? byFolder.filter((s) => {
+          const folder = chat.folderIdOf(s.id)
+          return (
+            (s.title ?? "").toLowerCase().includes(q) ||
+            (folder != null && folderNameById(folder).toLowerCase().includes(q))
+          )
+        })
+      : byFolder
   })
+
+  const groupedSessions = createMemo(() => {
+    const groups = new Map<string, ThreadSession[]>()
+    const q = sessionQuery().trim().toLowerCase()
+    const filter = activeFolderFilter()
+    for (const folder of chat.foldersList()) {
+      if ((!filter || filter === folder.id) && folder.name.toLowerCase().includes(q)) groups.set(folder.id, [])
+    }
+    for (const session of filteredSessions() ?? []) {
+      const key = chat.folderIdOf(session.id) ?? "ungrouped"
+      const group = groups.get(key)
+      if (group) group.push(session)
+      else groups.set(key, [session])
+    }
+    return groups
+  })
+  const visibleFolderIds = createMemo(() =>
+    [...groupedSessions().keys()].sort((a, b) => {
+      if (a === b) return 0
+      if (a === "ungrouped") return 1
+      if (b === "ungrouped") return -1
+      return folderNameById(a).localeCompare(folderNameById(b), undefined, { sensitivity: "base" })
+    }),
+  )
 
   const archivedSessions = createMemo((): ThreadSession[] => {
     const all = sessionListSafe() ?? []
     const archived = chat.archivedIds()
     const q = sessionQuery().trim().toLowerCase()
-    const list = all.filter((s) => archived.has(s.id))
+    const folder = activeFolderFilter()
+    const list = all.filter(
+      (s) => archived.has(s.id) && (folder == null || (chat.folderIdOf(s.id) ?? "ungrouped") === folder),
+    )
     return q ? list.filter((s) => (s.title ?? "").toLowerCase().includes(q)) : list
   })
   const [archivedExpanded, setArchivedExpanded] = createSignal(false)
 
-  const [activeFolderFilter, setActiveFolderFilter] = createSignal<string | "ungrouped" | null>(null)
   function folderNameById(id: string): string {
     return chat.foldersList().find((f) => f.id === id)?.name ?? "Folder"
   }
-  async function createFolderFor(sessionId: string, name: string): Promise<void> {
-    const folderName = folderNameFrom(name)
-    if (!folderName) return
-    const id = await chat.createFolder(folderName)
-    if (id) await chat.setSessionFolder(sessionId, id)
-  }
-
   const [renamingSessionId, setRenamingSessionId] = createSignal<string | null>(null)
   const [renameDraft, setRenameDraft] = createSignal("")
   function startRename(id: string, currentTitle: string): void {
@@ -111,13 +139,14 @@ export function useSessionList(options: SessionListOptions) {
     cancelEdit,
     commitEdit,
     filteredSessions,
+    groupedSessions,
+    visibleFolderIds,
     archivedSessions,
     archivedExpanded,
     setArchivedExpanded,
     activeFolderFilter,
     setActiveFolderFilter,
     folderNameById,
-    createFolderFor,
     renamingSessionId,
     setRenamingSessionId,
     renameDraft,

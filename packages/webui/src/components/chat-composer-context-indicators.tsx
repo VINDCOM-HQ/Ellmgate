@@ -34,7 +34,7 @@ export function ChatComposerContextIndicators(props: ChatComposerContextIndicato
             </Show>
             {props.extensionIndicator}
             <Show when={showModel()}>
-              <ComposerContextIndicatorIcon label={props.modelTitle() ?? `Model: ${props.modelLabel()}`}>
+              <ComposerContextIndicatorIcon label={props.modelTitle() ?? `Model: ${props.modelLabel()}`} caption={props.modelLabel()}>
                 <ProviderModelIcon providerId={props.modelProviderId()} size={16} class="text-link" />
               </ComposerContextIndicatorIcon>
             </Show>

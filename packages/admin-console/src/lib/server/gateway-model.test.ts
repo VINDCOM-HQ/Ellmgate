@@ -124,6 +124,15 @@ describe("assertingFetch", () => {
     expect(bindings).toEqual([])
   })
 
+  test("refuses redirects even when the caller asks fetch to follow them", async () => {
+    const sent: Sent[] = []
+    await assertingFetch(target().gateway, recordingTransport(sent))("https://gw.example/v1/chat/completions", {
+      method: "POST",
+      redirect: "follow",
+    })
+    expect(sent[0]?.init?.redirect).toBe("error")
+  })
+
   test("defaults the method to GET when the request names none", async () => {
     const { gateway, bindings } = target()
     await assertingFetch(gateway, recordingTransport([]))("https://gw.example/v1/models")

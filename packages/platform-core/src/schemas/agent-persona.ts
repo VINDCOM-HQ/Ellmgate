@@ -1,5 +1,6 @@
 import z from "zod"
 import { RoutingRule } from "./routing-rule"
+import { AgentHarness } from "./agent-harness"
 
 export namespace AgentPersona {
   export const Permission = z.record(z.string(), z.union([z.string(), z.record(z.string(), z.string())])).default({})
@@ -10,6 +11,9 @@ export namespace AgentPersona {
   export type ModelStrategy = z.infer<typeof ModelStrategy>
 
   export const Specialty = z.string().max(128)
+
+  export const Harness = AgentHarness.Definition
+  export const Availability = AgentHarness.Availability
 
   export const Info = z
     .object({
@@ -29,6 +33,8 @@ export namespace AgentPersona {
       model: RoutingRule.ModelRef.optional(),
       routingRules: RoutingRule.Managed,
       permission: Permission,
+      harness: Harness.optional(),
+      availability: Availability.optional(),
       enabled: z.boolean().default(true),
       createdAt: z.string().datetime(),
       updatedAt: z.string().datetime(),
@@ -53,6 +59,8 @@ export namespace AgentPersona {
       model: RoutingRule.ModelRef.optional(),
       routingRules: RoutingRule.Managed,
       permission: Permission,
+      harness: Harness.optional(),
+      availability: Availability.optional(),
       enabled: z.boolean().default(true),
     })
     .meta({ ref: "AgentPersonaCreate" })

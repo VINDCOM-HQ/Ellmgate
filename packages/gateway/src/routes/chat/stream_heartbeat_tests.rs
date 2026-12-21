@@ -44,6 +44,7 @@ async fn the_heartbeat_keeps_checkpointing_while_the_stream_task_is_busy_and_sto
             client_id: None,
             client_type: None,
             usage_source: None,
+            persona_name: None,
             occurred_at: chrono::Utc::now(),
             measurement_source: crate::admin::UsageMeasurement::Estimated,
             reservation_id: None,

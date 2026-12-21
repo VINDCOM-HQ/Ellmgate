@@ -12,7 +12,7 @@
     "requiredEngineContract": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 2
+      "maximum": 3
     },
     "licenseBlockedReason": {
       "type": "string",
@@ -179,6 +179,21 @@
     },
     "auditRecording": {
       "$ref": "#/$defs/AuditRecording"
+    },
+    "agentAvailability": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/ClientApps"
+      }
+    },
+    "subagentPolicy": {
+      "$ref": "#/$defs/SubagentPolicy"
+    },
+    "improvementPolicy": {
+      "$ref": "#/$defs/ImprovementPolicy"
     },
     "extensions": {
       "$ref": "#/$defs/Extensions"
@@ -512,6 +527,12 @@
           "items": {
             "$ref": "#/$defs/PolicyRule"
           }
+        },
+        "harness": {
+          "$ref": "#/$defs/HarnessDefinition"
+        },
+        "apps": {
+          "$ref": "#/$defs/ClientApps"
         }
       },
       "required": [
@@ -2071,6 +2092,343 @@
         "name",
         "description",
         "tools"
+      ],
+      "additionalProperties": false
+    },
+    "HarnessDefinition": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "workingRules": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "toolSet": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(?:[A-Za-z0-9_.:-]{1,128}|[A-Za-z0-9_.:-]{1,126}:\\*)$"
+          },
+          "maxItems": 128
+        },
+        "toolGuidance": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "delegation": {
+          "type": "object",
+          "properties": {
+            "targets": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "maxItems": 32
+            },
+            "maxDepth": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "maxParallel": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "read_only",
+                "write"
+              ]
+            },
+            "requireScope": {
+              "type": "boolean"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "maxItems": 32
+        },
+        "checkScripts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,64}$"
+              },
+              "interpreter": {
+                "type": "string",
+                "enum": [
+                  "sh",
+                  "bash",
+                  "pwsh",
+                  "python",
+                  "node"
+                ]
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "content": {
+                "type": "string",
+                "maxLength": 65536
+              }
+            },
+            "required": [
+              "name",
+              "interpreter",
+              "digest",
+              "content"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "triggers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "string",
+                "enum": [
+                  "file_changed",
+                  "subagent_finished",
+                  "check_failed",
+                  "before_finish"
+                ]
+              },
+              "action": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "run_script"
+                      },
+                      "script": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9-]{1,64}$"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "script"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "delegate_check"
+                      },
+                      "persona": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "maxLength": 2000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "persona",
+                      "prompt"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "const": "remind"
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 500
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "text"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": [
+              "event",
+              "action"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "maxSteps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            },
+            "wallTimeMinutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            "maxRetries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "improvement": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "off",
+                "offer",
+                "automatic"
+              ]
+            },
+            "candidates": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "spendCeilingUsd": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1000.0
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "lessons": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "maxKept": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "ClientApps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "desktop",
+          "tui",
+          "vscode",
+          "webui",
+          "bots"
+        ]
+      }
+    },
+    "SubagentPolicy": {
+      "type": "object",
+      "properties": {
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "maxRunning": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "maxQueued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 16
+        },
+        "maxHeavyShell": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "resourceBufferPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "ImprovementPolicy": {
+      "type": "object",
+      "properties": {
+        "agents": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9-]{0,127}$"
+              },
+              "maxItems": 64
+            }
+          ]
+        },
+        "lessons": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "agents",
+        "lessons"
       ],
       "additionalProperties": false
     }

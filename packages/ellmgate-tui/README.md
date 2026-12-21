@@ -38,6 +38,17 @@ When the engine is up but cannot get the admin console's sign-in settings, the T
 
 Release builds give the same causes with `ellmgate-tui` commands and never mention `.env`.
 
+## Persona harness views
+
+The phase 7 views read the engine API v1 types from `engine-api-rs` directly; the calls are in `crates/ellmgate-client/src/client/harness.rs` (`listSubAgents`, `listTriggerResults`, `startImprovement`, the lesson routes).
+
+- State: `crates/ellmgate-app-core/src/state/` `sub_agent_tree.rs` (tree, refetched two ticks after tree activity), `background_requests.rs` (a sub-agent's question or approval waits as a card; Ctrl+L opens it, Tab parks it), `improvement.rs` (`/improve`, listed only when the open persona's `improvementOffered` is true, the open session has no parent and no loop is running in it; progress, lessons), `session_cost.rs`, `attention.rs` (bell once per new waiting item unless the terminal reports focus) and `harness_events.rs`.
+- Trigger results: `listTriggerResults` is read once after each transcript load (opening a session, a reconnect, a resync) and decoded by `crates/ellmgate-client/src/client/listed_trigger.rs` (an unreadable `createdAt` becomes no time). `crates/ellmgate-app-core/src/transcript/triggers.rs` shows the union of the list and the live `harness.trigger.ran` events by `resultId`: each result once, a live one the list lacks stays. A listed result goes under its `messageId` when that message is loaded, else under the latest loaded message created at or before it, else nowhere. Live events count for the open session and every session in its sub-agent tree (`rooted_here`), and live results carry over a reload of the same session.
+- Text: `crates/ellmgate-app-core/src/harness/` (request labels, trigger results, cost, tree rows, loop progress), all cleaned with `untrusted_text.rs`. Attempts are named by `labels::attempt_name`: index 0 is the base attempt, others attempt n.
+- Drawing: `crates/ellmgate-tui/src/ui/harness.rs`; effects: `src/harness_effects.rs`; focus reporting and the bell: `src/runtime.rs`.
+
+The person-facing description is in `packages/webdocs/src/content/docs/tui/chat-interface.mdx`.
+
 ## Release build
 
 ```bash

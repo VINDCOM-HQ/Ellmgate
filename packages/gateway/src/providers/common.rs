@@ -135,7 +135,9 @@ pub async fn validate_base_url_with(
         .map_err(|_| ProviderError::NotConfigured("invalid provider base_url"))?;
 
     let is_http = parsed.scheme() == "http";
-    if parsed.scheme() != "https" && !(is_http && policy.allow_http) {
+    if parsed.scheme() != "https"
+        && !(is_http && policy.allow_http && gateway_core::transport_policy::development())
+    {
         return Err(ProviderError::NotConfigured(
             "provider base_url must use https",
         ));
@@ -356,6 +358,7 @@ pub fn spawn_openai_stream(
     let (tx, rx) = mpsc::channel::<Result<ChatEvent, ProviderError>>(16);
     tokio::spawn(async move {
         let mut state = OpenAiStreamState::default();
+        let mut terminated = false;
         while let Some(frame) = upstream.next().await {
             let frame = match frame {
                 Ok(f) => f,
@@ -370,13 +373,19 @@ pub fn spawn_openai_stream(
                 continue;
             }
             if data == "[DONE]" {
+                terminated = true;
                 break;
             }
             for evt in state.handle(data, tag) {
-                if tx.send(evt).await.is_err() {
+                let failed = evt.is_err();
+                if tx.send(evt).await.is_err() || failed {
                     return;
                 }
             }
+        }
+        if !terminated && state.limits.started() {
+            let _ = tx.send(Err(crate::client_tools::invalid_call())).await;
+            return;
         }
         for evt in state.finalize() {
             if tx.send(evt).await.is_err() {
@@ -397,6 +406,7 @@ struct OpenAiToolAccum {
 #[derive(Default)]
 pub struct OpenAiStreamState {
     tool_calls: BTreeMap<u64, OpenAiToolAccum>,
+    limits: crate::client_tools::Limits,
     finish_reason: Option<String>,
     flushed: bool,
 }
@@ -415,6 +425,7 @@ impl OpenAiStreamState {
             }
         };
 
+        let mut events = Vec::new();
         if let Some(usage) = chunk.usage {
             let cache_read_tokens = usage
                 .prompt_tokens_details
@@ -424,20 +435,23 @@ impl OpenAiStreamState {
                 .completion_tokens_details
                 .as_ref()
                 .and_then(|d| d.reasoning_tokens);
-            return vec![Ok(ChatEvent::Usage {
+            events.push(Ok(ChatEvent::Usage {
                 prompt_tokens: usage.prompt_tokens,
                 completion_tokens: usage.completion_tokens,
                 reasoning_tokens,
                 cache_read_tokens,
                 cache_write_tokens: None,
-            })];
+            }));
         }
-
+        if chunk.choices.len() > 1 {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
         let Some(choice) = chunk.choices.into_iter().next() else {
-            return Vec::new();
+            return events;
         };
-
-        let mut events: Vec<Result<ChatEvent, ProviderError>> = Vec::new();
+        if choice.index != 0 || self.flushed {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
 
         if let Some(delta) = choice.delta {
             if let Some(r) = delta.reasoning.or(delta.reasoning_content)
@@ -451,7 +465,35 @@ impl OpenAiStreamState {
                 events.push(Ok(ChatEvent::Delta(content)));
             }
             for frag in delta.tool_calls.into_iter().flatten() {
-                let index = u32::try_from(frag.index).unwrap_or(0);
+                let name_len = frag
+                    .function
+                    .as_ref()
+                    .and_then(|f| f.name.as_ref())
+                    .map_or(0, String::len);
+                let args_len = frag
+                    .function
+                    .as_ref()
+                    .and_then(|f| f.arguments.as_ref())
+                    .map_or(0, String::len);
+                let id_len = frag.id.as_ref().map_or(0, String::len);
+                let existing = self.tool_calls.get(&frag.index);
+                if frag.index >= crate::client_tools::MAX_CALLS as u64
+                    || frag.kind.as_deref().is_some_and(|kind| kind != "function")
+                    || (existing.is_none() && !self.limits.begin())
+                    || !self.limits.charge(id_len + name_len + args_len)
+                    || id_len > 256
+                    || existing.is_some_and(|acc| {
+                        frag.id
+                            .as_ref()
+                            .is_some_and(|id| !acc.id.is_empty() && id != &acc.id)
+                    })
+                    || existing.map_or(0, |acc| acc.name.len()) + name_len > 128
+                    || existing.map_or(0, |acc| acc.arguments.len()) + args_len
+                        > crate::client_tools::MAX_ARGUMENTS
+                {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                }
+                let index = frag.index as u32;
                 if let Some(id) = frag.id.clone() {
                     events.push(Ok(ChatEvent::ToolCallDelta {
                         index,
@@ -487,10 +529,8 @@ impl OpenAiStreamState {
                     acc.id = id;
                 }
                 if let Some(f) = frag.function {
-                    if let Some(name) = f.name
-                        && acc.name.is_empty()
-                    {
-                        acc.name = name;
+                    if let Some(name) = f.name {
+                        acc.name.push_str(&name);
                     }
                     if let Some(args) = f.arguments {
                         acc.arguments.push_str(&args);
@@ -500,6 +540,19 @@ impl OpenAiStreamState {
         }
 
         if let Some(reason) = choice.finish_reason {
+            if !self.tool_calls.is_empty()
+                && (reason != "tool_calls"
+                    || self.tool_calls.values().any(|call| {
+                        call.id.is_empty() || call.name.is_empty() || call.arguments.is_empty()
+                    })
+                    || self
+                        .tool_calls
+                        .keys()
+                        .copied()
+                        .ne(0..self.tool_calls.len() as u64))
+            {
+                return vec![Err(crate::client_tools::invalid_call())];
+            }
             self.finish_reason = Some(map_finish_reason(&reason));
             events.extend(self.flush_tool_calls());
         }
@@ -518,22 +571,19 @@ impl OpenAiStreamState {
                 Ok(ChatEvent::ToolCall {
                     id: acc.id,
                     name: acc.name,
-                    arguments: if acc.arguments.is_empty() {
-                        "{}".into()
-                    } else {
-                        acc.arguments
-                    },
+                    arguments: acc.arguments,
                 })
             })
             .collect()
     }
 
     pub fn finalize(&mut self) -> Vec<Result<ChatEvent, ProviderError>> {
-        let mut events = self.flush_tool_calls();
-        events.push(Ok(ChatEvent::Done {
+        if !self.tool_calls.is_empty() {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
+        vec![Ok(ChatEvent::Done {
             finish_reason: self.finish_reason.take().unwrap_or_else(|| "stop".into()),
-        }));
-        events
+        })]
     }
 }
 
@@ -541,6 +591,7 @@ pub fn map_finish_reason(reason: &str) -> String {
     match reason {
         "tool_calls" | "function_call" => "tool_calls",
         "length" => "length",
+        "content_filter" => "content_filter",
         _ => "stop",
     }
     .to_string()
@@ -556,6 +607,8 @@ struct OpenAiChunk {
 
 #[derive(Debug, Deserialize)]
 struct OpenAiChoice {
+    #[serde(default)]
+    index: u64,
     #[serde(default)]
     delta: Option<OpenAiDelta>,
     #[serde(default)]
@@ -576,6 +629,8 @@ struct OpenAiDelta {
 
 #[derive(Debug, Deserialize)]
 struct OpenAiToolCallFragment {
+    #[serde(rename = "type")]
+    kind: Option<String>,
     index: u64,
     #[serde(default)]
     id: Option<String>,

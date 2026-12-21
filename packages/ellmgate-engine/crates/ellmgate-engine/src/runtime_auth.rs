@@ -348,6 +348,10 @@ pub(crate) async fn update(
                 revoke(&state);
                 return enrolled_device_required_response();
             }
+            Err(IdentityFailure::DeviceNotRecognised) => {
+                revoke(&state);
+                return identity::device_not_recognised_response(Some(console.host()));
+            }
         };
         if online_binding.is_some()
             && crate::config_trust::generation() == trust_generation

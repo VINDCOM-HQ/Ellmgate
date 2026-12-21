@@ -477,6 +477,8 @@ async fn enqueue_disabled_does_not_call_admin() {
 
 fn sample_buffered_ok() -> super::super::BufferedChatOutcome {
     super::super::BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         text: "ok".into(),
         tool_calls: vec![],
         prompt_tokens: 11,

@@ -68,6 +68,8 @@ fn claims(iss: &str, aud: &str) -> Value {
         "azp": "ellmgate-console-chat",
         "iat": now(),
         "exp": now() + 300,
+        "client_id": "ellmgate-console-chat",
+        "jti": "gateway-test-token",
     })
 }
 
@@ -311,7 +313,9 @@ async fn a_restricted_console_entry_only_accepts_the_consoles_own_clients() {
     assert_unauthenticated(verifier.verify(&mint(&key, &tui)).await);
 
     let mut anonymous = claims(LOCAL_ISSUER, "ellmgate-gateway");
-    anonymous.as_object_mut().expect("object").remove("azp");
+    let anonymous_claims = anonymous.as_object_mut().expect("object");
+    anonymous_claims.remove("azp");
+    anonymous_claims.remove("client_id");
     assert_unauthenticated(verifier.verify(&mint(&key, &anonymous)).await);
 }
 

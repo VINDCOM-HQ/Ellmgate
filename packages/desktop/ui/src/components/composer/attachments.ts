@@ -8,6 +8,7 @@ import { carriesFiles, classifyPaste, isAcceptedAttachmentType } from "./attachm
 export { ACCEPTED_FILE_TYPES, ACCEPTED_IMAGE_TYPES } from "./attachment-rules"
 
 type PromptAttachmentsInput = {
+  acceptedFiles: () => readonly string[]
   editor: () => HTMLDivElement | undefined
   isFocused: () => boolean
   isDialogActive: () => boolean
@@ -30,10 +31,10 @@ export function createPromptAttachments(input: PromptAttachmentsInput) {
   const draft = useComposerDraft()
 
   const attachImage = async (file: File) => {
-    if (!isAcceptedAttachmentType(file.type)) return
+    if (!input.acceptedFiles().includes(file.type)) return
     const dataUrl = await readAsDataUrl(file)
     const editor = input.editor()
-    if (!dataUrl || !editor) return
+    if (!dataUrl || !editor || !input.acceptedFiles().includes(file.type)) return
     const caret = draft.cursor() ?? getCursorPosition(editor)
     const image: ContentPart = { type: "image", id: crypto.randomUUID(), filename: file.name, mime: file.type, dataUrl }
     draft.set([...draft.current(), image], caret)
@@ -48,9 +49,9 @@ export function createPromptAttachments(input: PromptAttachmentsInput) {
     for (const file of files) await attachImage(file)
   }
 
-  const warnUnsupportedPaste = () => {
+  const warnUnsupportedPaste = (noFileInput: boolean) => {
     const title = i18n.t("compose.paste.rejected.title")
-    showToast({ title, description: i18n.t("compose.paste.rejected.body") })
+    showToast({ title, description: i18n.t(noFileInput ? "compose.attachment.modelUnsupported" : "compose.paste.rejected.body") })
   }
 
   const onPaste = async (event: ClipboardEvent) => {
@@ -58,17 +59,20 @@ export function createPromptAttachments(input: PromptAttachmentsInput) {
     if (!clipboard) return
     event.preventDefault()
     event.stopPropagation()
-    const intent = classifyPaste(Array.from(clipboard.items))
+    const items = Array.from(clipboard.items)
+    const intent = classifyPaste(items, input.acceptedFiles())
     if (intent.kind === "attach") return attachAll(intent.entries.flatMap((entry) => entry.getAsFile() ?? []))
-    if (intent.kind === "unsupported") return warnUnsupportedPaste()
     const pasted = clipboard.getData("text/plain")
     if (pasted) input.addPart({ type: "text", content: pasted, start: 0, end: 0 })
+    else if (intent.kind === "unsupported") {
+      warnUnsupportedPaste(items.some((item) => item.kind === "file" && isAcceptedAttachmentType(item.type)))
+    }
   }
 
   const onDragOver = (event: DragEvent) => {
     if (input.isDialogActive()) return
     event.preventDefault()
-    if (carriesFiles(event.dataTransfer?.types)) input.setDragging(true)
+    if (input.acceptedFiles().length > 0 && carriesFiles(event.dataTransfer?.types)) input.setDragging(true)
   }
 
   const onDragLeave = (event: DragEvent) => {

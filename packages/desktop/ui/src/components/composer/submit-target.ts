@@ -64,9 +64,6 @@ export function useSubmitTargets(report: FailureReporter) {
         showToast({ title: t("compose.fail.session"), description: t("shared.state.requestFailed") })
         return undefined
       }
-      const slug = toBase64Url(target.directory)
-      panes.handoff.setTabs(slug, session.id)
-      go(`/${slug}/session/${session.id}`)
       return session
     } catch (error) {
       report(t("compose.fail.session"), error)
@@ -74,5 +71,11 @@ export function useSubmitTargets(report: FailureReporter) {
     }
   }
 
-  return { current, forNewSession, openSession }
+  const focusSession = (directory: string, sessionId: string) => {
+    const slug = toBase64Url(directory)
+    panes.handoff.setTabs(slug, sessionId)
+    go(`/${slug}/session/${sessionId}`)
+  }
+
+  return { current, forNewSession, openSession, focusSession }
 }

@@ -85,7 +85,8 @@
   }
 
   & a {
-    color: var(--link);
+    color: var(--eg-text-primary);
+    text-underline-offset: 2px;
   }
 }
 
@@ -96,13 +97,32 @@
   border-inline-start: 2px solid var(--border);
 
   & summary {
-    color: var(--link);
-    letter-spacing: 0.3px;
+    inline-size: fit-content;
+    color: var(--muted-foreground);
     cursor: pointer;
+    border-radius: var(--eg-tag-radius);
+
+    &:hover {
+      color: var(--foreground);
+    }
   }
 }
 
 .eg-reasoning-body {
   margin-block-start: 6px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.eg-turn-author {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+
+.eg-reasoning summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }

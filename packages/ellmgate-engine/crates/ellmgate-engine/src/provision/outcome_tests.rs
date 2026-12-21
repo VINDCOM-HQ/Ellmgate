@@ -246,7 +246,7 @@ fn moving_the_test_clock_offset_past_the_config_ttl_makes_the_cached_config_stal
 }
 
 #[test]
-fn a_console_confirmation_restarts_the_offline_window() {
+fn an_unsigned_console_confirmation_does_not_restart_the_offline_window() {
     let hour = 3_600_000u64;
     let meta = json!({
         "bootstrappedAt": 0,
@@ -254,7 +254,7 @@ fn a_console_confirmation_restarts_the_offline_window() {
         "configTtlHours": 24,
         "deploymentId": "deployment-a"
     });
-    assert!(cached_meta_is_usable(
+    assert!(!cached_meta_is_usable(
         &meta,
         Some("deployment-a"),
         30 * hour
@@ -275,6 +275,24 @@ fn a_console_confirmation_restarts_the_offline_window() {
         Some("deployment-a"),
         30 * hour
     ));
+}
+
+#[test]
+fn conditional_refreshes_require_a_recent_signed_config_for_this_deployment() {
+    let signed_at = 3_600_000;
+    let interval = 15 * 60_000;
+    let meta = json!({
+        "bootstrappedAt": signed_at,
+        "confirmedAt": signed_at + interval,
+        "configTtlHours": 24,
+        "deploymentId": "deployment-a"
+    });
+    let check = |deployment, now| allows_conditional_refresh(&meta, deployment, now);
+    assert!(check(Some("deployment-a"), signed_at + interval - 1));
+    assert!(!check(Some("deployment-a"), signed_at + interval));
+    assert!(!check(Some("deployment-a"), signed_at - 1));
+    assert!(!check(Some("other-deployment"), signed_at + 1));
+    assert!(!check(None, signed_at + 1));
 }
 
 #[test]
@@ -423,7 +441,8 @@ fn setting_the_clock_back_before_a_time_already_seen_makes_the_cache_stale() {
 fn the_latest_time_seen_survives_a_rewrite_with_older_times_and_only_moves_forward() {
     let hour = 3_600_000u64;
     let dir = signed_meta_dir("high-water");
-    crate::provision::write::record_clock(&dir, 20 * hour).expect("record");
+    let writes = std::sync::Mutex::new(());
+    crate::provision::write::record_clock_with_lock(&dir, 20 * hour, &writes).expect("record");
     assert_eq!(
         stored_meta(&dir)[crate::provision::write::CLOCK_HIGH_WATER_FIELD],
         json!(20 * hour)
@@ -435,7 +454,7 @@ fn the_latest_time_seen_survives_a_rewrite_with_older_times_and_only_moves_forwa
         json!(20 * hour)
     );
     assert!(cached_config_is_stale_in(&dir, 6 * hour));
-    crate::provision::write::record_clock(&dir, 19 * hour).expect("record");
+    crate::provision::write::record_clock_with_lock(&dir, 19 * hour, &writes).expect("record");
     assert_eq!(
         stored_meta(&dir)[crate::provision::write::CLOCK_HIGH_WATER_FIELD],
         json!(20 * hour)
@@ -447,7 +466,8 @@ fn the_latest_time_seen_survives_a_rewrite_with_older_times_and_only_moves_forwa
 fn a_local_edit_that_lowers_the_latest_time_seen_makes_the_cache_stale() {
     let hour = 3_600_000u64;
     let dir = signed_meta_dir("high-water-edit");
-    crate::provision::write::record_clock(&dir, 20 * hour).expect("record");
+    let writes = std::sync::Mutex::new(());
+    crate::provision::write::record_clock_with_lock(&dir, 20 * hour, &writes).expect("record");
     let mut edited = stored_meta(&dir);
     edited.insert(
         crate::provision::write::CLOCK_HIGH_WATER_FIELD.into(),
@@ -498,4 +518,39 @@ fn a_config_that_needs_a_newer_engine_reports_engine_update_required() {
             .message
             .contains("needs a newer version of Ellmgate")
     );
+}
+
+#[test]
+fn a_device_the_console_does_not_recognise_has_its_own_code_and_names_the_console() {
+    let failure = failure_of(provision_failure(
+        crate::enrollment::managed::DEVICE_NOT_RECOGNISED_MESSAGE,
+        crate::enrollment::managed::DEVICE_NOT_RECOGNISED_REASON,
+    ));
+    assert_eq!(failure.code(), ErrorCode::DeviceNotRecognised);
+    assert_eq!(failure.code().status(), StatusCode::CONFLICT);
+    assert!(failure.names_the_console());
+    let body = failure
+        .api_error_for(Some(String::from("localhost:5000")))
+        .body();
+    assert_eq!(body["error"]["code"], json!("device_not_recognised"));
+    assert_eq!(
+        body["error"]["details"]["consoleHost"],
+        json!("localhost:5000")
+    );
+}
+
+#[test]
+fn only_enrolment_refusals_name_the_console() {
+    for reason in ["deployment-mismatch", "integrity", "enrollment-revoked"] {
+        let failure = failure_of(provision_failure("x", reason));
+        assert!(failure.names_the_console(), "{reason}");
+    }
+    for reason in ["unauthorized", "unreachable", "server-error", "no-config"] {
+        let failure = failure_of(provision_failure("x", reason));
+        assert!(!failure.names_the_console(), "{reason}");
+        let body = failure
+            .api_error_for(Some(String::from("localhost:5000")))
+            .body();
+        assert!(body["error"].get("details").is_none(), "{reason}");
+    }
 }

@@ -230,6 +230,92 @@ fn fork_copies_rows_below_the_cutoff_with_fresh_ids_in_one_transaction() {
     );
 }
 
+const COPIED_RESULT: &str = "tr_01ka2czh01001g000000000000";
+
+fn trigger_record(after: &str) -> Value {
+    json!({
+        "after": after,
+        "results": [{
+            "resultId": COPIED_RESULT,
+            "sessionId": "sn_trig_source",
+            "event": "file_changed",
+            "action": "delegate_check",
+            "name": "code-review",
+            "outcome": "delegated",
+            "childSessionId": "sn_reviewer",
+            "createdAt": 5,
+        }],
+    })
+}
+
+#[test]
+fn a_fork_points_copied_trigger_results_at_the_copied_message() {
+    let root = Root::new("fork-triggers");
+    let repository = open_at(&root.local(), KEY).unwrap();
+    repository
+        .create_session(WORKSPACE, &session("sn_trig_source"), SessionOrigin::Local)
+        .unwrap();
+    repository
+        .put_message(
+            WORKSPACE,
+            &message("sn_trig_source", "mg_reply", "assistant", 1),
+        )
+        .unwrap();
+    let mut feedback = message("sn_trig_source", "mg_feedback", "user", 2);
+    feedback[crate::harness_triggers::history::FIELD] = trigger_record("mg_reply");
+    repository.put_message(WORKSPACE, &feedback).unwrap();
+    let copied = repository
+        .fork(
+            WORKSPACE,
+            ForkRequest {
+                source_id: "sn_trig_source",
+                session: &session("sn_trig_fork"),
+                before_message: None,
+            },
+        )
+        .unwrap();
+    let reply = copied[0]["info"]["id"].as_str().unwrap_or_default();
+    let record = &copied[1]["info"][crate::harness_triggers::history::FIELD];
+    assert_eq!(record["after"], reply);
+    let result = &record["results"][0];
+    assert!(result.get("childSessionId").is_none(), "{record}");
+    assert_eq!(result["outcome"], "delegated");
+    assert_ne!(result["resultId"], COPIED_RESULT);
+    let source = repository
+        .message(WORKSPACE, "sn_trig_source", "mg_feedback")
+        .unwrap()
+        .unwrap_or_default();
+    assert_eq!(
+        source[crate::harness_triggers::history::FIELD],
+        trigger_record("mg_reply")
+    );
+}
+
+#[test]
+fn message_infos_read_a_session_without_its_blocks() {
+    let root = Root::new("infos");
+    let repository = open_at(&root.local(), KEY).unwrap();
+    repository
+        .create_session(WORKSPACE, &session("sn_infos"), SessionOrigin::Local)
+        .unwrap();
+    for id in ["mg_1", "mg_2"] {
+        repository
+            .put_message(WORKSPACE, &message("sn_infos", id, "user", 1))
+            .unwrap();
+        repository
+            .put_part(WORKSPACE, &part("sn_infos", id, &format!("bk_{id}"), id))
+            .unwrap();
+    }
+    let infos = repository.message_infos(WORKSPACE, "sn_infos").unwrap();
+    let transcript = repository.transcript(WORKSPACE, "sn_infos").unwrap();
+    let from_transcript: Vec<Value> = transcript
+        .iter()
+        .map(|entry| entry["info"].clone())
+        .collect();
+    assert_eq!(infos, from_transcript);
+    assert!(infos.iter().all(|info| info.get("parts").is_none()));
+}
+
 #[test]
 fn truncate_removes_later_messages_and_later_parts_together() {
     let root = Root::new("truncate");

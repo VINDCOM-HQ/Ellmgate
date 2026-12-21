@@ -179,6 +179,8 @@ fn classifies_never_failover_gateway_errors() {
 fn primary_success_is_not_failed() {
     use crate::admin::AuditOutcome;
     let ok = Ok(super::super::BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         text: "hi".into(),
         tool_calls: vec![],
         prompt_tokens: 1,
@@ -490,6 +492,8 @@ fn allows_cross_model_only_when_explicitly_opted_in() {
 fn cancelled_and_unknown_failures_fail_closed() {
     use crate::admin::AuditOutcome;
     let cancelled = Ok(super::super::BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         text: String::new(),
         tool_calls: vec![],
         prompt_tokens: 0,

@@ -3,11 +3,11 @@ import { db } from "#db"
 import { roleSubjectAssignmentTable, roleTable, userTable } from "#schema"
 import { ApiError } from "./api-utils"
 import { ConsoleAccess } from "./console-access"
-import { LocalAuth } from "./local-auth"
 import { roleAppliesToSubject } from "./role-matching"
 import { readLockAcquired } from "./advisory-lock"
 import { randomInt } from "node:crypto"
 import { setTimeout as wait } from "node:timers/promises"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const MANAGE_ADMIN_ROLES = "manage_admin_roles"
 
@@ -108,7 +108,7 @@ export namespace ConsoleAccessHolders {
         .map((user) => ({
           id: user.id,
           subjectId: user.subjectId,
-          groups: [...(user.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : []), ...(user.groups ?? [])],
+          groups: ReservedGroups.forSubject({ isOwner: user.isOwner, externalGroups: user.groups }),
           active: user.enabled && user.suspendedAt === null,
         })),
       roles: roles.map((role) => ({

@@ -75,7 +75,7 @@ pub(crate) async fn prepare_start_stream_params(
         scanner,
         advisor,
         title_model,
-        body,
+        mut body,
         origin,
         request_id,
         caller,
@@ -101,6 +101,10 @@ pub(crate) async fn prepare_start_stream_params(
     )?;
     let declarative_plugin_names =
         validated_resolve_names(&body.declarative_plugin_names, DECLARATIVE_PLUGIN_NAMES)?;
+    let client_tools_unavailable = super::pre_dispatch_gates::filter_integration_client_tools(
+        &admin, &authed, request_id, &mut body,
+    )
+    .await?;
 
     let persona_selector = super::system_context::PersonaSelector {
         id: body.persona_id,
@@ -286,6 +290,20 @@ pub(crate) async fn prepare_start_stream_params(
     .await?;
 
     let selected = turn_policy.selected;
+    if user_messages
+        .iter()
+        .any(|message| message.reasoning.is_some())
+        && !providers
+            .get(&selected.provider_id)
+            .is_some_and(|provider| provider.supports_reasoning_history())
+    {
+        return Err(GatewayError::BadRequest(
+            crate::error::BadRequestInfo::with_param(
+                "reasoning history is unsupported for this provider protocol",
+                "messages.reasoning_content",
+            ),
+        ));
+    }
 
     let capability_hints = super::provider_capability::RequestCapabilityHints {
         requires_tools: body
@@ -346,6 +364,14 @@ pub(crate) async fn prepare_start_stream_params(
     let providers = turn_options.providers;
     let sampling = turn_options.sampling;
 
+    let reply_persona_name = persona
+        .as_ref()
+        .ok()
+        .filter(|_| {
+            wire_mode == WireMode::Native
+                && history_owner == super::turn_history::HistoryOwner::Server
+        })
+        .map(|info| info.name.clone());
     let system_context = super::system_context::assemble_system_context_for(
         admin.as_ref(),
         authed.tenant(),
@@ -535,7 +561,7 @@ pub(crate) async fn prepare_start_stream_params(
 
     let client_owns_tool_loop = body.tools.is_some() || authed.claims_engine_client();
     let mut agent_tool_registry: Option<SharedAgentToolRegistry> = None;
-    let mut tools_unavailable = false;
+    let mut tools_unavailable = client_tools_unavailable;
 
     if !client_owns_tool_loop {
         let mut registry = AgentToolRegistry::build(
@@ -610,7 +636,7 @@ pub(crate) async fn prepare_start_stream_params(
                 user_messages.insert(0, ChatMessage::text(MessageRole::System, tool_hint));
             }
         }
-        tools_unavailable = registry.tools_unavailable();
+        tools_unavailable |= registry.tools_unavailable();
         if !registry.is_empty() {
             agent_tool_registry = Some(Arc::new(registry));
         }
@@ -689,7 +715,9 @@ pub(crate) async fn prepare_start_stream_params(
                         parent_id: parent,
                         tokens_prompt: 0,
                         tokens_completion: 0,
-                        turn_parameters: Some(&turn_parameters),
+                        turn_parameters: Some(super::turn_replay::MessageTurnMetadata::Replay(
+                            &turn_parameters,
+                        )),
                     },
                 )
                 .await?,
@@ -763,6 +791,7 @@ pub(crate) async fn prepare_start_stream_params(
     super::turn_files::note_omitted(&mut user_messages, attachments_omitted);
 
     Ok(StartStreamParams {
+        reply_persona_name,
         authed,
         db,
         kek,
@@ -783,6 +812,8 @@ pub(crate) async fn prepare_start_stream_params(
         user_message_id,
         request_id,
         caller,
+        usage_persona: crate::usage_persona::reportable_persona_name(body.persona_name.as_deref())
+            .map(str::to_string),
         attachment_count,
         attachment_bytes,
         attachments_omitted,

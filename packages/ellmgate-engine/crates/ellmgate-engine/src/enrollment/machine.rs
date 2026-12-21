@@ -154,12 +154,16 @@ pub(in crate::enrollment) fn now_seconds() -> u64 {
 }
 
 fn machine_path(file: &str) -> anyhow::Result<std::path::PathBuf> {
+    if super::acl::ISOLATED_MACHINE {
+        anyhow::bail!("an isolated test engine cannot modify machine enrolment");
+    }
     super::acl::machine_path(file).map_err(|error| anyhow::anyhow!("{error}"))
 }
 
 impl MachineEnv for SystemEnv {
     fn elevated(&self) -> bool {
-        ellmgate_local_storage::machine_trust::is_elevated().unwrap_or(false)
+        !super::acl::ISOLATED_MACHINE
+            && ellmgate_local_storage::machine_trust::is_elevated().unwrap_or(false)
     }
 
     fn policy(&self) -> Option<MachinePolicy> {

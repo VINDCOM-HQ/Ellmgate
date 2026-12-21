@@ -13,6 +13,7 @@ use crate::device_api::audit_batch::DeviceAuditEvent;
 
 pub(crate) const QUEUE_FILE: &str = "engine-audit-queue-v2.json";
 pub(crate) const LOCK_FILE: &str = "engine-audit-queue-v2.lock";
+pub(super) const INIT_LOCK_FILE: &str = "engine-audit-queue-v2.init.lock";
 const SEQUENCE_FLOOR_SCALE: u64 = 1_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,6 +110,54 @@ pub(crate) struct FileQueueStore {
     lock_path: PathBuf,
     sealer: Option<Sealer>,
     unsealed_unreported: std::sync::atomic::AtomicBool,
+}
+
+struct PendingQueueLock {
+    file: File,
+    first_writer: Option<File>,
+}
+
+fn lock_options() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.read(true).write(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
+    }
+    options
+}
+
+fn lock_regular_file(file: &File) -> std::io::Result<()> {
+    if !file.metadata()?.is_file() {
+        return Err(std::io::Error::other("audit lock requires a regular file"));
+    }
+    file.lock()
+}
+
+impl PendingQueueLock {
+    fn open(path: &Path) -> std::io::Result<Self> {
+        let startup = lock_options()
+            .create(true)
+            .open(path.with_file_name(INIT_LOCK_FILE))?;
+        lock_regular_file(&startup)?;
+        match lock_options().create_new(true).open(path) {
+            Ok(file) => Ok(Self {
+                file,
+                first_writer: Some(startup),
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(Self {
+                file: lock_options().open(path)?,
+                first_writer: None,
+            }),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn acquire(self) -> std::io::Result<(File, bool)> {
+        lock_regular_file(&self.file)?;
+        Ok((self.file, self.first_writer.is_none()))
+    }
 }
 
 fn host_integrity_report(
@@ -208,13 +257,7 @@ impl FileQueueStore {
         if let Some(parent) = self.queue_path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let queue_existed = self.lock_path.exists();
-        let lock_file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(&self.lock_path)?;
-        lock_file.lock()?;
+        let (lock_file, queue_existed) = PendingQueueLock::open(&self.lock_path)?.acquire()?;
         let (mut state, finding) = self.read_state(queue_existed)?;
         record_finding(&mut state, &finding);
         let report_unsealed = self
@@ -321,5 +364,36 @@ impl QueueStore for FileQueueStore {
                 false
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_writer_holds_the_startup_lock_until_the_queue_is_locked() -> std::io::Result<()> {
+        let dir = ellmgate_safe_remove::ScratchDir::new("audit-lock-")?;
+        let path = dir.path().join(LOCK_FILE);
+        let first = PendingQueueLock::open(&path)?;
+        let startup = lock_options().open(dir.path().join(INIT_LOCK_FILE))?;
+        assert!(matches!(
+            startup.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        let (held, existed) = first.acquire()?;
+        assert!(!existed);
+        startup.try_lock()?;
+        drop(startup);
+        let second = PendingQueueLock::open(&path)?;
+        assert!(matches!(
+            second.file.try_lock(),
+            Err(std::fs::TryLockError::WouldBlock)
+        ));
+        drop(held);
+        let (held, existed) = second.acquire()?;
+        assert!(existed);
+        drop(held);
+        dir.remove()
     }
 }

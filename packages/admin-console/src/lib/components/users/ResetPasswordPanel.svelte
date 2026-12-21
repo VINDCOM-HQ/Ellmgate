@@ -7,7 +7,7 @@
 
   type Issued = ResetPasswordPanelModel.RevocationFlags & { temporaryPassword: string; expiresAt: string }
 
-  let { userId, displayName }: { userId: string; displayName: string } = $props()
+  let { userId, displayName, hasDraft = $bindable(false) }: { userId: string; displayName: string; hasDraft?: boolean } = $props()
 
   let open = $state(false)
   let adminPassword = $state("")
@@ -17,6 +17,8 @@
   let copied = $state(false)
   let hiddenAfterTimeout = $state(false)
   let hideTimer: ReturnType<typeof setTimeout> | null = null
+
+  $effect(() => { hasDraft = adminPassword.length > 0 || issued !== null })
 
   function cancelHideTimer(): void {
     if (hideTimer !== null) clearTimeout(hideTimer)

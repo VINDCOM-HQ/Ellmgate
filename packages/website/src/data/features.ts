@@ -1,3 +1,4 @@
+import { COMMUNITY_EDITION_LIMITS } from "@vindcom/platform-core/pricing/edition-limits"
 import type { FeatureIconName } from "@/lib/feature-icons"
 
 export type Edition = "community" | "enterprise"
@@ -15,14 +16,14 @@ export const communityFeatures: readonly Feature[] = [
   {
     id: "models",
     title: "Models and routing",
-    body: "Approve the models each role can reach, set per-model pricing, and add routing rules to personas when you want requests sent to different models. Provider keys stay on your gateway and never reach a device.",
+    body: `Approve the models each role can reach, set per-model pricing, and add routing rules to personas when you want requests sent to different models. Provider keys stay on your gateway and never reach a device. Community includes up to ${COMMUNITY_EDITION_LIMITS.models} models and the built-in personas plus ${COMMUNITY_EDITION_LIMITS.customPersonas} custom personas; Enterprise has no limit.`,
     icon: "cpu",
     edition: "community",
   },
   {
     id: "access",
     title: "Roles and policies",
-    body: "Roles, tool policies that allow, ask or deny, and resource policies that protect secrets and sensitive paths, scoped to users, departments, projects or the whole enterprise.",
+    body: `Roles, tool policies that allow, ask or deny, and resource policies that protect secrets and sensitive paths, scoped to users, departments, projects or the whole enterprise. Community includes up to ${COMMUNITY_EDITION_LIMITS.policies} policies with any number of rules each; Enterprise has no limit.`,
     icon: "users",
     edition: "community",
   },

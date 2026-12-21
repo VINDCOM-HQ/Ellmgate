@@ -47,7 +47,7 @@
     }
 
     &[data-selected] {
-      border-bottom-color: var(--primary);
+      border-bottom-color: var(--primary-strong);
       color: var(--foreground);
     }
 
@@ -122,24 +122,63 @@
       padding: 8px;
       overflow-y: auto;
       border-bottom: 0;
-      border-inline-end: 1px solid var(--border);
-      background: var(--inset);
+      border-inline-end: 1px solid var(--frame-border);
+      background: var(--frame);
+    }
+
+    [data-slot="tabset-heading"] {
+      color: var(--frame-muted);
     }
 
     [data-slot="tabset-tab"] {
+      position: relative;
       width: 100%;
-      height: 30px;
-      padding-inline: 8px;
+      height: 32px;
+      padding-inline: 10px;
       border-bottom: 0;
-      border-radius: var(--radius-sm);
-      color: var(--foreground);
+      border-radius: var(--radius-md);
+      color: var(--frame-foreground);
+      transition:
+        color 120ms ease,
+        background-color 120ms ease,
+        transform var(--press-duration) var(--ease-out-quint);
+
+      [data-component="glyph"] {
+        color: var(--frame-muted);
+      }
 
       &:hover {
-        background: var(--hover);
+        background: var(--frame-hover);
+        color: var(--foreground);
+      }
+
+      &:active {
+        transform: scale(0.985);
+        transition-duration: 120ms, 120ms, 80ms;
       }
 
       &[data-selected] {
-        background: var(--selected);
+        background: var(--frame-active);
+        color: var(--foreground);
+        font-weight: var(--weight-semibold);
+
+        [data-component="glyph"] {
+          color: var(--frame-accent);
+        }
+
+        &::before {
+          content: "";
+          position: absolute;
+          inset-block-start: 50%;
+          inset-inline-start: -8px;
+          width: 2px;
+          height: 16px;
+          margin-block-start: -8px;
+          border-radius: var(--radius-pill);
+          background: var(--light-trace);
+          box-shadow: var(--light-trace-glow);
+          animation: ellm-trace-in 0.4s var(--ease-out-quint);
+        }
       }
     }
 
@@ -150,5 +189,36 @@
     [data-slot="tabset-panel"] {
       padding: 20px 24px;
     }
+  }
+}
+
+@keyframes ellm-trace-in {
+  from {
+    opacity: 0;
+    scale: 1 0;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="tabset"][data-variant="settings"] [data-slot="tabset-tab"] {
+    &:active {
+      transform: none;
+    }
+
+    &[data-selected]::before {
+      animation: none;
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  [data-component="tabset"][data-variant="settings"] [data-slot="tabset-tab"][data-selected]::before {
+    background: Highlight;
+    box-shadow: none;
   }
 }

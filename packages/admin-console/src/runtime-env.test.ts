@@ -11,18 +11,18 @@ describe("redisUrlSatisfiesTlsRequirement", () => {
     expect(redisUrlSatisfiesTlsRequirement({ redisUrl: "rediss://prod-redis:6379", secureCookies: "true" })).toBe(true)
   })
 
-  test("allows plaintext redis:// in dev when SECURE_COOKIES=false", () => {
-    expect(redisUrlSatisfiesTlsRequirement({ redisUrl: "redis://localhost:6379", secureCookies: "false" })).toBe(true)
+  test("requires explicit development even when SECURE_COOKIES=false", () => {
+    expect(redisUrlSatisfiesTlsRequirement({ redisUrl: "redis://localhost:6379", secureCookies: "false" })).toBe(false)
   })
 
-  test("explicit REQUIRE_REDIS_TLS=false permits plaintext even with Secure cookies (out-of-band TLS)", () => {
+  test("a legacy Redis override cannot permit production plaintext", () => {
     expect(
       redisUrlSatisfiesTlsRequirement({
         redisUrl: "redis://127.0.0.1:6379",
         secureCookies: "true",
         requireRedisTls: "false",
       }),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   test("explicit REQUIRE_REDIS_TLS=true enforces TLS even when cookies are not Secure", () => {
@@ -42,11 +42,17 @@ describe("redisUrlSatisfiesTlsRequirement", () => {
     ).toBe(true)
   })
 
-  test("does not reject non-redis schemes (e.g. unix sockets) — left to ioredis", () => {
-    expect(redisUrlSatisfiesTlsRequirement({ redisUrl: "unix:///var/run/redis.sock", secureCookies: "true" })).toBe(
-      true,
-    )
-  })
+  test.each(["unix:///var/run/redis.sock", "/var/run/redis.sock"])(
+    "refuses a socket without a verified local IPC policy %s",
+    (redisUrl) => {
+      expect(redisUrlSatisfiesTlsRequirement({ redisUrl, secureCookies: "true" })).toBe(false)
+    },
+  )
+
+  test.each(["REDIS://redis:6379", "redis:redis:6379", "redis:6379", "//redis:6379", "unix://redis/redis.sock"])(
+    "refuses alternate spellings of an unencrypted network address %s",
+    (redisUrl) => expect(redisUrlSatisfiesTlsRequirement({ redisUrl, secureCookies: "true" })).toBe(false),
+  )
 })
 
 describe("passwordBreachLookupMode", () => {
@@ -115,6 +121,40 @@ describe("gateway service tokens", () => {
     expect(source).not.toContain("GATEWAY_" + "SERVICE_TOKEN")
     expect(source).toContain("GATEWAY_TO_CONSOLE_TOKEN")
     expect(source).toContain("CONSOLE_TO_GATEWAY_TOKEN")
+  })
+})
+
+describe("GATEWAY_URL runtime validation", () => {
+  test("enforces the same HTTPS boundary as boot unless running explicitly in local development", async () => {
+    const { env } = await import("./runtime-env")
+    const localSettings = {
+      ADMIN_CONSOLE_DOTENV_DISABLED: "true",
+      ADMIN_CONSOLE_URL: "https://console.example.invalid",
+      DATABASE_URL: "postgresql://example.invalid/console",
+      ELLMGATE_ALLOW_LOCAL_HTTP: "false",
+      ELLMGATE_ENV: "development",
+      ENCRYPTION_KEY: "x".repeat(32),
+      GATEWAY_URL: "http://127.0.0.1:8787",
+      NODE_ENV: "development",
+      REDIS_URL: "rediss://redis.example.invalid:6379",
+    }
+    const prior = Object.entries(localSettings).map(([key]) => [key, process.env[key]] as const)
+    Object.assign(process.env, localSettings)
+    try {
+      expect(() => env()).toThrow("GATEWAY_URL must use HTTPS")
+      process.env.ELLMGATE_ALLOW_LOCAL_HTTP = "true"
+      expect(env().GATEWAY_URL).toBe("http://127.0.0.1:8787")
+      process.env.NODE_ENV = "production"
+      expect(() => env()).toThrow("GATEWAY_URL must use HTTPS")
+      process.env.ELLMGATE_ALLOW_LOCAL_HTTP = "false"
+      process.env.GATEWAY_URL = "https://gateway.example.invalid/"
+      expect(env().GATEWAY_URL).toBe("https://gateway.example.invalid")
+    } finally {
+      for (const [key, value] of prior) {
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
   })
 })
 

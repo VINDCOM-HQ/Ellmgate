@@ -21,6 +21,7 @@ pub struct ToolInvocation {
     pub rejection: Option<&'static str>,
 }
 
+#[derive(Default)]
 pub struct StreamOutcome {
     pub tool_calls: Vec<ToolInvocation>,
     pub finish_reason: String,

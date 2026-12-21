@@ -207,6 +207,10 @@ impl Pending {
         &self.console
     }
 
+    pub(crate) fn enrollment_id(&self) -> &str {
+        self.verified.enrollment_id()
+    }
+
     fn status(&self) -> EnrollmentStatus {
         let key = self.verified.signing_key();
         api_status(pending_status(&PendingSummary {

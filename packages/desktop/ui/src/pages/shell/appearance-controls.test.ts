@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { COLOR_SCHEME_ORDER, cycleStep } from "./appearance-controls"
+import { THEME_CHOICES } from "@ellmgate-ai/ui/theme"
+import { cycleStep, themeLabel } from "./appearance-controls"
 
 describe("cycleStep", () => {
   test("moves forward and backward with wrap-around", () => {
@@ -16,8 +17,22 @@ describe("cycleStep", () => {
     expect(cycleStep([], "a", 1)).toBeUndefined()
   })
 
-  test("cycles colour schemes in system, light, dark order", () => {
-    expect(COLOR_SCHEME_ORDER).toEqual(["system", "light", "dark"])
-    expect(cycleStep(COLOR_SCHEME_ORDER, "dark", 1)).toBe("system")
+  test("cycles every theme and wraps back to following the system", () => {
+    expect(cycleStep(THEME_CHOICES, "system", 1)).toBe("dusk-dark")
+    expect(cycleStep(THEME_CHOICES, "contrast-light", 1)).toBe("system")
+  })
+})
+
+describe("themeLabel", () => {
+  const t = (key: string, params?: { palette: string; mode: string }) =>
+    key === "appearance.theme.name" ? `${params?.palette} / ${params?.mode}` : key
+
+  test("names a theme by its palette and mode", () => {
+    expect(themeLabel(t, "aqua-light")).toBe("appearance.accent.aqua / appearance.schemes.light")
+    expect(themeLabel(t, "contrast-dark")).toBe("appearance.accent.contrast / appearance.schemes.dark")
+  })
+
+  test("names following the system as the system choice", () => {
+    expect(themeLabel(t, "system")).toBe("appearance.schemes.system")
   })
 })

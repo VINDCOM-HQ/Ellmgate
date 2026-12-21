@@ -1,4 +1,5 @@
-import { fetch, type Dispatcher } from "undici"
+import type { Dispatcher } from "undici"
+import { fetchEngine } from "./engine-fetch"
 import { zSignInStatus } from "@ellmgate-ai/sdk/engine-zod"
 import { z } from "zod"
 import { IdpRefusal } from "@vindcom/platform-core/auth/idp-refusal"
@@ -6,6 +7,7 @@ import { Reauthentication } from "@vindcom/platform-core/auth/reauthentication"
 import type { AgentConnection } from "./agent-server"
 import { sessionExpiryCode } from "./session-expiry"
 import { engineHeadersWithoutWorkspace, engineUrl } from "./engine-v1"
+import { enrolmentRefusalOf, type EnrolmentRefusal } from "./enrolment-refusal"
 
 export type BearerRequest = (
   url: string,
@@ -18,6 +20,7 @@ export class RuntimeBearerError extends Error {
   constructor(
     readonly status: number,
     readonly code: Reauthentication.Code | null = null,
+    readonly enrolment: EnrolmentRefusal | null = null,
   ) {
     super(`Agent authentication failed (${status})`)
   }
@@ -25,9 +28,15 @@ export class RuntimeBearerError extends Error {
 
 export type HostClientIdentity = { agentType: "vscode"; agentVersion: string }
 
+const EXPLAINED_STATUSES: ReadonlySet<number> = new Set([401, 403, 409])
+
 async function refusal(response: Awaited<ReturnType<BearerRequest>>): Promise<RuntimeBearerError> {
-  const body = response.status === 401 && response.text ? await response.text().catch(() => "") : ""
-  return new RuntimeBearerError(response.status, sessionExpiryCode(response.status, body))
+  const body = EXPLAINED_STATUSES.has(response.status) && response.text ? await response.text().catch(() => "") : ""
+  return new RuntimeBearerError(
+    response.status,
+    sessionExpiryCode(response.status, body),
+    enrolmentRefusalOf(response.status, body),
+  )
 }
 
 function jsonHeaders(connection: AgentConnection): Record<string, string> {
@@ -40,7 +49,7 @@ function jsonHeaders(connection: AgentConnection): Record<string, string> {
 export async function updateRuntimeBearer(
   connection: AgentConnection,
   bearer: string,
-  request: BearerRequest = fetch,
+  request: BearerRequest = fetchEngine,
   client?: HostClientIdentity,
   interactive = false,
   authenticatedAt?: string,
@@ -68,7 +77,7 @@ function parseJson(text: string): unknown {
 
 export async function signOutRuntime(
   connection: AgentConnection,
-  request: BearerRequest = fetch,
+  request: BearerRequest = fetchEngine,
   endReason?: Reauthentication.EndReason,
 ): Promise<void> {
   const response = await request(engineUrl(connection, "/sign-in", Reauthentication.signOutQuery(endReason)), {

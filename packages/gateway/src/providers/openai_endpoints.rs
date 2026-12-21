@@ -9,6 +9,7 @@ pub struct OpenAiEndpoint {
     pub default_api_root: Option<&'static str>,
     pub vendor_suffixes: &'static [&'static str],
     pub output_limit: OutputLimit,
+    pub reasoning_history_field: Option<&'static str>,
 }
 
 impl OpenAiEndpoint {
@@ -16,6 +17,7 @@ impl OpenAiEndpoint {
         Self {
             default_api_root: Some(api_root),
             vendor_suffixes,
+            reasoning_history_field: None,
             output_limit: OutputLimit::MaxTokens,
         }
     }
@@ -24,14 +26,21 @@ impl OpenAiEndpoint {
         Self {
             default_api_root: Some(api_root),
             vendor_suffixes,
+            reasoning_history_field: None,
             output_limit: OutputLimit::MaxCompletionTokens,
         }
+    }
+
+    const fn with_reasoning_history(mut self, field: &'static str) -> Self {
+        self.reasoning_history_field = Some(field);
+        self
     }
 
     const fn operator_hosted() -> Self {
         Self {
             default_api_root: None,
             vendor_suffixes: &[],
+            reasoning_history_field: None,
             output_limit: OutputLimit::MaxTokens,
         }
     }
@@ -42,8 +51,14 @@ pub const OPENAI: OpenAiEndpoint =
 
 pub const OPENAI_FAMILY_ENDPOINTS: [(&str, OpenAiEndpoint); 14] = [
     ("openai", OPENAI),
-    ("openai-compatible", OpenAiEndpoint::operator_hosted()),
-    ("ollama", OpenAiEndpoint::operator_hosted()),
+    (
+        "openai-compatible",
+        OpenAiEndpoint::operator_hosted().with_reasoning_history("reasoning_content"),
+    ),
+    (
+        "ollama",
+        OpenAiEndpoint::operator_hosted().with_reasoning_history("reasoning"),
+    ),
     (
         "groq",
         OpenAiEndpoint::hosted("https://api.groq.com/openai/v1", &[".groq.com"]),
@@ -77,7 +92,8 @@ pub const OPENAI_FAMILY_ENDPOINTS: [(&str, OpenAiEndpoint); 14] = [
     ),
     (
         "deepseek",
-        OpenAiEndpoint::hosted("https://api.deepseek.com/v1", &[".deepseek.com"]),
+        OpenAiEndpoint::hosted("https://api.deepseek.com/v1", &[".deepseek.com"])
+            .with_reasoning_history("reasoning_content"),
     ),
     (
         "vercel",

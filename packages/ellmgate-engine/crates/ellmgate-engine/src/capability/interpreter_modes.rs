@@ -234,6 +234,9 @@ pub(super) fn javascript_runtime(
     analysis: &mut Analysis,
 ) {
     analysis.refuse_read_only(format!("{name} runtime"));
+    if let Stdin::Document(body) = stdin {
+        analysis.run_code(body);
+    }
     if args.iter().any(|word| loads_modules(name, &word.text)) {
         analysis.class(ExecClass::InlineCode);
     }

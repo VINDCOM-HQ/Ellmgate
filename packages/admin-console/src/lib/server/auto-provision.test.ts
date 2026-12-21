@@ -63,7 +63,9 @@ function fakeDb() {
 }
 
 mock.module("#db", () => ({ db: fakeDb }))
+import * as actualSigningSecret from "./signing-secret"
 mock.module("./signing-secret", () => ({
+  ...actualSigningSecret,
   generateAuditSigningKey: async () => ({ plaintext: "p", encrypted: "e" }),
 }))
 mock.module("./evaluations-lifecycle", () => ({ seedDefaultEvalSuitesIfInstalled: async () => "edition_absent" }))
@@ -88,6 +90,7 @@ const REQUESTING_DIRECTORY_ID = "44444444-5555-4666-8777-888888888888"
 const REQUESTED_TENANT_ID = "33333333-4444-4555-8666-777777777777"
 const COMMUNITY_SEED_DIRECTORY_ID = "55555555-6666-4777-8888-999999999999"
 const ENTERPRISE_SEED_DIRECTORY_ID = "66666666-7777-4888-9999-aaaaaaaaaaaa"
+const BUILT_IN_SEED_DIRECTORY_ID = "77777777-8888-4999-8aaa-bbbbbbbbbbbb"
 const BOOTSTRAP_SUBJECT = "bootstrap-admin-subject"
 
 function provisionedTenantRows(): Row[] {
@@ -138,6 +141,11 @@ describe("default persona permission seeds", () => {
       expect(Object.keys(persona.permission as Record<string, unknown>)).not.toContain("extension_lookup")
     }
     expect(seededPermission("plan")).toBeDefined()
+  })
+
+  test("seeds only the built-in persona rows; the engine ships the former console seeds", async () => {
+    await ensureTenant(BUILT_IN_SEED_DIRECTORY_ID, "entra", [], BOOTSTRAP_SUBJECT)
+    expect(rowsFor(agentPersonaTable).map((persona) => persona.name)).toEqual(["build", "plan", "general", "explore"])
   })
 
   test("Enterprise contributions seed the plan and explore personas", async () => {

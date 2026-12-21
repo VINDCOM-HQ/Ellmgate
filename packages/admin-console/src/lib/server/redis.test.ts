@@ -48,7 +48,7 @@ class FakeRedis {
 }
 
 mock.module("ioredis", () => ({ default: FakeRedis }))
-mock.module("#runtime-env", () => ({ env: () => ({ REDIS_URL: "redis://fake-redis:6379" }) }))
+mock.module("#runtime-env", () => ({ env: () => ({ REDIS_URL: "rediss://fake-redis:6380" }) }))
 
 const { initRedis, getCommandClient, createSubscriber, shutdownRedis } = await import("./redis")
 

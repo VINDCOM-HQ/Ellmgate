@@ -15,6 +15,14 @@ const tailwindColours = read("styles/tailwind/role-colors.css")
 const declaredIn = (css: string) => [...css.matchAll(/--([a-z0-9-]+)\s*:/g)].map((m) => m[1] ?? "")
 const bareReferencesIn = (css: string) => [...css.matchAll(/var\(--([a-z0-9-]+)\s*\)/g)].map((m) => m[1] ?? "")
 
+function luminance(hex: string) {
+  const channels = [0, 2, 4].map((offset) => {
+    const value = Number.parseInt(hex.slice(offset, offset + 2), 16) / 255
+    return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)
+  })
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+}
+
 const KOBALTE_RUNTIME = /^kb-/
 const RETIRED_ALIAS =
   /--(surface|syntax|button)-|--icon-(?!box\b)|--text-(weak|weaker|strong|invert|interactive|on-|diff|mix)|--border-(base|weak|weaker|critical|interactive|selected|hover|active|focus|disabled|success|warning|strong-base)\b|--color-((surface|icon|text|syntax|background)-|input-base|border-(base|weak|critical|interactive|hover|info|warning|strong-base)\b)/
@@ -48,6 +56,20 @@ describe("Ellmgate role tokens", () => {
     for (const palette of PALETTES.filter((p) => p !== "dusk")) {
       expect(roles).toContain(`:root[data-palette="${palette}"]`)
       expect(roles).toContain(`:root.dark[data-palette="${palette}"]`)
+    }
+  })
+
+  it("keeps primary action text readable in both modes of every palette", () => {
+    const pairs = [
+      ...(roles + brand).matchAll(
+        /--(?:ellmgate-)?primary:\s*#([a-f0-9]{6});[^}]*?--(?:ellmgate-)?primary-foreground:\s*#([a-f0-9]{6});/gi,
+      ),
+    ]
+    expect(pairs).toHaveLength(PALETTES.length * 2)
+    for (const [, background, foreground] of pairs) {
+      const a = luminance(background)
+      const b = luminance(foreground)
+      expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toBeGreaterThanOrEqual(4.5)
     }
   })
 

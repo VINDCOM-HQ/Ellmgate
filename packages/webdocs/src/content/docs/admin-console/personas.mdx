@@ -31,16 +31,11 @@ The built-in **AI Administrator** role can manage personas but not the defaults;
 
 ## Built-in Agents
 
-Every deployment starts with four built-in agents, created as personas when the deployment is set up:
+Ellmgate ships eleven built-in agents with the engine: `build`, `plan`, `spec`, `harness`, `orchestrator`, `general`, `explore`, `security-review`, `code-review`, `test-writer` and `documentation`. The **Built-in agents** card at the top of the page lists all eleven, and `build`, `plan`, `general` and `explore` also appear in the persona table. [Agents](/configure/agents#built-in-agents) describes what each one does.
 
-| Agent     | Shown as                  | Mode      | What it does                                                                         |
-| --------- | ------------------------- | --------- | ------------------------------------------------------------------------------------ |
-| `build`   | Build (primary)           | Primary   | The main working agent. Uses whichever tools its permission rules allow.             |
-| `plan`    | Plan (primary, read-only) | Primary   | Investigates and drafts plans. File edits are blocked.                               |
-| `general` | General-purpose           | Sub-agent | Handles delegated work that needs several steps.                                     |
-| `explore` | Explore (read-only)       | Sub-agent | Searches and reads the repository and reports back with file paths and line numbers. |
+Each built-in agent has one prompt and a fixed harness that ship with the engine. You cannot edit, rename or delete a built-in agent: opening one shows its read-only page, with its description, its harness and where it is offered. From that page you can choose which apps, people, roles and departments receive it (see [Harness and Availability](#harness-and-availability)).
 
-You can edit a built-in agent's prompt, model and permissions like any persona, but you cannot rename or delete it. To remove one from every app, switch it off in the **Built-in agents** card at the top of the page. A disabled built-in agent is removed from the agent list, from sub-agent tasks and from mode switching. Your own personas are not affected.
+To remove a built-in agent from every app, switch it off in the **Built-in agents** card. A switched-off built-in agent is removed from the agent list, from sub-agent tasks and from mode switching, and a turn that asks for it is refused. Your own personas are not affected.
 
 ---
 
@@ -68,6 +63,8 @@ A persona cannot be the default when it is disabled, hidden, in **Sub-agent** mo
 | **Status**      | **Enabled** or **Disabled**. Click to switch it.                                                                               |
 | **Actions**     | **Delete**. Click anywhere else on the row to edit.                                                                            |
 
+People who can view usage also see a **Spend, 30 days** column with each persona's cost and requests. A gray **Former built-in** badge marks a copy of an agent the console used to create, kept on upgrade (see [Former Built-in Personas](#former-built-in-personas)). An amber **Paused** badge marks a persona over the [Community limit](#community-limit).
+
 <Screenshot
   light={adminConsolePersonasLight}
   dark={adminConsolePersonasDark}
@@ -90,7 +87,7 @@ A persona cannot be the default when it is disabled, hidden, in **Sub-agent** mo
 | **Specialty**                | Empty     | Up to 128 characters, for example `testing`. A short label the main agent uses to match the persona to a task when it delegates.                       |
 | **Model Strategy**           | Inherit   | See [Model Strategy](#model-strategy).                                                                                                                 |
 | **System Prompt**            | --        | Required. The instructions that define the persona. Markdown is fine.                                                                                  |
-| **Color**                    | `#3498DB` | A six-digit hex colour shown as a dot beside the name.                                                                                                 |
+| **Color**                    | None      | Optional six-digit hex colour, shown as a dot beside the agent in the agent picker of the TUI, Desktop, VS Code and WebUI. Leave it empty for the theme colour. |
 | **Enabled**                  | On        | Disabled personas are not delivered to the apps.                                                                                                       |
 | **Hidden from autocomplete** | Off       | Leaves the persona out of the agent list in the apps. A hidden persona cannot be a default agent, and the Web chat refuses it.                         |
 | **Permission Rules**         | None      | See [Permission Rules and Tool Access](#permission-rules-and-tool-access).                                                                             |
@@ -156,9 +153,62 @@ Every rule needs both a permission and a pattern.
 
 ---
 
+## Harness and Availability
+
+A harness only narrows what an agent may do. Your organisation's policy still decides every tool call, sub-agent, script and trigger. Only people with **Manage AI configuration** see the editors; everyone else sees a summary.
+
+**Harness.** A custom persona can have its own harness. Switch on **Harness** on the persona's page, or use **Start from a built-in harness** to copy a built-in agent's rules, tool set, guidance, delegation, skills and limits. Check scripts and triggers are not copied. The harness has these parts:
+
+| Part                       | What it sets                                                                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Guidance**               | Working rules added to the persona's prompt, up to 4,000 characters.                                                                                          |
+| **Tool set**               | Every tool policy allows, or only the tools you list. Patterns such as `mcp:*` cover a group of tools.                                                        |
+| **Tool guidance**          | Notes on how to use a named tool.                                                                                                                             |
+| **Delegation**             | Which agents it may start as sub-agents, whether they may write, how many levels below it they may go (0 to 2) and how many of its own run at once (1 to 16). |
+| **Skills**                 | The skills it may load.                                                                                                                                       |
+| **Check scripts**          | Scripts the harness can run, each with a name, an interpreter and its content. The console shows each script's SHA-256 fingerprint.                           |
+| **Triggers**               | At set moments, such as after a file changed or before the agent finishes: run a check script, hand a check to a sub-agent, or add a reminder.                |
+| **Loop limits**            | Steps, wall time and retries. Leave a value empty to keep the engine's limit.                                                                                 |
+| **Improvement and lessons** | Whether the persona offers the improvement loop, the approaches it tries, a spend ceiling in US dollars and how many lessons each person keeps.               |
+
+A persona named like a built-in agent cannot have a harness.
+
+**Availability.** Each persona, and each built-in agent on its own page, can be offered in every app or only in the apps you choose, and to everyone or only to the people, roles and departments you choose. Anyone who matches one of them receives it. In any other app, or for anyone else, the agent is left out of the agent list and of sub-agent tasks.
+
+**Improvement loop.** The **Improvement loop** card on the Personas page turns the loop and lessons on or off, for all agents or the ones you choose, and for the people, roles and departments you choose. It is off by default. Every try runs under the person's own policy, each harness sets its own spend ceiling, and gateway budgets still apply. See [Improvement Runs and Lessons](/configure/sessions#improvement-runs-and-lessons) for what people see.
+
+**Activity.** For people who can view usage, a persona's page shows its usage over the last 30 days. The persona name on Desktop, TUI and VS Code usage is reported by the app, so treat it as a label rather than proof of which persona answered. For people who can view the audit trail, a custom persona's page also lists its newest trigger results. Community Edition lists refused triggers only.
+
+---
+
+## Former Built-in Personas
+
+`orchestrator`, `security-review`, `code-review`, `documentation` and `test-writer`, which the console used to create for every new organisation, are now built-in agents. The console no longer creates them.
+
+When you upgrade, a copy that nobody changed is removed, and apps then use the built-in agent of that name. If you had switched the copy off, the built-in agent stays switched off. A copy that was changed, set as a default, or granted MCP access is kept as a custom persona marked **Former built-in**. Apps run the built-in agent under that name and do not use the copy's prompt.
+
+Open a kept copy to choose what to do with it:
+
+- **Delete this copy.** Apps use the built-in agent.
+- **Keep as custom.** The copy is renamed (by default to `<name>-custom`) and becomes an ordinary custom persona that can have its own harness.
+
+A kept copy counts toward the Community limit either way, until you delete it.
+
+---
+
+## Community Limit
+
+Community Edition includes the built-in agents plus up to **2 custom personas**; Enterprise has no limit. The built-in agents never count. Every other persona is custom, enabled or not, including a [former built-in](#former-built-in-personas) copy kept on upgrade.
+
+In Community the page shows how many custom personas you use (for example "1 of 2 custom personas"); at the limit **Add Persona** is disabled with one line explaining why, and the server refuses a new custom persona (HTTP 403, `license_required`).
+
+If you have more than 2 custom personas, for example after an Enterprise licence ends, nothing is deleted and no setting changes. The organisation default persona, the console assistant persona and the per-app default personas are always kept, then the oldest custom personas; the rest are marked **Paused: over the Community limit of 2 custom personas** and the apps and the gateway treat them as disabled. Built-in personas are never paused. Paused personas stay editable and deletable, and activating Enterprise restores them all at once. See [Licensing and Activation](/platform/licensing-and-activation#community-limits).
+
+---
+
 ## Editing, Disabling and Deleting
 
-**To edit a persona**, click its row, change the fields and click **Update Persona**. A built-in agent cannot be renamed.
+**To edit a persona**, click its row, change the fields and click **Update Persona**. Built-in agents cannot be edited; opening one shows its read-only page.
 
 **To disable a persona**, click its **Enabled** badge. If it was the organisation default, the default is cleared.
 

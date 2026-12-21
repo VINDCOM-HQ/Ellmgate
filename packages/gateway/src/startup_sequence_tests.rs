@@ -7,7 +7,7 @@ const REQUIRED_STARTUP_STEPS: &[&str] = &[
     "reconcile_relocated_core_migrations",
     "sqlx::migrate!(\"./migrations\")",
     "assert_rls_forced",
-    "RedisClient::open",
+    "redis_support::client",
     "RateLimiter::new",
     "JwtVerifier::new",
     "admin::build",

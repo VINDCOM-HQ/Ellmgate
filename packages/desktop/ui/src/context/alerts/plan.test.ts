@@ -60,7 +60,7 @@ describe("planNotification", () => {
     expect(reaction.notify?.body).toBe("Too long")
   })
 
-  test("approval requests notify on the permissions channel", () => {
+  test("approval requests chime and leave the OS notification to the waiting notices", () => {
     const reaction = planAlert(
       context(),
       at({
@@ -78,7 +78,8 @@ describe("planNotification", () => {
         },
       }),
     )
-    expect(reaction.notify?.title).toBe("Approval needed: bash")
+    expect(reaction.notify).toBeUndefined()
+    expect(reaction.record?.type).toBe("permission-ask")
     expect(reaction.sound).toBe("permissions")
   })
 

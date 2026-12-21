@@ -4,15 +4,19 @@ import type { SQL } from "drizzle-orm"
 
 const dialect = new PgDialect()
 const conditions: SQL[] = []
+const written: Record<string, unknown>[] = []
 
 mock.module("#db", () => ({
   db: () => ({
     update: () => ({
-      set: () => ({
-        where: async (condition: SQL) => {
-          conditions.push(condition)
-        },
-      }),
+      set: (values: Record<string, unknown>) => {
+        written.push(values)
+        return {
+          where: async (condition: SQL) => {
+            conditions.push(condition)
+          },
+        }
+      },
     }),
   }),
 }))
@@ -20,7 +24,7 @@ mock.module("#lib/server/server-logger.ts", () => ({
   logger: { info: () => {}, error: () => {}, warn: () => {}, debug: () => {} },
 }))
 
-const { recordInteractiveSignIn } = await import("./interactive-sign-in")
+const { recordInteractiveSignIn, snapshotGroups } = await import("./interactive-sign-in")
 
 const SUBJECT = "11111111-1111-4111-8111-111111111111"
 
@@ -31,6 +35,19 @@ function rendered(): { sql: string; params: unknown[] } {
 describe("recordInteractiveSignIn", () => {
   beforeEach(() => {
     conditions.length = 0
+    written.length = 0
+  })
+
+  it("never writes a reserved built-in group from the identity provider into the group snapshot", async () => {
+    await recordInteractiveSignIn({
+      tenantId: "tenant",
+      subject: "idp-subject",
+      subjectSpace: "idp",
+      groups: ["engineering", "local_admin_group", "LOCAL_ADMIN_GROUP", " local_admin_group"],
+      guest: false,
+      at: new Date(),
+    })
+    expect(written[0]?.idpGroupsSnapshot).toEqual(["engineering"])
   })
 
   it("writes only while the account still has the credential version the password was checked against", async () => {
@@ -115,5 +132,16 @@ describe("recordInteractiveSignIn", () => {
       at: new Date(),
     })
     expect(conditions).toEqual([])
+  })
+})
+
+describe("snapshotGroups", () => {
+  it("drops reserved built-in group names, blanks and duplicates", () => {
+    expect(snapshotGroups(["ops", "", "ops", "local_admin_group", "Local_Admin_Group"])).toEqual(["ops"])
+  })
+
+  it("keeps a missing claim distinct from an empty one", () => {
+    expect(snapshotGroups(null)).toBeNull()
+    expect(snapshotGroups(["local_admin_group"])).toEqual([])
   })
 })

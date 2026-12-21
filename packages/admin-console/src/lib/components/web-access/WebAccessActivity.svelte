@@ -3,6 +3,8 @@
   import { onMount } from "svelte"
   import { Activity, RefreshCw } from "@lucide/svelte"
   import EmptyState from "#lib/components/EmptyState.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
   import { buildPaginationView } from "#lib/pagination.ts"
   import {
     ACTIVITY_KIND_OPTIONS,
@@ -36,6 +38,12 @@
   }
 
   const PAGE_SIZE = 25
+  const KIND_OPTIONS = ACTIVITY_KIND_OPTIONS.map((option) =>
+    option.value === "" ? { value: "", label: "Any kind" } : { value: option.value, label: option.label },
+  )
+  const OUTCOME_OPTIONS = ACTIVITY_OUTCOME_OPTIONS.map((option) =>
+    option.value === "" ? { value: "", label: "Any outcome" } : { value: option.value, label: option.label },
+  )
 
   let kind = $state("")
   let outcome = $state("")
@@ -57,6 +65,8 @@
       total: totalCapped ? null : total,
     }),
   )
+
+  const activeFilterCount = $derived((kind ? 1 : 0) + (outcome ? 1 : 0))
 
   const hasNextPage = $derived(typeof pageCursors[currentPage] === "string")
 
@@ -107,6 +117,22 @@
     void load()
   }
 
+  function setKind(value: string) {
+    kind = value
+    applyFilters()
+  }
+
+  function setOutcome(value: string) {
+    outcome = value
+    applyFilters()
+  }
+
+  function clearFilters() {
+    kind = ""
+    outcome = ""
+    applyFilters()
+  }
+
   function goTo(pageNumber: number) {
     currentPage = pageNumber
     void load()
@@ -130,38 +156,19 @@
         agents report them. Only the hostname is recorded, never the full address. Entries are kept for 90 days.
       </p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <select
-        class="select-field w-auto min-w-[150px]"
-        aria-label="Filter by kind"
-        value={kind}
-        onchange={(e) => {
-          kind = e.currentTarget.value
-          applyFilters()
-        }}
-      >
-        {#each ACTIVITY_KIND_OPTIONS as option}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
-      <select
-        class="select-field w-auto min-w-[150px]"
-        aria-label="Filter by outcome"
-        value={outcome}
-        onchange={(e) => {
-          outcome = e.currentTarget.value
-          applyFilters()
-        }}
-      >
-        {#each ACTIVITY_OUTCOME_OPTIONS as option}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-      </select>
+  </div>
+
+  <FilterBar activeCount={activeFilterCount} onClear={clearFilters}>
+    {#snippet filters()}
+      <FilterMenu label="Kind" bind:value={() => kind, setKind} options={KIND_OPTIONS} defaultValue="" />
+      <FilterMenu label="Outcome" bind:value={() => outcome, setOutcome} options={OUTCOME_OPTIONS} defaultValue="" />
+    {/snippet}
+    {#snippet sort()}
       <button class="icon-btn" onclick={() => load()} aria-label="Refresh activity" title="Refresh activity">
         <RefreshCw class="h-4 w-4" strokeWidth={1.75} />
       </button>
-    </div>
-  </div>
+    {/snippet}
+  </FilterBar>
 
   {#if failed}
     <div class="alert-error rounded-lg border px-4 py-3 text-sm">

@@ -131,7 +131,7 @@ async fn spawn_turn_response(response: String) -> String {
             let _ = stream.shutdown().await;
         }
     });
-    format!("http://{addr}")
+    crate::gateway_device::fixture_url(addr)
 }
 
 fn streamed_reply(extra_header: &str, body: &str) -> String {

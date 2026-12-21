@@ -24,6 +24,10 @@ pub(super) async fn enrolment_refusal(
             ENROLLED_DEVICE_REQUIRED_MESSAGE,
             ENROLLED_DEVICE_REQUIRED_REASON,
         )),
+        Refusal::DeviceNotRecognised => Some(provision_failure(
+            managed::DEVICE_NOT_RECOGNISED_MESSAGE,
+            managed::DEVICE_NOT_RECOGNISED_REASON,
+        )),
         Refusal::Other | Refusal::UserKeyRevoked | Refusal::UserKeyRejected => None,
     }
 }

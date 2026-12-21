@@ -56,11 +56,18 @@
     font-weight: var(--weight-medium);
     white-space: nowrap;
     cursor: pointer;
-    transition: color 120ms ease;
+    transition:
+      color 120ms ease,
+      transform var(--press-duration) var(--ease-out-quint);
   }
 
   [data-slot="radio-set-label"]:hover {
     color: var(--foreground);
+  }
+
+  [data-slot="radio-set-label"]:active {
+    transform: scale(var(--press-scale));
+    transition-duration: 120ms, 80ms;
   }
 
   [data-slot="radio-set-input"][data-checked] + [data-slot="radio-set-label"] {
@@ -83,5 +90,11 @@
       padding-inline: 8px;
       font-size: var(--type-xs);
     }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="radio-set"] [data-slot="radio-set-label"]:active {
+    transform: none;
   }
 }

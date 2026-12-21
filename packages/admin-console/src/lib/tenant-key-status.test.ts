@@ -47,10 +47,10 @@ const running: TenantKeyRotation = {
 }
 
 describe("tenant key card", () => {
-  it("shows the key status to manage_platform or view_configuration only", () => {
-    expect(consolePageAllowed("/encryption", { manage_platform: true })).toBe(true)
-    expect(consolePageAllowed("/encryption", { view_configuration: true })).toBe(true)
-    expect(consolePageAllowed("/encryption", { manage_security: true, manage_devices: true })).toBe(false)
+  it("shows the key status in Settings to manage_platform or view_configuration only", () => {
+    expect(consolePageAllowed("/settings", { manage_platform: true })).toBe(true)
+    expect(consolePageAllowed("/settings", { view_configuration: true })).toBe(true)
+    expect(consolePageAllowed("/settings", { manage_security: true, manage_devices: true })).toBe(false)
     expect(TenantKeyStatus.safeParse(status).success).toBe(true)
     expect(TenantKeyStatus.safeParse({ ...status, overdue: "no" }).success).toBe(false)
   })

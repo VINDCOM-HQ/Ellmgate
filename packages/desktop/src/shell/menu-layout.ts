@@ -18,7 +18,6 @@ export type MenuEntry =
   | { readonly label: string; readonly run: () => unknown; readonly shortcut?: string; readonly enabled?: boolean }
 
 export type MenuLabelKey =
-  | "desktop.menubar.app.checkUpdates"
   | "desktop.menubar.app.reloadInterface"
   | "desktop.menubar.app.restart"
   | "desktop.menubar.file.title"
@@ -45,8 +44,6 @@ export type MenuActions = {
   translate: (key: MenuLabelKey) => string
   command: (id: string) => void
   browse: (url: string) => unknown
-  checkForUpdates: () => unknown
-  updatesEnabled: boolean
   reload: () => unknown
   restart: () => unknown
 }
@@ -65,7 +62,6 @@ function appSection(a: MenuActions): MenuSection {
     title: "Ellmgate",
     entries: [
       { native: "About" },
-      { label: a.translate("desktop.menubar.app.checkUpdates"), run: a.checkForUpdates, enabled: a.updatesEnabled },
       { label: a.translate("desktop.menubar.app.reloadInterface"), run: a.reload },
       { label: a.translate("desktop.menubar.app.restart"), run: a.restart },
       divider,

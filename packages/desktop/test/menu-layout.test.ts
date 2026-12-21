@@ -1,17 +1,14 @@
 import { describe, expect, it } from "bun:test"
 import { BUG_REPORT_URL, DOCS_URL, menuLayout, type MenuActions, type MenuEntry } from "../src/shell/menu-layout"
 
-function recordingActions(overrides: Partial<MenuActions> = {}) {
+function recordingActions() {
   const log: string[] = []
   const actions: MenuActions = {
     translate: (key) => `t:${key}`,
     command: (id) => log.push(`command:${id}`),
     browse: (url) => log.push(`browse:${url}`),
-    checkForUpdates: () => log.push("updates"),
-    updatesEnabled: false,
     reload: () => log.push("reload"),
     restart: () => log.push("restart"),
-    ...overrides,
   }
   return { log, actions }
 }
@@ -65,9 +62,9 @@ describe("desktop menu layout", () => {
   })
 
   it("wires the app menu, edit items and help links", () => {
-    const { actions, log } = recordingActions({ updatesEnabled: true })
+    const { actions, log } = recordingActions()
     const [app, , edit, , help] = menuLayout(actions)
-    expect(labelled(app.entries, "t:desktop.menubar.app.checkUpdates").enabled).toBe(true)
+    expect(app.entries.some((entry) => "label" in entry && entry.label.includes("checkUpdates"))).toBe(false)
     labelled(app.entries, "t:desktop.menubar.app.reloadInterface").run()
     labelled(app.entries, "t:desktop.menubar.app.restart").run()
     labelled(help.entries, "t:desktop.menubar.help.userGuide").run()

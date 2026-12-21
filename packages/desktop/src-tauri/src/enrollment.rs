@@ -54,12 +54,28 @@ impl Endpoint {
 }
 
 pub(crate) fn engine_endpoint(url: &str, password: Option<&str>) -> Result<Endpoint, IpcError> {
+    engine_endpoint_for(
+        url,
+        password,
+        ellmgate_engine_api::launch::allow_development_http_listener(),
+    )
+}
+
+fn engine_endpoint_for(
+    url: &str,
+    password: Option<&str>,
+    allow_development_http: bool,
+) -> Result<Endpoint, IpcError> {
     let Some(password) = password.filter(|password| !password.is_empty()) else {
         return Err(IpcError::new(IpcErrorCode::EngineNotLocal));
     };
     let base =
         reqwest::Url::parse(url).map_err(|_| IpcError::new(IpcErrorCode::EngineUnavailable))?;
-    if base.scheme() != "http" || !crate::remote_url::is_loopback(&base) {
+    if !crate::remote_url::is_loopback(&base)
+        || !base.username().is_empty()
+        || base.password().is_some()
+        || !(base.scheme() == "https" || (base.scheme() == "http" && allow_development_http))
+    {
         return Err(IpcError::new(IpcErrorCode::EngineNotLocal));
     }
     Ok(Endpoint {
@@ -112,19 +128,25 @@ where
     read_status(&engine_client()?, &endpoint).await
 }
 
-pub(crate) async fn ready_endpoint(app: &AppHandle) -> Result<Endpoint, IpcError> {
+pub(crate) async fn ready_engine(
+    app: &AppHandle,
+) -> Result<crate::startup::ServerReadyData, IpcError> {
     let status = app
         .try_state::<crate::startup::EngineSession>()
         .ok_or_else(|| IpcError::new(IpcErrorCode::EngineUnavailable))?
         .ready_signal();
-    let ready = tokio::time::timeout(
+    tokio::time::timeout(
         crate::engine_start::ready_timeout(cfg!(debug_assertions)),
         status,
     )
     .await
     .map_err(|_| IpcError::new(IpcErrorCode::EngineUnavailable))?
     .map_err(|_| IpcError::new(IpcErrorCode::EngineUnavailable))?
-    .map_err(|reason| crate::engine_start::unavailable(&reason))?;
+    .map_err(|reason| crate::engine_start::unavailable(&reason))
+}
+
+pub(crate) async fn ready_endpoint(app: &AppHandle) -> Result<Endpoint, IpcError> {
+    let ready = ready_engine(app).await?;
     engine_endpoint(&ready.url, ready.password.as_deref())
 }
 

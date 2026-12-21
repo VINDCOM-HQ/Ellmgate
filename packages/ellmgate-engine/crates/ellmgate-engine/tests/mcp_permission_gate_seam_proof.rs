@@ -227,9 +227,8 @@ async fn the_human_is_still_asked_and_still_obeyed_with_the_gateway_down() {
 }
 
 async fn every_local_tool_still_works(label: &str) {
-    let root = std::env::temp_dir().join(format!("ellmgate-mcp-seam-{label}"));
-    let _ = std::fs::remove_dir_all(&root);
-    std::fs::create_dir_all(&root).expect("a workspace for the local tools");
+    let root = ellmgate_safe_remove::ScratchDir::new("mcp-seam")
+        .expect("a physical workspace for the local tools");
     let directory = root.to_string_lossy().to_string();
     let context = ToolContext {
         session_id: format!("seam-local-{label}"),
@@ -296,8 +295,6 @@ async fn every_local_tool_still_works(label: &str) {
         "grep must find the file, but produced {:?}",
         grep.output
     );
-
-    let _ = std::fs::remove_dir_all(&root);
 }
 
 #[tokio::test]

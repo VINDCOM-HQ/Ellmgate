@@ -1,12 +1,18 @@
 use std::sync::Mutex;
 
-static CONFIG_ETAG: Mutex<Option<String>> = Mutex::new(None);
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct ConfigValidator {
+    pub(super) etag: String,
+    pub(super) nonce: String,
+}
 
-pub(super) fn cached_config_etag() -> Option<String> {
+static CONFIG_ETAG: Mutex<Option<ConfigValidator>> = Mutex::new(None);
+
+pub(super) fn cached_config_etag() -> Option<ConfigValidator> {
     CONFIG_ETAG.lock().ok().and_then(|guard| guard.clone())
 }
 
-pub(super) fn store_config_etag(etag: Option<String>) {
+pub(super) fn store_config_etag(etag: Option<ConfigValidator>) {
     if let Ok(mut guard) = CONFIG_ETAG.lock() {
         *guard = etag;
     }
@@ -24,10 +30,18 @@ mod tests {
     fn the_config_etag_round_trips_and_is_forgotten() {
         store_config_etag(None);
         assert_eq!(cached_config_etag(), None);
-        store_config_etag(Some(String::from("etag-1")));
-        assert_eq!(cached_config_etag(), Some(String::from("etag-1")));
-        store_config_etag(Some(String::from("etag-2")));
-        assert_eq!(cached_config_etag(), Some(String::from("etag-2")));
+        let first = ConfigValidator {
+            etag: "etag-1".into(),
+            nonce: "nonce-1".into(),
+        };
+        let second = ConfigValidator {
+            etag: "etag-2".into(),
+            nonce: "nonce-2".into(),
+        };
+        store_config_etag(Some(first.clone()));
+        assert_eq!(cached_config_etag(), Some(first));
+        store_config_etag(Some(second.clone()));
+        assert_eq!(cached_config_etag(), Some(second));
         forget_config_etag();
         assert_eq!(cached_config_etag(), None);
     }

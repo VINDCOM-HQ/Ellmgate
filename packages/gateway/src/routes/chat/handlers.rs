@@ -61,7 +61,7 @@ async fn replay_turn(
         title_model,
         ..
     } = deps;
-    let stream_params = prepare_start_stream_params(PrepareChatInput {
+    let mut stream_params = prepare_start_stream_params(PrepareChatInput {
         authed,
         db,
         kek,
@@ -82,7 +82,7 @@ async fn replay_turn(
     })
     .await?;
     enforce_mcp_tool_allowlist(
-        &stream_params,
+        &mut stream_params,
         mcp_allowlists::MCP_ALLOWLIST_SURFACE_CHAT_STREAM,
     )
     .await?;

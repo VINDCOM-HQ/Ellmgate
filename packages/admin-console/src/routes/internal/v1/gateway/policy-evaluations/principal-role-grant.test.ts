@@ -143,7 +143,9 @@ mock.module("#db", () => ({ db: () => makeDb() }))
 mock.module("#runtime-env", () => ({ env: () => ({ GATEWAY_TO_CONSOLE_TOKEN: SERVICE_TOKEN }) }))
 let deploymentTenant = TENANT
 
+import * as actualGatewayTenant from "#lib/server/gateway-tenant.ts"
 mock.module("#lib/server/gateway-tenant.ts", () => ({
+  ...actualGatewayTenant,
   gatewayDeploymentTenantId: async () => deploymentTenant,
 }))
 

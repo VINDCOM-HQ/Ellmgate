@@ -4,9 +4,8 @@ export type SidebarBrandSource =
 
 export const SIDEBAR_MARK_SRC = "/assets/branding/logo-mark-collapsed.svg"
 
-export function sidebarBrandSource(customLogo: string | null | undefined, theme: "light" | "dark"): SidebarBrandSource {
+export function sidebarBrandSource(customLogo: string | null | undefined): SidebarBrandSource {
   const custom = typeof customLogo === "string" ? customLogo.trim() : ""
   if (custom.length > 0) return { kind: "custom", src: custom }
-  const text = theme === "light" ? "/assets/branding/text-logo-dark.svg" : "/assets/branding/text-logo-light.svg"
-  return { kind: "wordmark", mark: SIDEBAR_MARK_SRC, text }
+  return { kind: "wordmark", mark: SIDEBAR_MARK_SRC, text: "/assets/branding/text-logo-light.svg" }
 }

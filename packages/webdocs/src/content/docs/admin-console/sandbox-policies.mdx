@@ -46,7 +46,7 @@ Every create, update and delete is recorded in the audit trail with the action `
 
 | Column         | What it shows                                                                                                                            |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Scope**      | `user`, `group` (a role) or `hostname`                                                                                                   |
+| **Scope**      | `user`, `role` or `hostname`. A role scope is stored as `group` in the API                                                               |
 | **Target**     | The user's name and email, the role name or the hostname. **No matching user** or **No matching role** means the target no longer exists |
 | **Mode**       | `off`, `workspace` or `strict`                                                                                                           |
 | **Network**    | The effective network access: **Open**, **Allow-listed only** or **Blocked**                                                             |
@@ -67,7 +67,7 @@ Click a row to edit it. Click **Delete** on a row to remove it.
 ## How to Create a Sandbox Policy
 
 1. Click **Create Policy**.
-2. Under **Scope**, choose **User**, **Group (Role)** or **Hostname**.
+2. Under **Scope**, choose **User**, **Role** or **Hostname**.
 3. Pick the target: choose a user or a role from the list, or type the hostname.
 4. Under **Sandbox Mode**, choose **Off**, **Workspace** or **Strict**.
 5. Set **Allow network access**, and add **Allowed hosts** and **Allowed paths** if you need them. The note under the toggle tells you what network access the policy will give.
@@ -86,7 +86,7 @@ The button stays disabled until you choose a target. To change a policy, click i
 
 | Field                      | Default | Rules                                                                                                                                                                                           |
 | -------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Scope**                  | User    | User, Group (Role) or Hostname. Changing the scope clears the target                                                                                                                            |
+| **Scope**                  | User    | User, Role or Hostname. Changing the scope clears the target                                                                                                                                    |
 | **User / Role / Hostname** | (none)  | Required, up to 255 characters. Users and roles are picked from lists. A user policy is stored against the person's sign-in identity, so it still applies if their account record is re-created |
 | **Sandbox Mode**           | Off     | Off, Workspace or Strict                                                                                                                                                                        |
 | **Allow network access**   | Off     | Decides the network in Workspace and Strict mode when no hosts are allowed (see [Network access](#network-access))                                                                              |
@@ -139,7 +139,7 @@ With the network open, a Strict command on Windows runs in an AppContainer with 
 | Scope            | Applies to                                                                                                                                                                                         |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **User**         | One person, on any machine they use                                                                                                                                                                |
-| **Group (Role)** | Everyone who holds the role. Roles are managed on [Users and Roles](/admin-console/users-and-roles)                                                                                           |
+| **Role**         | Everyone who holds the role. Roles are managed on [Users and Roles](/admin-console/users-and-roles)                                                                                           |
 | **Hostname**     | One machine. The console only applies it when the hostname matches a machine that one of this person's agents registered, so a person cannot claim another machine's policy. Matching ignores case |
 
 When several policies match one person on one machine, they are merged and the result is never weaker than any one of them:
@@ -189,7 +189,7 @@ Use both. A policy can deny `curl`, but a sandbox with allowed hosts also stops 
 ## See Also
 
 - [Policies](/admin-console/policies) -- Allow, ask and deny rules for tools, commands and files
-- [Users and Roles](/admin-console/users-and-roles) -- Roles that group policies target
+- [Users and Roles](/admin-console/users-and-roles) -- Roles that role-scoped policies target
 - [Agents Monitoring](/admin-console/agents-monitoring) -- Check the hostnames agents registered
 - [Web Search Policy](/admin-console/web-search-policy) -- Web access rules, which can also route shell traffic through the egress proxy
 - [Audit Trail](/admin-console/audit-trail) -- Where sandbox policy changes are recorded

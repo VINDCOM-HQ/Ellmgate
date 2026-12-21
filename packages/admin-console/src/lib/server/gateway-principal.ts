@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import { db } from "#db"
 import { userTable } from "#schema"
 import { ApiError } from "#lib/server/api-utils.ts"
@@ -9,6 +10,7 @@ import { subjectMatcher } from "#lib/server/subject-matcher.ts"
 import { configuredIdpSubjectSpace } from "#lib/server/subject-space.ts"
 import { logger } from "./server-logger"
 import { validationError } from "@vindcom/platform-core/http/api-error"
+import { INTEGRATION_IDP_PREFIX, isReservedHumanIdentity } from "./service-principal"
 
 const userDisabled = () => new ApiError(403, "This user account is disabled", "user_disabled")
 
@@ -51,7 +53,7 @@ export function isLocalIssuer(issuer: string, config: LocalIssuerConfig): boolea
 
 async function selectByPrimaryKey(tenantId: string, userId: string) {
   const [user] = await db()
-    .select({ id: userTable.id, enabled: userTable.enabled })
+    .select({ id: userTable.id, enabled: userTable.enabled, idpUserId: userTable.idpUserId })
     .from(userTable)
     .where(and(eq(userTable.tenantId, tenantId), eq(userTable.id, userId)))
     .limit(1)
@@ -99,7 +101,7 @@ export async function resolvePrincipalForGateway(
       throw validationError("subject", "A locally issued subject must be a user identifier")
     }
     const user = await selectByPrimaryKey(input.tenantId, subject)
-    if (!user) {
+    if (!user || user.idpUserId?.startsWith(INTEGRATION_IDP_PREFIX)) {
       throw new ApiError(404, "user not found")
     }
     if (!user.enabled) {
@@ -114,6 +116,7 @@ export async function resolvePrincipalForGateway(
     }
   }
 
+  if (isReservedHumanIdentity(subject)) throw new ApiError(404, "user not found")
   const existing = await selectByIdpSubject(input.tenantId, subject)
   if (existing) {
     if (!existing.enabled) {
@@ -138,7 +141,7 @@ export async function resolvePrincipalForGateway(
       userId: subject,
       email: fallbackEmail(input),
       displayName: fallbackDisplayName(input),
-      idpGroupIds: input.groups,
+      idpGroupIds: ReservedGroups.withoutReserved(input.groups),
     })
   } catch (e) {
     logger.error("gateway principal just-in-time provisioning failed", { error: e })

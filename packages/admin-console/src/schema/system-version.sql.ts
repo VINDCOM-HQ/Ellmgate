@@ -19,7 +19,7 @@ export const updateDismissedTable = pgTable("update_dismissed", {
     .notNull()
     .references(() => tenantTable.id, { onDelete: "cascade" }),
   component: varchar("component", { length: 32 }).notNull(),
-  version: varchar("version", { length: 32 }).notNull(),
+  version: varchar("version", { length: 64 }).notNull(),
   dismissedAt: timestamp("dismissed_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   unique("update_dismissed_tenant_component_version_uniq").on(

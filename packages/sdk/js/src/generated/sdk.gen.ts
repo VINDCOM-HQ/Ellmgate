@@ -17,6 +17,8 @@ import type {
   CancelTurnResponses,
   ClaimRecoveryNoticesErrors,
   ClaimRecoveryNoticesResponses,
+  ClearLessonsErrors,
+  ClearLessonsResponses,
   ClientAuditEventBatch,
   ClientCommandRequest,
   CompactSessionErrors,
@@ -43,6 +45,8 @@ import type {
   DecideApprovalResponses,
   DeleteCheckpointErrors,
   DeleteCheckpointResponses,
+  DeleteLessonErrors,
+  DeleteLessonResponses,
   DeleteMessageBlockErrors,
   DeleteMessageBlockResponses,
   DeleteSessionErrors,
@@ -51,6 +55,8 @@ import type {
   DeleteTerminalResponses,
   DeleteWorktreeErrors,
   DeleteWorktreeResponses,
+  DiscardLessonErrors,
+  DiscardLessonResponses,
   DismissQuestionErrors,
   DismissQuestionResponses,
   EnrollmentCompletionRequest,
@@ -100,6 +106,8 @@ import type {
   GetWorkspacePathsResponses,
   GetWorkspaceVcsErrors,
   GetWorkspaceVcsResponses,
+  KeepLessonErrors,
+  KeepLessonResponses,
   ListAgentProfilesErrors,
   ListAgentProfilesResponses,
   ListApprovalRequestsErrors,
@@ -112,6 +120,8 @@ import type {
   ListChildSessionsResponses,
   ListDeviceReportsErrors,
   ListDeviceReportsResponses,
+  ListLessonsErrors,
+  ListLessonsResponses,
   ListMcpResourcesErrors,
   ListMcpResourcesResponses,
   ListMcpServersErrors,
@@ -136,10 +146,14 @@ import type {
   ListSkillsResponses,
   ListSlashCommandsErrors,
   ListSlashCommandsResponses,
+  ListSubAgentsErrors,
+  ListSubAgentsResponses,
   ListTerminalsErrors,
   ListTerminalsResponses,
   ListToolsErrors,
   ListToolsResponses,
+  ListTriggerResultsErrors,
+  ListTriggerResultsResponses,
   ListWorkspaceChangesErrors,
   ListWorkspaceChangesResponses,
   ListWorkspaceEntriesErrors,
@@ -186,6 +200,8 @@ import type {
   RunSlashCommandResponses,
   SearchSessionExportAudienceErrors,
   SearchSessionExportAudienceResponses,
+  SearchSessionsErrors,
+  SearchSessionsResponses,
   SearchWorkspaceFilesErrors,
   SearchWorkspaceFilesResponses,
   SearchWorkspaceTextErrors,
@@ -194,6 +210,7 @@ import type {
   SendClientCommandResponses,
   SendMessageRequest,
   SessionExportPreviewRequest,
+  SessionSearchRequest,
   SetSignInCredentialErrors,
   SetSignInCredentialResponses,
   SignInCredential,
@@ -201,6 +218,8 @@ import type {
   SignOutResponses,
   StartDeviceEnrollmentErrors,
   StartDeviceEnrollmentResponses,
+  StartImprovementErrors,
+  StartImprovementResponses,
   StartMcpServerAuthorizationErrors,
   StartMcpServerAuthorizationResponses,
   StartTurnErrors,
@@ -778,6 +797,28 @@ export class EngineApi extends HeyApiClient {
   }
 
   /**
+   * Search chat titles and visible transcript text in the current project
+   */
+  public searchSessions<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionSearchRequest: SessionSearchRequest
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ key: "sessionSearchRequest", map: "body" }] }])
+    return (options?.client ?? this.client).post<SearchSessionsResponses, SearchSessionsErrors, ThrowOnError>({
+      url: "/api/v1/session-search",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
    * Sessions that are busy or retrying
    */
   public listSessionActivity<ThrowOnError extends boolean = false>(options?: Options<never, ThrowOnError>) {
@@ -879,6 +920,40 @@ export class EngineApi extends HeyApiClient {
     )
     return (options?.client ?? this.client).get<ListChildSessionsResponses, ListChildSessionsErrors, ThrowOnError>({
       url: "/api/v1/sessions/{sessionId}/children",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Sub-agent tree of a session, with each sub-agent's live status
+   */
+  public listSubAgents<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionId" }] }])
+    return (options?.client ?? this.client).get<ListSubAgentsResponses, ListSubAgentsErrors, ThrowOnError>({
+      url: "/api/v1/sessions/{sessionId}/sub-agents",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Harness trigger results recorded in a session and its sub-agent tree
+   */
+  public listTriggerResults<ThrowOnError extends boolean = false>(
+    parameters: {
+      sessionId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "sessionId" }] }])
+    return (options?.client ?? this.client).get<ListTriggerResultsResponses, ListTriggerResultsErrors, ThrowOnError>({
+      url: "/api/v1/sessions/{sessionId}/trigger-results",
       ...options,
       ...params,
     })
@@ -2416,6 +2491,119 @@ export class EngineApi extends HeyApiClient {
       ThrowOnError
     >({
       url: "/api/v1/device-enrollment/credential",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Remove every lesson kept in the workspace
+   */
+  public clearLessons<ThrowOnError extends boolean = false>(options?: Options<never, ThrowOnError>) {
+    return (options?.client ?? this.client).delete<ClearLessonsResponses, ClearLessonsErrors, ThrowOnError>({
+      url: "/api/v1/lessons",
+      ...options,
+    })
+  }
+
+  /**
+   * Lessons kept in the workspace
+   */
+  public listLessons<ThrowOnError extends boolean = false>(
+    parameters?: {
+      persona?: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "query", key: "persona" }] }])
+    return (options?.client ?? this.client).get<ListLessonsResponses, ListLessonsErrors, ThrowOnError>({
+      url: "/api/v1/lessons",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Remove one lesson
+   */
+  public deleteLesson<ThrowOnError extends boolean = false>(
+    parameters: {
+      lessonId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "lessonId" }] }])
+    return (options?.client ?? this.client).delete<DeleteLessonResponses, DeleteLessonErrors, ThrowOnError>({
+      url: "/api/v1/lessons/{lessonId}",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Send a prompt through the improvement loop and return at once
+   */
+  public startImprovement<ThrowOnError extends boolean = false>(
+    parameters: {
+      "Idempotency-Key"?: string
+      sessionId: string
+      sendMessageRequest: SendMessageRequest
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams(
+      [parameters],
+      [
+        {
+          args: [
+            { in: "headers", key: "Idempotency-Key" },
+            { in: "path", key: "sessionId" },
+            { key: "sendMessageRequest", map: "body" },
+          ],
+        },
+      ],
+    )
+    return (options?.client ?? this.client).post<StartImprovementResponses, StartImprovementErrors, ThrowOnError>({
+      url: "/api/v1/sessions/{sessionId}/improvements",
+      ...options,
+      ...params,
+      headers: {
+        "Content-Type": "application/json",
+        ...options?.headers,
+        ...params.headers,
+      },
+    })
+  }
+
+  /**
+   * Keep a pending lesson
+   */
+  public keepLesson<ThrowOnError extends boolean = false>(
+    parameters: {
+      lessonId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "lessonId" }] }])
+    return (options?.client ?? this.client).post<KeepLessonResponses, KeepLessonErrors, ThrowOnError>({
+      url: "/api/v1/lessons/{lessonId}/confirmation",
+      ...options,
+      ...params,
+    })
+  }
+
+  /**
+   * Discard a pending lesson
+   */
+  public discardLesson<ThrowOnError extends boolean = false>(
+    parameters: {
+      lessonId: string
+    },
+    options?: Options<never, ThrowOnError>,
+  ) {
+    const params = buildClientParams([parameters], [{ args: [{ in: "path", key: "lessonId" }] }])
+    return (options?.client ?? this.client).post<DiscardLessonResponses, DiscardLessonErrors, ThrowOnError>({
+      url: "/api/v1/lessons/{lessonId}/dismissal",
       ...options,
       ...params,
     })

@@ -549,7 +549,7 @@ for (const mode of ["insecure", "secure"] as const) {
       const session = await login(live())
       const root = await request(live(), "/", { headers: authed(session) })
       record(mode, "GET / authenticated", root)
-      expect(root.status).toBe(302)
+      expect(root.status).toBe(200)
       expect(root.headers.get("cache-control")).toBe("no-store")
       for (const path of ["/getting-started", "/getting-started/__data.json", "/api/v1/getting-started"]) {
         const response = await request(live(), path, { headers: authed(session) })

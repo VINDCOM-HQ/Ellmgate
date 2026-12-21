@@ -1,3 +1,4 @@
+import { developmentTransport } from "../http/transport-policy"
 import { ConsoleUrl } from "../enrollment/console-url"
 import { UserAgent } from "../http/user-agent"
 import { pinnedHttpsTransport } from "./pinned-https-transport"
@@ -25,8 +26,7 @@ export namespace UrlValidation {
 
   export function isProduction(): boolean {
     const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
-    if (!env) return false
-    return env.NODE_ENV === "production" || !!env.TLS_CERT || env.ELLMGATE_REQUIRE_HTTPS === "true"
+    return !developmentTransport(env ?? {})
   }
 
   export function normalizeBaseUrl(url: string): string {
@@ -434,7 +434,7 @@ export namespace UrlValidation {
     if (isProduction() && !result.url.startsWith("https://")) {
       return {
         valid: false,
-        error: "HTTPS required in production. Set NODE_ENV=development or ELLMGATE_REQUIRE_HTTPS=false to allow HTTP.",
+        error: "HTTPS required outside explicit ELLMGATE_ENV=development.",
       }
     }
     return { valid: true, url: result.url, identity: ConsoleUrl.identify(url) }

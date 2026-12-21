@@ -38,6 +38,15 @@ pub trait AdminClient: Send + Sync + 'static {
 
     async fn validate_integration_key(&self, token_hash: &str) -> Result<ValidatedIntegrationKey>;
 
+    async fn report_integration_client_tools(
+        &self,
+        _auth: &AuthContext,
+        _key_id: uuid::Uuid,
+        _tool_names: &[String],
+    ) -> Result<()> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
+
     async fn integration_rotation_due(&self, _token_hash: &str) -> Result<IntegrationRotationDue> {
         Err(GatewayError::Unauthenticated)
     }
@@ -233,6 +242,14 @@ pub trait AdminClient: Send + Sync + 'static {
         auth: &AuthContext,
         integration_access_key_id: uuid::Uuid,
     ) -> Result<Vec<String>>;
+
+    async fn fetch_client_tool_blocklist(
+        &self,
+        _auth: &AuthContext,
+        _integration_access_key_id: uuid::Uuid,
+    ) -> Result<Vec<String>> {
+        Err(GatewayError::AdminConsoleUnavailable)
+    }
 
     async fn reserve_integration_budget(
         &self,

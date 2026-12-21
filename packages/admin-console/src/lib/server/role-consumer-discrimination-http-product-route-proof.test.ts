@@ -1,3 +1,5 @@
+import { LocalTokens } from "#lib/server/local-issuer-tokens.ts"
+import { DeviceHeartbeat } from "@vindcom/platform-core/device-api/heartbeat"
 import { afterAll, beforeAll, describe, expect, it } from "bun:test"
 import { and, eq } from "drizzle-orm"
 import { E2E_WIKI_ENTERPRISE_TENANT_ID } from "#lib/server/e2e-wiki-fixture.ts"
@@ -34,6 +36,7 @@ const REVIEWED_ACCESS_PERMISSIONS = {
   export_chargeback: true,
 }
 
+const PUBLIC_CANARY = "CANARY_TOPOLOGY_GRAPH_PUBLIC"
 const RESTRICTED_CANARY = "CANARY_TOPOLOGY_GRAPH_FINANCE"
 const AUDIT_QUERY_CANARY = "CANARY_TOPOLOGY_AUDIT_QUERY_SECRET"
 
@@ -56,26 +59,45 @@ const skipReason = (() => {
 
 process.env.REDIS_URL = REDIS_URL
 
-type MintedSession = { id: string; csrfToken: string; userId: string }
+type MintedSession = { id: string; csrfToken: string; userId: string; accessToken: string }
 
 const mintedSessionIds: string[] = []
+const shellRoles: string[] = []
+const CONSOLE_GROUP = "role-consumer-discrimination-http-product-route-proof-console"
 
 async function mintSession(userId: string, groups: string[], tenantId = TENANT_A): Promise<MintedSession> {
+  const principalId = await ensureUserRow(tenantId, userId)
+  const [user] = await db()
+    .select({ credentialVersion: userTable.credentialVersion })
+    .from(userTable)
+    .where(eq(userTable.id, principalId))
+    .limit(1)
   const session = await SessionStore.create({
     tenantId,
     userId,
     email: `${userId}@role-discrimination.test`,
     displayName: `Role discrimination ${userId.slice(0, 8)}`,
-    groups,
+    groups: [...groups, CONSOLE_GROUP],
     directoryId: tenantId,
-    idpType: "oidc",
+    credentialVersion: user!.credentialVersion,
+    idpType: "local",
     idpToken: "role-discrimination-fixture-token",
     idpTokenExp: Math.floor(Date.now() / 1000) + 3600,
     refreshToken: null,
     clientIp: "127.0.0.1",
   })
   mintedSessionIds.push(session.id)
-  return { id: session.id, csrfToken: session.csrfToken, userId }
+  const access = await LocalTokens.issueAccessToken({
+    issuer: new URL(ADMIN_BASE!).origin,
+    subject: principalId,
+    tenantId,
+    groups,
+    clientId: "ellmgate-tui",
+    email: session.email,
+    credentialVersion: user!.credentialVersion,
+    authTime: Math.floor(Date.now() / 1000),
+  })
+  return { id: session.id, csrfToken: session.csrfToken, userId, accessToken: access.token }
 }
 
 async function ensureTenant(tenantId: string, name: string) {
@@ -193,6 +215,24 @@ async function httpGet(path: string, session?: MintedSession | null, extraHeader
   return { status: response.status, body }
 }
 
+type DeviceRoute = { path: string; method: "GET" | "POST"; body?: DeviceHeartbeat.Request }
+
+async function deviceRequest({ path, method, body }: DeviceRoute, accessToken?: string) {
+  const headers = new Headers({ Accept: "application/json" })
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`)
+  if (method === "POST") {
+    headers.set("Origin", new URL(ADMIN_BASE!).origin)
+    headers.set("Content-Type", "application/json")
+  }
+  const response = await fetch(`${ADMIN_BASE}${path}`, {
+    method,
+    headers,
+    body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+    redirect: "manual",
+  })
+  return { status: response.status, body: await response.text() }
+}
+
 function effectiveStatusFromPayload(httpStatus: number, body: string): number {
   let parsed: unknown
   try {
@@ -283,7 +323,7 @@ describe.skipIf(skipReason !== null)(
       adminRoleId = await upsertRole({
         tenantId: TENANT_A,
         name: ADMIN_ROLE_NAME,
-        permissions: { admin: true },
+        permissions: { console_access: true, manage_knowledge: true },
         applicability: "explicit_subjects",
       })
       viewerRoleId = await upsertRole({
@@ -301,14 +341,14 @@ describe.skipIf(skipReason !== null)(
       emptyGroupRoleId = await upsertRole({
         tenantId: TENANT_A,
         name: EMPTY_GROUP_ROLE_NAME,
-        permissions: { admin: true },
+        permissions: { console_access: true, manage_knowledge: true },
         applicability: "explicit_groups",
         idpGroupIds: [],
       })
       crossTenantAdminRoleId = await upsertRole({
         tenantId: TENANT_B,
         name: ADMIN_ROLE_NAME,
-        permissions: { admin: true },
+        permissions: { console_access: true, manage_knowledge: true },
         applicability: "explicit_subjects",
       })
 
@@ -317,6 +357,17 @@ describe.skipIf(skipReason !== null)(
       await assignSubject(TENANT_A, opsViewerRoleId, APPROVED_OPS_VIEWER)
       await assignSubject(TENANT_B, crossTenantAdminRoleId, CROSS_TENANT_ADMIN)
 
+      for (const tenantId of [TENANT_A, TENANT_B]) {
+        shellRoles.push(
+          await upsertRole({
+            tenantId,
+            name: "Role discrimination console entry",
+            permissions: { console_access: true },
+            applicability: "explicit_groups",
+            idpGroupIds: [CONSOLE_GROUP],
+          }),
+        )
+      }
       adminSession = await mintSession(VERIFIED_ADMIN, [])
       viewerSession = await mintSession(AUTHENTICATED_VIEWER, [])
       opsViewerSession = await mintSession(APPROVED_OPS_VIEWER, [])
@@ -331,7 +382,14 @@ describe.skipIf(skipReason !== null)(
           await SessionStore.destroy(id)
         } catch {}
       }
-      for (const roleId of [adminRoleId, viewerRoleId, opsViewerRoleId, emptyGroupRoleId, crossTenantAdminRoleId]) {
+      for (const roleId of [
+        ...shellRoles,
+        adminRoleId,
+        viewerRoleId,
+        opsViewerRoleId,
+        emptyGroupRoleId,
+        crossTenantAdminRoleId,
+      ]) {
         if (!roleId) continue
         try {
           await db().delete(roleSubjectAssignmentTable).where(eq(roleSubjectAssignmentTable.roleId, roleId))
@@ -426,11 +484,12 @@ describe.skipIf(skipReason !== null)(
     })
 
     describe("Admin graph full-route discrimination", () => {
-      it("a verified administrator sees restricted-clearance graph content", async () => {
+      it("a verified administrator receives the graph within their own clearance", async () => {
         const { status, body } = await ssrPayload("/wiki/graph", adminSession)
         expect(status).toBe(200)
         expect(readSsrValue(body, "isAdmin")).toBe(true)
-        expect(body).toContain("derivedNotMemory")
+        expect(body.includes(PUBLIC_CANARY)).toBe(true)
+        expect(body.includes(RESTRICTED_CANARY)).toBe(false)
         expectNoRoleInternals(body)
       }, 60_000)
 
@@ -444,7 +503,7 @@ describe.skipIf(skipReason !== null)(
       it("an anonymous request never receives graph content", async () => {
         const { status, body } = await httpGet("/wiki/graph", null, { Accept: "text/html" })
         expect([200, 302, 303, 307, 401, 403]).toContain(status)
-        expect(body).not.toContain("derivedNotMemory")
+        expect(body.includes(PUBLIC_CANARY)).toBe(false)
         expect(body).not.toContain(RESTRICTED_CANARY)
       }, 60_000)
 
@@ -497,7 +556,7 @@ describe.skipIf(skipReason !== null)(
         const throwaway = await upsertRole({
           tenantId: TENANT_A,
           name: "Discrimination Proof Throwaway Admin",
-          permissions: { admin: true },
+          permissions: { console_access: true, manage_knowledge: true },
           applicability: "explicit_subjects",
         })
         await assignSubject(TENANT_A, throwaway, ORDINARY_USER)
@@ -664,18 +723,34 @@ describe.skipIf(skipReason !== null)(
         60_000,
       )
 
+      const deviceRoutes: DeviceRoute[] = [
+        { path: "/api/v1/device/bootstrap", method: "POST" },
+        { path: "/api/v1/device/config", method: "GET" },
+        {
+          path: DeviceHeartbeat.PATH,
+          method: "POST",
+          body: {
+            hostname: "discrimination-proof-host",
+            agentVersion: "1.0",
+            agentType: "tui",
+            sessionCount: 1,
+            uptimeSeconds: 1,
+          },
+        },
+      ]
+
       it("agent bootstrap, config and heartbeat deny an anonymous caller", async () => {
-        for (const path of ["/api/v1/device/bootstrap", "/api/v1/device/config"]) {
-          const { status, body } = await httpGet(path)
+        for (const route of deviceRoutes) {
+          const { status, body } = await deviceRequest(route)
           expect([401, 403]).toContain(status)
           expectNoRoleInternals(body)
         }
       }, 60_000)
 
-      it("agent bootstrap and config admit an authenticated subject without leaking role internals", async () => {
+      it("agent bootstrap, config and heartbeat admit an authenticated device without leaking role internals", async () => {
         for (const session of [adminSession, viewerSession]) {
-          for (const path of ["/api/v1/device/bootstrap", "/api/v1/device/config"]) {
-            const { status, body } = await httpGet(path, session)
+          for (const route of deviceRoutes) {
+            const { status, body } = await deviceRequest(route, session.accessToken)
             expect(status).toBe(200)
             expectNoRoleInternals(body)
           }

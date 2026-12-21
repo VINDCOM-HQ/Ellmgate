@@ -1,0 +1,46 @@
+name: Linux engine sandbox proofs
+description: Run the engine against real bubblewrap and firejail on an Ubuntu runner
+
+runs:
+  using: composite
+  steps:
+    - name: Install sandbox tools and Linux build dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y bubblewrap firejail curl python3 libdbus-1-dev pkg-config
+
+    - name: Allow unprivileged user namespaces on the hosted runner
+      shell: bash
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+    - name: Verify both sandbox tools work
+      shell: bash
+      run: |
+        bwrap --unshare-net --ro-bind / / --dev /dev --proc /proc true
+        firejail --quiet --noprofile --net=none -- true
+
+    - name: Network proxy tests
+      shell: bash
+      working-directory: packages/sandbox-netproxy
+      env:
+        ELLMGATE_ENV: development
+      run: |
+        cargo build --locked
+        cargo test --locked
+
+    - name: Engine sandbox tests (real bwrap and firejail)
+      shell: bash
+      working-directory: packages/ellmgate-engine
+      env:
+        ELLMGATE_ENV: development
+        ELLMGATE_REQUIRE_NETPROXY_TESTS: "1"
+        ELLMGATE_REQUIRE_LINUX_SANDBOX_TESTS: "1"
+        ELLMGATE_REQUIRE_FIREJAIL_TESTS: "1"
+      run: |
+        uid="$(id -u)"
+        gid="$(id -g)"
+        sudo install -d -o "$uid" -g "$gid" -m 0700 "/run/user/$uid"
+        sudo install -d -o "$uid" -g "$gid" -m 0700 /run/ellmgate-test-sockets
+        export ELLMGATE_TEST_RUNTIME_SOCKET_DIRS="/run/user/$uid:/run/ellmgate-test-sockets"
+        cargo test --locked --lib "sandbox::"

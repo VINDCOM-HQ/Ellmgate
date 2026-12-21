@@ -3,14 +3,16 @@ use std::sync::{Mutex, OnceLock};
 
 pub(crate) const HEADER: &str = "x-ellmgate-console-contract";
 pub(crate) const MAX_ADVERTISED: u32 = 10_000;
-pub(crate) const RELEASE_CONTRACT: u32 = 1;
+pub(crate) const FIRST_CONTRACT: u32 = 1;
+pub(crate) const RELEASE_CONTRACT: u32 = 2;
 
-pub(crate) const HEARTBEAT_CONFIG_CONTRACT: u32 = RELEASE_CONTRACT;
-pub(crate) const HEARTBEAT_EXECUTION: u32 = RELEASE_CONTRACT;
-pub(crate) const HEARTBEAT_ENGINE_UPDATE_REQUIRED: u32 = RELEASE_CONTRACT;
-pub(crate) const AUDIT_POLICY_ACTIONS: u32 = RELEASE_CONTRACT;
-pub(crate) const AUDIT_SIGNED_RECORDS: u32 = RELEASE_CONTRACT;
-pub(crate) const AUDIT_BLOCK_DETAILS: u32 = RELEASE_CONTRACT;
+pub(crate) const HEARTBEAT_CONFIG_CONTRACT: u32 = FIRST_CONTRACT;
+pub(crate) const HEARTBEAT_EXECUTION: u32 = FIRST_CONTRACT;
+pub(crate) const HEARTBEAT_ENGINE_UPDATE_REQUIRED: u32 = FIRST_CONTRACT;
+pub(crate) const AUDIT_POLICY_ACTIONS: u32 = FIRST_CONTRACT;
+pub(crate) const AUDIT_SIGNED_RECORDS: u32 = FIRST_CONTRACT;
+pub(crate) const AUDIT_BLOCK_DETAILS: u32 = FIRST_CONTRACT;
+pub(crate) const AUDIT_HARNESS_ACTIONS: u32 = RELEASE_CONTRACT;
 
 fn advertised_by_console() -> &'static Mutex<HashMap<String, Option<u32>>> {
     static ADVERTISED: OnceLock<Mutex<HashMap<String, Option<u32>>>> = OnceLock::new();

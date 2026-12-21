@@ -53,7 +53,7 @@ export const CATEGORIES: readonly CategoryDefinition[] = Object.freeze([
     id: "malware",
     label: "Malware and phishing (baseline)",
     limited: false,
-    help: "A bundled baseline of malware, phishing and scam domains. It goes stale between releases; Enterprise threat feeds keep it current.",
+    help: "A bundled baseline of malware, phishing and scam domains. It is refreshed with each Ellmgate release, so it ages between releases.",
   },
   {
     id: "piracy",

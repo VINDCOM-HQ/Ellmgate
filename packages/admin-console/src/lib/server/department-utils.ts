@@ -10,9 +10,14 @@ import {
 } from "#schema"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { buildDepartmentPath, pathMatchesSubtree, selectPrimaryMembershipAt } from "#lib/server/department-logic.ts"
-import type { Department } from "@vindcom/platform-core/schemas/department"
-import type { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
+import { Department } from "@vindcom/platform-core/schemas/department"
+import { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
 import { validationError } from "@vindcom/platform-core/http/api-error"
+import { uniqueViolation } from "#lib/server/enrollment/pg-errors.ts"
+import { deploymentLicensesIdentityProvider } from "#lib/server/identity-provider-licence.ts"
+import { logger } from "#lib/server/server-logger.ts"
+import { auditDepartmentIdpRule } from "#lib/server/department-idp-rule-audit.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export interface ResolvedDepartmentAttribution {
   departmentId: string
@@ -214,29 +219,43 @@ export async function listUserMemberships(tenantId: string, userId: string) {
     .orderBy(asc(userDepartmentMembershipTable.effectiveFrom))
 }
 
-export async function assignPrimaryDepartment(input: {
-  tenantId: string
-  userId: string
-  departmentId: string
-  effectiveFrom?: Date
-  source?: Department.MembershipSource
-}): Promise<typeof userDepartmentMembershipTable.$inferSelect> {
-  const department = await getDepartmentById(input.tenantId, input.departmentId)
+type DepartmentTransaction = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0]
+
+type PrimaryDepartmentWrite = {
+  readonly tenantId: string
+  readonly userId: string
+  readonly departmentId: string
+  readonly effectiveFrom: Date
+  readonly source: Department.MembershipSource
+}
+
+async function lockUserRow(tx: DepartmentTransaction, tenantId: string, userId: string): Promise<boolean> {
+  const [user] = await tx
+    .select({ id: userTable.id })
+    .from(userTable)
+    .where(and(eq(userTable.id, userId), eq(userTable.tenantId, tenantId)))
+    .limit(1)
+    .for("no key update")
+  return user !== undefined
+}
+
+async function lockActiveDepartment(tx: DepartmentTransaction, tenantId: string, departmentId: string): Promise<void> {
+  const [department] = await tx
+    .select({ status: departmentTable.status })
+    .from(departmentTable)
+    .where(and(eq(departmentTable.id, departmentId), eq(departmentTable.tenantId, tenantId)))
+    .limit(1)
+    .for("share")
   if (!department || department.status !== "active") {
     throw validationError("departmentId", "Department not found or archived")
   }
+}
 
-  const [user] = await db()
-    .select({ id: userTable.id })
-    .from(userTable)
-    .where(and(eq(userTable.id, input.userId), eq(userTable.tenantId, input.tenantId)))
-    .limit(1)
-  if (!user) throw new ApiError(404, "User not found")
-
-  const effectiveFrom = input.effectiveFrom ?? new Date(nowMs())
-  const source = input.source ?? "manual"
-
-  const existing = await db()
+async function writePrimaryDepartment(
+  tx: DepartmentTransaction,
+  input: PrimaryDepartmentWrite,
+): Promise<typeof userDepartmentMembershipTable.$inferSelect> {
+  const existing = await tx
     .select()
     .from(userDepartmentMembershipTable)
     .where(
@@ -246,32 +265,52 @@ export async function assignPrimaryDepartment(input: {
         eq(userDepartmentMembershipTable.isPrimary, true),
         or(
           isNull(userDepartmentMembershipTable.effectiveTo),
-          gt(userDepartmentMembershipTable.effectiveTo, effectiveFrom),
+          gt(userDepartmentMembershipTable.effectiveTo, input.effectiveFrom),
         ),
       ),
     )
 
   for (const row of existing) {
-    if (row.effectiveFrom.getTime() >= effectiveFrom.getTime()) continue
-    await db()
+    if (row.effectiveFrom.getTime() >= input.effectiveFrom.getTime()) continue
+    await tx
       .update(userDepartmentMembershipTable)
-      .set({ effectiveTo: effectiveFrom })
+      .set({ effectiveTo: input.effectiveFrom })
       .where(eq(userDepartmentMembershipTable.id, row.id))
   }
 
-  const [created] = await db()
+  const [created] = await tx
     .insert(userDepartmentMembershipTable)
     .values({
       tenantId: input.tenantId,
       userId: input.userId,
       departmentId: input.departmentId,
       isPrimary: true,
-      effectiveFrom,
-      source,
+      effectiveFrom: input.effectiveFrom,
+      source: input.source,
     })
     .returning()
 
   return created!
+}
+
+export async function assignPrimaryDepartment(input: {
+  tenantId: string
+  userId: string
+  departmentId: string
+  effectiveFrom?: Date
+  source?: Department.MembershipSource
+}): Promise<typeof userDepartmentMembershipTable.$inferSelect> {
+  return db().transaction(async (tx) => {
+    if (!(await lockUserRow(tx, input.tenantId, input.userId))) throw new ApiError(404, "User not found")
+    await lockActiveDepartment(tx, input.tenantId, input.departmentId)
+    return writePrimaryDepartment(tx, {
+      tenantId: input.tenantId,
+      userId: input.userId,
+      departmentId: input.departmentId,
+      effectiveFrom: input.effectiveFrom ?? new Date(nowMs()),
+      source: input.source ?? "manual",
+    })
+  })
 }
 
 export async function resolvePrimaryDepartmentAt(
@@ -350,11 +389,8 @@ export async function importDepartmentAssignments(
 }
 
 export async function listIdpRules(tenantId: string) {
-  return db()
-    .select()
-    .from(departmentIdpRuleTable)
-    .where(eq(departmentIdpRuleTable.tenantId, tenantId))
-    .orderBy(asc(departmentIdpRuleTable.priority))
+  const rules = await db().select().from(departmentIdpRuleTable).where(eq(departmentIdpRuleTable.tenantId, tenantId))
+  return DepartmentIdpRules.ordered(rules)
 }
 
 export async function getIdpRule(tenantId: string, ruleId: string) {
@@ -366,25 +402,54 @@ export async function getIdpRule(tenantId: string, ruleId: string) {
   return rule ?? null
 }
 
-export async function createIdpRule(tenantId: string, input: Department.IdpRuleCreate, id?: string) {
-  const department = await getDepartmentById(tenantId, input.departmentId)
-  if (!department) throw validationError("departmentId", "Department not found")
+const IDP_RULE_GROUP_INDEX = "department_idp_rule_tenant_group_idx"
 
-  const [created] = await db()
-    .insert(departmentIdpRuleTable)
-    .values({
-      ...(id === undefined ? {} : { id }),
-      tenantId,
-      departmentId: input.departmentId,
-      idpGroupId: input.idpGroupId,
-      priority: input.priority,
-      enabled: input.enabled,
-    })
-    .returning()
-  return created!
+function duplicateGroupRule(error: unknown): ApiError | null {
+  const violation = uniqueViolation(error)
+  if (!violation) return null
+  if (violation.constraint !== null && violation.constraint !== IDP_RULE_GROUP_INDEX) return null
+  return new ApiError(409, "Another rule already maps this identity provider group", "department_idp_rule_exists", {
+    cause: error,
+  })
+}
+
+async function requireActiveRuleDepartment(tenantId: string, departmentId: string, path: string): Promise<void> {
+  const department = await getDepartmentById(tenantId, departmentId)
+  if (!department) throw validationError(path, "Department not found")
+  if (department.status !== "active") {
+    throw validationError(path, "Department is archived; restore it or choose an active department")
+  }
+}
+
+export async function createIdpRule(tenantId: string, input: Department.IdpRuleCreate, id?: string) {
+  if (ReservedGroups.isReserved(input.idpGroupId)) {
+    throw validationError("idpGroupId", Department.RESERVED_IDP_GROUP_MESSAGE)
+  }
+  await requireActiveRuleDepartment(tenantId, input.departmentId, "departmentId")
+  try {
+    const [created] = await db()
+      .insert(departmentIdpRuleTable)
+      .values({
+        ...(id === undefined ? {} : { id }),
+        tenantId,
+        departmentId: input.departmentId,
+        idpGroupId: input.idpGroupId.trim(),
+        priority: input.priority,
+        enabled: input.enabled,
+      })
+      .returning()
+    return created!
+  } catch (error) {
+    throw duplicateGroupRule(error) ?? error
+  }
 }
 
 export async function updateIdpRule(tenantId: string, ruleId: string, change: DepartmentIdpRules.Update) {
+  const current = await getIdpRule(tenantId, ruleId)
+  if (!current) return null
+  if (change.enabled === true) {
+    await requireActiveRuleDepartment(tenantId, current.departmentId, "enabled")
+  }
   const [updated] = await db()
     .update(departmentIdpRuleTable)
     .set({
@@ -404,10 +469,32 @@ export async function deleteIdpRule(tenantId: string, ruleId: string) {
   return deleted ?? null
 }
 
+async function activeDepartmentIds(tenantId: string, departmentIds: readonly string[]): Promise<ReadonlySet<string>> {
+  if (departmentIds.length === 0) return new Set()
+  const rows = await db()
+    .select({ id: departmentTable.id })
+    .from(departmentTable)
+    .where(
+      and(
+        eq(departmentTable.tenantId, tenantId),
+        eq(departmentTable.status, "active"),
+        inArray(departmentTable.id, [...new Set(departmentIds)]),
+      ),
+    )
+  return new Set(rows.map((row) => row.id))
+}
+
 export async function resolveDepartmentFromIdpGroups(
   tenantId: string,
   groupIds: readonly string[],
 ): Promise<string | null> {
+  if (groupIds.length === 0) return null
+  if (!(await deploymentLicensesIdentityProvider())) return null
+  return matchingRuleDepartment(tenantId, groupIds)
+}
+
+async function matchingRuleDepartment(tenantId: string, externalGroupIds: readonly string[]): Promise<string | null> {
+  const groupIds = ReservedGroups.withoutReserved(externalGroupIds)
   if (groupIds.length === 0) return null
   const rules = await db()
     .select()
@@ -416,12 +503,158 @@ export async function resolveDepartmentFromIdpGroups(
       and(
         eq(departmentIdpRuleTable.tenantId, tenantId),
         eq(departmentIdpRuleTable.enabled, true),
-        inArray(departmentIdpRuleTable.idpGroupId, [...groupIds]),
+        inArray(departmentIdpRuleTable.idpGroupId, [...new Set(groupIds)]),
       ),
     )
-    .orderBy(asc(departmentIdpRuleTable.priority))
+  if (rules.length === 0) return null
+  const active = await activeDepartmentIds(
+    tenantId,
+    rules.map((rule) => rule.departmentId),
+  )
+  const [winner] = DepartmentIdpRules.ordered(rules.filter((rule) => active.has(rule.departmentId)))
+  return winner?.departmentId ?? null
+}
 
-  return rules[0]?.departmentId ?? null
+export type IdpRuleAssignment = "assigned" | "revoked" | "unchanged" | "kept" | "no_rule" | "failed"
+
+const RULE_REPLACEABLE_SOURCE: Department.MembershipSource = "idp_rule"
+
+async function currentPrimaryMembership(
+  executor: Pick<DepartmentTransaction, "select">,
+  tenantId: string,
+  userId: string,
+  at: Date,
+) {
+  const memberships = await executor
+    .select({
+      id: userDepartmentMembershipTable.id,
+      isPrimary: userDepartmentMembershipTable.isPrimary,
+      effectiveFrom: userDepartmentMembershipTable.effectiveFrom,
+      effectiveTo: userDepartmentMembershipTable.effectiveTo,
+      departmentId: userDepartmentMembershipTable.departmentId,
+      source: userDepartmentMembershipTable.source,
+    })
+    .from(userDepartmentMembershipTable)
+    .where(and(eq(userDepartmentMembershipTable.tenantId, tenantId), eq(userDepartmentMembershipTable.userId, userId)))
+  return selectPrimaryMembershipAt(memberships, at)
+}
+
+async function assignRuleDepartmentLocked(
+  tx: DepartmentTransaction,
+  input: { readonly tenantId: string; readonly userId: string; readonly departmentId: string },
+): Promise<IdpRuleAssignment> {
+  if (!(await lockUserRow(tx, input.tenantId, input.userId))) throw new ApiError(404, "User not found")
+  const at = new Date(nowMs())
+  const current = await currentPrimaryMembership(tx, input.tenantId, input.userId, at)
+  if (current?.departmentId === input.departmentId) return "unchanged"
+  if (current && current.source !== RULE_REPLACEABLE_SOURCE) return "kept"
+  await lockActiveDepartment(tx, input.tenantId, input.departmentId)
+  await writePrimaryDepartment(tx, { ...input, effectiveFrom: at, source: RULE_REPLACEABLE_SOURCE })
+  return "assigned"
+}
+
+export async function assignIdpRuleDepartment(input: {
+  readonly tenantId: string
+  readonly userId: string
+  readonly departmentId: string
+}): Promise<IdpRuleAssignment> {
+  try {
+    return await db().transaction((tx) => assignRuleDepartmentLocked(tx, input))
+  } catch (error) {
+    logger.warn("identity provider department rule not applied", {
+      event: "department_idp_rule_assignment_failed",
+      tenantId: input.tenantId,
+      error,
+    })
+    return "failed"
+  }
+}
+
+async function revokeRuleDepartmentLocked(
+  tx: DepartmentTransaction,
+  input: { readonly tenantId: string; readonly userId: string },
+): Promise<{ readonly outcome: IdpRuleAssignment; readonly departmentId: string | null }> {
+  if (!(await lockUserRow(tx, input.tenantId, input.userId))) throw new ApiError(404, "User not found")
+  const at = new Date(nowMs())
+  const current = await currentPrimaryMembership(tx, input.tenantId, input.userId, at)
+  if (!current || current.source !== RULE_REPLACEABLE_SOURCE) return { outcome: "no_rule", departmentId: null }
+  await tx
+    .update(userDepartmentMembershipTable)
+    .set({ effectiveTo: at })
+    .where(
+      and(
+        eq(userDepartmentMembershipTable.tenantId, input.tenantId),
+        eq(userDepartmentMembershipTable.id, current.id),
+      ),
+    )
+  return { outcome: "revoked", departmentId: current.departmentId }
+}
+
+async function revokeIdpRuleDepartment(input: {
+  readonly tenantId: string
+  readonly userId: string
+}): Promise<{ readonly outcome: IdpRuleAssignment; readonly departmentId: string | null }> {
+  return db().transaction((tx) => revokeRuleDepartmentLocked(tx, input))
+}
+
+async function auditRuleOutcome(
+  input: { readonly tenantId: string; readonly userId: string },
+  outcome: IdpRuleAssignment,
+  departmentId: string | null,
+): Promise<void> {
+  const action =
+    outcome === "assigned"
+      ? "department_idp_rule_assigned"
+      : outcome === "revoked"
+        ? "department_idp_rule_revoked"
+        : outcome === "kept"
+          ? "department_idp_rule_kept"
+          : outcome === "failed"
+            ? "department_idp_rule_failed"
+            : null
+  if (action === null) return
+  await auditDepartmentIdpRule({ tenantId: input.tenantId, userId: input.userId, action, departmentId })
+}
+
+async function resolveRuleOutcome(input: {
+  readonly tenantId: string
+  readonly userId: string
+  readonly groupIds: readonly string[]
+  readonly revokeWithoutMatch?: boolean
+}): Promise<{ readonly outcome: IdpRuleAssignment; readonly departmentId: string | null }> {
+  if (input.groupIds.length === 0 && input.revokeWithoutMatch !== true) return { outcome: "no_rule", departmentId: null }
+  if (!(await deploymentLicensesIdentityProvider())) return { outcome: "no_rule", departmentId: null }
+  const departmentId = await matchingRuleDepartment(input.tenantId, input.groupIds)
+  if (departmentId !== null) {
+    const outcome = await assignIdpRuleDepartment({ tenantId: input.tenantId, userId: input.userId, departmentId })
+    return { outcome, departmentId }
+  }
+  if (input.revokeWithoutMatch !== true) return { outcome: "no_rule", departmentId: null }
+  return revokeIdpRuleDepartment(input)
+}
+
+export async function applyIdpDepartmentRules(input: {
+  readonly tenantId: string
+  readonly userId: string
+  readonly groupIds: readonly string[]
+  readonly revokeWithoutMatch?: boolean
+}): Promise<IdpRuleAssignment> {
+  const resolved = await resolveRuleOutcome(input).catch((error: unknown) => {
+    logger.warn("identity provider department rules not resolved", {
+      event: "department_idp_rule_resolution_failed",
+      tenantId: input.tenantId,
+      error,
+    })
+    return { outcome: "failed" as const, departmentId: null }
+  })
+  await auditRuleOutcome(input, resolved.outcome, resolved.departmentId).catch((error: unknown) => {
+    logger.warn("identity provider department rule outcome not audited", {
+      event: "department_idp_rule_audit_failed",
+      tenantId: input.tenantId,
+      error,
+    })
+  })
+  return resolved.outcome
 }
 
 export async function createUsageAdjustment(

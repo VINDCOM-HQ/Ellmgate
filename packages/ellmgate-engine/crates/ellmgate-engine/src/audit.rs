@@ -1,6 +1,8 @@
 pub(crate) mod client;
 pub(crate) mod console_compat;
+pub(crate) mod drops;
 pub(crate) mod fingerprint;
+pub(crate) mod harness;
 pub(crate) mod queue;
 pub(crate) mod record;
 pub(crate) mod routing;
@@ -29,6 +31,7 @@ use crate::enrollment::console::{
     AdminConsole, ConsoleConsumer, InvalidAdminConsole, resolve_admin_console_for,
 };
 
+pub(crate) use drops::Drops;
 pub(crate) use queue::{Entry, FileQueueStore, QueueState, QueueStore};
 use send::HttpSender;
 pub(crate) use send::classify_reply;
@@ -189,6 +192,9 @@ fn repeated_block_event(
             class: Some(text("class")).filter(|class| !class.is_empty()),
             blocks: count_of(properties, "blocks"),
             limit: count_of(properties, "limit"),
+            index: None,
+            cost_micro_usd: None,
+            tokens: None,
         },
     }
 }
@@ -233,6 +239,9 @@ fn elevated_event(
             class: Some(String::from("elevated_execution")),
             blocks: None,
             limit: None,
+            index: None,
+            cost_micro_usd: None,
+            tokens: None,
         },
     }
 }
@@ -289,6 +298,7 @@ pub(crate) fn map_bus_event_keyed(
                 agent_type,
             ));
         }
+        "harness.audit" => return harness::event(properties, machine, agent_type),
         _ => return None,
     };
     let text = |key: &str| {
@@ -319,6 +329,9 @@ pub(crate) fn map_bus_event_keyed(
             class: None,
             blocks: None,
             limit: None,
+            index: None,
+            cost_micro_usd: None,
+            tokens: None,
         },
     })
 }
@@ -467,7 +480,7 @@ struct SplitWindow {
 
 #[derive(Default)]
 struct Observed {
-    dropped: u64,
+    dropped: Drops,
     pending: usize,
     batch: Option<Batch>,
 }
@@ -504,14 +517,22 @@ pub(crate) const CLIENT_QUOTA_DIVISOR: usize = 4;
 fn is_routine_tool_record(entry: &Entry) -> bool {
     match &entry.event {
         DeviceAuditEvent::ToolCall(event) => match event.action {
-            ToolCallAction::Allowed => true,
+            ToolCallAction::Allowed | ToolCallAction::TriggerFired => true,
             ToolCallAction::Executed => event.details.outcome == Some(ToolCallOutcome::Success),
             ToolCallAction::Denied
             | ToolCallAction::AskApproved
             | ToolCallAction::AskRejected
             | ToolCallAction::RepeatedBlock
             | ToolCallAction::ElevatedRefused
-            | ToolCallAction::ElevatedSession => false,
+            | ToolCallAction::ElevatedSession
+            | ToolCallAction::TriggerRefused
+            | ToolCallAction::LoopStarted
+            | ToolCallAction::LoopCandidate
+            | ToolCallAction::LoopSelected
+            | ToolCallAction::LoopFinished
+            | ToolCallAction::LessonStored
+            | ToolCallAction::LessonRefused
+            | ToolCallAction::LessonRetired => false,
         },
         DeviceAuditEvent::Client(_) => false,
     }
@@ -547,23 +568,33 @@ pub(crate) fn client_quota(max_buffer: usize) -> usize {
     (max_buffer / CLIENT_QUOTA_DIVISOR).max(1)
 }
 
-fn enforce_bound(state: &mut QueueState, max_buffer: usize) -> u64 {
+fn enforce_bound_by_cause(state: &mut QueueState, max_buffer: usize) -> Drops {
     let clients = state
         .pending
         .iter()
         .filter(|entry| is_client_record(entry))
         .count();
     let over_quota = clients.saturating_sub(client_quota(max_buffer));
-    let mut dropped = drop_oldest(state, is_routine_client_record, over_quota);
-    dropped += drop_oldest(state, is_client_record, over_quota - dropped);
+    let mut quota_dropped = drop_oldest(state, is_routine_client_record, over_quota);
+    quota_dropped += drop_oldest(state, is_client_record, over_quota - quota_dropped);
+    let mut bound_dropped = 0;
     for matches in OVERFLOW_ORDER {
         let excess = state.pending.len().saturating_sub(max_buffer);
-        dropped += drop_oldest(state, matches, excess);
+        bound_dropped += drop_oldest(state, matches, excess);
     }
-    dropped as u64
+    Drops {
+        client_quota: quota_dropped as u64,
+        queue_bound: bound_dropped as u64,
+        console_rejected: 0,
+    }
 }
 
-fn bound_spill(spill: &mut Vec<(AuditIdentity, DeviceAuditEvent)>, max_buffer: usize) -> u64 {
+#[cfg(test)]
+fn enforce_bound(state: &mut QueueState, max_buffer: usize) -> u64 {
+    enforce_bound_by_cause(state, max_buffer).total()
+}
+
+fn bound_spill(spill: &mut Vec<(AuditIdentity, DeviceAuditEvent)>, max_buffer: usize) -> Drops {
     let mut state = QueueState {
         pending: spill
             .drain(..)
@@ -580,7 +611,7 @@ fn bound_spill(spill: &mut Vec<(AuditIdentity, DeviceAuditEvent)>, max_buffer: u
             .collect(),
         ..QueueState::default()
     };
-    let dropped = enforce_bound(&mut state, max_buffer);
+    let dropped = enforce_bound_by_cause(&mut state, max_buffer);
     spill.extend(state.pending.into_iter().map(|entry| {
         (
             AuditIdentity {
@@ -686,7 +717,7 @@ pub(crate) struct Uploader {
     spill: Vec<(AuditIdentity, DeviceAuditEvent)>,
     observed_pending: usize,
     dropped_total: u64,
-    unreported_drops: u64,
+    unreported_drops: Drops,
     consecutive_failures: u32,
     retry_after: Option<Duration>,
     split: Option<SplitWindow>,
@@ -716,7 +747,7 @@ impl Uploader {
             spill: Vec::new(),
             observed_pending: 0,
             dropped_total: 0,
-            unreported_drops: 0,
+            unreported_drops: Drops::default(),
             consecutive_failures: 0,
             retry_after: None,
             split: None,
@@ -764,7 +795,7 @@ impl Uploader {
             register_owner(state, &owner, now);
             sequence_events(state, &owner, spilled.clone());
             forwards = routing::route_records(state, &routing, now);
-            let dropped = enforce_bound(state, max_buffer);
+            let dropped = enforce_bound_by_cause(state, max_buffer);
             let batch = if select {
                 adopt_orphans(state, &owner);
                 select_batch(state, &owner, batch_size, console_contract)
@@ -789,9 +820,9 @@ impl Uploader {
         Some(observed)
     }
 
-    fn count_drops(&mut self, dropped: u64) {
-        self.dropped_total = self.dropped_total.saturating_add(dropped);
-        self.unreported_drops = self.unreported_drops.saturating_add(dropped);
+    fn count_drops(&mut self, dropped: Drops) {
+        self.dropped_total = self.dropped_total.saturating_add(dropped.total());
+        self.unreported_drops = self.unreported_drops.merged(dropped);
     }
 
     fn sync(&mut self) {
@@ -878,13 +909,16 @@ impl Uploader {
         self.dropped_total
     }
 
-    pub(crate) fn take_drop_report(&mut self) -> Option<u64> {
-        if self.unreported_drops == 0 {
+    pub(crate) fn take_drops(&mut self) -> Option<Drops> {
+        if self.unreported_drops.total() == 0 {
             return None;
         }
-        let count = self.unreported_drops;
-        self.unreported_drops = 0;
-        Some(count)
+        Some(std::mem::take(&mut self.unreported_drops))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn take_drop_report(&mut self) -> Option<u64> {
+        self.take_drops().map(|drops| drops.total())
     }
 
     #[cfg(test)]
@@ -963,7 +997,7 @@ impl Uploader {
         let Some(dropped) = self.remove(batch) else {
             return false;
         };
-        self.count_drops(dropped);
+        self.count_drops(Drops::rejected(dropped));
         true
     }
 
@@ -1030,6 +1064,7 @@ pub(crate) async fn flush(shared: &Mutex<Uploader>, sender: &dyn BatchSender) {
         };
         let reply = sender.send(batch.key.clone(), batch.body.clone()).await;
         let outcome = classify_reply(reply.as_ref(), batch.sequences.len());
+        drops::log_undelivered(reply.as_ref(), outcome, batch.sequences.len());
         let carry_on = shared
             .lock()
             .ok()
@@ -1098,13 +1133,10 @@ fn report_drops(shared: &Mutex<Uploader>) {
     let report = shared
         .lock()
         .ok()
-        .and_then(|mut uploader| uploader.take_drop_report());
-    if let Some(count) = report {
-        tracing::warn!(
-            dropped = count,
-            "audit upload buffer overflowed; permission decisions were discarded before delivery"
-        );
-        report_dropped(seal::EVENTS_DROPPED, count);
+        .and_then(|mut uploader| uploader.take_drops());
+    if let Some(drops) = report {
+        drops.log();
+        report_dropped(seal::EVENTS_DROPPED, drops.total());
     }
 }
 

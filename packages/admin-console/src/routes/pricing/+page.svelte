@@ -73,7 +73,7 @@
         <ul class="mt-5 flex-1 space-y-2.5">
           {#each edition.highlights as highlight (highlight)}
             <li class="flex items-start gap-2.5 text-sm text-[var(--ellmgate-text)]">
-              <Check class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <Check class="mt-0.5 h-4 w-4 shrink-0 text-[var(--ellmgate-success)]" />
               <span>{highlight}</span>
             </li>
           {/each}

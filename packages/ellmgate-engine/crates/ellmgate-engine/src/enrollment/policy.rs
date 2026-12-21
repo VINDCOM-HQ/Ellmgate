@@ -126,6 +126,9 @@ impl PolicyInput {
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 fn read_managed_values() -> Result<Option<MachinePolicy>, PolicyProblem> {
+    if acl::ISOLATED_MACHINE {
+        return Ok(None);
+    }
     let names = POLICY_VALUES.map(|(registry, _)| registry);
     let Some(values) = acl::read_policy_values(&names)? else {
         return Ok(None);

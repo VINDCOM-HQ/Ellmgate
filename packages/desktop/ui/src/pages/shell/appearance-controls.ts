@@ -1,21 +1,49 @@
 import { showToast } from "@ellmgate-ai/ui/feedback/toast"
-import type { useTheme, ColorScheme, Palette } from "@ellmgate-ai/ui/theme"
+import {
+  THEME_CHOICES,
+  themeParts,
+  type useTheme,
+  type Mode,
+  type Palette,
+  type ThemeChoice,
+} from "@ellmgate-ai/ui/theme"
 import type { useLocale, Locale } from "@/context/locale/locale"
 
-export const COLOR_SCHEME_ORDER: readonly ColorScheme[] = ["system", "light", "dark"]
-
-const SCHEME_KEYS = {
-  system: "appearance.schemes.system",
+const MODE_KEYS = {
   light: "appearance.schemes.light",
   dark: "appearance.schemes.dark",
-} as const satisfies Record<ColorScheme, string>
+} as const satisfies Record<Mode, string>
 
 const PALETTE_KEYS = {
   dusk: "appearance.accent.dusk",
   aqua: "appearance.accent.aqua",
   amber: "appearance.accent.amber",
+  indigo: "appearance.accent.indigo",
+  rose: "appearance.accent.rose",
   contrast: "appearance.accent.contrast",
 } as const satisfies Record<Palette, string>
+
+type LabelKey =
+  | (typeof MODE_KEYS)[Mode]
+  | (typeof PALETTE_KEYS)[Palette]
+  | "appearance.schemes.system"
+  | "appearance.theme.name"
+
+type Translate = (key: LabelKey, params?: { palette: string; mode: string }) => string
+
+export function paletteLabel(t: Translate, palette: Palette) {
+  return t(PALETTE_KEYS[palette])
+}
+
+export function modeLabel(t: Translate, mode: Mode) {
+  return t(MODE_KEYS[mode])
+}
+
+export function themeLabel(t: Translate, choice: ThemeChoice) {
+  if (choice === "system") return t("appearance.schemes.system")
+  const { palette, mode } = themeParts(choice)
+  return t("appearance.theme.name", { palette: paletteLabel(t, palette), mode: modeLabel(t, mode) })
+}
 
 export function cycleStep<T>(options: readonly T[], current: T, direction: number): T | undefined {
   if (options.length === 0) return undefined
@@ -30,23 +58,17 @@ export function createAppearanceControls(deps: {
   i18n: ReturnType<typeof useLocale>
 }) {
   const { theme, i18n } = deps
-  const paletteLabel = (palette: Palette) => i18n.t(PALETTE_KEYS[palette])
-  const schemeLabel = (scheme: ColorScheme) => i18n.t(SCHEME_KEYS[scheme])
+  const label = (choice: ThemeChoice) => themeLabel(i18n.t, choice)
   const announce = (title: string, description: string) => showToast({ title, description })
 
   const cycleTheme = (direction = 1) => {
-    const next = cycleStep(theme.palettes, theme.palette(), direction)
+    const next = cycleStep(THEME_CHOICES, theme.choice(), direction)
     if (!next) return
-    theme.setPalette(next)
-    announce(i18n.t("appearance.toast.accent"), paletteLabel(next))
+    theme.setTheme(next)
+    announce(i18n.t("appearance.toast.accent"), label(next))
   }
 
-  const cycleColorScheme = (direction = 1) => {
-    const next = cycleStep(COLOR_SCHEME_ORDER, theme.colorScheme(), direction)
-    if (!next) return
-    theme.setColorScheme(next)
-    announce(i18n.t("appearance.toast.scheme"), schemeLabel(next))
-  }
+  const toggleMode = () => announce(i18n.t("appearance.toast.accent"), label(theme.toggleMode()))
 
   const setLocale = (next: Locale) => {
     if (next === i18n.locale()) return
@@ -63,11 +85,10 @@ export function createAppearanceControls(deps: {
   }
 
   return {
-    schemeOrder: COLOR_SCHEME_ORDER,
-    paletteLabel,
-    schemeLabel,
+    choices: THEME_CHOICES,
+    themeLabel: label,
     cycleTheme,
-    cycleColorScheme,
+    toggleMode,
     setLocale,
     cycleLanguage,
   }

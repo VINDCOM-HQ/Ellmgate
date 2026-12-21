@@ -75,6 +75,7 @@ fn applying_a_provisioned_config_publishes_provision_updated() {
             &sample_bootstrap(),
             &typed(&sample_bootstrap()["config"]),
             &binding(),
+            None,
             || Ok(true)
         )
         .is_ok()
@@ -92,6 +93,7 @@ fn a_config_discarded_because_trust_changed_publishes_nothing() {
             &sample_bootstrap(),
             &typed(&sample_bootstrap()["config"]),
             &binding(),
+            None,
             || Ok(false)
         )
         .is_err()

@@ -63,7 +63,7 @@ export default function Home() {
   })
 
   return (
-    <div class="relative isolate size-full overflow-hidden">
+    <div class="view-enter relative isolate size-full overflow-hidden">
       <HomeBackdrop />
       <div class="relative z-[1] mx-auto mt-40 w-full max-w-lg px-4 flex flex-col items-center">
         <EnterpriseLogo

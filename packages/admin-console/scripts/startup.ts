@@ -5,13 +5,19 @@ import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 hydratePackageDotenvFromDisk(join(import.meta.dir, ".."))
 
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import Redis from "ioredis"
 import { ensureDatabase, runMigrationChains } from "./run-migrations"
 import { consoleMigrationChains } from "./enterprise-console-migrations"
-import { configuredExtensionDatabases, findExtensionDatabases, runExtensionDatabaseMigrations } from "./extension-databases"
+import {
+  configuredExtensionDatabases,
+  findExtensionDatabases,
+  runExtensionDatabaseMigrations,
+} from "./extension-databases"
 import { startupDependencyBypassEnabled } from "./startup-flags"
 import { bootLogger } from "./boot-logger"
 import { runBootRestore } from "./dr-restore-boot"
+import { redisTlsOptions, requireRedisTransport } from "./redis-tls"
 
 const DATABASE_URL = process.env.DATABASE_URL
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379"
@@ -30,7 +36,7 @@ if (!skipDependencyChecks && DATABASE_URL) {
     bootLogger.warn("startup: could not ensure database exists", { error: err })
   }
 
-  const client = postgres(DATABASE_URL, { max: 1 })
+  const client = postgres(DATABASE_URL, { max: 1, ...postgresTlsOptions(DATABASE_URL) })
   try {
     await runMigrationChains(client, await consoleMigrationChains(APP_ROOT), {
       logPrefix: "[startup]",
@@ -65,7 +71,7 @@ for (const { database, url } of extensionDatabases) {
     bootLogger.warn("startup: could not ensure extension database exists", { database: database.name, error: err })
   }
 
-  const extensionClient = postgres(url, { max: 1 })
+  const extensionClient = postgres(url, { max: 1, ...postgresTlsOptions(url) })
   try {
     await runExtensionDatabaseMigrations(extensionClient, database, {
       logPrefix: `[startup:${database.name}]`,
@@ -79,8 +85,10 @@ for (const { database, url } of extensionDatabases) {
 }
 
 if (!skipDependencyChecks) {
+  requireRedisTransport(REDIS_URL, process.env)
+  const redisTls = redisTlsOptions(REDIS_URL)
   try {
-    const client = new Redis(REDIS_URL, { lazyConnect: true, connectTimeout: 3000 })
+    const client = new Redis(REDIS_URL, { lazyConnect: true, connectTimeout: 3000, ...redisTls })
     client.on("error", () => {})
     await client.connect()
     bootLogger.info("startup: redis reachable")

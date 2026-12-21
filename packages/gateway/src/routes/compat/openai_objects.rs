@@ -105,6 +105,8 @@ pub struct ChatCompletionChunk<'a> {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CompletionMessage<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<&'a str>,
     pub role: &'static str,
     pub content: Option<&'a str>,
     pub refusal: SpecNull,

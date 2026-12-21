@@ -1,4 +1,5 @@
 import { LoggingSettings } from "@vindcom/platform-core/schemas/logging-settings"
+import { fetchEngine } from "../panel/engine-fetch"
 import { engineDataOf, engineHeadersWithoutWorkspace, engineUrl, type EngineTarget } from "../panel/engine-v1"
 import type { AgentConnection } from "../panel/agent-server"
 import { applyManagedLogLevel, extensionLog } from "./extension-log"
@@ -51,7 +52,7 @@ export async function refreshManagedLogLevel(
 
 function connectionRequest(connection: AgentConnection): SettingsRequest {
   return async (url, headers) => {
-    const response = await fetch(url, { headers, dispatcher: connection.dispatcher })
+    const response = await fetchEngine(url, { headers, dispatcher: connection.dispatcher })
     return { status: response.status, json: () => response.json() }
   }
 }

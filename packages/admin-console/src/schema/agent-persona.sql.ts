@@ -1,4 +1,5 @@
 import { pgTable, uuid, varchar, boolean, text, timestamp, jsonb, index } from "drizzle-orm/pg-core"
+import type { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
 import { tenantTable } from "./tenant.sql"
 
 export const agentPersonaTable = pgTable(
@@ -29,6 +30,8 @@ export const agentPersonaTable = pgTable(
       .notNull()
       .default([]),
     permission: jsonb("permission").$type<Record<string, string | Record<string, string>>>().notNull().default({}),
+    harness: jsonb("harness").$type<AgentHarness.Definition>(),
+    formerBuiltIn: boolean("former_built_in").notNull().default(false),
     enabled: boolean("enabled").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })

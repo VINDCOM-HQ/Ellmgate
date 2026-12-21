@@ -118,6 +118,11 @@ fn build_profile(
         lines.push(format!("(allow file-write* (subpath \"{p}\"))"));
     }
 
+    let protected = crate::protected_locations::sandbox_entries("macos", &home, true);
+    lines.extend(super::protected_profiles::seatbelt(
+        &protected,
+        &path_is_dsl_safe,
+    )?);
     lines.push(format!("(deny file-write* (subpath \"{home}/.ssh\"))"));
     lines.push(format!("(deny file-write* (subpath \"{home}/.aws\"))"));
     lines.push(format!("(deny file-read* (subpath \"{home}/.ssh\"))"));

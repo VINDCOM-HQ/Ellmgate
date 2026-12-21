@@ -1,13 +1,8 @@
 import type { DesktopMessages } from "./en"
 
 export const messages = {
-  "desktop.menubar.app.checkUpdates": "업데이트 확인…",
   "desktop.menubar.app.reloadInterface": "인터페이스 다시 불러오기",
   "desktop.menubar.app.restart": "Ellmgate 다시 시작",
-
-  "desktop.notice.updatesManaged": "업데이트는 IT 부서에서 관리합니다",
-  "desktop.notice.updatesManagedDetail":
-    "Ellmgate 업데이트는 조직의 IT 부서에서 관리합니다. 최신 버전은 관리자에게 문의하세요.",
 
   "desktop.dialog.chooseFolder": "폴더 지정",
   "desktop.dialog.chooseFile": "파일 지정",

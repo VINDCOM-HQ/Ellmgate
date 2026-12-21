@@ -70,7 +70,7 @@ export function ViewerPane(props: ViewerPaneProps) {
     >
       <header class="shrink-0 h-11 px-3 flex items-center justify-between gap-2 border-b border-border/40 bg-background">
         <div class="flex items-center gap-2 min-w-0 flex-1">
-          <Show when={busy()} fallback={<span class="size-1.5 rounded-full bg-emerald-500 shrink-0" />}>
+          <Show when={busy()} fallback={<span class="size-1.5 rounded-full bg-success shrink-0" />}>
             <Spinner class="size-3 shrink-0" />
           </Show>
           <span class="type-label-sm text-foreground truncate">{session()?.title ?? i18n.t("sidePane.untitled")}</span>

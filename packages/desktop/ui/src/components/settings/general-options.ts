@@ -1,4 +1,4 @@
-import type { ColorScheme } from "@ellmgate-ai/ui/theme"
+import { DEFAULT_APP_FONT } from "@/context/preferences/defaults"
 
 const FONT_SLUGS = [
   ["ibm-plex-mono", "ibmPlexMono"],
@@ -22,13 +22,12 @@ export const MONO_FONTS = FONT_SLUGS.map(([value, name]) => ({
   label: `appearance.font.${name}` as `appearance.font.${FontSlug[1]}`,
 }))
 
-export type MonoFont = (typeof MONO_FONTS)[number]
-
-export const COLOR_SCHEMES = ["system", "light", "dark"] as const satisfies readonly ColorScheme[]
-
-export const colorSchemeLabelKey = (scheme: ColorScheme) => `appearance.schemes.${scheme}` as const
-
-export const FONT_SAMPLE = "const answer = fibonacci(42) // 267914296"
+export const APP_FONTS = [
+  { value: DEFAULT_APP_FONT, label: "appearance.font.default" },
+  { value: "inter", label: "appearance.font.inter" },
+  { value: "system", label: "appearance.font.system" },
+  ...MONO_FONTS,
+] as const
 
 export function findBy<T, K>(items: readonly T[], pick: (item: T) => K, wanted: K) {
   return items.find((item) => pick(item) === wanted)

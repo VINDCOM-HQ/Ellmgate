@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 import { ensureDatabase } from "./run-migrations"
 import { bootLogger } from "./boot-logger"
@@ -37,7 +38,7 @@ for (const { database, url } of configured) {
   } catch (err) {
     bootLogger.warn("could not ensure database exists", { phase: prefix, error: err })
   }
-  const client = postgres(url, { max: 1 })
+  const client = postgres(url, { max: 1, ...postgresTlsOptions(url) })
   try {
     await runExtensionDatabaseMigrations(client, database, { logPrefix: prefix, failOnError: true })
     bootLogger.info("done", { phase: prefix })

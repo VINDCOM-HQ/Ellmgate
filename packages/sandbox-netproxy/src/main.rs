@@ -18,6 +18,7 @@ mod http_parse;
 mod http_proxy;
 mod ip_filter;
 mod lifecycle;
+mod preview_origin;
 #[cfg(unix)]
 mod sandbox_shim;
 mod socks5_proxy;
@@ -164,7 +165,11 @@ async fn run(args: Args) -> Result<()> {
         args.allow_ip_literals,
         args.max_connection_lifetime_sec,
     )
-    .with_web_policy(web_policy, args.web_policy_only || args.internet_only)
+    .with_web_policy(
+        web_policy,
+        args.web_policy_only || args.internet_only || args.preview_loopback.is_some(),
+    )
+    .with_preview_loopback(args.preview_loopback)
     .with_egress_options(config::EgressOptions {
         report_decisions: args.decisions_stdout,
         deny_loopback: args.deny_loopback,

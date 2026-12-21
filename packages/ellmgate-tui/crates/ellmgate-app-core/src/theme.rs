@@ -61,6 +61,10 @@ impl Theme {
         *self == Self::light()
     }
 
+    pub fn is_high_contrast(&self) -> bool {
+        *self == Self::high_contrast()
+    }
+
     pub fn light() -> Self {
         let mut theme = Self::build(Color::Rgb(0, 135, 95), Color::Rgb(0, 95, 175));
         theme.text = Style::new().fg(Color::Rgb(40, 44, 52));

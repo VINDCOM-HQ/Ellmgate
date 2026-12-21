@@ -3,7 +3,7 @@
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { AppDefaultAgents } from "@vindcom/platform-core/schemas/app-default-agents"
-  import { BUILT_IN_AGENT_TOGGLES, defaultAgentChoices } from "#lib/agent-defaults.ts"
+  import { defaultAgentChoices } from "#lib/agent-defaults.ts"
 
   type PersonaSummary = { name: string; mode: string; enabled: boolean }
 
@@ -11,7 +11,7 @@
     personas,
     defaultPersonaName,
     consoleAssistantPersonaName,
-    disabledNativeAgents = $bindable([]),
+    disabledNativeAgents = [],
     defaultAgents = $bindable({}),
   }: {
     personas: PersonaSummary[]
@@ -40,16 +40,6 @@
     }
   }
 
-  async function toggleNativeAgent(name: string) {
-    const next = disabledNativeAgents.includes(name)
-      ? disabledNativeAgents.filter((n) => n !== name)
-      : [...disabledNativeAgents, name]
-    if (await saveTenant({ disabledNativeAgents: next })) {
-      disabledNativeAgents = next
-      addToast(next.includes(name) ? `Disabled built-in agent "${name}".` : `Enabled built-in agent "${name}".`)
-    }
-  }
-
   async function setAppDefault(app: AppDefaultAgents.App, value: string) {
     const agent = value.length > 0 ? value : null
     if (await saveTenant({ defaultAgents: { [app]: agent } })) {
@@ -62,34 +52,6 @@
     }
   }
 </script>
-
-<div class="card p-5 space-y-3">
-  <div>
-    <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Built-in agents</h2>
-    <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">Agents shipped with every client. Disable one to remove it from the agent list, sub-agent tasks and mode switching fleet-wide; published personas are unaffected.</p>
-  </div>
-  <div class="space-y-2">
-    {#each BUILT_IN_AGENT_TOGGLES as native (native.name)}
-      <div class="flex items-center justify-between rounded-lg border border-[var(--ellmgate-border)] px-4 py-2.5">
-        <div>
-          <span class="text-sm font-medium text-[var(--ellmgate-text)]">{native.label}</span>
-          <span class="ml-2 text-xs font-mono text-slate-400">{native.name}</span>
-        </div>
-        <div class="flex items-center gap-2 text-xs text-[var(--ellmgate-text-secondary)]">
-          {disabledNativeAgents.includes(native.name) ? "Disabled" : "Enabled"}
-          <button
-            type="button"
-            aria-label={`Toggle ${native.name}`}
-            class="toggle {disabledNativeAgents.includes(native.name) ? 'bg-slate-200 dark:bg-slate-700' : 'toggle-on'}"
-            onclick={() => toggleNativeAgent(native.name)}
-          >
-            <span class="toggle-dot {disabledNativeAgents.includes(native.name) ? 'translate-x-1' : 'translate-x-6'}"></span>
-          </button>
-        </div>
-      </div>
-    {/each}
-  </div>
-</div>
 
 <div class="card p-5 space-y-3">
   <div>

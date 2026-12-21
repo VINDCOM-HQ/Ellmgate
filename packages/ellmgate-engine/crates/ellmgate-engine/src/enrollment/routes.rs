@@ -20,6 +20,9 @@ use super::machine::{MachineError, SystemEnv, machine_enrollment, unenroll_machi
 use super::managed::run_blocking;
 use super::policy::{PolicyInput, load_machine_policy};
 use super::record::load_machine_record;
+use super::replace::{
+    Replaced, clear_previous, log_replaced, notify_replaced, previous_user_enrolment,
+};
 use super::reroot::EngineEffects;
 use super::service::{
     PENDING, Pending, Refusal, ServiceError, Target, UserStatusInputs, commit, committed_status,
@@ -267,6 +270,37 @@ async fn run_prepare(target: Target) -> Result<EnrollmentPrepared, ServiceError>
     Ok(prepared.reply)
 }
 
+fn commit_replacing(
+    store: &SecureStore,
+    pending: &Pending,
+    remember: bool,
+) -> Result<(bool, Option<Replaced>), ServiceError> {
+    let pointer = super::enrolled_console::user_enrolled_console();
+    let previous = previous_user_enrolment(store, pending.console(), pointer.as_deref());
+    commit(store, pending, remember)?;
+    let replaced = previous.and_then(|previous| {
+        clear_previous(
+            store,
+            previous,
+            pending.console(),
+            pending.enrollment_id(),
+            &EngineEffects,
+        )
+    });
+    Ok((remember, replaced))
+}
+
+fn tell_replaced_console(replaced: Replaced) {
+    let Some(http) = http_client() else {
+        log_replaced("user", &replaced, false);
+        return;
+    };
+    tokio::spawn(async move {
+        let notified = notify_replaced(&http, &replaced).await;
+        log_replaced("user", &replaced, notified);
+    });
+}
+
 async fn run_confirm(
     pending_id: &str,
     fingerprint: &str,
@@ -282,13 +316,13 @@ async fn run_confirm(
                 &load_machine_policy(pending.console()),
             )?;
             let remember = configured.is_none();
-            commit(&store, &pending, remember).map(|()| remember)
+            commit_replacing(&store, &pending, remember)
         });
         (outcome, pending)
     })
     .await;
-    let (remember, pending) = match committed {
-        Some((Ok(remember), pending)) => (remember, pending),
+    let (remember, replaced, pending) = match committed {
+        Some((Ok((remember, replaced)), pending)) => (remember, replaced, pending),
         Some((Err(error), pending)) => {
             withdraw(http_client(), Some(pending));
             return Err(error);
@@ -302,6 +336,9 @@ async fn run_confirm(
             reason = %error,
             "trust will be re-resolved from the new enrolment on the next request"
         );
+    }
+    if let Some(replaced) = replaced {
+        tell_replaced_console(replaced);
     }
     let committed = committed_status(&pending, now_seconds());
     let read = match trust_store() {

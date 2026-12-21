@@ -16,7 +16,7 @@ export interface EngineResponse {
 }
 
 export interface EngineRequestInit {
-  method: "GET" | "POST"
+  method: "GET" | "POST" | "DELETE"
   query?: Record<string, string>
   body?: unknown
   idempotent?: boolean

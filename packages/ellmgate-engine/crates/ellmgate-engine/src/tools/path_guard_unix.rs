@@ -68,12 +68,21 @@ pub fn file_identity(path: &Path) -> std::io::Result<(u64, u64)> {
     Ok((metadata.dev(), metadata.ino()))
 }
 
-pub fn read(path: &Path) -> std::io::Result<Vec<u8>> {
+pub fn read(path: &Path, bound: Option<u64>) -> std::io::Result<Vec<u8>> {
     let (parent, name) = split(path)?;
     let directory = open_directory(parent, false)?;
-    let (file, _) = open_leaf(&directory, name)?;
+    let (file, stat) = open_leaf(&directory, name)?;
+    let mut file = File::from(file);
     let mut contents = Vec::new();
-    File::from(file).read_to_end(&mut contents)?;
+    if let Some(limit) = bound {
+        if stat.st_nlink > 1 {
+            return Err(denied("the file has other hard links"));
+        }
+        file.take(limit.saturating_add(1))
+            .read_to_end(&mut contents)?;
+    } else {
+        file.read_to_end(&mut contents)?;
+    }
     Ok(contents)
 }
 

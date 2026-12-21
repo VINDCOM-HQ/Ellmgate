@@ -31,7 +31,15 @@ function mount() {
   const created: string[] = []
   const closed: number[] = []
   const dispose = web.render(
-    () => <dialog.NewFolderDialog onCreate={(name) => created.push(name)} onClose={() => closed.push(1)} />,
+    () => (
+      <dialog.NewFolderDialog
+        onCreate={async (name) => {
+          created.push(name)
+          return true
+        }}
+        onClose={() => closed.push(1)}
+      />
+    ),
     host,
   )
   disposers.push(dispose)
@@ -61,10 +69,11 @@ describe("NewFolderDialog", () => {
     expect(document.activeElement).toBe(view.input())
   })
 
-  it("creates the folder with the trimmed name when the form is submitted", () => {
+  it("creates the folder with the trimmed name when the form is submitted", async () => {
     const view = mount()
     view.type("  Research  ")
     view.submit()
+    await tick()
     expect(view.created).toEqual(["Research"])
     expect(view.closed).toHaveLength(1)
   })
@@ -81,7 +90,7 @@ describe("NewFolderDialog", () => {
   it("closes without creating on Escape", () => {
     const view = mount()
     view.type("Draft")
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))
+    view.input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))
     expect(view.created).toEqual([])
     expect(view.closed).toHaveLength(1)
   })
@@ -94,7 +103,56 @@ describe("NewFolderDialog", () => {
     expect(view.closed).toHaveLength(1)
   })
 
-  it("renames a folder with its current name filled in", () => {
+  it("retries the move without creating a duplicate folder", async () => {
+    const host = document.createElement("div")
+    document.body.appendChild(host)
+    const created: string[] = []
+    const attempts: (string | null)[] = []
+    let closed = false
+    disposers.push(
+      web.render(
+        () => (
+          <dialog.NewFolderDialog
+            move={{
+              current: null,
+              folders: () => [],
+              create: async (name) => {
+                created.push(name)
+                return "stored-folder"
+              },
+              apply: async (id) => {
+                attempts.push(id)
+                return attempts.length > 1
+              },
+            }}
+            onClose={() => {
+              closed = true
+            }}
+          />
+        ),
+        host,
+      ),
+    )
+    const select = document.querySelector("dialog select")!
+    select.value = "new"
+    select.dispatchEvent(new Event("change", { bubbles: true }))
+    const input = document.querySelector<HTMLInputElement>('input[name="folder-name"]')!
+    input.value = "Research"
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+    const form = document.querySelector("dialog form")!
+    const submit = () => form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }))
+    submit()
+    await tick()
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Try again")
+    expect(closed).toBe(false)
+    submit()
+    await tick()
+    expect(created).toEqual(["Research"])
+    expect(attempts).toEqual(["stored-folder", "stored-folder"])
+    expect(closed).toBe(true)
+  })
+
+  it("renames a folder with its current name filled in", async () => {
     const host = document.createElement("div")
     document.body.appendChild(host)
     const renamed: string[] = []
@@ -104,7 +162,10 @@ describe("NewFolderDialog", () => {
           title="Rename folder"
           submitLabel="Rename"
           initialName="Drafts"
-          onCreate={(name) => renamed.push(name)}
+          onCreate={async (name) => {
+            renamed.push(name)
+            return true
+          }}
           onClose={() => undefined}
         />
       ),
@@ -118,6 +179,7 @@ describe("NewFolderDialog", () => {
     input.dispatchEvent(new InputEvent("input", { bubbles: true }))
     const form = document.querySelector("form") as HTMLFormElement
     form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    await tick()
     expect(renamed).toEqual(["Reports"])
   })
 })

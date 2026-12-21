@@ -504,11 +504,7 @@ mod tests {
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
-        let mut dir = std::env::temp_dir();
-        dir.push(format!("ellmgate-engine-office-{name}"));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
+        crate::test_workspace_guard::isolated_dir(&format!("office-{name}"))
     }
 
     fn entry_names(bytes: &[u8]) -> Vec<String> {

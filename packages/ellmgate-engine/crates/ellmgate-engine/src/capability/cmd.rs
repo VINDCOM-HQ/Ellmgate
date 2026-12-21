@@ -269,8 +269,13 @@ pub(super) fn analyse(text: &str, scope: &Scope<'_>) -> Analysis {
         analysis.cannot_understand();
     }
     for simple in &parsed.commands {
+        super::located::grammar::cmd_simple(&simple.words, &mut analysis);
+        let blocks = analysis.blocks;
+        super::located::changes::cmd(&simple.words, &blocks, &mut analysis);
+        super::destinations::hidden_code(&simple.words, &mut analysis);
         analyse_simple_redirects(simple, &mut analysis);
         read_only(&simple.words, &mut analysis);
+        super::located::mentions::record(simple, &simple.words, &mut analysis);
         classify(&simple.words, &simple.stdin, scope, &mut analysis);
     }
     for body in &parsed.nested {
@@ -358,9 +363,27 @@ fn after_start(words: &[Word]) -> &[Word] {
 }
 
 fn classify(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut Analysis) {
+    if !scope.spend(analysis) {
+        return;
+    }
     let snapshot = analysis.targets_snapshot();
     classify_builtin(words, stdin, scope, analysis);
     analysis.settle_targets(snapshot);
+}
+
+fn mklink(args: &[Word], analysis: &mut Analysis) {
+    let operands: Vec<&Word> = args
+        .iter()
+        .filter(|word| !word.text.starts_with('/'))
+        .collect();
+    match operands.as_slice() {
+        [link, target, ..] => {
+            analysis.write(link);
+            analysis.locate_word(target, super::analysis::located::Reach::Link);
+        }
+        [link] => analysis.write(link),
+        [] => analysis.write_unknown(),
+    }
 }
 
 fn classify_builtin(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut Analysis) {
@@ -438,8 +461,10 @@ fn classify_builtin(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: 
                 .collect();
             match found.as_slice() {
                 [_, .., last] => analysis.write(last),
+                [_] => analysis.write_into_cwd(),
                 _ => analysis.write_unknown(),
             }
+            super::destinations::windows_copy(&name, args, analysis);
         }
         "md" | "mkdir" => {
             let args = &delimited(args);
@@ -452,10 +477,7 @@ fn classify_builtin(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: 
             }
             found.into_iter().for_each(|word| analysis.write(word));
         }
-        "mklink" => match args.iter().find(|word| !word.text.starts_with('/')) {
-            Some(link) => analysis.write(link),
-            None => analysis.write_unknown(),
-        },
+        "mklink" => mklink(args, analysis),
         "date" | "time" if !args.is_empty() && !args.iter().any(|word| word.lower() == "/t") => {
             analysis.add(SystemAdmin);
         }

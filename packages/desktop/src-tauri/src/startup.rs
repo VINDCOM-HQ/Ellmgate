@@ -27,7 +27,7 @@ pub(crate) struct EngineSession {
 }
 
 impl EngineSession {
-    fn new(ready: ReadySignal) -> Self {
+    pub(crate) fn new(ready: ReadySignal) -> Self {
         Self {
             child: Mutex::new(None),
             ready,

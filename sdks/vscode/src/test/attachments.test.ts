@@ -5,6 +5,7 @@ import * as path from "path"
 import * as vscode from "vscode"
 import {
   ATTACHMENT_LIMITS,
+  MODEL_ATTACHMENT_MESSAGE,
   TOO_LARGE_MESSAGE,
   TYPE_MESSAGE,
   UNREADABLE_MESSAGE,
@@ -60,6 +61,12 @@ suite("Ellmgate attachments in the editor host", () => {
     await vscode.workspace.fs.writeFile(uri, new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
     const attachment = accepted(await readAttachmentUri(uri))
     assert.strictEqual(attachment.mediaType, "image/png")
+  })
+
+  test("a text-only model rejects an image dropped from the editor", async () => {
+    const uri = file("blocked.png")
+    const results = await droppedAttachments([uri.toString()], { image: false, pdf: false })
+    assert.deepStrictEqual(results.map(refusal), [MODEL_ATTACHMENT_MESSAGE])
   })
 
   test("refuses a folder as unreadable", async () => {
@@ -119,7 +126,9 @@ suite("Ellmgate attachments in the editor host", () => {
     for (const command of ["ellmgate.attachCurrentFile", "ellmgate.attachSelection"]) {
       assert.ok(commands.includes(command), `${command} is registered`)
     }
-    const editor = await vscode.window.showTextDocument(file("source.ts"))
+    const uri = file("attach-commands.ts")
+    await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode("const a = 1\n"))
+    const editor = await vscode.window.showTextDocument(uri)
     editor.selection = new vscode.Selection(0, 0, 0, 11)
     await vscode.commands.executeCommand("ellmgate.attachCurrentFile")
     await vscode.window.showTextDocument(editor.document)

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { KeyProvider } from "../key-provider"
-import { KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
+import { fetchKeyProvider, KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
 
 const OpField = z.object({
   id: z.string().optional(),
@@ -43,7 +43,7 @@ export class OnePasswordKeyProvider implements KeyProvider {
       category: "API_CREDENTIAL",
       fields: [{ id: "credential", label: "dek", type: "CONCEALED", value: dekHex }],
     }
-    const res = await this.fetchImpl(`${this.base()}/v1/vaults/${this.vaultId}/items`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `${this.base()}/v1/vaults/${this.vaultId}/items`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify(item),
@@ -56,7 +56,7 @@ export class OnePasswordKeyProvider implements KeyProvider {
   }
 
   async unwrapDek(wrappedDek: string, _tenantId: string): Promise<string> {
-    const res = await this.fetchImpl(`${this.base()}/v1/vaults/${this.vaultId}/items/${wrappedDek}`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `${this.base()}/v1/vaults/${this.vaultId}/items/${wrappedDek}`, {
       method: "GET",
       headers: this.headers(),
       signal: AbortSignal.timeout(KEY_PROVIDER_TIMEOUT_MS),

@@ -3,11 +3,19 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
+#[path = "tree_capture/scratch.rs"]
+mod scratch;
+#[path = "tree_capture/scratch_guard.rs"]
+mod scratch_guard;
 #[path = "tree_capture/store.rs"]
 mod store;
 #[path = "tree_capture/tree_diff.rs"]
 mod tree_diff;
 
+#[cfg(test)]
+pub use scratch::Growth;
+pub use scratch::{GROWTH, Materialised, ScratchChange, ScratchRefusal};
+pub(crate) use scratch_guard::safe_relative;
 use store::ShadowStore;
 
 pub struct ChangedFiles {
@@ -179,6 +187,45 @@ impl Workspace {
             return Vec::new();
         }
         tree_diff::between(&self.store, from, to, &self.pathspec)
+    }
+
+    fn listing(&self, tree: &str) -> Option<scratch_guard::Listing> {
+        if !is_object_name(tree) {
+            return None;
+        }
+        let held = self.store.exclusive();
+        let _guard = held.guard()?;
+        self.store
+            .run(&["ls-tree", "-r", "-l", "-z", tree])
+            .ok()
+            .map(|listing| scratch_guard::listing_of(&listing))
+    }
+
+    fn restore_into(&self, tree: &str, names: &[String], destination: &Path) -> Result<(), String> {
+        let held = self.store.exclusive();
+        let _guard = held.guard().ok_or_else(|| String::from(LOCK_UNAVAILABLE))?;
+        let target = ShadowStore::new(
+            self.store.location().to_path_buf(),
+            destination.to_path_buf(),
+        );
+        let source = format!("--source={tree}");
+        let listing: Vec<u8> = names
+            .iter()
+            .flat_map(|name| name.bytes().chain(std::iter::once(0)))
+            .collect();
+        target
+            .run_fed(
+                &[
+                    "restore",
+                    &source,
+                    "--worktree",
+                    "--overlay",
+                    "--pathspec-from-file=-",
+                    "--pathspec-file-nul",
+                ],
+                &listing,
+            )
+            .map(drop)
     }
 
     fn materialise(&self, tree: &str) {
@@ -388,6 +435,54 @@ pub fn diff_between(
     to: &str,
 ) -> Vec<Value> {
     Workspace::open(root, worktree, directory).compare(from, to)
+}
+
+pub fn materialise_into(
+    root: &Path,
+    worktree: &str,
+    directory: &str,
+    tree: &str,
+    destination: &Path,
+) -> Result<Materialised, ScratchRefusal> {
+    let workspace = Workspace::open(root, worktree, directory);
+    let listing = workspace.listing(tree).ok_or(ScratchRefusal::Unreadable)?;
+    let extent = listing.extent;
+    if let Some(refusal) = scratch::refusal_for(extent) {
+        return Err(refusal);
+    }
+    if scratch_guard::holds_credential_folder(Path::new(worktree), &listing.names) {
+        return Err(ScratchRefusal::CredentialFolder);
+    }
+    let kept = scratch_guard::kept_names(&listing.names).ok_or(ScratchRefusal::Unreadable)?;
+    let destination = scratch::destination_ok(destination)?;
+    if !kept.is_empty() {
+        workspace
+            .restore_into(tree, &kept, &destination)
+            .map_err(ScratchRefusal::Failed)?;
+    }
+    let tree = scratch::base_commit(&destination)?;
+    Ok(Materialised { tree, extent })
+}
+
+pub fn scratch_changes(
+    destination: &Path,
+    base: &Materialised,
+) -> Result<Vec<ScratchChange>, ScratchRefusal> {
+    scratch::changes_within(destination, base, GROWTH)
+}
+
+#[cfg(test)]
+pub fn scratch_changes_within(
+    destination: &Path,
+    base: &Materialised,
+    growth: Growth,
+) -> Result<Vec<ScratchChange>, ScratchRefusal> {
+    scratch::changes_within(destination, base, growth)
+}
+
+#[cfg(test)]
+pub fn is_standalone(destination: &Path) -> bool {
+    scratch::standalone(destination)
 }
 
 fn keep_refs_script(store: &ShadowStore, live: &[String]) -> String {

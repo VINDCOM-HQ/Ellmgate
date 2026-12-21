@@ -185,6 +185,10 @@ When the agent wants to do something your organisation's policy says to ask abou
 
 **Allow for this session** appears only when your organisation's rule is a plain "ask". A line under the card says it covers only this exact command; a different command, or the same one under another rule, still asks. When the rule is "ask every time", for destructive actions, and when your organisation requires approval for every edit, the card offers only **Allow this time** and **Deny**, with no other notice. If an older engine refuses the session approval, the same card stays open without that option so you can allow once or deny.
 
+An approval a sub-agent needs shows in the conversation that started the sub-agent, with a line such as "Asked by the explore sub-agent". Your answer goes to that sub-agent's request. While a sub-agent's approval or question waits, the prompt box stays usable, so you can keep talking to the main agent; the main agent's own approvals and questions still replace the prompt box until you answer.
+
+A card also says when an administrator's check asked rather than the agent itself: "Harness check `lint` before finishing", "Sub-agent `code-review` started by a harness check after a file changed", or "Improvement attempt 2" for an attempt of the improvement loop. The loop's first run, which keeps the agent's setup unchanged, is the "Improvement base attempt"; the attempts that try a change are numbered from 1, as their conversations are titled. Names are shown as plain text.
+
 A call your organisation's policy stopped shows only **Blocked by your organisation's policy** in the working steps. The chat never names the rule. When the engine knows which rule or check stopped the call, a collapsed **Policy details** row under it holds that, like the collapsed **Thinking** row; open it if you need to know which rule to ask your administrator about. A call stopped by the agent's own permissions (for example in plan mode) or by a built-in rule shows **Blocked by policy**, with "Reason:" and the rule. A call you denied shows **Rejected by you**, with "Your reason:" when you explained. All of these follow the language you chose in Settings, and reasons and details are shown as plain text, cut after 400 characters.
 
 A card titled **Repeated tool call** means the agent keeps calling the same tool with the same input. Allowing it covers that one call. [Permissions](/configure/permissions) explains the rules behind every card.
@@ -218,6 +222,24 @@ There is no banner when Ellmgate runs as a normal user. Under the default, a tur
 
 A command the agent or you ran can leave a program running, such as a dev server. When the current chat has any, a **Background processes** row with their number appears above the prompt box. Open it to see each one with what started it and when, and choose **Stop** to end one; a dialog asks you to confirm. Nothing is shown when there are none. Your organisation's policy never stops them for you; only you can. After Ellmgate restarts, processes that are still running are no longer listed.
 
+### Sub-agents
+
+When the agent hands work to sub-agents, a **Sub-agents** row with their number appears above the prompt box, with "2 waiting on you" when any of them waits for an answer. Open it to see each sub-agent under the one that started it: its agent, what it is doing, its status (**Queued**, **Running**, **Waiting on you**, **Finished**, **Failed** or **Stopped**), the files it is limited to and what it cost. Choose a row to open that sub-agent's conversation. The list updates by itself as sub-agents start, ask and finish.
+
+### Harness checks
+
+Your organisation can run check scripts, reviewers or reminders at set moments, such as after a file changed or before the agent finishes. Their results show under the turn that ran them, in a **Harness checks** box: the check's name, when it ran, its outcome (for example **Passed**, **Failed**, **Blocked by policy** or **Reviewer started**) and, when a script failed, its exit code. The scripts' content and output are never shown. **Open reviewer** opens the conversation of a reviewer a check started. When you reopen a chat, or the app reconnects to the agent engine, the earlier results are loaded again and shown under the turns they followed, each once: a result that also arrived while the chat was open is never shown twice, and one that the reload does not list yet stays. A sub-agent's result goes under the turn that was running when it finished; results older than the first turn loaded are not shown. In a sub-agent's conversation you see its own results and those of the sub-agents it started.
+
+### Improve
+
+**Improve**, beside **Send**, sends your message through the improvement loop: the agent tries more than one approach, keeps the best one and may suggest a lesson. Your organisation decides which agents can use it and how much one run may spend. **Improve** shows only while the selected agent offers it, in a chat of your own (not a sub-agent's conversation) and while no improvement loop is already running in that chat. When the agent engine still cannot run it (for example the model's price is unknown), a message says so and your text stays in the prompt box; **Improve** stays available. While it runs, an **Improving the answer** card shows the step, each attempt with its status and cost, and the spend against the limit.
+
+When the run suggests a lesson, the card asks **Keep this lesson?** with the lesson's sentence. **Keep** lets this agent use it in later chats in this project; **Discard** drops it. Nothing is used until you keep it. **Manage lessons**, or **Show lessons** in the command palette (`/lessons`), lists every lesson in the project, where you can keep, discard or delete one, or clear them all.
+
+### Cost
+
+The chat's title row shows what the chat cost, beside the **More** menu, for example "Cost $0.12 · $0.19 with sub-agents". Choose it to see the chat's own cost, the cost with its sub-agents and the cost of each agent.
+
 ### Update needed
 
 If your organisation's policy needs a newer version of Ellmgate than the one on this device, an **Update needed** card replaces the prompt box: "Your organisation's policy needs a newer version of Ellmgate. Ask your IT team to update it." Ellmgate does not keep retrying; ask IT to update the app.
@@ -232,6 +254,8 @@ An agent can ask you questions instead of guessing. A **Questions** card appears
 2. To answer in your own words, choose **Write my own answer**, type, and choose **Send** (or **Add** for a multiple-choice question).
 3. Choose **Next** to move on. **Check your answers** shows a summary before you **Send**.
 4. **Dismiss** declines to answer.
+
+A sub-agent's questions show in the conversation that started it, with a line naming the sub-agent, for example "Asked by the explore sub-agent". Questions are never held back by policy, so a sub-agent's question always reaches you. The attention alert still appears when you are looking at another conversation.
 
 ---
 
@@ -251,7 +275,7 @@ Dictation stops by itself after 10 seconds without speech, after 2 minutes in to
 
 ## Notifications and Sounds
 
-When the Ellmgate window is not in front, the app shows a desktop notification when an agent finishes or needs you, when something needs your approval (**Approval needed**), when an agent asks a question (**Question for you**), and when something goes wrong. Turn each kind on or off, and pick a sound for each, in [Settings](/desktop/settings#general).
+When the Ellmgate window is not in front, the app shows a desktop notification when an agent finishes or needs you, when something needs your approval (**Approval needed**), when an agent or one of its sub-agents asks a question (**Question for you**), when a lesson waits for you to keep or discard it, when your organisation's policy pauses a chat, and when something goes wrong. Each thing that waits for you notifies once, never while the window is in front, and your system's Do Not Disturb or Focus settings apply. Turn each kind on or off, and pick a sound for each, in [Settings](/desktop/settings#general).
 
 ---
 

@@ -19,15 +19,8 @@ pub(super) fn cache_is_fresh(bootstrapped_at_ms: u64, config_ttl_hours: u64, now
     now_ms < bootstrapped_at_ms.saturating_add(ttl_hours.saturating_mul(3_600_000))
 }
 
-pub(super) const CONFIRMED_AT_FIELD: &str = "confirmedAt";
-
-fn last_confirmed_at(meta: &Value) -> Option<u64> {
-    let bootstrapped_at = meta.get("bootstrappedAt").and_then(Value::as_u64)?;
-    let confirmed_at = meta
-        .get(CONFIRMED_AT_FIELD)
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
-    Some(bootstrapped_at.max(confirmed_at))
+fn signed_at(meta: &Value) -> Option<u64> {
+    meta.get("bootstrappedAt").and_then(Value::as_u64)
 }
 
 pub(super) const CLOCK_SKEW_MS: u64 = 5 * 60_000;
@@ -51,7 +44,7 @@ fn meta_is_fresh(meta: &Value, now_ms: u64) -> bool {
         .get("configTtlHours")
         .and_then(Value::as_u64)
         .unwrap_or(0);
-    last_confirmed_at(meta)
+    signed_at(meta)
         .is_some_and(|confirmed_at| cache_is_fresh(confirmed_at, config_ttl_hours, now_ms))
 }
 
@@ -64,6 +57,19 @@ pub(super) fn cached_meta_is_usable(
         return false;
     };
     config_bound_to(meta, expected) && meta_is_fresh(meta, now_ms)
+}
+
+const SIGNED_RECHECK_INTERVAL_MS: u64 = 15 * 60_000;
+
+pub(super) fn allows_conditional_refresh(
+    meta: &Value,
+    deployment: Option<&str>,
+    now_ms: u64,
+) -> bool {
+    cached_meta_is_usable(meta, deployment, now_ms)
+        && signed_at(meta)
+            .and_then(|signed_at| now_ms.checked_sub(signed_at))
+            .is_some_and(|elapsed| elapsed < SIGNED_RECHECK_INTERVAL_MS)
 }
 
 pub(crate) fn cached_config_is_stale_in(dir: &Path, now_ms: u64) -> bool {
@@ -119,6 +125,7 @@ impl ProvisionFailure {
             }
             "invalid-machine-policy" => ErrorCode::MachinePolicyInvalid,
             "deployment-mismatch" => ErrorCode::DeploymentMismatch,
+            "device-not-recognised" => ErrorCode::DeviceNotRecognised,
             "trust-changed" => ErrorCode::Conflict,
             "config-format-unsupported" | "engine-update-required" => {
                 ErrorCode::EngineUpdateRequired
@@ -136,6 +143,25 @@ impl ProvisionFailure {
             error.with_retry_after(CONSOLE_RETRY_AFTER_SECONDS)
         } else {
             error
+        }
+    }
+
+    pub(crate) fn names_the_console(&self) -> bool {
+        matches!(
+            self.code(),
+            ErrorCode::DeploymentMismatch
+                | ErrorCode::DeviceNotRecognised
+                | ErrorCode::ConfigUnverified
+                | ErrorCode::EnrollmentRevoked
+        )
+    }
+
+    pub(crate) fn api_error_for(&self, console_host: Option<String>) -> ApiError {
+        match console_host {
+            Some(host) if self.names_the_console() => self
+                .api_error()
+                .with_detail("consoleHost", serde_json::Value::String(host)),
+            _ => self.api_error(),
         }
     }
 }

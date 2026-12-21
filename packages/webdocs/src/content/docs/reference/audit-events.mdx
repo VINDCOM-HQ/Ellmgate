@@ -78,6 +78,7 @@ Reads (`GET`) are not recorded unless the route asks for it. For other API reque
 | `user.password_reset`                        | `users`                                               | An administrator reset a password                                  |
 | `assign_primary`                             | `department_membership`                               | Primary department changed                                         |
 | `user.change_refused`, `role.change_refused` | `users`, `roles`                                      | A change refused because it would exceed the actor's own authority |
+| `department_idp_rule_assigned`, `department_idp_rule_revoked`, `department_idp_rule_kept`, `department_idp_rule_failed` | `user_department_membership` | An identity provider group rule set or removed a person's primary department at sign-in or provisioning, matched but kept a department set by hand, by import or by SCIM, or could not be applied. System actor; `details` names the person's user ID and the department. Enterprise identity provider only |
 
 ---
 

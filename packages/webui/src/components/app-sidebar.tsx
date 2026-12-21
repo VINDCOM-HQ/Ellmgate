@@ -1,4 +1,5 @@
 import { For, Show, createEffect, createSignal, onCleanup, type Accessor } from "solid-js"
+import "@/styles/sidebar.css"
 import type { useGatewayChat } from "@/hooks/use-gateway-chat"
 import { formatSessionTitleForDisplay } from "@/utils/session-title"
 import {
@@ -8,20 +9,17 @@ import {
   toggleDetailsIfNoHover,
   webuiPrefersHover,
 } from "@/components/details-hover-anchor"
-import {
-  SolarAltArrowDown,
-  SolarChatRoundLine,
-  SolarInfoCircle,
-  SolarSidebarClose,
-  SolarSidebarOpen,
-} from "@/components/solar-linear-icons"
-import { SIDEBAR_TOGGLE_BTN_CLASS, WEBUI_SIDEBAR_ID, userInitials, type WebuiHealth } from "@/app-helpers"
+import { SolarAltArrowDown, SolarChatRoundLine, SolarInfoCircle, SolarFolder2 } from "@/components/solar-linear-icons"
+import { WEBUI_SIDEBAR_ID, userInitials, type WebuiHealth } from "@/app-helpers"
 import { SidebarLogoMark } from "@/components/sidebar-logo-mark"
+import { SidebarToggleIcon } from "@/components/sidebar-toggle-icon"
 import { SidebarBrand } from "@/components/sidebar-brand"
 import type { SidebarBrandSource } from "@/components/sidebar-brand-source"
 import { SidebarDetailsPanelContent, UserProfilePanel } from "@/components/sidebar-detail-panels"
+import { SessionFolderGroup } from "@/components/session-folder-group"
 import { SessionRow } from "@/components/session-row"
 import { NewFolderDialog } from "@/components/new-folder-dialog"
+import { ShareDialog } from "@/components/share-dialog"
 import type { EnterpriseConfigContextValue } from "@/context/enterprise-config"
 import type { WebuiEnterpriseSidebarLink } from "@vindcom/platform-core/enterprise-contracts/webui-extension"
 import type { SessionListState } from "@/hooks/use-session-list"
@@ -58,14 +56,14 @@ export function AppSidebar(props: AppSidebarProps) {
     openRowMenuId,
     setOpenRowMenuId,
     rowMenuItemClass,
-    filteredSessions,
+    groupedSessions,
+    visibleFolderIds,
     archivedSessions,
     archivedExpanded,
     setArchivedExpanded,
     activeFolderFilter,
     setActiveFolderFilter,
     folderNameById,
-    createFolderFor,
     renamingSessionId,
     renameDraft,
     setRenameDraft,
@@ -75,6 +73,8 @@ export function AppSidebar(props: AppSidebarProps) {
   } = props.sessions
   const {
     sidebarCollapsed,
+    mobileSidebarOpen,
+    closeMobileSidebar,
     detailsPopoverOpen,
     setDetailsPopoverOpen,
     userProfileOpen,
@@ -84,6 +84,59 @@ export function AppSidebar(props: AppSidebarProps) {
     toggleSidebarCollapsed,
     onChatsTabClick,
   } = props.layout
+
+  let sidebarEl: HTMLElement | undefined
+  const toggleLabel = () =>
+    mobileSidebarOpen() ? "Close sidebar" : sidebarCollapsed() ? "Expand sidebar" : "Collapse sidebar"
+  let toggleButton: HTMLButtonElement | undefined
+
+  createEffect(() => {
+    if (!mobileSidebarOpen()) return
+    queueMicrotask(() => {
+      if (mobileSidebarOpen()) toggleButton?.focus()
+    })
+  })
+
+  function handleDrawerKey(event: KeyboardEvent) {
+    if (event.defaultPrevented || !mobileSidebarOpen() || !sidebarEl || !sidebarEl.contains(event.target as Node))
+      return
+    if (event.key === "Escape") {
+      if (renamingSessionId()) return
+      event.stopPropagation()
+      event.preventDefault()
+      if (userProfileOpen()) {
+        setUserProfileOpen(false)
+        userProfileTriggerEl?.focus()
+      } else if (detailsPopoverOpen()) {
+        setDetailsPopoverOpen(false)
+        detailsDockedButtonEl?.focus()
+      } else if (openRowMenuId()) {
+        sidebarEl.querySelector<HTMLButtonElement>('[aria-haspopup="menu"][aria-expanded="true"]')?.focus()
+        setOpenRowMenuId(null)
+      } else closeMobileSidebar()
+      return
+    }
+    if (event.key !== "Tab") return
+    const controls = [
+      ...sidebarEl.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled), a[href], select:not(:disabled), [tabindex="0"]',
+      ),
+    ].filter((el) => el.tabIndex >= 0 && el.getClientRects().length)
+    const first = controls[0]
+    const last = controls.at(-1)
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last?.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first?.focus()
+    }
+  }
+
+  function openRoute(path: string) {
+    closeMobileSidebar()
+    navigateToRoute(path)
+  }
 
   let detailsDockedPanelEl: HTMLDivElement | undefined
   let detailsDockedButtonEl: HTMLButtonElement | undefined
@@ -102,45 +155,83 @@ export function AppSidebar(props: AppSidebarProps) {
     onCleanup(() => document.removeEventListener("pointerdown", onPointerDown, true))
   })
 
+  const [creatingFolder, setCreatingFolder] = createSignal(false)
+  const [movingChatId, setMovingChatId] = createSignal<string | null>(null)
+  const [sharingChat, setSharingChat] = createSignal<{ id: string; title: string; managing: boolean }>()
+  const [revealedFolder, setRevealedFolder] = createSignal<{ id: string }>()
+  let folderTrigger: HTMLButtonElement | undefined
+  let renameTrigger: HTMLButtonElement | undefined
+
+  function revealFolder(id: string | null) {
+    setSessionQuery("")
+    setActiveFolderFilter(null)
+    if (!sessionsListExpanded()) toggleSessionsListExpanded()
+    setRevealedFolder({ id: id ?? "ungrouped" })
+  }
+
+  function restoreFocus(id?: string) {
+    queueMicrotask(() => {
+      const trigger = id ? document.getElementById(id) : null
+      const target = trigger?.getClientRects().length ? trigger : folderTrigger
+      target?.focus()
+    })
+  }
+
   const [renamingFolderId, setRenamingFolderId] = createSignal<string | null>(null)
 
   return (
     <>
+      <Show when={mobileSidebarOpen()}>
+        <div class="webui-sidebar-scrim" aria-hidden="true" onClick={closeMobileSidebar} />
+      </Show>
       <aside
+        ref={sidebarEl}
         id={WEBUI_SIDEBAR_ID}
-        class="flex h-full min-h-0 shrink-0 flex-col overflow-visible border-r-2 border-border bg-card transition-[width] duration-200 ease-out"
+        class="webui-sidebar"
         classList={{
-          "w-64": !sidebarCollapsed(),
-          "w-14": sidebarCollapsed(),
-          "group/sidebar": sidebarCollapsed(),
+          "webui-sidebar-rail": sidebarCollapsed(),
+          "webui-sidebar-open": mobileSidebarOpen(),
         }}
+        role={mobileSidebarOpen() ? "dialog" : undefined}
+        aria-modal={mobileSidebarOpen() ? true : undefined}
         aria-label="Sidebar"
+        onKeyDown={handleDrawerKey}
       >
+        <button
+          type="button"
+          ref={toggleButton}
+          class="webui-sidebar-toggle-tab"
+          aria-label={toggleLabel()}
+          title={toggleLabel()}
+          aria-expanded={!sidebarCollapsed()}
+          aria-controls={WEBUI_SIDEBAR_ID}
+          data-testid={sidebarCollapsed() ? "open-sidebar-button" : "close-sidebar-button"}
+          onClick={toggleSidebarCollapsed}
+        >
+          <SidebarToggleIcon />
+        </button>
         <Show when={sidebarCollapsed()}>
-          <div class="flex min-h-0 flex-1 flex-col items-center gap-2 p-2">
+          <div class="webui-sidebar-rail-body">
             <button
               type="button"
-              class={`${SIDEBAR_TOGGLE_BTN_CLASS} relative group-hover/sidebar:text-foreground`}
-              aria-label="Open sidebar"
-              aria-expanded={!sidebarCollapsed()}
+              class="webui-sidebar-mark-button"
+              aria-label="Open chat sidebar"
+              title="Expand sidebar"
+              aria-expanded={false}
               aria-controls={WEBUI_SIDEBAR_ID}
-              data-testid="open-sidebar-button"
-              onClick={toggleSidebarCollapsed}
+              onClick={() => {
+                toggleSidebarCollapsed()
+                toggleButton?.focus()
+              }}
             >
-              <span class="absolute inset-0 flex items-center justify-center transition-opacity duration-150 group-hover/sidebar:opacity-0">
-                <SidebarLogoMark src={sidebarLogoCollapsedSrc} decorative size="collapsed" />
-              </span>
-              <span class="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover/sidebar:opacity-100">
-                <SolarSidebarOpen />
-              </span>
+              <SidebarLogoMark src={sidebarLogoCollapsedSrc} decorative size="collapsed" />
             </button>
-            <div class="flex w-full flex-col gap-1" role="tablist" aria-label="Sidebar section">
+            <nav class="webui-sidebar-rail-nav" aria-label="Main navigation">
               <button
                 type="button"
-                role="tab"
                 aria-label="Start a new chat"
-                aria-selected={true}
-                class="flex h-9 w-9 items-center justify-center self-center rounded-lg text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground bg-[color:var(--webui-selected-surface)] text-foreground"
+                class="webui-sidebar-link webui-sidebar-new"
+                disabled={health().state !== "ok"}
                 onClick={onChatsTabClick}
               >
                 <SolarChatRoundLine class="h-5 w-5 shrink-0" />
@@ -149,19 +240,17 @@ export function AppSidebar(props: AppSidebarProps) {
                 {(link) => (
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={false}
                     aria-label={`Open the ${link.label}`}
                     title={link.label}
                     data-testid={`open-${link.id}-button`}
-                    class="flex h-9 w-9 items-center justify-center self-center rounded-lg text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground"
-                    onClick={() => navigateToRoute(link.path)}
+                    class="webui-sidebar-link"
+                    onClick={() => openRoute(link.path)}
                   >
                     <link.Icon class="h-5 w-5 shrink-0" />
                   </button>
                 )}
               </For>
-            </div>
+            </nav>
             <div class="min-h-0 flex-1" aria-hidden="true" />
             <Show when={enterprise}>
               {(e) => (
@@ -206,27 +295,15 @@ export function AppSidebar(props: AppSidebarProps) {
         </Show>
         <Show when={!sidebarCollapsed()}>
           <div class="flex min-h-0 flex-1 flex-col">
-            <div class="flex shrink-0 flex-col gap-2 p-2">
-              <div class="flex items-center justify-between gap-2 px-2 py-1.5">
+            <div class="webui-sidebar-top">
+              <div class="webui-sidebar-brand-row">
                 <SidebarBrand source={sidebarBrand} />
-                <button
-                  type="button"
-                  class={SIDEBAR_TOGGLE_BTN_CLASS}
-                  aria-label="Close sidebar"
-                  aria-expanded={!sidebarCollapsed()}
-                  aria-controls={WEBUI_SIDEBAR_ID}
-                  data-testid="close-sidebar-button"
-                  onClick={toggleSidebarCollapsed}
-                >
-                  <SolarSidebarClose />
-                </button>
               </div>
-              <div class="flex flex-col gap-2 px-1" role="tablist" aria-label="Sidebar section">
+              <nav class="webui-sidebar-nav" aria-label="Main navigation">
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={true}
-                  class="flex w-full items-center justify-start gap-2 rounded-lg px-2 py-2 text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground bg-[color:var(--webui-selected-surface)] text-foreground"
+                  class="webui-sidebar-link webui-sidebar-new"
+                  disabled={health().state !== "ok"}
                   onClick={onChatsTabClick}
                 >
                   <SolarChatRoundLine class="h-5 w-5 shrink-0" />
@@ -238,18 +315,18 @@ export function AppSidebar(props: AppSidebarProps) {
                       type="button"
                       aria-label={`Open the ${link.label}`}
                       data-testid={`open-${link.id}-nav`}
-                      class="flex w-full min-w-0 items-center justify-start gap-2 rounded-lg px-2 py-2 text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground"
-                      onClick={() => navigateToRoute(link.path)}
+                      class="webui-sidebar-link"
+                      onClick={() => openRoute(link.path)}
                     >
                       <link.Icon class="h-5 w-5 shrink-0" />
                       <span class="min-w-0 truncate type-label-sm">{link.label}</span>
                     </button>
                   )}
                 </For>
-              </div>
+              </nav>
             </div>
             <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-              <div class="flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto overflow-x-hidden px-2 pb-2">
+              <div class="webui-sidebar-library">
                 <Show
                   when={health().state === "ok"}
                   fallback={
@@ -259,79 +336,72 @@ export function AppSidebar(props: AppSidebarProps) {
                   }
                 >
                   <div class="flex min-h-0 flex-1 flex-col gap-1">
-                    <button
-                      type="button"
-                      id="webui-sessions-section-toggle"
-                      class="flex w-full shrink-0 items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-11-medium uppercase tracking-wide text-subtle-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground"
-                      aria-expanded={sessionsListExpanded()}
-                      aria-controls="webui-sessions-list"
-                      onClick={() => toggleSessionsListExpanded()}
-                    >
-                      <span>Sessions</span>
-                      <span
-                        class="inline-flex text-muted-foreground transition-transform duration-200"
-                        classList={{ "rotate-[-90deg]": !sessionsListExpanded() }}
-                        aria-hidden="true"
+                    <div class="webui-folder-toolbar">
+                      <button
+                        type="button"
+                        id="webui-sessions-section-toggle"
+                        class="webui-sidebar-section-title"
+                        aria-expanded={sessionsListExpanded()}
+                        aria-controls="webui-sessions-list"
+                        onClick={() => toggleSessionsListExpanded()}
                       >
-                        <SolarAltArrowDown />
-                      </span>
-                    </button>
+                        <span>Sessions</span>
+                        <span
+                          class="inline-flex text-muted-foreground transition-transform duration-200"
+                          classList={{ "rotate-[-90deg]": !sessionsListExpanded() }}
+                          aria-hidden="true"
+                        >
+                          <SolarAltArrowDown />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        ref={folderTrigger}
+                        class="webui-new-folder-action"
+                        aria-haspopup="dialog"
+                        onClick={() => setCreatingFolder(true)}
+                      >
+                        <SolarFolder2 aria-hidden="true" />
+                        <span>New folder</span>
+                      </button>
+                    </div>
                     <Show when={sessionsListExpanded()}>
-                      <Show when={(sessionListSafe()?.length ?? 0) > 0}>
+                      <Show when={(sessionListSafe()?.length ?? 0) > 0 || chat.foldersList().length > 0}>
                         <input
                           type="search"
                           value={sessionQuery()}
                           onInput={(e) => setSessionQuery(e.currentTarget.value)}
-                          placeholder="Search chats…"
-                          aria-label="Search chats"
-                          class="mb-1 w-full shrink-0 rounded-lg border border-border bg-transparent px-2.5 py-1.5 type-body-sm text-foreground outline-none placeholder:text-subtle-foreground"
+                          placeholder="Search chats and folders"
+                          aria-label="Search chats and folders"
+                          class="webui-sidebar-search"
                         />
                       </Show>
                       <Show when={chat.foldersList().length > 0}>
-                        <div class="mb-1 flex shrink-0 flex-wrap items-center gap-1">
-                          <button
-                            type="button"
-                            class="rounded-full border px-2 py-0.5 text-[11px] leading-none transition-colors"
-                            classList={{
-                              "border-amber-400/60 bg-amber-400/15 text-foreground":
-                                activeFolderFilter() === "ungrouped",
-                              "border-border text-muted-foreground hover:text-foreground":
-                                activeFolderFilter() !== "ungrouped",
-                            }}
-                            onClick={() =>
-                              setActiveFolderFilter(activeFolderFilter() === "ungrouped" ? null : "ungrouped")
-                            }
+                        <div class="mb-1 flex shrink-0 items-center gap-1">
+                          <select
+                            class="webui-sidebar-search min-w-0 flex-1"
+                            aria-label="Filter chats by folder"
+                            value={activeFolderFilter() ?? ""}
+                            onChange={(event) => setActiveFolderFilter(event.currentTarget.value || null)}
                           >
-                            Ungrouped
-                          </button>
-                          <For each={chat.foldersList()}>
-                            {(f) => (
-                              <button
-                                type="button"
-                                class="rounded-full border px-2 py-0.5 text-[11px] leading-none transition-colors"
-                                classList={{
-                                  "border-amber-400/60 bg-amber-400/15 text-foreground": activeFolderFilter() === f.id,
-                                  "border-border text-muted-foreground hover:text-foreground":
-                                    activeFolderFilter() !== f.id,
-                                }}
-                                aria-pressed={activeFolderFilter() === f.id}
-                                onClick={() => setActiveFolderFilter(activeFolderFilter() === f.id ? null : f.id)}
-                              >
-                                📁 {f.name}
-                              </button>
-                            )}
-                          </For>
+                            <option value="">All folders</option>
+                            <option value="ungrouped">No folder</option>
+                            <For each={chat.foldersList()}>
+                              {(folder) => <option value={folder.id}>{folder.name}</option>}
+                            </For>
+                          </select>
                           <Show when={typeof activeFolderFilter() === "string" && activeFolderFilter() !== "ungrouped"}>
                             <button
                               type="button"
                               class="rounded px-1.5 py-0.5 text-[11px] leading-none text-subtle-foreground hover:text-foreground"
+                              ref={renameTrigger}
                               onClick={() => setRenamingFolderId(activeFolderFilter() as string)}
                             >
                               Rename
                             </button>
                             <button
                               type="button"
-                              class="rounded px-1.5 py-0.5 text-[11px] leading-none text-red-500 hover:text-red-400"
+                              class="rounded px-1.5 py-0.5 text-[11px] leading-none text-[color:var(--ellmgate-error)]"
                               onClick={() => {
                                 const id = activeFolderFilter() as string
                                 if (
@@ -360,39 +430,65 @@ export function AppSidebar(props: AppSidebarProps) {
                         </Show>
                         <Show when={chat.sessions.state !== "errored"}>
                           <Show
-                            when={chat.sessions.loading || chat.sessions.state === "unresolved"}
+                            when={(chat.sessions.loading && !sessionListSafe()) || chat.sessions.state === "unresolved"}
                             fallback={
                               <Show
-                                when={(filteredSessions()?.length ?? 0) === 0}
+                                when={visibleFolderIds().length === 0}
                                 fallback={
-                                  <For each={filteredSessions() ?? []}>
-                                    {(s) => (
-                                      <SessionRow
-                                        s={s}
-                                        chat={chat}
-                                        health={health}
-                                        openRowMenuId={openRowMenuId}
-                                        setOpenRowMenuId={setOpenRowMenuId}
-                                        renamingSessionId={renamingSessionId}
-                                        renameDraft={renameDraft}
-                                        setRenameDraft={setRenameDraft}
-                                        startRename={startRename}
-                                        commitRename={commitRename}
-                                        cancelRename={cancelRename}
-                                        activeFolderFilter={activeFolderFilter}
-                                        setActiveFolderFilter={setActiveFolderFilter}
-                                        folderNameById={folderNameById}
-                                        createFolderFor={createFolderFor}
-                                        rowMenuItemClass={rowMenuItemClass}
-                                      />
+                                  <For each={visibleFolderIds()}>
+                                    {(folderId) => (
+                                      <SessionFolderGroup
+                                        name={
+                                          chat.foldersList().length
+                                            ? folderId === "ungrouped"
+                                              ? "No folder"
+                                              : folderNameById(folderId)
+                                            : undefined
+                                        }
+                                        filter={sessionQuery().trim() || activeFolderFilter() || ""}
+                                        reveal={revealedFolder()?.id === folderId ? revealedFolder() : undefined}
+                                      >
+                                        <For
+                                          each={groupedSessions().get(folderId)}
+                                          fallback={<p class="webui-folder-empty">No chats in this folder</p>}
+                                        >
+                                          {(s) => (
+                                            <SessionRow
+                                              onSelect={closeMobileSidebar}
+                                              s={s}
+                                              chat={chat}
+                                              health={health}
+                                              openRowMenuId={openRowMenuId}
+                                              setOpenRowMenuId={setOpenRowMenuId}
+                                              renamingSessionId={renamingSessionId}
+                                              renameDraft={renameDraft}
+                                              setRenameDraft={setRenameDraft}
+                                              startRename={startRename}
+                                              commitRename={commitRename}
+                                              cancelRename={cancelRename}
+                                              onMoveToFolder={setMovingChatId}
+                                              onShare={() =>
+                                                setSharingChat({
+                                                  id: s.id,
+                                                  title: s.title,
+                                                  managing: chat.sessionShared(s.id),
+                                                })
+                                              }
+                                              rowMenuItemClass={rowMenuItemClass}
+                                            />
+                                          )}
+                                        </For>
+                                      </SessionFolderGroup>
                                     )}
                                   </For>
                                 }
                               >
                                 <p class="px-2 py-2 type-body-sm text-subtle-foreground">
-                                  {sessionQuery().trim() && (sessionListSafe()?.length ?? 0) > 0
-                                    ? "No matching chats"
-                                    : "No sessions yet"}
+                                  {sessionQuery().trim()
+                                    ? "No matching chats or folders"
+                                    : activeFolderFilter()
+                                      ? "No chats in this folder"
+                                      : "No sessions yet"}
                                 </p>
                               </Show>
                             }
@@ -424,7 +520,10 @@ export function AppSidebar(props: AppSidebarProps) {
                                     <button
                                       type="button"
                                       class="min-w-0 w-full flex-1 truncate rounded-md px-2 py-2 text-left type-body-sm text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-faint)]"
-                                      onClick={() => chat.setSelectedSessionId(s.id)}
+                                      onClick={() => {
+                                        chat.setSelectedSessionId(s.id)
+                                        closeMobileSidebar()
+                                      }}
                                     >
                                       {formatSessionTitleForDisplay(s.title)}
                                     </button>
@@ -453,7 +552,7 @@ export function AppSidebar(props: AppSidebarProps) {
               </div>
               <Show when={enterprise}>
                 {(e) => (
-                  <div class="relative shrink-0 border-t border-border px-2 py-2.5">
+                  <div class="webui-sidebar-footer">
                     <Show when={userProfileOpen()}>
                       <WebuiDetailsDockedPanel
                         ref={(el) => {
@@ -496,7 +595,7 @@ export function AppSidebar(props: AppSidebarProps) {
                 )}
               </Show>
               <Show when={!enterprise}>
-                <div class="relative shrink-0 border-t border-border px-2 py-2.5">
+                <div class="webui-sidebar-footer">
                   <Show when={detailsPopoverOpen()}>
                     <WebuiDetailsDockedPanel
                       ref={(el) => {
@@ -523,8 +622,9 @@ export function AppSidebar(props: AppSidebarProps) {
                         if (webuiPrefersHover()) setDetailsPopoverOpen(true)
                       }}
                       onMouseLeave={(ev) => detailsLeaveButton(ev, detailsDockedPanelEl, setDetailsPopoverOpen)}
-                      onClick={() => {
-                        toggleDetailsIfNoHover(detailsPopoverOpen, setDetailsPopoverOpen)
+                      onClick={(event) => {
+                        if (event.detail === 0) setDetailsPopoverOpen((open) => !open)
+                        else toggleDetailsIfNoHover(detailsPopoverOpen, setDetailsPopoverOpen)
                       }}
                     >
                       <SolarInfoCircle class="h-5 w-5 shrink-0" />
@@ -537,14 +637,69 @@ export function AppSidebar(props: AppSidebarProps) {
           </div>
         </Show>
       </aside>
+      <Show when={sharingChat()} keyed>
+        {(session) => (
+          <ShareDialog
+            sessionTitle={formatSessionTitleForDisplay(session.title)}
+            origin={window.location.origin}
+            shared={session.managing}
+            onClose={() => {
+              setSharingChat(undefined)
+              restoreFocus(`webui-chat-actions-${session.id}`)
+            }}
+            loadAudience={(query) => chat.loadShareAudience(query)}
+            share={(request) => chat.shareSession(session.id, request)}
+            loadAccess={() => chat.loadShareAccess(session.id)}
+            updateAccess={(request) => chat.updateShareAccess(session.id, request)}
+            unshare={() => chat.unshareSession(session.id)}
+          />
+        )}
+      </Show>
+      <Show when={creatingFolder()}>
+        <NewFolderDialog
+          onCreate={async (name) => {
+            const id = await chat.createFolder(name)
+            if (id) revealFolder(id)
+            return !!id
+          }}
+          onClose={() => {
+            setCreatingFolder(false)
+            restoreFocus()
+          }}
+        />
+      </Show>
+      <Show when={movingChatId()}>
+        {(id) => (
+          <NewFolderDialog
+            move={{
+              current: chat.folderIdOf(id()),
+              folders: chat.foldersList,
+              create: chat.createFolder,
+              apply: async (folderId) => {
+                const ok = await chat.setSessionFolder(id(), folderId)
+                if (ok) revealFolder(folderId)
+                return ok
+              },
+            }}
+            onClose={() => {
+              const trigger = `webui-chat-actions-${id()}`
+              setMovingChatId(null)
+              restoreFocus(trigger)
+            }}
+          />
+        )}
+      </Show>
       <Show when={renamingFolderId()}>
         {(id) => (
           <NewFolderDialog
             title="Rename folder"
             submitLabel="Rename"
             initialName={folderNameById(id())}
-            onCreate={(name) => void chat.renameFolder(id(), name)}
-            onClose={() => setRenamingFolderId(null)}
+            onCreate={(name) => chat.renameFolder(id(), name)}
+            onClose={() => {
+              setRenamingFolderId(null)
+              queueMicrotask(() => renameTrigger?.focus())
+            }}
           />
         )}
       </Show>

@@ -12,12 +12,45 @@ use crate::sign_in_audit::{self, SignInKind};
 use crate::startup_guidance;
 use crate::state::{AppEvent, AppState};
 
-pub(crate) fn forget_stored_sign_in(app: &AppState) {
-    if let (Ok(dir), Some(config)) = (
-        ellmgate_tui_core::managed_dir::user_state_dir(),
-        app.auth_config.as_ref(),
-    ) {
-        let _ = ellmgate_tui_core::tokens::clear(&dir, &config.admin_console_url);
+pub(crate) fn forget_session(app: &AppState) {
+    let held = ellmgate_tui_core::tokens::process().take();
+    if let (Some(tokens), Some(config)) = (held, app.auth_config.clone()) {
+        tokio::spawn(async move {
+            let _ = ellmgate_tui_core::oidc_sign_in::revoke(&config, &tokens).await;
+        });
+    }
+}
+
+pub(crate) async fn end_session_at_exit(app: &AppState, client: &Client, owns_engine: bool) {
+    let held = ellmgate_tui_core::tokens::process().take();
+    if owns_engine && app.auth_state.is_authenticated() {
+        let _ = tokio::time::timeout(
+            EXIT_SIGN_OUT_BUDGET,
+            client.end_session(ellmgate_client::SessionEnd::SignedOut),
+        )
+        .await;
+    }
+    if let (Some(tokens), Some(config)) = (held, app.auth_config.as_ref()) {
+        let _ = tokio::time::timeout(
+            EXIT_SIGN_OUT_BUDGET,
+            ellmgate_tui_core::oidc_sign_in::revoke(config, &tokens),
+        )
+        .await;
+    }
+}
+
+const EXIT_SIGN_OUT_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
+
+fn discard_saved_sign_in(deployment: &str) {
+    let Ok(dir) = ellmgate_tui_core::managed_dir::user_state_dir() else {
+        return;
+    };
+    if ellmgate_tui_core::tokens::discard_saved(&dir, deployment).is_err() {
+        tracing::warn!(
+            event = "sign_in",
+            outcome = "saved_sign_in_not_discarded",
+            "a sign-in saved by an earlier version could not be removed"
+        );
     }
 }
 
@@ -27,7 +60,10 @@ pub(crate) fn resolve_auth(client: &Client, tx: &mpsc::Sender<AppEvent>) {
     tokio::spawn(async move {
         let event = match client.sign_in_settings().await {
             Ok(settings) => match ellmgate_tui_core::config::from_settings(settings) {
-                Some(config) => AppEvent::AuthConfigResolved(Some(Box::new(config))),
+                Some(config) => {
+                    discard_saved_sign_in(&config.admin_console_url);
+                    AppEvent::AuthConfigResolved(Some(Box::new(config)))
+                }
                 None => AppEvent::ConfigUnavailable(startup_guidance::message(
                     &startup_guidance::Cause::Unusable,
                     startup_guidance::BuildKind::current(),
@@ -76,13 +112,6 @@ pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc:
     let task = tokio::spawn(async move {
         match provider.login(&config, freshness, on_prompt).await {
             Ok(tokens) => {
-                if let Err(message) = persist(&config.admin_console_url, &tokens) {
-                    sign_in_audit::note(sign_in_audit::sign_in_failed(
-                        sign_in_audit::KEYSTORE_UNAVAILABLE,
-                    ));
-                    let _ = tx.send(AppEvent::AuthFailed(message)).await;
-                    return;
-                }
                 if let Err(error) = runtime_client
                     .set_session_bearer(
                         bearer_for(&tokens),
@@ -95,6 +124,7 @@ pub(crate) fn start_enterprise_login(app: &AppState, client: &Client, tx: &mpsc:
                     let _ = tx.send(runtime_bearer_failure(error)).await;
                     return;
                 }
+                keep(&config.admin_console_url, &tokens);
                 sign_in_audit::note(sign_in_audit::signed_in(kind));
                 let _ = tx.send(AppEvent::AuthSucceeded(Box::new(tokens))).await;
             }
@@ -149,34 +179,17 @@ pub(crate) fn refresh_tokens(app: &AppState, client: &Client, tx: &mpsc::Sender<
     let tx = tx.clone();
     let runtime_client = client.clone();
     tokio::spawn(async move {
-        let Ok(dir) = ellmgate_tui_core::managed_dir::user_state_dir() else {
+        let session = ellmgate_tui_core::tokens::process();
+        let Some(existing) = session.current(&config.admin_console_url) else {
             return;
-        };
-        let existing = match ellmgate_tui_core::tokens::read(&dir, &config.admin_console_url) {
-            Ok(Some(tokens)) => tokens,
-            Ok(None) => return,
-            Err(_) => {
-                let _ = tx
-                    .send(AppEvent::Toast(
-                        "secure credential store is unavailable".to_string(),
-                    ))
-                    .await;
-                return;
-            }
         };
         if !existing.needs_refresh(now_ms()) {
             return;
         }
         match provider.refresh(&config, &existing).await {
             Ok(tokens) => {
-                if ellmgate_tui_core::tokens::write(&dir, &config.admin_console_url, &tokens)
-                    .is_err()
-                {
-                    let _ = tx
-                        .send(AppEvent::Toast(
-                            "could not save the refreshed session".to_string(),
-                        ))
-                        .await;
+                if !session.replace(&config.admin_console_url, &existing, &tokens) {
+                    let _ = ellmgate_tui_core::oidc_sign_in::revoke(&config, &tokens).await;
                     return;
                 }
                 if let Err(error) = runtime_client
@@ -199,7 +212,7 @@ pub(crate) fn refresh_tokens(app: &AppState, client: &Client, tx: &mpsc::Sender<
                     return;
                 };
                 sign_in_audit::note(ended);
-                let _ = ellmgate_tui_core::tokens::clear(&dir, &config.admin_console_url);
+                session.take();
                 if next == RefreshNext::AccountRefused {
                     session_end::end_after_refusal(&runtime_client).await;
                 }
@@ -229,13 +242,8 @@ pub(crate) fn runtime_bearer_failure(error: ellmgate_client::SessionBearerError)
     }
 }
 
-pub(crate) fn persist(
-    deployment: &str,
-    tokens: &ellmgate_tui_core::tokens::UserTokens,
-) -> Result<(), String> {
-    let dir =
-        ellmgate_tui_core::managed_dir::user_state_dir().map_err(|error| error.to_string())?;
-    ellmgate_tui_core::tokens::write(&dir, deployment, tokens).map_err(|error| error.to_string())
+pub(crate) fn keep(deployment: &str, tokens: &ellmgate_tui_core::tokens::UserTokens) {
+    ellmgate_tui_core::tokens::process().keep(deployment, tokens);
 }
 
 #[cfg(test)]

@@ -147,6 +147,68 @@ describe("gateway MCP tool allowlist store", () => {
     expect(buildHelperAllowlistEntries(result.entries)).toEqual(["search.docs"])
   })
 
+  it("keeps client rules separate and applies exact tool names", async () => {
+    const deps = {
+      db: mockDb([
+        {
+          capabilityKind: "function_tool",
+          capabilityNameNormalised: "read",
+          isAllowed: true,
+          enabled: true,
+          policyVersion: "mcp-allowlist-v1",
+        },
+        {
+          capabilityKind: "client_function",
+          capabilityNameNormalised: "read",
+          isAllowed: false,
+          enabled: true,
+          policyVersion: "client-tool-blocklist-v1",
+        },
+        {
+          capabilityKind: "client_function",
+          capabilityNameNormalised: "Read",
+          isAllowed: true,
+          enabled: true,
+          policyVersion: "client-tool-blocklist-v1",
+        },
+      ]),
+    }
+    const scope = { tenantId: TENANT_A, integrationAccessKeyId: KEY_A }
+    const managed = await listGatewayMcpToolAllowlistEntries(scope, deps)
+    expect(managed).toMatchObject({ ok: true, allowlistEntriesForHelper: ["read"] })
+    const client = await listGatewayMcpToolAllowlistEntries(
+      { ...scope, capabilityKind: "client_function" },
+      deps,
+    )
+    expect(client).toMatchObject({
+      ok: true,
+      policyVersion: "client-tool-blocklist-v1",
+      blocklistEntriesForHelper: ["read"],
+    })
+  })
+
+  it("returns only explicit blocks and treats missing rules as unblocked", async () => {
+    const scope = { tenantId: TENANT_A, integrationAccessKeyId: KEY_A, capabilityKind: "client_function" as const }
+    const deny = {
+      capabilityKind: "client_function",
+      capabilityNameNormalised: "read",
+      isAllowed: false,
+      enabled: true,
+      policyVersion: "client-tool-blocklist-v1",
+    }
+    expect(await listGatewayMcpToolAllowlistEntries(scope, { db: mockDb([deny]) })).toMatchObject({
+      ok: true,
+      policyVersion: "client-tool-blocklist-v1",
+      blocklistEntriesForHelper: ["read"],
+      allowlistEntriesForHelper: [],
+    })
+    expect(await listGatewayMcpToolAllowlistEntries(scope, { db: mockDb([]) })).toMatchObject({
+      ok: true,
+      policyVersion: "client-tool-blocklist-v1",
+      allowlistEntriesForHelper: [],
+    })
+  })
+
   it("treats missing allowlist as empty for documented deny-by-default helper feed", async () => {
     const result = await listGatewayMcpToolAllowlistEntries(
       { tenantId: TENANT_A, integrationAccessKeyId: KEY_A },
@@ -156,6 +218,26 @@ describe("gateway MCP tool allowlist store", () => {
     if (!result.ok) return
     expect(result.empty).toBe(true)
     expect(result.allowlistEntriesForHelper).toEqual([])
+  })
+
+  it("unblocks after its last block is deleted", async () => {
+    const result = await listGatewayMcpToolAllowlistEntries(
+      { tenantId: TENANT_A, integrationAccessKeyId: KEY_A, capabilityKind: "client_function" },
+      { db: mockDb([]) },
+    )
+    expect(result).toMatchObject({
+      ok: true,
+      policyVersion: "client-tool-blocklist-v1",
+      allowlistEntriesForHelper: [],
+    })
+  })
+
+  it("fails closed when the persisted client policy state cannot be read", async () => {
+    const result = await listGatewayMcpToolAllowlistEntries(
+      { tenantId: TENANT_A, integrationAccessKeyId: KEY_A, capabilityKind: "client_function" },
+      { db: () => { throw new Error("unavailable") } },
+    )
+    expect(result).toEqual({ ok: false, reasonCode: "query_failed" })
   })
 
   it("rejects client-supplied authority and missing server-derived ids", async () => {

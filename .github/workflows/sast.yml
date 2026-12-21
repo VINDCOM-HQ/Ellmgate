@@ -204,6 +204,7 @@ jobs:
     if: always()
     needs: [semgrep]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Require the SAST scan
         env:

@@ -12,7 +12,7 @@ import type { AuthContext } from "./auth"
 
 process.env.ENCRYPTION_KEY ??= randomBytes(32).toString("hex")
 process.env.ADMIN_CONSOLE_URL ??= "http://localhost:5173"
-process.env.GATEWAY_URL ??= "http://localhost:8787"
+process.env.GATEWAY_URL ??= "https://gateway.example.invalid"
 
 const available = await scratchPostgresAvailable()
 if (!available) console.warn("[audit attribution postgres] skipped: needs a local throwaway Postgres test DATABASE_URL")

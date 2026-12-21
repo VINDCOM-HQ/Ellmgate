@@ -19,6 +19,9 @@ on:
       - packages/sdk/contract/**
       - packages/platform-core/src/schemas/context-policy-fixtures.json
       - packages/platform-core/src/commands/command-template-fixtures.json
+      - .github/actions/engine-linux-sandbox/**
+      - .github/actions/rust-toolchain/**
+      - .github/workflows/engine-linux-sandbox.yml
       - .github/workflows/engine-rust-mcp-seam.yml
   pull_request:
     branches: [develop]
@@ -38,6 +41,9 @@ on:
       - packages/sdk/contract/**
       - packages/platform-core/src/schemas/context-policy-fixtures.json
       - packages/platform-core/src/commands/command-template-fixtures.json
+      - .github/actions/engine-linux-sandbox/**
+      - .github/actions/rust-toolchain/**
+      - .github/workflows/engine-linux-sandbox.yml
       - .github/workflows/engine-rust-mcp-seam.yml
   workflow_dispatch:
 
@@ -52,6 +58,7 @@ jobs:
   engine-mcp-seam:
     name: engine mcp seam (no services)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -60,10 +67,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 2
           persist-credentials: false
 
-      - name: Install Linux secret-service build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - name: Check whether the real Linux sandbox proofs are affected
+        id: sandbox
+        working-directory: .
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          required="$(bash .github/actions/engine-linux-sandbox/select.sh "$EVENT_NAME" "$PUSH_BEFORE")"
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
+      - name: Set up native certificate trust and secret-service dependencies
+        uses: ./.github/actions/linux-native-test-deps
 
       - name: Install Rust
         uses: ./.github/actions/rust-toolchain
@@ -74,6 +93,8 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
         with:
+          shared-key: engine-tests-ubuntu-24.04-${{ runner.os }}-${{ runner.arch }}
+          cache-bin: false
           workspaces: |
             packages/ellmgate-engine
             packages/sandbox-netproxy
@@ -83,16 +104,17 @@ jobs:
 
       - name: Unit tests (cargo test --locked --lib)
         env:
+          ELLMGATE_ENV: development
           ELLMGATE_REQUIRE_NETPROXY_TESTS: "1"
         run: cargo test --locked --lib
-
-      - name: Shared context policy fixture (engine cases)
-        run: cargo test --locked --lib compaction::context_policy_tests
 
       - name: Lint (cargo clippy --locked -D warnings)
         run: cargo clippy --locked --all-features --all-targets -- -D warnings
 
       - name: MCP seam proofs (mock gateway, no services)
+        env:
+          ELLMGATE_ENV: development
+          ELLMGATE_ALLOW_LOCAL_HTTP: "true"
         run: |
           cargo test --locked \
             --test mcp_gateway_fixture_contract_proof \
@@ -114,3 +136,7 @@ jobs:
             echo "the check above proves nothing: the fixture string is absent either way" >&2
             exit 1
           fi
+
+      - name: Run the real Linux sandbox proofs with the compiled engine test target
+        if: steps.sandbox.outputs.required == 'true'
+        uses: ./.github/actions/engine-linux-sandbox

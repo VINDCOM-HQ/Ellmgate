@@ -1,0 +1,26 @@
+{
+  "id": "qn_01jcz8k3m5n6p7q8r9s0t00003",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00004",
+  "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "agent": "build",
+  "probe": {
+    "loopId": "lp_0123456789abcdef0123",
+    "index": 1
+  },
+  "items": [
+    {
+      "text": "Keep the old parser as a fallback?",
+      "heading": "Parser",
+      "choices": [
+        {
+          "label": "Yes",
+          "description": "Keep it"
+        },
+        {
+          "label": "No",
+          "description": "Remove it"
+        }
+      ]
+    }
+  ]
+}

@@ -6,7 +6,6 @@
   import Sheet from "#lib/components/Sheet.svelte"
   import { goto } from "$app/navigation"
   import { page } from "$app/state"
-  import StatCard from "#lib/components/StatCard.svelte"
   import UsageBarChart from "#lib/components/UsageBarChart.svelte"
   import ModelCatalogTypeChart from "#lib/components/ModelCatalogTypeChart.svelte"
   import AgentFleetSummary from "#lib/components/AgentFleetSummary.svelte"
@@ -14,11 +13,7 @@
   import RecentActivityFeed from "#lib/components/RecentActivityFeed.svelte"
   import GatewayReachabilityNotice from "#lib/components/GatewayReachabilityNotice.svelte"
   import FleetUpdateNotice from "#lib/components/fleet/FleetUpdateNotice.svelte"
-  import {
-    Monitor, Users, Shield, FileCheck, BarChart3, DollarSign,
-    ArrowRight, Cpu, Zap, ScrollText, Eye, Plus, Settings,
-    CircleHelp, X,
-  } from "@lucide/svelte"
+  import { ArrowRight, CheckCircle2, CircleHelp } from "@lucide/svelte"
   import {
     DASHBOARD_REFRESH_MS,
     currentMonthRange,
@@ -289,256 +284,277 @@
     return formatTime(date.toISOString())
   }
 
-  const quickLinks = [
-    { href: "/agents", label: "Agent Fleet", icon: Monitor, description: "Monitor active agents" },
-    { href: "/models", label: "Models", icon: Cpu, description: "Configure LLM providers" },
-    { href: "/policies", label: "Policies", icon: FileCheck, description: "Manage access policies" },
-    { href: "/usage", label: "Usage & Limits", icon: BarChart3, description: "Token usage analytics" },
-    { href: "/audit-log", label: "Audit Log", icon: ScrollText, description: "Review activity logs" },
-    { href: "/shadow-ai", label: "Shadow AI", icon: Eye, description: "Detect unauthorized AI" },
-    { href: "/users", label: "Add Users", icon: Plus, description: "Manage SSO users" },
-    { href: "/settings", label: "Settings", icon: Settings, description: "System configuration" },
-  ]
+  const metrics = $derived([
+    {
+      label: "Active agents",
+      value: loading ? null : String(agentFleetSummary?.online ?? 0),
+      context: agentFleetSummary ? `of ${agentFleetSummary.total} registered` : "registered agents",
+      href: "/agents",
+      spark: null,
+    },
+    {
+      label: "Users",
+      value: loading ? null : String(userCount ?? 0),
+      context: "with access",
+      href: "/users",
+      spark: null,
+    },
+    {
+      label: "Roles",
+      value: loading ? null : String(roleCount ?? 0),
+      context: "defined",
+      href: "/roles",
+      spark: null,
+    },
+    {
+      label: "Policies",
+      value: loading ? null : String(policyCount ?? 0),
+      context: "in force",
+      href: "/policies",
+      spark: null,
+    },
+    {
+      label: "Tokens",
+      value: loading ? null : monthlyTokens !== null ? formatTokens(monthlyTokens) : "—",
+      context: "this month",
+      href: "/usage",
+      spark: { data: dailyTokenData, color: "var(--ellmgate-primary)" },
+    },
+    {
+      label: "Known cost",
+      value: loading ? null : monthlyCost !== null ? formatCost(monthlyCost) : "—",
+      context: "this month, USD",
+      href: "/usage",
+      spark: { data: dailyCostData, color: "var(--ellmgate-accent)" },
+    },
+  ])
+
+  type AttentionItem = { tone: "red" | "amber" | "blue"; text: string; href: string; action: string }
+
+  const attentionItems = $derived.by((): AttentionItem[] => {
+    const items: AttentionItem[] = []
+    if (usageUnavailable) {
+      items.push({ tone: "red", text: "Usage data could not be refreshed.", href: "/usage", action: "Open usage" })
+    }
+    const silent = (agentFleetSummary?.stale ?? 0) + (agentFleetSummary?.offline ?? 0)
+    if (silent > 0) {
+      items.push({
+        tone: "amber",
+        text: `${silent} ${silent === 1 ? "agent has" : "agents have"} not reported in the last 2 minutes.`,
+        href: "/agents",
+        action: "Review fleet",
+      })
+    }
+    if (unpricedRequests > 0) {
+      items.push({
+        tone: "amber",
+        text: `${unpricedRequests} ${unpricedRequests === 1 ? "request" : "requests"} this month had no price, so known cost is low.`,
+        href: "/models",
+        action: "Set prices",
+      })
+    }
+    if (policyCount === 0) {
+      items.push({ tone: "blue", text: "No policies are in force yet.", href: "/policies", action: "Add a policy" })
+    }
+    return items
+  })
 </script>
 
 <svelte:head>
   <title>Dashboard - {page.data.branding?.appName ?? "Admin Console"}</title>
 </svelte:head>
 
-<div class="space-y-8">
+<div class="space-y-6">
   <GatewayReachabilityNotice />
   <FleetUpdateNotice />
-  <div class="flex items-start justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-semibold text-[var(--ellmgate-text)]">Dashboard</h1>
-      <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">Overview of your enterprise AI platform.</p>
-    </div>
-    <div class="flex items-center gap-3 shrink-0">
-      <button class="icon-btn order-last" onclick={() => { showHelp = true }} aria-label="Help" title="About the dashboard">
-        <CircleHelp class="h-4 w-4" />
-      </button>
-      {#if lastRefreshedAt}
-      <p class="text-xs text-slate-400 shrink-0 pt-1 flex items-center gap-1.5">
-        {#if refreshing}
-          <span class="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          Updating…
-        {:else}
-          Usage updated {formatRefreshTime(lastRefreshedAt)}
-        {/if}
-      </p>
-      {/if}
-    </div>
-  </div>
 
-  {#if usageUnavailable}<p role="alert" class="text-sm text-[var(--ellmgate-text-secondary)]">Usage could not be refreshed. Unavailable values are shown as —.</p>{/if}
-  {#if unpricedRequests > 0}<p class="text-sm text-[var(--ellmgate-text-secondary)]">Known cost excludes {unpricedRequests} unpriced requests this month.</p>{/if}
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-    <StatCard
-      label="Active Agents"
-      value={loading ? "–" : String(agentFleetSummary?.online ?? 0)}
-      glass
-      href="/agents"
-    >
-      {#snippet icon()}
-        <Monitor class="h-5 w-5 text-emerald-500" />
-      {/snippet}
-    </StatCard>
-
-    <StatCard
-      label="Users"
-      value={loading ? "–" : String(userCount ?? 0)}
-      glass
-      href="/users"
-    >
-      {#snippet icon()}
-        <Users class="h-5 w-5 text-blue-500" />
-      {/snippet}
-    </StatCard>
-
-    <StatCard
-      label="Roles"
-      value={loading ? "–" : String(roleCount ?? 0)}
-      glass
-      href="/roles"
-    >
-      {#snippet icon()}
-        <Shield class="h-5 w-5 text-[var(--ellmgate-accent)]" />
-      {/snippet}
-    </StatCard>
-
-    <StatCard
-      label="Policies"
-      value={loading ? "–" : String(policyCount ?? 0)}
-      glass
-      href="/policies"
-    >
-      {#snippet icon()}
-        <FileCheck class="h-5 w-5 text-amber-500" />
-      {/snippet}
-    </StatCard>
-
-    <StatCard
-      label="Monthly Tokens"
-      value={loading ? "–" : (monthlyTokens !== null ? formatTokens(monthlyTokens) : "—")}
-      glass
-      href="/usage"
-      sparklineData={dailyTokenData}
-      sparklineColor="var(--ellmgate-primary)"
-    >
-      {#snippet icon()}
-        <Zap class="h-5 w-5 text-cyan-500" />
-      {/snippet}
-    </StatCard>
-
-    <StatCard
-      label="Monthly Cost (USD)"
-      value={loading ? "–" : (monthlyCost !== null ? formatCost(monthlyCost) : "—")}
-      glass
-      href="/usage"
-      sparklineData={dailyCostData}
-      sparklineColor="#f43f5e"
-    >
-      {#snippet icon()}
-        <DollarSign class="h-5 w-5 text-rose-500" />
-      {/snippet}
-    </StatCard>
-  </div>
-
-  <div class="card">
-    <div class="flex items-center justify-between px-6 pt-5 pb-4 gap-4">
+  <section class="relative -mx-6 -mt-6 overflow-hidden px-6 pb-2 pt-6 lg:-mx-8 lg:px-8">
+    <div class="grid-motif pointer-events-none absolute inset-0" aria-hidden="true"></div>
+    <div class="relative flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Token Usage</h2>
-        <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">
-            {dashboardUsageViewLabel(usageChartView)}
-          {#if chartPeriodTokens !== null && !loading}
-            · {formatTokens(chartPeriodTokens)} total · {formatCost(chartPeriodCost ?? 0)} known cost
-          {/if}
-        </p>
+        <h1 class="text-[1.75rem] font-semibold leading-tight tracking-tight text-[var(--ellmgate-text)]">Overview</h1>
+        <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">How AI is being used across your organisation right now.</p>
       </div>
-      <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-        <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'bar' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => { usageChartType = "bar" }}
-          >
-            Bar
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'line' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => { usageChartType = "line" }}
-          >
-            Line
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'pie' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => { usageChartType = "pie" }}
-          >
-            Pie
-          </button>
-        </div>
-        <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'day' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => setUsageChartView("day")}
-          >
-            Day
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'month' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => setUsageChartView("month")}
-          >
-            Month
-          </button>
-          <button
-            type="button"
-            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'year' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-            onclick={() => setUsageChartView("year")}
-          >
-            Year
-          </button>
-        </div>
-        <a href="/usage" class="icon-btn" aria-label="View usage details" title="View usage details">
-          <ArrowRight class="h-4 w-4" />
+      <div class="flex items-center gap-3">
+        {#if refreshing || lastRefreshedAt}
+          <span class="topbar-health" data-tone={refreshing ? "degraded" : "ok"} role="status">
+            <span class="status-dot {refreshing ? 'animate-pulse' : ''}" data-tone={refreshing ? "amber" : "green"} aria-hidden="true"></span>
+            {refreshing ? "Updating" : `Updated ${formatRefreshTime(lastRefreshedAt)}`}
+          </span>
+        {/if}
+        <button class="icon-btn" onclick={() => { showHelp = true }} aria-label="About the dashboard" title="About the dashboard">
+          <CircleHelp class="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card overflow-hidden" aria-label="Key figures">
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
+      {#each metrics as metric, index (metric.label)}
+        <a
+          href={metric.href}
+          class="group relative flex min-h-[7.5rem] flex-col justify-between gap-2 px-5 py-4 transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_5%,transparent)]
+            {index > 0 ? 'border-l border-[var(--ellmgate-border)]' : ''}
+            {index >= 2 ? 'max-md:border-t' : ''} {index >= 3 ? 'md:max-xl:border-t' : ''}
+            {index === 3 ? 'md:max-xl:border-l-0' : ''} {index % 2 === 0 ? 'max-md:border-l-0' : ''}"
+        >
+          <span class="text-xs font-medium text-[var(--ellmgate-text-secondary)] group-hover:text-[var(--ellmgate-text)]">{metric.label}</span>
+          <span class="font-display text-[1.65rem] font-semibold leading-none tabular-nums text-[var(--ellmgate-text)]">
+            {#if metric.value === null}
+              <span class="skeleton inline-block h-6 w-14 align-middle"></span>
+            {:else}
+              {metric.value}
+            {/if}
+          </span>
+          <span class="flex items-end justify-between gap-2">
+            <span class="text-xs text-[var(--ellmgate-text-secondary)]">{metric.context}</span>
+            {#if metric.spark && metric.spark.data.length >= 2}
+              <span class="w-20 shrink-0 opacity-90">
+                {#await import("#lib/components/SparklineChart.svelte") then { default: SparklineChart }}
+                  <SparklineChart data={metric.spark.data} height={24} color={metric.spark.color} fillOpacity={0} />
+                {/await}
+              </span>
+            {/if}
+          </span>
         </a>
+      {/each}
+    </div>
+  </section>
+
+  {#if usageUnavailable}<p role="alert" class="sr-only">Usage could not be refreshed. Unavailable values are shown as —.</p>{/if}
+
+  <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+    <section class="card edge-line-top relative overflow-hidden xl:col-span-2" aria-labelledby="usage-heading">
+      <div class="panel-header flex-wrap">
+        <div>
+          <h2 id="usage-heading" class="panel-title">Token usage</h2>
+          <p class="mt-0.5 text-xs text-[var(--ellmgate-text-secondary)]">
+            {dashboardUsageViewLabel(usageChartView)}
+            {#if chartPeriodTokens !== null && !loading}
+              <span class="font-mono"> · {formatTokens(chartPeriodTokens)} tokens · {formatCost(chartPeriodCost ?? 0)}</span>
+            {/if}
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <div class="segmented" role="group" aria-label="Chart type">
+            {#each [["bar", "Bar"], ["line", "Line"], ["pie", "Pie"]] as [type, label] (type)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={usageChartType === type}
+                onclick={() => { usageChartType = type as DashboardUsageChartType }}
+              >{label}</button>
+            {/each}
+          </div>
+          <div class="segmented" role="group" aria-label="Period">
+            {#each [["day", "Day"], ["month", "Month"], ["year", "Year"]] as [view, label] (view)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={usageChartView === view}
+                onclick={() => setUsageChartView(view as DashboardUsageView)}
+              >{label}</button>
+            {/each}
+          </div>
+          <a href="/usage" class="icon-btn" aria-label="Open usage and limits" title="Open usage and limits">
+            <ArrowRight class="h-4 w-4" />
+          </a>
+        </div>
       </div>
-    </div>
-    <div class="px-6 pb-6">
-      {#if chartUnavailable}<p role="alert" class="text-sm text-[var(--ellmgate-text-secondary)]">Chart unavailable. Select a range to retry.</p>{:else}
-      <UsageBarChart
-        rows={usageDailyRows}
-        from={usageChartRange.from}
-        to={usageChartRange.to}
-        view={usageChartView}
-        chartType={usageChartType}
-        loading={loading || chartLoading}
-      />
-      {/if}
-    </div>
+      <div class="px-5 pb-5">
+        {#if chartUnavailable}
+          <p role="alert" class="py-10 text-center text-sm text-[var(--ellmgate-text-secondary)]">The chart could not load. Pick a period to try again.</p>
+        {:else}
+          <UsageBarChart
+            rows={usageDailyRows}
+            from={usageChartRange.from}
+            to={usageChartRange.to}
+            view={usageChartView}
+            chartType={usageChartType}
+            loading={loading || chartLoading}
+          />
+        {/if}
+      </div>
+    </section>
+
+    <section class="card flex flex-col" aria-labelledby="attention-heading">
+      <div class="panel-header">
+        <h2 id="attention-heading" class="panel-title">Needs attention</h2>
+        {#if !loading && attentionItems.length > 0}
+          <span class="badge badge-amber tabular-nums">{attentionItems.length}</span>
+        {/if}
+      </div>
+      <div class="flex flex-1 flex-col px-3 pb-3">
+        {#if loading}
+          <div class="space-y-2 px-2 py-2">
+            <div class="skeleton h-4 w-4/5"></div>
+            <div class="skeleton h-4 w-3/5"></div>
+          </div>
+        {:else if attentionItems.length === 0}
+          <div class="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-center">
+            <span class="empty-state-icon"><CheckCircle2 class="h-5 w-5" strokeWidth={1.75} /></span>
+            <p class="text-sm font-medium text-[var(--ellmgate-text)]">Nothing needs attention</p>
+            <p class="text-xs text-[var(--ellmgate-text-secondary)]">
+              {lastRefreshedAt ? `Checked ${formatRefreshTime(lastRefreshedAt)}` : "Agents, usage and policies look healthy."}
+            </p>
+          </div>
+        {:else}
+          <ul class="divide-y divide-[var(--ellmgate-border)]">
+            {#each attentionItems as item (item.text)}
+              <li class="flex items-start gap-3 px-2 py-3">
+                <span class="status-dot mt-1.5" data-tone={item.tone} aria-hidden="true"></span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm text-[var(--ellmgate-text)]">{item.text}</p>
+                  <a href={item.href} class="link-primary mt-1 inline-block text-xs">{item.action}</a>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    </section>
   </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-    <div class="lg:col-span-2 card">
-      <div class="flex items-center justify-between px-6 pt-5 pb-4 gap-4">
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
+    <section class="card lg:col-span-2" aria-labelledby="models-heading">
+      <div class="panel-header flex-wrap">
         <div>
-          <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Models by Type</h2>
-          <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">
+          <h2 id="models-heading" class="panel-title">Models by type</h2>
+          <p class="mt-0.5 text-xs text-[var(--ellmgate-text-secondary)]">
             {modelCatalogChartViewLabel(catalogChartView)}
             {#if !loading && catalogChartModels.length > 0}
               · {catalogChartModels.length.toLocaleString()} total
             {/if}
           </p>
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
-          <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
-            <button
-              type="button"
-              class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {catalogChartType === 'bar' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-              onclick={() => { catalogChartType = "bar" }}
-            >
-              Bar
-            </button>
-            <button
-              type="button"
-              class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {catalogChartType === 'line' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-              onclick={() => { catalogChartType = "line" }}
-            >
-              Line
-            </button>
-            <button
-              type="button"
-              class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {catalogChartType === 'pie' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-              onclick={() => { catalogChartType = "pie" }}
-            >
-              Pie
-            </button>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <div class="segmented" role="group" aria-label="Chart type">
+            {#each [["bar", "Bar"], ["line", "Line"], ["pie", "Pie"]] as [type, label] (type)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={catalogChartType === type}
+                onclick={() => { catalogChartType = type as ModelCatalogChartType }}
+              >{label}</button>
+            {/each}
           </div>
-          <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
-            <button
-              type="button"
-              class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {catalogChartView === 'active-only' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-              onclick={() => { catalogChartView = "active-only" }}
-            >
-              Configured
-            </button>
-            <button
-              type="button"
-              class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {catalogChartView === 'all-types' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
-              onclick={() => { catalogChartView = "all-types" }}
-            >
-              All types
-            </button>
+          <div class="segmented" role="group" aria-label="Model types shown">
+            {#each [["active-only", "Configured"], ["all-types", "All types"]] as [view, label] (view)}
+              <button
+                type="button"
+                class="segmented-item"
+                aria-pressed={catalogChartView === view}
+                onclick={() => { catalogChartView = view as ModelCatalogChartView }}
+              >{label}</button>
+            {/each}
           </div>
-          <a href="/models" class="icon-btn" aria-label="Model catalog" title="Model catalog">
+          <a href="/models" class="icon-btn" aria-label="Open the model catalogue" title="Open the model catalogue">
             <ArrowRight class="h-4 w-4" />
           </a>
         </div>
       </div>
-      <div class="px-6 pb-6">
+      <div class="px-5 pb-5">
         <ModelCatalogTypeChart
           models={catalogChartModels}
           selectedFilter="all"
@@ -548,64 +564,37 @@
           onSelectFilter={handleCatalogChartFilter}
         />
       </div>
-    </div>
+    </section>
 
     <ModelsByProviderCard models={catalogChartModels} {loading} />
 
-    <div class="card">
-      <div class="flex items-center justify-between px-6 pt-5 pb-4">
+    <section class="card" aria-labelledby="fleet-heading">
+      <div class="panel-header">
         <div>
-          <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Agent Fleet</h2>
-          <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">Online, stale, and offline registrations</p>
+          <h2 id="fleet-heading" class="panel-title">Agent fleet</h2>
+          <p class="mt-0.5 text-xs text-[var(--ellmgate-text-secondary)]">Online, stale and offline</p>
         </div>
-        <a href="/agents" class="icon-btn" aria-label="Agent fleet" title="Agent fleet">
+        <a href="/agents" class="icon-btn" aria-label="Open the agent fleet" title="Open the agent fleet">
           <ArrowRight class="h-4 w-4" />
         </a>
       </div>
-      <div class="px-6 pb-6">
+      <div class="px-5 pb-5">
         <AgentFleetSummary summary={agentFleetSummary} {loading} />
       </div>
-    </div>
+    </section>
   </div>
 
-  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-    <div class="lg:col-span-2 card">
-      <div class="flex items-center justify-between px-6 pt-5 pb-4">
-        <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Recent Activity</h2>
-        <a href="/audit-log" class="icon-btn" aria-label="View all activity" title="View all activity">
-          <ArrowRight class="h-4 w-4" />
-        </a>
-      </div>
-
-      <div class="px-6 pb-4">
-        <RecentActivityFeed entries={recentAudit} {loading} {formatTime} />
-      </div>
+  <section class="card" aria-labelledby="activity-heading">
+    <div class="panel-header">
+      <h2 id="activity-heading" class="panel-title">Recent activity</h2>
+      <a href="/audit-log" class="icon-btn" aria-label="Open the audit log" title="Open the audit log">
+        <ArrowRight class="h-4 w-4" />
+      </a>
     </div>
-
-    <div class="card">
-      <div class="px-6 pt-5 pb-4">
-        <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Quick Actions</h2>
-      </div>
-      <div class="px-4 pb-4 space-y-1">
-        {#each quickLinks as link}
-          {@const LinkIcon = link.icon}
-          <a
-            href={link.href}
-            class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[var(--ellmgate-text-secondary)] hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)] hover:text-slate-900 dark:hover:text-white transition-colors group"
-          >
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-700/50 group-hover:bg-slate-200 dark:group-hover:bg-slate-700 transition-colors">
-              <LinkIcon class="h-4 w-4" />
-            </span>
-            <div class="min-w-0">
-              <div class="font-medium">{link.label}</div>
-              <div class="text-xs text-[var(--ellmgate-text-secondary)]">{link.description}</div>
-            </div>
-            <ArrowRight class="h-3.5 w-3.5 ml-auto shrink-0 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
-          </a>
-        {/each}
-      </div>
+    <div class="px-5 pb-4">
+      <RecentActivityFeed entries={recentAudit} {loading} {formatTime} />
     </div>
-  </div>
+  </section>
 </div>
 
 <Sheet bind:open={showHelp} title="Dashboard" width="2xl">
@@ -616,11 +605,11 @@
         Data auto-refreshes every 60 seconds; the header shows <strong class="text-[var(--ellmgate-text-secondary)]">Updated …</strong> with a pulsing indicator while a refresh is in progress.
       </p>
       <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Stat Cards</h3>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Key figures</h3>
         <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
           <li><strong class="text-[var(--ellmgate-text-secondary)]">Active Agents</strong> — count of fleet agents with a heartbeat within the last 2 minutes.</li>
           <li><strong class="text-[var(--ellmgate-text-secondary)]">Users / Roles / Policies</strong> — configured identity and access control counts.</li>
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Monthly Tokens / Cost</strong> — current calendar month usage with sparkline trend. Links to Usage &amp; Limits.</li>
+          <li><strong class="text-[var(--ellmgate-text-secondary)]">Tokens / Known cost</strong> — current calendar month usage with a daily trend line. Links to Usage &amp; Limits.</li>
         </ul>
       </div>
       <div>
@@ -645,16 +634,16 @@
           <div><span class="badge badge-green text-[10px]">Online</span> Heartbeat within 2 minutes.</div>
           <div><span class="badge badge-amber text-[10px]">Stale</span> Last heartbeat 2–10 minutes ago.</div>
           <div><span class="badge badge-gray text-[10px]">Offline</span> No heartbeat for 10+ minutes, or never connected.</div>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">
             Segmented bar shows online, stale, and offline share of all registered agents. Click Fleet to open the full agent list.
           </p>
         </div>
       </div>
       <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Recent Activity &amp; Quick Actions</h3>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Needs attention &amp; Recent activity</h3>
         <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Recent Activity</strong> — latest audit trail entries (last 8).</li>
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Quick Actions</strong> — shortcuts to Agent Fleet, Models, Policies, Usage, Audit Log, Shadow AI, Users, and Settings.</li>
+          <li><strong class="text-[var(--ellmgate-text-secondary)]">Needs attention</strong> — agents that have stopped reporting, requests without a price, usage that could not refresh, and a deployment with no policies. Each item links to where it is fixed.</li>
+          <li><strong class="text-[var(--ellmgate-text-secondary)]">Recent activity</strong> — latest audit trail entries (last 8).</li>
         </ul>
       </div>
     </div>

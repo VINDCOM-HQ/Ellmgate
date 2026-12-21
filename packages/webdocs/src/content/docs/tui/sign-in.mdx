@@ -12,11 +12,10 @@ The TUI signs you in to your organisation's Ellmgate deployment before it shows 
 | Screen                                            | Meaning                                                                    |
 | ------------------------------------------------- | -------------------------------------------------------------------------- |
 | **Connecting to the admin console…**              | The TUI is asking your admin console how this deployment signs people in.  |
-| **Checking your saved sign-in…**                  | A sign-in from an earlier start is being renewed. No action is needed.     |
 | **Sign in**                                       | You need to sign in. What follows depends on your deployment, shown below. |
 | **Applying your organisation's configuration...** | You are signed in and the engine is fetching your configuration.           |
 
-Your sign-in is kept in the operating system's credential store and renewed in the background, so most starts go straight to your sessions.
+You sign in every time you start the TUI, including a second TUI while another is open and a TUI opened from the VS Code terminal. Your sign-in is never saved: it lives only in the running TUI, is renewed in the background while it runs, and ends when you quit. This stops anyone who gets to your unlocked computer from opening Ellmgate as you.
 
 ---
 
@@ -95,7 +94,9 @@ Your draft and open session are kept. Sign in again and the TUI says "Signed in 
 
 ## Signing Out
 
-Type `/logout`. The TUI ends your session with the admin console, removes the saved sign-in from the credential store, clears the screen and shows the sign-in screen again. Your sessions, history and drafts stay on the device, encrypted, and come back when you sign in again as the same person.
+Type `/logout`. The TUI ends your session with the admin console, cancels the sign-in so it cannot be renewed, clears the screen and shows the sign-in screen again. Your sessions, history and drafts stay on the device, encrypted, and come back when you sign in again as the same person.
+
+Quitting the TUI also ends the sign-in. It cancels the sign-in with your admin console when your deployment supports that (Community Edition always does) and, when the TUI started its own engine, signs that engine out.
 
 Signing out does not unenrol the device. Only an administrator can take the device out of your organisation; see [Enrolling this device](/tui/enterprise-mode#enrolling-this-device).
 

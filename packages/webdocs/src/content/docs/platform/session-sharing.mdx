@@ -5,7 +5,7 @@ description: "Share AI coding sessions with your team for review, knowledge tran
 
 ## What is Session Sharing?
 
-Session Sharing (Session Exports) lets you share a frozen snapshot of an AI conversation, including its messages, tool calls and code changes, with the people, roles or departments you choose, for a limited time. The people you share with can read it in the Admin Console. Sharing is view only: nobody can import a shared session into the TUI, Desktop, VS Code or the WebUI as a session of their own. Your administrator must turn session exports on before the share commands appear.
+Session Sharing (Session Exports) lets you share a frozen snapshot of an AI conversation, including its messages, tool calls and code changes, with the people, roles or departments you choose, for a limited time. Recipients open TUI, Desktop and VS Code snapshots in the Admin Console. For a WebUI chat, send recipients its WebUI share link. Sharing is view only: nobody can import a shared session into the TUI, Desktop, VS Code or the WebUI as a session of their own. Your administrator must turn session exports on before the share commands appear.
 
 Think of it as a "replay" of an AI coding session that others can read and learn from.
 
@@ -17,7 +17,7 @@ Think of it as a "replay" of an AI coding session that others can read and learn
 
 1. Open the session you want to share and type `/share`.
 2. Pick a **purpose**: **Colleagues** (the default), **Support team** (goes only to the support roles your administrator has set up) or **Archive** (Enterprise Edition, where allowed). Use the arrow keys and Enter.
-3. Type to search for **people, roles or departments**, and press Space to add each one. Everyone you add can view the share; there is no import access to give.
+3. Type to search for **people, roles or departments**, and press Space to add each one. A department selection includes its direct members. If policy permits, press Tab to include sub-departments and review the expanded audience before sharing.
 4. Enter the number of days until the share **expires**. You cannot go past the maximum your administrator allows.
 5. Review the **redacted preview**: it shows the size, message and tool call counts, and how many secrets were redacted. Nothing is uploaded until you press `y` or Enter.
 6. The receipt shows the **export id** (a UUID). Press `c` to copy it and send it to the people you chose. There is no public link.
@@ -55,7 +55,7 @@ What the WebUI share contains and how it behaves:
 
 ## Browsing Shared Sessions
 
-Your organisation's shared sessions are available in the **Admin Console**.
+The **Admin Console** lists the exports you are allowed to see, including records for WebUI shares.
 
 1. Log in to the Admin Console.
 2. Open **Operations → Session Exports**.
@@ -73,7 +73,7 @@ Your organisation's shared sessions are available in the **Admin Console**.
 | Expires  | When the share stops working                         |
 | Messages | Number of messages in the snapshot                   |
 
-Click any session to view its full conversation history, including every message, tool call, and code change.
+Open a native export to read the snapshot when your permissions allow. For a WebUI export, the Console shows its details. Open the original WebUI link to read its messages.
 
 ---
 
@@ -89,7 +89,7 @@ If you see **"This shared chat couldn't be loaded"**, Ellmgate could not confirm
 
 ## Building on a Shared Session
 
-A shared session cannot be imported. To build on someone else's work, read the shared session in the Admin Console, then start a new session of your own and describe the approach you want to follow. The original shared session never changes.
+A shared session cannot be imported. To build on someone else's work, read the snapshot in its viewer, then start a new session of your own. The original shared session never changes.
 
 ---
 

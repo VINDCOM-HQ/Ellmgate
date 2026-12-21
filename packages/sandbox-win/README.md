@@ -140,7 +140,15 @@ as the user):
 1. grants the writable folders as above, and grants the `Ellmgate Sandbox
 Users` group the same write access to them and read and execute access to
    `--home`, inherited by everything below (the first command after
-   installing the accounts can take a while on a large profile);
+   installing the accounts can take a while on a large profile), and read
+   and execute access, never write, to each `--read-path` folder and to
+   every entry already in it, at most 3 levels and 256 entries deep,
+   without following junctions or symbolic links (`read_grant.rs`). The
+   entries are granted one by one because the engine makes each staged
+   folder and file private with a protected DACL that inherits nothing.
+   The engine passes `<data root>\harness-checks`, so a harness check
+   script staged there can run. A read grant that fails prints a warning
+   and the command still runs;
 2. writes the full request to a random `.account-request-<hex>` file in the
    state folder (`CreateProcessWithLogonW` limits the command line to 1,024
    characters);
@@ -260,6 +268,12 @@ to be in it, and only then resumed.
 - On the sandbox account path a command can read everything the sandbox
   account can read, which includes the home folder once it has been granted;
   only the AppContainer path limits reads to the granted folders.
+- `--read-path` folders are granted only on the sandbox account path. The
+  AppContainer path does not grant them, so a command there cannot read
+  them. Before anything runs the helper refuses a read path that is a whole
+  drive or share or that contains a protected folder (`protected_roots.rs`
+  `refuse_broad_reads`); a read path may itself be a protected path, which
+  no writable folder may cover.
 - The sandbox account password is stored with DPAPI in the machine scope under
   `HKLM\SOFTWARE\Ellmgate\Sandbox\Accounts` (protected DACL: deny the
   `Ellmgate Sandbox Users` group, full control for SYSTEM and Administrators,
@@ -308,6 +322,7 @@ ellmgate-sandbox.exe
   [--loopback-proxy-only]        # narrow loopback to the proxy ports; needs both proxy ports
   [--allow-local-services]       # strict mode with --allow-net: also reach this machine and the local network
   [--protected-path <absolute path>]...  # no writable folder may be or contain it
+  [--read-path <absolute path>]...       # sandbox account path: read and execute, never write
   -- <command string>
 
 ellmgate-sandbox.exe install-firewall     # elevated, once per machine
@@ -633,8 +648,10 @@ a file in the user profile outside the workspace while it reads and writes the
 workspace and an allowed path (with and without network), that workspace mode
 with the network open keeps reads open, network denial in both modes, a
 network-open command in both modes reaching a local listener, the proxy path,
-PowerShell refused on every AppContainer launch, and loopback narrowing with
-and without the firewall component. The proxy tests register a loopback exemption
+PowerShell refused on every AppContainer launch, loopback narrowing with
+and without the firewall component, a read path that is a drive or holds a
+protected folder refused before anything runs, and (sandbox accounts
+installed) a private read path that a sandbox account reads but cannot write. The proxy tests register a loopback exemption
 for a few seconds while they run. The engine's sandbox tests
 (`session_shell_sandbox_tests.rs`, `sandbox/mod_tests.rs`) cover the
 invocation, and the conformance sandbox lane

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ellmgate_client::ProvisionOutcome;
 use ellmgate_engine_api::EngineEvent;
-use ellmgate_engine_api::approval::{ApprovalDecisionKind, ApprovalRequest};
+use ellmgate_engine_api::approval::{ApprovalDecisionKind, ApprovalRequest, QuestionPrompt};
 use ellmgate_engine_api::catalog::{
     AgentMode, AgentProfile, ProviderInfo, SlashCommand, SlashCommandSource,
 };
@@ -56,6 +56,26 @@ pub enum ListKind {
     Drafts,
     StatusConfig,
     BackgroundProcesses,
+    Lessons,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListRow {
+    pub id: String,
+    pub label: String,
+    pub detail: String,
+    pub accent: Option<String>,
+}
+
+impl From<(String, String, String)> for ListRow {
+    fn from((id, label, detail): (String, String, String)) -> Self {
+        Self {
+            id,
+            label,
+            detail,
+            accent: None,
+        }
+    }
 }
 
 const STATUS_ITEMS: &[(&str, &str)] = &[
@@ -273,16 +293,29 @@ mod command_usage;
 mod commands_run;
 pub use auth::SIGN_IN_NOT_ACCEPTED_MESSAGE;
 pub use device_sign_in::SIGN_IN_CANCELLED;
-pub use local_sign_in::RESUMING_SIGN_IN;
 mod composer;
 mod device_sign_in;
 mod dialogs;
 mod elevated_banner;
+mod harness_events;
+pub use harness_events::{HarnessEffect, HarnessEvent, IMPROVEMENT_UNAVAILABLE_NOTICE};
+mod harness_state;
+pub use harness_state::WaitingCard;
+mod attention;
+mod background_requests;
+mod improvement;
+pub use improvement::{
+    IMPROVE_USAGE, IMPROVEMENT_NOT_OFFERED_NOTICE, IMPROVEMENT_RUNNING_NOTICE,
+    IMPROVEMENT_SUB_AGENT_NOTICE, LESSONS_TITLE, lesson_row,
+};
+mod sub_agent_tree;
+pub use background_requests::{NOTHING_WAITING, PARKED_NOTICE};
 pub use elevated_banner::{
     BannerTone, ELEVATED_ALLOW_TEXT, ELEVATED_APPROVE_TEXT, ELEVATED_BANNER_TITLE,
     ELEVATED_REFUSE_TEXT, ElevatedBanner, elevated_banner_for,
 };
-mod engine_reuse;
+pub use sub_agent_tree::TREE_TITLE;
+mod initial_sign_in;
 mod local_data_notice;
 mod local_sign_in;
 mod mcp;
@@ -306,9 +339,11 @@ mod questions;
 mod security_notice;
 mod selection;
 mod server_events;
+mod session_cost;
 mod session_error;
 mod session_expiry;
 mod session_exports;
+pub use session_cost::NO_COST_YET;
 mod session_nav;
 mod shell_mode;
 mod startup;
@@ -319,9 +354,6 @@ mod wait_status;
 
 pub use wait_status::{TICK_INTERVAL, wait_label};
 
-pub use engine_reuse::{
-    ATTACHED_ENGINE_SIGN_IN_MESSAGE, ENGINE_SESSION_REUSED_NOTICE, EngineSignIn, signs_in,
-};
 pub use model_availability::{
     AVAILABILITY_RETRY_TICKS, AvailabilityTone, MODELS_AVAILABLE_AGAIN_NOTICE,
     ModelAvailabilityNotice, ModelAvailabilityView, ModelUnavailable,
@@ -340,6 +372,15 @@ pub enum AppEvent {
     Conn(ConnState),
     Sessions(Vec<AgentSession>),
     TranscriptLoaded(String, Vec<SessionMessage>),
+    QuestionsLoaded {
+        session_id: String,
+        revision: u64,
+        prompts: Vec<QuestionPrompt>,
+    },
+    QuestionDelivered {
+        request_id: String,
+        accepted: bool,
+    },
     LoadFailed(String),
     SessionCreated(AgentSession),
     SessionCreateFailed(String),
@@ -352,7 +393,7 @@ pub enum AppEvent {
     Agents(Vec<AgentProfile>),
     Resources(Vec<String>),
     EngineConfig(ellmgate_engine_api::settings::EffectiveSettings),
-    ListLoaded(ListKind, Vec<(String, String, String)>),
+    ListLoaded(ListKind, Vec<ListRow>),
     TaskStats(String, u64, Vec<TaskStat>),
     ChildCalls(String, Vec<(String, String)>),
     ShellOpened(String, UnboundedSender<String>),
@@ -395,9 +436,6 @@ pub enum AppEvent {
     ReauthRequired,
     RuntimeSessionExpired(ellmgate_client::ExpiryReason),
     RuntimeReauthenticationRequired,
-    EngineSessionProbed {
-        signed_in: bool,
-    },
     ModelRefused(ellmgate_client::TurnRefusal),
     ConfigProvisioned(ProvisionOutcome),
     ConfigRefreshTick,
@@ -431,10 +469,12 @@ pub enum AppEvent {
         session_id: String,
         gone: bool,
     },
+    Harness(HarnessEvent),
 }
 
 pub enum Effect {
     LoadTranscript(String),
+    LoadQuestions(String),
     CreateSession,
     LoadStartupSession(String),
     ProvisionConfig,
@@ -570,10 +610,8 @@ pub enum Effect {
     SaveHistory(String),
     SaveDrafts(String),
     ResolveAuth,
-    ProbeEngineSession,
     StartEnterpriseLogin,
     CancelEnterpriseLogin,
-    ResumeLocalSignIn,
     SubmitLocalSignIn(ellmgate_tui_core::local_sign_in::LocalStep),
     RefreshTokens,
     RefreshSession {
@@ -590,6 +628,7 @@ pub enum Effect {
         session_id: String,
         process_id: String,
     },
+    Harness(HarnessEffect),
 }
 
 pub struct AppState {
@@ -602,14 +641,12 @@ pub struct AppState {
     pub composer: TextArea<'static>,
     pub theme: Theme,
     pub theme_name: String,
+    pub no_color: bool,
     pub enterprise_auth: Arc<dyn EnterpriseAuth>,
     pub auth_config: Option<AuthConfig>,
     pub auth_state: AuthState,
     pub config_state: ConfigState,
     pub attach_mode: bool,
-    pub engine_reuse_allowed: bool,
-    pub engine_session_only: bool,
-    pub engine_sign_in: EngineSignIn,
     pub session_expiry: Option<ellmgate_client::ExpiryReason>,
     pub model_availability: Option<ModelAvailabilityNotice>,
     pub configured_model: Option<String>,
@@ -636,6 +673,7 @@ pub struct AppState {
     pub permission_stage: PermissionStage,
     pub permission_selected: usize,
     pub questions: VecDeque<QuestionState>,
+    question_revision: u64,
     pub overlay: Option<Overlay>,
     pub models: Vec<ModelEntry>,
     pub providers: Vec<(String, String)>,
@@ -719,6 +757,7 @@ pub struct AppState {
     policy_stop_dismissed: Option<String>,
     execution: Option<ellmgate_engine_api::settings::ExecutionStatus>,
     startup: startup::StartupState,
+    harness: harness_state::HarnessState,
 }
 
 const SESSION_PLACEHOLDER: &str =

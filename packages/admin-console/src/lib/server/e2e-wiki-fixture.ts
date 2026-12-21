@@ -81,7 +81,7 @@ export function resolveE2eWikiFixtureLicense(tenantId: string): EffectiveLicense
   return null
 }
 
-async function ensureFixtureUser(tenantId: string, subject: string, email: string, displayName: string): Promise<number> {
+export async function ensureFixtureUser(tenantId: string, subject: string, email: string, displayName: string): Promise<number> {
   await db()
     .insert(userTable)
     .values({
@@ -103,7 +103,7 @@ async function ensureFixtureUser(tenantId: string, subject: string, email: strin
   return user.credentialVersion
 }
 
-async function ensureFixtureConsoleRoles(tenantId: string): Promise<void> {
+export async function ensureFixtureConsoleRoles(tenantId: string): Promise<void> {
   const { encrypted: auditSigningKeyEnc } = await generateAuditSigningKey()
   await db()
     .insert(tenantTable)
@@ -127,7 +127,6 @@ async function ensureFixtureConsoleRoles(tenantId: string): Promise<void> {
         name: definition.name,
         applicability: "explicit_groups",
         idpGroupIds: [fixtureRole.group],
-        entraGroupIds: [fixtureRole.group],
         permissions: { ...definition.permissions },
         isSystem: true,
       })

@@ -37,6 +37,13 @@ mock.module("#lib/server/license-features.ts", () => ({
 }))
 mock.module("#lib/server/subject-role-resolution.ts", () => ({ matchRolesForTenantSubject: async () => [] }))
 mock.module("#lib/server/agents-md/caller.ts", () => ({ resolveAgentsMdForCaller: async () => null }))
+const departmentLookups: unknown[] = []
+mock.module("./caller-departments", () => ({
+  callerDepartmentIds: async (_tenantId: string, userId: string | undefined) => {
+    departmentLookups.push(userId)
+    return userId ? ["d2000000-0000-4000-8000-000000000002", "d1000000-0000-4000-8000-000000000001"] : []
+  },
+}))
 const etagCalls: unknown[][] = []
 mock.module("./managed-config-builder", () => ({
   computeAgentConfigEtag: async (...args: unknown[]) => {
@@ -108,6 +115,19 @@ describe("resolveConfigCaller", () => {
       boundTo: { subject: CONSOLE_USER, deviceKeyThumbprint: null },
     })
     expect(etagCalls[0]?.[4]).toBe(resolved?.elevatedExecution.etagPart)
+  })
+
+  it("resolves the caller's departments and folds the persona audience into the ETag", async () => {
+    state.userRows = [{ id: CONSOLE_USER, idpUserId: "local:member@example.test" }]
+    etagCalls.length = 0
+    const resolved = await resolveConfigCaller(auth(CONSOLE_USER, "console"))
+    expect(resolved?.departmentIds).toEqual([
+      "d2000000-0000-4000-8000-000000000002",
+      "d1000000-0000-4000-8000-000000000001",
+    ])
+    expect(etagCalls[0]?.[5]).toBe(
+      `audience:${CONSOLE_USER};roles:;departments:d1000000-0000-4000-8000-000000000001,d2000000-0000-4000-8000-000000000002`,
+    )
   })
 
   it("binds to the token subject when the caller has no user row", async () => {

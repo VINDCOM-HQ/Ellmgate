@@ -24,6 +24,7 @@ export interface OidcNormalizedClaims {
   groups: string[]
   tenantDirectoryId: string
   hasGroupOverage?: boolean
+  groupsClaimComplete?: boolean
   clientId?: string
 }
 

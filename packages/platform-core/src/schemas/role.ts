@@ -30,7 +30,7 @@ export namespace Role {
       tenantId: z.string().uuid(),
       name: z.string().min(1).max(255),
       description: z.string().max(1000).optional(),
-      entraGroupIds: z.array(z.string().uuid()),
+      entraGroupIds: z.array(z.string()).default([]),
       idpGroupIds: z.array(z.string()).default([]),
       permissions: Permission,
       isSystem: z.boolean().default(false),
@@ -45,7 +45,6 @@ export namespace Role {
   export const Create = Info.pick({
     name: true,
     description: true,
-    entraGroupIds: true,
     idpGroupIds: true,
     permissions: true,
     priority: true,
@@ -54,18 +53,4 @@ export namespace Role {
 
   export const Update = Create.partial()
   export type Update = z.infer<typeof Update>
-
-  export function resolveFromGroups(roles: readonly Info[], userGroupIds: readonly string[]): Info[] {
-    const groupSet = new Set(userGroupIds)
-    return roles
-      .filter((role) => role.entraGroupIds.some((gid) => groupSet.has(gid)))
-      .sort((a, b) => a.priority - b.priority)
-  }
-
-  export function resolveFromIdpGroups(roles: readonly Info[], userGroupIds: readonly string[]): Info[] {
-    const groupSet = new Set(userGroupIds)
-    return roles
-      .filter((role) => role.idpGroupIds.length === 0 || role.idpGroupIds.some((gid) => groupSet.has(gid)))
-      .sort((a, b) => a.priority - b.priority)
-  }
 }

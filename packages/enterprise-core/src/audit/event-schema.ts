@@ -66,6 +66,15 @@ export namespace AuditEvent {
       "repeated_block",
       "elevated_refused",
       "elevated_session",
+      "trigger_fired",
+      "trigger_refused",
+      "loop_started",
+      "loop_candidate",
+      "loop_selected",
+      "loop_finished",
+      "lesson_stored",
+      "lesson_refused",
+      "lesson_retired",
     ]),
     details: z.object({
       sessionId: z.string(),
@@ -81,6 +90,9 @@ export namespace AuditEvent {
       class: z.string().optional(),
       blocks: z.number().int().nonnegative().optional(),
       limit: z.number().int().nonnegative().optional(),
+      index: z.number().int().nonnegative().optional(),
+      costMicroUsd: z.number().int().nonnegative().optional(),
+      tokens: z.number().int().nonnegative().optional(),
     }),
   }).meta({ ref: "ToolCallAuditEvent" })
 

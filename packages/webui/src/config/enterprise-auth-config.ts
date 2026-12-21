@@ -1,7 +1,7 @@
 import type { OidcConfig } from "@/utils/oidc"
 import { loadEnrollmentConfig } from "@/utils/enterprise-tokens"
 import { fetchAuthMode } from "@/utils/community-auth"
-import type { AuthMode } from "@vindcom/platform-core/auth/auth-mode"
+import { AuthMode } from "@vindcom/platform-core/auth/auth-mode"
 import { resolveSsoDiscoveryUrl } from "@/config/sso-discovery-url"
 import { WebuiSettings } from "./runtime-settings"
 import { webuiLog } from "@/utils/client-log"
@@ -72,17 +72,12 @@ export function providerLabelForIdpType(idpType: string | undefined): string {
 }
 
 export function validateUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false
-    if ((import.meta.env.PROD as boolean) && parsed.protocol !== "https:") {
-      webuiLog.warn("admin console URL refused: HTTPS is required in production")
-      return false
-    }
-    return true
-  } catch {
-    return false
-  }
+  const allowed = AuthMode.isSecureUrl(
+    url,
+    WebuiSettings.allowsLoopbackHttp(),
+  )
+  if (!allowed) webuiLog.warn("authentication endpoint refused: HTTPS is required outside explicit development")
+  return allowed
 }
 
 interface ResolvedSsoEnv {

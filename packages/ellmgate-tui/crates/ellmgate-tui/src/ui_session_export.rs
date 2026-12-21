@@ -74,6 +74,17 @@ fn audience_lines(dialog: &ShareDialog, theme: &Theme, width: usize) -> Vec<Line
         ]),
         Line::from(""),
     ];
+    if dialog.can_include_sub_departments() {
+        let label = if dialog.include_sub_departments {
+            "On"
+        } else {
+            "Off"
+        };
+        lines.push(Line::from(Span::styled(
+            format!("Sub-departments: {label} · Tab to change"),
+            theme.dim,
+        )));
+    }
     if dialog.candidates.is_empty() {
         lines.push(Line::from(Span::styled("  no matches", theme.dim)));
     }
@@ -122,9 +133,14 @@ fn expiry_lines(dialog: &ShareDialog, theme: &Theme) -> Vec<Line<'static>> {
 fn review_lines(dialog: &ShareDialog, theme: &Theme) -> Vec<Line<'static>> {
     let audience = if dialog.needs_audience() {
         format!(
-            "{} recipient(s), {} access",
+            "{} recipient(s), {} access{}",
             dialog.selected.len(),
-            ExportAccess::View.label()
+            ExportAccess::View.label(),
+            if dialog.include_sub_departments {
+                ", including sub-departments"
+            } else {
+                ""
+            }
         )
     } else {
         String::from("your organisation's support team")

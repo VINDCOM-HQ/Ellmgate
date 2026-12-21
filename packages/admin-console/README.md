@@ -171,10 +171,16 @@ holding page entirely and the first request serves in ~10-100ms. `server.warmup`
 because `server.warmup` only _transforms_ modules and never executes them, which is why the
 self-request is the part that actually removes the stall.
 
-**3. Boot splash** (`src/app.html` + `src/routes/+layout.svelte`). The Ellmgate mark painted from
+**3. Page loading splash** (`src/app.html` + `src/routes/+layout.svelte`). The Ellmgate mark painted from
 inline CSS in `app.html`, covering the window between HTML arrival and hydration (stylesheet, fonts
 and the client bundle still loading). It is styled entirely with literal token values because
 `app.css` is not guaranteed to have loaded yet.
+
+Both surfaces say **Loading Admin Console…**. The page splash measures browser hydration delay,
+not server startup or readiness; it can appear on any full document load outside `/login` and
+`/setup` (including their subpaths). Client-side navigation and data fetching do not reset it.
+The development holding page waits only for warmup requests to settle or the fallback timer,
+so it does not certify successful application readiness either.
 
 Both loading surfaces share one animation: the mark breathes (`scale(1)` → `1.045`) while a soft
 highlight sweeps through it. `logo-mark-eg.png` is the raster of `logo-mark-eg.svg`; its alpha is
@@ -284,7 +290,7 @@ The supported production install is the repository-root `docker-compose.yml` wit
 This folder's `docker-compose.yml` and `docker-compose.swarm.yml` are package-level stacks: the console alone, with PostgreSQL and Redis, and no gateway. They set up the database and Redis the same way as the root stack and reuse its files by path:
 
 - **PostgreSQL** (`pgvector/pgvector:pg17`, pinned by digest) starts as the `postgres` superuser with `POSTGRES_PASSWORD`. On the first start of an empty volume, the root `docker/init-databases.sh` creates the `admin_console` role (not superuser, not `BYPASSRLS`) and database with the `vector` extension. The console connects only as `admin_console`, with `POSTGRES_ADMIN_CONSOLE_PASSWORD` (or `POSTGRES_PASSWORD` when that is unset), and never receives the superuser password. The script also creates the gateway's `gateway` role and `ellmgate_gateway` database, which these stacks leave unused.
-- **Redis** (`redis:7-alpine`, pinned by digest) serves TLS only, on port 6380, with its plaintext port turned off. The console uses `rediss://redis:6380` with `REQUIRE_REDIS_TLS=true` and trusts the deployment CA through `NODE_EXTRA_CA_CERTS=/app/certs/deployment-ca.crt`. These three are fixed in the Compose files, so the `bun run dev` values of `REDIS_URL`, `REQUIRE_REDIS_TLS` and `NODE_EXTRA_CA_CERTS` in `.env` do not reach the container.
+- **Redis** (`redis:7-alpine`, pinned by digest) serves TLS only, on port 6380. The console uses `rediss://redis:6380` with `REQUIRE_REDIS_TLS=true` and limits Redis trust to `REDIS_TLS_CA_FILE=/app/certs/deployment-ca.crt`. The Compose files fix these values independently of the development settings in `.env`.
 - **Certificates** come from the root `certs/redis` (`redis.crt`, `redis.key`, `ca.crt`) and `certs/trust` (`deployment-ca.crt`) folders, the same files the root stack uses. Create them as in [Create the Redis TLS Certificate](https://docs.ellmgate.ai/deploy/docker-compose/#3-create-the-redis-tls-certificate), or set `HOST_REDIS_CERTS_DIR` and `HOST_TRUST_CERTS_DIR` to other folders. Never point either at the parent `certs` folder.
 
 Neither PostgreSQL nor Redis publishes a host port. The console is published on `PORT` (default 3000).
@@ -483,6 +489,10 @@ PLAYWRIGHT_TARGET=build bun run test:e2e:scratch -- e2e/security-session-cookies
 ```
 
 The console refuses a `SUPERUSER` or `BYPASSRLS` database role at boot, so `DATABASE_URL` must use an application role that owns the scratch database (create the `vector` extension as a superuser first). The production build refuses `E2E_WIKI_FIXTURE=1`, so the build target leaves it unset and the specs that need the wiki fixture skip with "E2E wiki fixture endpoint unavailable". Outside CI the dev target reuses a console already listening on the port; the build target and CI start their own unless `PLAYWRIGHT_REUSE_SERVER=1` is set, which makes Playwright use a console started beforehand (the web access job in `admin-console-db-tests.yml` starts one to mint its fixture session first).
+
+Use a separate disposable account for `E2E_LOCAL_EMAIL` and `E2E_LOCAL_PASSWORD` when running `e2e/app-sign-in-challenge.e2e.ts` alongside the browser suite. That test deliberately replays a used code. `src/lib/server/authorization-code-replay.ts` revokes the account's credentials, including its browser sessions. Reusing the owner from `e2e/global-setup.ts` signs the remaining tests out.
+
+For controls rendered before Svelte has attached its handlers, use `openHydrated` from `e2e/helpers/navigation.ts`. It waits for the marker set by `src/routes/+layout.svelte`. For a panel that loads data after mounting, assert that the expected data appears before interacting. The Enterprise Evaluations journey waits for the regression suite and selects the model inside the schedule form.
 
 ## Community and Enterprise editions
 

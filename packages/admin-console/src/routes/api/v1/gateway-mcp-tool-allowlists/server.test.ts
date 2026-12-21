@@ -7,18 +7,23 @@ import {
   routeEvent,
 } from "#lib/server/route-access.test-fixture.ts"
 import * as actualAuth from "#lib/server/auth.ts"
-import * as actualAudit from "#lib/server/audit.ts"
+import * as actualDb from "#db"
 
 const access = createAccessSimulator()
 const KEY_ID = "c1000000-0000-4000-8000-000000000001"
 const listCalls: Array<{ tenantId: string; integrationAccessKeyId: string }> = []
+const audit = mock(async () => {})
 
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
 }))
-mock.module("#lib/server/audit.ts", () => ({ ...actualAudit, auditLog: async () => undefined }))
+mock.module("#lib/server/console-change.ts", () => ({ recordConsoleChangeAtomically: audit }))
+mock.module("#db", () => ({
+  ...actualDb,
+  withTenantDbTransaction: async (_tenantId: string, fn: () => Promise<unknown>) => fn(),
+}))
 mock.module("#lib/server/gateway-mcp-tool-allowlist-store.ts", () => ({
   listGatewayMcpToolAllowlistEntriesForAdmin: async (query: { tenantId: string; integrationAccessKeyId: string }) => {
     listCalls.push(query)
@@ -27,7 +32,7 @@ mock.module("#lib/server/gateway-mcp-tool-allowlist-store.ts", () => ({
   upsertGatewayMcpToolAllowlistEntry: async () => ({ ok: true, entry: { id: "e2" } }),
 }))
 
-const { GET } = await import("./+server")
+const { GET, POST } = await import("./+server")
 
 const list = (query: string) => GET(routeEvent(`http://localhost/api/v1/gateway-mcp-tool-allowlists${query}`))
 
@@ -57,4 +62,20 @@ describe("GET /api/v1/gateway-mcp-tool-allowlists", () => {
     expect(await response.json()).toEqual({ data: [{ id: "e1", capabilityName: "search" }] })
     expect(listCalls).toEqual([{ tenantId: HOME_TENANT_ID, integrationAccessKeyId: KEY_ID }])
   })
+})
+
+it("saves an exact client tool rule through the audited admin route", async () => {
+  access.signIn(adminPrincipal())
+  const response = await POST(routeEvent("http://localhost/api/v1/gateway-mcp-tool-allowlists", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      integrationAccessKeyId: KEY_ID,
+      capabilityKind: "client_function",
+      capabilityName: "Read_File",
+      isAllowed: false,
+    }),
+  }))
+  expect(response.status).toBe(201)
+  expect(audit).toHaveBeenCalledTimes(1)
 })

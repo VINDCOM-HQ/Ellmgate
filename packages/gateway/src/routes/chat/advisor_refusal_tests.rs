@@ -121,6 +121,7 @@ fn params(
         user_message_id: None,
         request_id: Uuid::now_v7(),
         caller: CallerMeta::default(),
+        usage_persona: None,
         attachments_omitted: 0,
         tools_unavailable: false,
         attachment_count: 0,
@@ -157,6 +158,7 @@ fn params(
         evidence_files: Vec::new(),
         prose_cleanup: None,
         organisation_policy: None,
+        reply_persona_name: None,
         compacted: false,
         lifecycle: crate::lifecycle::Lifecycle::new(),
     }

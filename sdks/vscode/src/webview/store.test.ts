@@ -2,15 +2,14 @@ import { describe, it, expect } from "bun:test"
 import { parseEventData } from "../panel/engine-events"
 import { messagePageFrom } from "../panel/agent-wire"
 import { parseHostMessage } from "../panel/protocol"
-import { bootScreen, reduce, initialState, COMPACTED_NOTICE, type ChatState } from "./store"
+import {
+  bootScreen, reduce, initialState, hasUnsupportedAttachments, sendBlocked, visibleQuestion, COMPACTED_NOTICE, type ChatState,
+} from "./store"
+import { apply, frame, textBlock, toolBlock } from "./store.test-support"
 import contextPolicyFixtures from "../../../../packages/platform-core/src/schemas/context-policy-fixtures.json"
 import promptHeader from "../../../../packages/sdk/contract/v1/fixtures/SessionMessage.prompt-header.json"
 import replyFrame from "../../../../packages/sdk/contract/v1/fixtures/EventFrame.message.changed.json"
 import promptBlockFrame from "../../../../packages/sdk/contract/v1/fixtures/EventFrame.message.block.changed.json"
-
-function apply(state: ChatState, message: unknown): ChatState {
-  return reduce(state, { kind: "host", message } as never)
-}
 
 describe("transcript for a prompt without a model override", () => {
   const prompt = { ...promptHeader, model: { providerId: "", modelId: "" } }
@@ -241,6 +240,17 @@ describe("reduce — control messages", () => {
     expect(apply(failed, { type: "session.reset" }).transcriptFailed).toBe(false)
   })
 
+  it("starts a new transcript view only when a different session opens", () => {
+    const opened = apply(initialState, { type: "session.loaded", activeId: "ses_a", messages: [] })
+    expect(opened.transcriptView).toBe(initialState.transcriptView + 1)
+    const reloaded = apply(opened, { type: "session.loaded", activeId: "ses_a", messages: [] })
+    expect(reloaded.transcriptView).toBe(opened.transcriptView)
+    const unnamed = apply(opened, { type: "session.loaded", messages: [] })
+    expect(unnamed.transcriptView).toBe(opened.transcriptView)
+    const switched = apply(reloaded, { type: "session.loaded", activeId: "ses_b", messages: [] })
+    expect(switched.transcriptView).toBe(opened.transcriptView + 1)
+  })
+
   it("a prompt cannot be sent into a session that failed to open", () => {
     const failed = { ...initialState, transcriptFailed: true, failedSessionId: "ses_b" }
     expect(reduce(failed, { kind: "submit" })).toBe(failed)
@@ -354,27 +364,6 @@ describe("reduce — control messages", () => {
     expect(removed.context).toHaveLength(0)
   })
 })
-
-function frame(event: string, data: Record<string, unknown>) {
-  return { type: "engine.event.received" as const, frame: { event, workspace: "/w", data } }
-}
-
-function textBlock(id: string, messageId: string, order: number, text: string) {
-  return { id, sessionId: "sn_1", messageId, order, type: "text", text }
-}
-
-function toolBlock(toolName: string, status: string, sessionId = "sn_1", extra: Record<string, unknown> = {}) {
-  return {
-    id: `bk_${toolName}`,
-    sessionId,
-    messageId: "mg_1",
-    order: 1,
-    type: "tool_call",
-    callId: `tc_${toolName}`,
-    toolName,
-    progress: { status, input: {}, ...extra },
-  }
-}
 
 describe("reduce — engine events", () => {
   it("adds a user message then a streaming text block", () => {
@@ -597,130 +586,5 @@ describe("context compaction and turn failures", () => {
     expect(next.error).toBe(suspendedMessage)
     const fallback = apply(initialState, failed({ code: "account_suspended", message: "" }))
     expect(fallback.error).toBe(suspendedMessage)
-  })
-})
-
-describe("questions and mode switches", () => {
-  const agents = [{ name: "build", isDefault: true }, { name: "plan" }, { name: "spec" }, { name: "harness" }]
-  const ready: ChatState = { ...initialState, agents, selectedAgent: "build", activeSessionId: "sn_1" }
-
-  function toolFrame(tool: string, status: string, sessionId = "sn_1") {
-    return frame("message.block.changed", { block: toolBlock(tool, status, sessionId) })
-  }
-
-  it("question.requested and its answer or dismissal toggle awaitingPermission", () => {
-    const asked = (id: string) =>
-      frame("question.requested", {
-        question: { id, sessionId: "sn_1", items: [{ text: "?", heading: "", choices: [] }] },
-      })
-    let state = apply(ready, asked("qn_1"))
-    expect(state.awaitingPermission).toBe(true)
-    state = apply(state, frame("question.dismissed", { sessionId: "sn_1", questionId: "qn_1" }))
-    expect(state.awaitingPermission).toBe(false)
-    state = apply(state, asked("qn_2"))
-    state = apply(state, frame("question.answered", { sessionId: "sn_1", questionId: "qn_2", answers: [["a"]] }))
-    expect(state.awaitingPermission).toBe(false)
-  })
-
-  it("a succeeded enter tool selects its agent and the exit tool returns to the console default", () => {
-    for (const [enter, exit, agent] of [
-      ["plan_enter", "plan_exit", "plan"],
-      ["spec_enter", "spec_exit", "spec"],
-      ["harness_enter", "harness_exit", "harness"],
-    ] as const) {
-      const entered = apply(ready, toolFrame(enter, "succeeded"))
-      expect(entered.selectedAgent).toBe(agent)
-      expect(apply(entered, toolFrame(exit, "succeeded")).selectedAgent).toBe("build")
-    }
-  })
-
-  it("a running, foreign-session or unknown-agent switch leaves the selection alone", () => {
-    expect(apply(ready, toolFrame("plan_enter", "running")).selectedAgent).toBe("build")
-    expect(apply(ready, toolFrame("plan_enter", "succeeded", "sn_other")).selectedAgent).toBe("build")
-    const noHarness = { ...ready, agents: [{ name: "build" }] }
-    expect(apply(noHarness, toolFrame("harness_enter", "succeeded")).selectedAgent).toBe("build")
-  })
-})
-
-describe("attachments", () => {
-  const notes = {
-    fileName: "notes.md",
-    mediaType: "text/markdown",
-    dataUrl: "data:text/markdown;base64,IyBub3Rlcw==",
-    size: 7,
-  }
-  const image = (size: number) => ({
-    fileName: "shot.png",
-    mediaType: "image/png",
-    dataUrl: "data:image/png;base64,iVBORw0KGgo=",
-    size,
-  })
-
-  it("adds attachments from the host and removes one on request", () => {
-    const added = apply(initialState, { type: "attachments.added", attachments: [notes, image(10)] })
-    expect(added.attachments.map((attachment) => attachment.fileName)).toEqual(["notes.md", "shot.png"])
-    const removed = reduce(added, { kind: "removeAttachment", index: 0 })
-    expect(removed.attachments.map((attachment) => attachment.fileName)).toEqual(["shot.png"])
-  })
-
-  it("refuses attachments that would go over the gateway's limits and keeps the ones already added", () => {
-    const seeded = reduce(initialState, { kind: "addAttachments", attachments: [image(10 * 1024 * 1024)] })
-    const over = reduce(seeded, {
-      kind: "addAttachments",
-      attachments: [image(10 * 1024 * 1024), image(10 * 1024 * 1024), image(1)],
-    })
-    expect(over.attachments).toHaveLength(1)
-    expect(over.error).toBe(
-      "The attachments are larger, or more numerous, than the gateway accepts. Remove some and try again.",
-    )
-  })
-
-  it("shows a refusal from the host", () => {
-    const refused = apply(initialState, { type: "attachments.refused", message: "This file type cannot be sent." })
-    expect(refused.error).toBe("This file type cannot be sent.")
-  })
-
-  it("clears the attachments once the prompt is sent", () => {
-    const added = apply(initialState, { type: "attachments.added", attachments: [notes] })
-    expect(reduce(added, { kind: "submit" }).attachments).toEqual([])
-  })
-
-  const refusedTurn = (message: string) =>
-    apply(
-      { ...initialState, streaming: true },
-      frame("session.turn.failed", { sessionId: "sn_1", error: { code: "attachment_refused", message } }),
-    )
-
-  it("shows the engine's refusal when the attachment policy turns attachments off", () => {
-    const message = "Your organisation does not allow attachments. Remove the attachment and try again."
-    expect(refusedTurn(message).error).toBe(message)
-  })
-
-  it("shows the engine's refusal when the attachments are over the policy limits", () => {
-    const message = "The attachments are larger, or more numerous, than your organisation's attachment policy allows."
-    expect(refusedTurn(message).error).toBe(message)
-  })
-
-  it("shows the engine's refusal when the policy does not allow the file type", () => {
-    const message = "Your organisation's attachment policy does not allow this file type."
-    expect(refusedTurn(message).error).toBe(message)
-  })
-
-  it("shows the engine's refusal when the model does not accept the attachment", () => {
-    const message = "This model does not accept images. Choose a model that does, or remove the image."
-    const next = refusedTurn(message)
-    expect(next.error).toBe(message)
-    expect(next.streaming).toBe(false)
-  })
-
-  it("shows the engine's refusal when the attachment scanner rejects the attachment", () => {
-    const message = "The attachment scanner rejected this attachment."
-    expect(refusedTurn(message).error).toBe(message)
-  })
-
-  it("tells the user when earlier files were left out of a request", () => {
-    const next = apply(initialState, frame("session.attachments.omitted", { sessionId: "sn_1", omittedCount: 2 }))
-    expect(next.notice).toContain("2 files attached earlier in this session were left out")
-    expect(next.error).toBeUndefined()
   })
 })

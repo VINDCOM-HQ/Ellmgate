@@ -39,7 +39,7 @@
     readConsoleAssistantWidth,
     writeConsoleAssistantWidth,
   } from "#lib/console-assistant-session.ts"
-  import { ArrowUp, Bot, Loader2, Settings, Square, X } from "@lucide/svelte"
+  import { ArrowUp, Bot, ChevronRight, Loader2, Settings, Square } from "@lucide/svelte"
   import "./assistant-chat.css"
 
   const SESSION_FAILED = "Could not start assistant session."
@@ -517,9 +517,10 @@
 </script>
 
 <aside
-  class="console-assistant-chat sidebar-bg fixed right-0 top-0 bottom-0 z-40 m-[var(--app-inset)] flex flex-col overflow-hidden rounded-[var(--app-panel-radius)] border border-[var(--ellmgate-border)] shadow-2xl transition-transform duration-200 ease-out max-w-[calc(100vw_-_2_*_var(--app-inset))] {open
-    ? 'translate-x-0'
-    : 'pointer-events-none translate-x-[calc(100%_+_var(--app-inset))]'}"
+  id="console-assistant-panel"
+  class="console-assistant-chat console-assistant-dock sidebar-bg fixed z-40 flex flex-col overflow-hidden rounded-[var(--app-panel-radius)] border border-[var(--ellmgate-border)] shadow-2xl {open
+    ? 'console-assistant-dock--open'
+    : ''}"
   style="width: {panelWidth}px"
   aria-label="Console assistant"
   aria-hidden={!open}
@@ -541,17 +542,6 @@
       onpointercancel={handleResizeEnd}
       onkeydown={handleResizeKeydown}
     ></div>
-
-    <button
-      type="button"
-      class="console-assistant-close-float"
-      onclick={() => {
-        open = false
-      }}
-      aria-label="Close assistant"
-    >
-      <X class="h-4 w-4" />
-    </button>
 
     {#if status?.ready && !loadingStatus && !setupGuide}
       <AssistantSessionBar
@@ -767,14 +757,18 @@
 
 <button
   type="button"
-  class="console-assistant-launcher {open ? 'console-assistant-launcher--hidden' : ''}"
+  class="console-assistant-launcher {open ? 'console-assistant-launcher--open' : ''}"
   onclick={() => {
-    open = true
+    open = !open
   }}
-  title={setupGuide ? setupGuide.title : "Open console assistant"}
-  aria-label="Open console assistant"
-  aria-hidden={open}
-  tabindex={open ? -1 : 0}
+  title={open ? "Hide console assistant" : setupGuide ? setupGuide.title : "Open console assistant"}
+  aria-label={open ? "Hide console assistant" : "Open console assistant"}
+  aria-expanded={open}
+  aria-controls="console-assistant-panel"
 >
-  <Bot class="h-5 w-5" />
+  {#if open}
+    <ChevronRight class="h-5 w-5" />
+  {:else}
+    <Bot class="h-5 w-5" />
+  {/if}
 </button>

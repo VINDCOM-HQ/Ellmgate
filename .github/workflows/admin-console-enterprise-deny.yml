@@ -14,6 +14,7 @@ jobs:
   enterprise-feature-deny-e2e:
     name: admin console Enterprise feature deny (Playwright)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -48,7 +49,7 @@ jobs:
       SECURE_COOKIES: "false"
       ENCRYPTION_KEY: "ci-enterprise-feature-deny-encryption-key"
       ADMIN_CONSOLE_URL: http://127.0.0.1:5511
-      GATEWAY_URL: http://127.0.0.1:8787
+      GATEWAY_URL: https://gateway.example.invalid
       E2E_WIKI_FIXTURE: "1"
       PLAYWRIGHT_PORT: "5511"
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:5511

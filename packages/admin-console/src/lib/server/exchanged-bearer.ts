@@ -6,6 +6,7 @@ import { decodeJwtPayload, tokenTimes } from "./jwt-decode"
 import { LocalTokens } from "./local-issuer-tokens"
 import { resolveIdpSubjectForPrincipal } from "./principal-subject"
 import { consoleExchangeClientIds } from "./token-exchange-clients"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace ExchangedBearer {
   function refused(): ApiError {
@@ -32,7 +33,7 @@ export namespace ExchangedBearer {
       userId,
       subjectSpace: "idp",
       email: claims.email ?? "",
-      roles: claims.groups,
+      roles: ReservedGroups.withoutReserved(claims.groups),
       clientId: claims.clientId,
       session: null,
       ...tokenTimes(token),

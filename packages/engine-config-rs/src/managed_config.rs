@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::agents::{DefaultAgents, EffortPolicy, Persona};
+use crate::agents::{ClientAppName, DefaultAgents, EffortPolicy, Persona};
+use crate::harness::{ImprovementPolicy, SubagentPolicy};
 use crate::logging_section::ManagedLogging;
 use crate::models::{ApprovedModel, GatewaySettings, ProviderDefault};
 use crate::permissions::PolicyRule;
@@ -18,7 +19,7 @@ use crate::security_section::SecuritySettings;
 
 pub const FORMAT_VERSION: u32 = 2;
 
-pub const ENGINE_CONTRACT: u32 = 2;
+pub const ENGINE_CONTRACT: u32 = 3;
 
 pub const RETIRED_KEYS: [&str; 10] = [
     "$schema",
@@ -115,6 +116,12 @@ pub struct ManagedConfigV2 {
     pub audit_fingerprint: Option<AuditFingerprintKey>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audit_recording: Option<AuditRecording>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agent_availability: BTreeMap<String, Vec<ClientAppName>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagent_policy: Option<SubagentPolicy>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub improvement_policy: Option<ImprovementPolicy>,
     pub extensions: Extensions,
 }
 

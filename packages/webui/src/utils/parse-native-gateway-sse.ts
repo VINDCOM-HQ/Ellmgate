@@ -50,6 +50,7 @@ export function turnEventToDelta(turn: TurnEvent): GatewayChatDelta {
     case "turn.finished":
       return {
         type: "done",
+        ...(turn.data.assistantMessageId ? { assistantMessageId: turn.data.assistantMessageId } : {}),
         finishReason: turn.data.finishReason,
         refusalClass: turn.data.refusalClass,
         policyHold: turn.data.policyHold,

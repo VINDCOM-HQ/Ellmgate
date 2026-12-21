@@ -5,6 +5,7 @@ pub(crate) use ellmgate_gateway_api::turn_events::{
     SubagentStarted, TextDelta, ToolCallRequested, ToolEnded, ToolRunStatus, ToolStarted,
     TurnEvent, TurnFailed, TurnFailureCode, TurnFinishReason, TurnFinished, TurnUsage,
 };
+use gateway_core::request_options::{ToolChoice, ToolChoiceMode};
 use std::collections::HashMap;
 
 #[path = "stream_open.rs"]
@@ -61,6 +62,16 @@ async fn open_provider_stream(
     BoxStream<'static, std::result::Result<ChatEvent, ProviderError>>,
     ProviderError,
 > {
+    if chat_req
+        .messages
+        .iter()
+        .any(|message| message.reasoning.is_some())
+        && !provider.supports_reasoning_history()
+    {
+        return Err(ProviderError::BadRequest(
+            "reasoning history is unsupported for this provider protocol".into(),
+        ));
+    }
     crate::providers::stream_deadline::open_guarded(
         crate::providers::stream_deadline::StreamDeadlines::configured(),
         crate::trace_context::scope_outbound(traceparent, provider.chat_stream(cred, chat_req)),
@@ -185,10 +196,13 @@ mod start;
 pub(crate) use start::*;
 
 struct StreamCtx {
+    reply_persona_name: Option<String>,
+    screened_reasoning: Option<gateway_core::providers::ReasoningHistory>,
     lifecycle: crate::lifecycle::Lifecycle,
     provisional: crate::provisional_usage::ProvisionalUsage,
     budget_reservation: Option<crate::integration_budget::IntegrationBudgetReservation>,
     upstream: BoxStream<'static, std::result::Result<ChatEvent, ProviderError>>,
+    client_tool_policy: Option<ClientToolPolicy>,
     sse_tx: Option<mpsc::Sender<std::result::Result<Event, Infallible>>>,
     _stream_permit: Option<tokio::sync::OwnedSemaphorePermit>,
     buffered_tx: Option<oneshot::Sender<BufferedChatOutcome>>,
@@ -238,6 +252,47 @@ struct StreamCtx {
     prose_cleanup: Option<Arc<crate::language_policy::CleanupRules>>,
 }
 
+struct ClientToolPolicy {
+    names: Vec<String>,
+    requires_call: bool,
+}
+
+impl ClientToolPolicy {
+    fn for_request(params: &StartStreamParams) -> Option<Self> {
+        (params.authed.is_integration() && params.agent_tool_registry.is_none()).then(|| {
+            Self::new(
+                params.tools.as_deref().unwrap_or_default(),
+                params.tool_choice.as_ref(),
+            )
+        })
+    }
+
+    fn new(tools: &[ToolDefinition], choice: Option<&ToolChoice>) -> Self {
+        let names = tools
+            .iter()
+            .filter(|tool| tool.r#type == "function" && !tool.function.name.is_empty())
+            .filter(|tool| match choice {
+                Some(ToolChoice::Mode(ToolChoiceMode::None)) => false,
+                Some(ToolChoice::Function(named)) => tool.function.name == named.function.name,
+                _ => true,
+            })
+            .map(|tool| tool.function.name.clone())
+            .collect();
+        let requires_call = matches!(
+            choice,
+            Some(ToolChoice::Mode(ToolChoiceMode::Required) | ToolChoice::Function(_))
+        );
+        Self {
+            names,
+            requires_call,
+        }
+    }
+
+    fn permits(&self, name: &str) -> bool {
+        self.names.iter().any(|allowed| allowed == name)
+    }
+}
+
 struct ResponsesFunctionItem {
     item_id: String,
     call_id: String,
@@ -265,6 +320,7 @@ pub(crate) use emit::*;
 
 mod responses_state;
 
+mod client_batch;
 mod persist;
 use persist::*;
 
@@ -307,6 +363,10 @@ mod rate_limit_retry_tests;
 mod usage_idempotency_stream_tests;
 
 #[cfg(test)]
+#[path = "usage_persona_stream_tests.rs"]
+mod usage_persona_stream_tests;
+
+#[cfg(test)]
 #[path = "model_options_stream_tests.rs"]
 mod model_options_stream_tests;
 
@@ -345,3 +405,37 @@ mod streamed_reply_dlp_tests;
 #[cfg(test)]
 #[path = "stream_refusal_codes_tests.rs"]
 mod stream_refusal_codes_tests;
+
+#[cfg(test)]
+mod reasoning_transport_guard_tests {
+    use super::*;
+    struct Unsupported;
+    #[async_trait::async_trait]
+    impl ChatProvider for Unsupported {
+        async fn chat_stream(
+            &self,
+            _: &Credential,
+            _: ChatRequest,
+        ) -> std::result::Result<
+            BoxStream<'static, std::result::Result<ChatEvent, ProviderError>>,
+            ProviderError,
+        > {
+            panic!("unsupported reasoning must be refused before transport")
+        }
+    }
+    #[tokio::test]
+    async fn unsupported_reasoning_history_is_refused_before_dispatch() {
+        let provider: Arc<dyn ChatProvider> = Arc::new(Unsupported);
+        let mut message = ChatMessage::text(MessageRole::Assistant, "answer".into());
+        message.reasoning = Some(
+            crate::providers::ReasoningHistory::try_from("fixture reasoning".to_owned()).unwrap(),
+        );
+        let request = ChatRequest {
+            messages: vec![message],
+            ..Default::default()
+        };
+        let credential = Credential::new(secrecy::SecretString::from("fixture-only".to_owned()));
+        let result = open_provider_stream(&provider, &credential, request, String::new()).await;
+        assert!(matches!(result, Err(ProviderError::BadRequest(_))));
+    }
+}

@@ -10,6 +10,7 @@ import { useWorkbench } from "@/context/workbench/workbench"
 import { useAlerts } from "@/context/alerts/alerts"
 import { agentAccent } from "@/utils/agent-accent"
 import { SessionRowActions, SessionPreview, StatusGlyph } from "./session-item-parts"
+import { PinnedMark } from "./sidebar-row-menu"
 import { awaitsPermission, isBusyStatus, lastUserAgent, promptText, sessionIndicator } from "./session-status"
 
 export const HOVER_PREFETCH_DELAY_MS = 200
@@ -30,17 +31,20 @@ export type SessionItemProps = {
   prefetchSession: (session: AgentSession, priority?: "high" | "low") => void
   archiveSession: (session: AgentSession) => Promise<void>
   deleteSession: (session: AgentSession) => void
+  pinned: boolean
+  pinsReady: boolean
+  togglePin: () => void
+  renameSession: () => void
 }
 
 const ROW_STYLE = [
-  "group/session relative w-full cursor-default rounded-lg pr-3 pl-2.5 transition-all duration-150",
-  "hover:bg-raised-hover has-[.active]:bg-selected has-[.active]:ring-1 has-[.active]:ring-primary/30",
-  "has-[[data-expanded]]:bg-raised-hover [&:has(:focus-visible)]:bg-raised-hover",
+  "session-row group/session relative w-full cursor-default rounded-lg pr-3 pl-2.5 transition-colors duration-150",
+  "hover:bg-frame-hover has-[.active]:bg-frame-active",
+  "has-[[data-expanded]]:bg-frame-hover [&:has(:focus-visible)]:bg-frame-hover",
 ].join(" ")
 
 const LINK_STYLE = [
-  "flex w-full min-w-0 items-center justify-between gap-3 text-left transition-[padding] focus:outline-none",
-  "group-hover/session:pr-7 group-focus-within/session:pr-7 group-active/session:pr-7",
+  "flex w-full min-w-0 items-center justify-between gap-3 pe-7 text-left focus:outline-none",
 ].join(" ")
 
 const CHANGES_STYLE = "group-hover/session:hidden group-active/session:hidden group-focus-within/session:hidden"
@@ -113,7 +117,7 @@ function sessionRowModel(props: SessionItemProps) {
 
 function RowLink(props: { row: SessionItemProps; model: RowModel; onActivate: () => void }): JSX.Element {
   const warmup = delayedWarmup(() => props.row.prefetchSession(props.row.session))
-  const spacing = () => [props.row.mobile ? "pr-7" : "", props.row.dense ? "py-0.5" : "py-1"].join(" ")
+  const spacing = () => (props.row.dense ? "py-0.5" : "py-1")
   return (
     <A
       href={props.model.href()}
@@ -130,9 +134,10 @@ function RowLink(props: { row: SessionItemProps; model: RowModel; onActivate: ()
           class="flex size-6 shrink-0 items-center justify-center"
           style={{ color: props.model.accent() ?? "var(--primary)" }}
         >
-          <StatusGlyph state={props.model.indicator()} />
+          <StatusGlyph state={props.model.indicator()} agentTinted={props.model.accent() !== undefined} />
         </div>
-        <span class="type-body min-w-0 grow-1 truncate text-foreground">{props.row.session.title}</span>
+                <span class="type-body min-w-0 grow-1 truncate text-foreground">{props.row.session.title}</span>
+        <Show when={props.row.pinned}><PinnedMark /></Show>
         <Show when={props.row.session.changeSummary}>
           {(summary) => (
             <div class={CHANGES_STYLE}>
@@ -196,8 +201,11 @@ export function SessionItem(props: SessionItemProps): JSX.Element {
       </Show>
       <SessionRowActions
         dense={props.dense}
-        mobile={props.mobile}
         busy={model.busy()}
+        pinned={props.pinned}
+        pinsReady={props.pinsReady}
+        onPin={props.togglePin}
+        onRename={props.renameSession}
         onArchive={() => void props.archiveSession(props.session)}
         onDelete={() => props.deleteSession(props.session)}
       />

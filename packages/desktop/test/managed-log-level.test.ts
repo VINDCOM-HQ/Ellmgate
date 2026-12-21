@@ -1,12 +1,11 @@
 import { describe, expect, it } from "bun:test"
 import type { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 import { EFFECTIVE_SETTINGS_PATH, readManagedLogLevel, refreshManagedLogLevel } from "../src/managed-log-level"
-import { desktopClientHeader, engineAuthorization } from "../src/enterprise-provision"
+import { desktopClientHeader } from "../src/enterprise-provision"
 
 const ENGINE = {
   baseUrl: "http://127.0.0.1:4096",
   clientHeader: desktopClientHeader("2026.12.0"),
-  headers: engineAuthorization("engine-password"),
 }
 
 type Seen = { url: string; method: string; headers: Readonly<Record<string, string>> }
@@ -25,7 +24,7 @@ describe("desktop managed log level", () => {
     expect(await readManagedLogLevel(fakeEngine(200, body, seen), ENGINE)).toEqual({ kind: "read", level: "debug" })
     expect(seen[0]?.url).toBe(`${ENGINE.baseUrl}${EFFECTIVE_SETTINGS_PATH}`)
     expect(seen[0]?.method).toBe("GET")
-    expect(seen[0]?.headers.Authorization).toStartWith("Basic ")
+    expect(new Headers(seen[0]?.headers).get("X-Ellmgate-Client")).toBe(ENGINE.clientHeader)
   })
 
   it("uses the default level without a Desktop override and none without a logging block", async () => {

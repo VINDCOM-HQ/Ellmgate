@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { z } from "zod"
+import { TrustedCa } from "@vindcom/platform-core/schemas/trusted-ca"
 import { containerBuildJobsArgs } from "../stack/build-jobs"
 import { spawnHiddenSync } from "../stack/hidden-spawn"
 
@@ -133,6 +134,7 @@ export const MachinePolicy = z.strictObject({
   expectedDeploymentId: z.string().uuid(),
   pinnedKeys: z.array(z.strictObject({ kid: z.string(), publicKey: z.string() })).min(1),
   allowUserEnrollment: z.literal(false),
+  trustedCaCertificates: TrustedCa.PemList.optional(),
 })
 export type MachinePolicy = z.infer<typeof MachinePolicy>
 
@@ -140,6 +142,7 @@ export function machinePolicy(input: {
   readonly consoleUrl: string
   readonly deploymentId: string
   readonly pinnedKey: string
+  readonly trustedCaCertificates?: readonly string[]
 }): MachinePolicy {
   const pinned = PINNED_KEY.exec(input.pinnedKey)
   if (pinned === null) throw new Error("the console's pinned key is not a kid:publicKey pair")
@@ -148,7 +151,31 @@ export function machinePolicy(input: {
     expectedDeploymentId: input.deploymentId,
     pinnedKeys: [{ kid: pinned[1], publicKey: pinned[2] }],
     allowUserEnrollment: false,
+    ...(input.trustedCaCertificates === undefined ? {} : { trustedCaCertificates: input.trustedCaCertificates }),
   })
+}
+
+export type MachineConsoleTls = { readonly origin: string; readonly caFile: string }
+
+export function machineConsoleEndpoint(consoleUrl: string, tls?: MachineConsoleTls) {
+  const url = new URL(tls?.origin ?? consoleUrl)
+  if (tls === undefined) return { consoleUrl, consolePort: Number(url.port || 80) }
+  if (
+    url.protocol !== "https:" ||
+    (url.hostname !== "localhost" && url.hostname !== "127.0.0.1") ||
+    url.username ||
+    url.password ||
+    url.pathname !== "/" ||
+    url.search ||
+    url.hash
+  ) {
+    throw new Error("The machine fixture TLS Console must be an HTTPS origin on the local loopback.")
+  }
+  return {
+    consoleUrl: url.origin,
+    consolePort: Number(url.port || 443),
+    trustedCaCertificates: TrustedCa.PemList.parse([readFileSync(tls.caFile, "utf8")]),
+  }
 }
 
 export type ContainerInput = {

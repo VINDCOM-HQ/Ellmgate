@@ -198,6 +198,7 @@ describe("every product consumer uses the corrected role model", () => {
       "lib/server/chat-provider-logic.ts",
       "routes/api/v1/device/bootstrap/+server.ts",
       "lib/server/agent-config/config-caller.ts",
+      "lib/server/agent-config/audience-caller.ts",
       "routes/api/v1/device/heartbeats/+server.ts",
     ]
     for (const consumer of consumers) {
@@ -214,6 +215,7 @@ describe("every product consumer uses the corrected role model", () => {
       "lib/server/session-export/access.ts",
       "routes/api/v1/device/bootstrap/+server.ts",
       "lib/server/agent-config/config-caller.ts",
+      "lib/server/agent-config/audience-caller.ts",
       "routes/api/v1/device/heartbeats/+server.ts",
     ]
     for (const consumer of consumers) {
@@ -259,7 +261,7 @@ describe("every product consumer uses the corrected role model", () => {
   test("the gateway's principal meets the stored IdP subject in exactly one resolver", () => {
     const offenders = walkSourceFiles(srcRoot)
       .filter((file) => !file.endsWith("principal-subject.ts"))
-      .filter((file) => readFileSync(file, "utf8").includes("resolveIdpSubjectForPrincipal("))
+      .filter((file) => /resolve(IdpSubjectForPrincipal|CallerPrincipal)\(/.test(readFileSync(file, "utf8")))
       .map((file) => file.slice(srcRoot.length + 1).replaceAll("\\", "/"))
       .filter((file) => !file.endsWith("import"))
 
@@ -267,6 +269,7 @@ describe("every product consumer uses the corrected role model", () => {
       "lib/server/auth.ts",
       "lib/server/exchanged-bearer.ts",
       "lib/server/gateway-roles.ts",
+      "lib/server/oidc-token-response.ts",
       "routes/internal/v1/gateway/users/[userId]/chat-providers/+server.ts",
     ])
   })

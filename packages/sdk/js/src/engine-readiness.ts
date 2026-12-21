@@ -1,14 +1,12 @@
 import type { ChildProcess } from "node:child_process"
 import { createInterface } from "node:readline"
-import { engineListeningPort, engineLoopbackUrl } from "./engine-launch.js"
+import { engineListeningUrl } from "./engine-launch.js"
 
-export function parseEngineListenUrl(line: string): string | undefined {
-  const port = engineListeningPort(line)
-  return port === undefined ? undefined : engineLoopbackUrl(port)
-}
+export { engineListeningUrl as parseEngineListenUrl } from "./engine-launch.js"
 
 export type ReadinessWatch = {
   child: ChildProcess
+  allowDevelopmentHttp: boolean
   timeoutMs: number
   signal?: AbortSignal
   onFailure: () => void
@@ -21,7 +19,7 @@ function exitMessage(code: number | null, transcript: string): string {
   return `ellmgate engine exited with code ${code} before it was ready${detail}`
 }
 
-export function awaitEngineReady({ child, timeoutMs, signal, onFailure }: ReadinessWatch): Promise<string> {
+export function awaitEngineReady({ child, allowDevelopmentHttp, timeoutMs, signal, onFailure }: ReadinessWatch): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const transcript: string[] = []
     const stdoutLines = child.stdout ? createInterface({ input: child.stdout }) : undefined
@@ -63,8 +61,9 @@ export function awaitEngineReady({ child, timeoutMs, signal, onFailure }: Readin
     signal?.addEventListener("abort", onAbort)
     stdoutLines?.on("line", (line) => {
       transcript.push(`${line}\n`)
-      const url = parseEngineListenUrl(line)
+      const url = engineListeningUrl(line, allowDevelopmentHttp)
       if (url) succeed(url)
+      else if (!allowDevelopmentHttp && engineListeningUrl(line, true)) abandon("ellmgate engine must use HTTPS")
     })
     child.stderr?.on("data", recordStderr)
     child.on("exit", (code) => abandon(exitMessage(code, transcript.join(""))))

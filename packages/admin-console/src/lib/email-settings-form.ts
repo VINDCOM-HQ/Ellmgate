@@ -19,7 +19,7 @@ export type EmailUpdateResult =
 export type EmailTestResult = { readonly ok: boolean; readonly message: string }
 
 export const EMAIL_SETTINGS_HELP =
-  "The console sends email, such as canary token alerts, through this mail server. It always uses TLS 1.2 or later with a verified server certificate: STARTTLS on the submission port (587) or TLS from the first byte (465). The password is encrypted at rest and never shown again."
+  "The console sends alert email through this server over TLS 1.2 or later with a verified certificate (STARTTLS on port 587, or TLS on 465). The password is encrypted at rest and never shown again."
 
 export const EMAIL_TEST_HELP =
   "Sends one short test email to your own console address, so you can check the settings without typing an address."

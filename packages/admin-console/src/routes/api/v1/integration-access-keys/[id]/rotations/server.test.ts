@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test"
 import { ApiError } from "@vindcom/platform-core/http/api-error"
+import * as actualDb from "#db"
 import { createMemoryDedupeStore, useDedupeStore } from "#lib/server/operational-log-idempotency.ts"
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
 
@@ -8,6 +9,21 @@ const KEY = "b0000000-0000-1000-8000-000000000002"
 
 let authError: ApiError | null = null
 let rotateError: ApiError | null = null
+
+const transaction = {
+  transaction: async (fn: (savepoint: { execute: () => Promise<void> }) => Promise<unknown>) =>
+    fn({ execute: async () => undefined }),
+}
+mock.module("#db", () => ({
+  ...actualDb,
+  withTenantDbTransaction: async (_tenantId: string, work: (tx: typeof transaction) => Promise<unknown>) =>
+    work(transaction),
+}))
+
+mock.module("#lib/server/license-features.ts", () => ({
+  getEffectiveLicenseContext: async () => undefined,
+  hasLicenseFeature: () => false,
+}))
 
 const mockRotateIntegrationKeyToken = mock(async () => {
   if (rotateError) throw rotateError
@@ -78,6 +94,7 @@ function rotate(body: unknown, options: { key?: string; id?: string } = {}): Pro
 describe("POST /api/v1/integration-access-keys/:id/rotations", () => {
   beforeEach(() => {
     mockRotateIntegrationKeyToken.mockClear()
+    auditOptions.length = 0
     authError = null
     rotateError = null
     useDedupeStore(createMemoryDedupeStore())
@@ -122,6 +139,7 @@ describe("POST /api/v1/integration-access-keys/:id/rotations", () => {
     expect(body.data.id).toBe(KEY)
     expect(body.data.plaintextToken).toBeUndefined()
     expect(mockRotateIntegrationKeyToken).toHaveBeenCalledTimes(1)
+    expect(auditOptions).toHaveLength(1)
   })
 
   it("refuses the same Idempotency-Key with a different overlapSeconds as 409 idempotency_key_reused", async () => {

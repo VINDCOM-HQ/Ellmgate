@@ -75,6 +75,8 @@ pub struct AuthContext {
     integration_ip_allowlist: Arc<[String]>,
     integration_mcp_server_names: Arc<[String]>,
     integration_allows_client_declared_tools: bool,
+    client_execution_rules: crate::admin::ClientExecutionRules,
+    integration_digest: Option<secrecy::SecretString>,
     plants_canary_tokens: bool,
     client_type: Option<&'static str>,
     service_kind: Option<ServicePrincipalKind>,
@@ -147,6 +149,22 @@ impl AuthContext {
     }
 
     #[must_use]
+    pub fn client_execution_rules(&self) -> &crate::admin::ClientExecutionRules {
+        &self.client_execution_rules
+    }
+
+    #[must_use]
+    pub fn with_integration_digest(mut self, digest: String) -> Self {
+        self.integration_digest = Some(digest.into());
+        self
+    }
+
+    #[must_use]
+    pub fn integration_digest(&self) -> Option<&secrecy::SecretString> {
+        self.integration_digest.as_ref()
+    }
+
+    #[must_use]
     pub fn plants_canary_tokens(&self) -> bool {
         self.plants_canary_tokens
     }
@@ -201,6 +219,8 @@ impl AuthContext {
             integration_ip_allowlist: Arc::from([]),
             integration_mcp_server_names: Arc::from([]),
             integration_allows_client_declared_tools: false,
+            client_execution_rules: Default::default(),
+            integration_digest: None,
             plants_canary_tokens: true,
             client_type: None,
             service_kind: None,
@@ -220,6 +240,8 @@ impl AuthContext {
             integration_ip_allowlist: validated.ip_allowlist,
             integration_mcp_server_names: validated.mcp_server_names,
             integration_allows_client_declared_tools: validated.allow_client_declared_tools,
+            client_execution_rules: validated.client_execution_rules,
+            integration_digest: None,
             plants_canary_tokens: validated.plant_canary_tokens,
             client_type: None,
             service_kind: None,

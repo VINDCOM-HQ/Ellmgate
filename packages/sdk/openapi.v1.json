@@ -1685,6 +1685,70 @@
         ]
       }
     },
+    "/api/v1/session-search": {
+      "post": {
+        "operationId": "searchSessions",
+        "summary": "Search chat titles and visible transcript text in the current project",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionSearchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Search hits from one batch of chats. A batch may have no hits and still have a next cursor.",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSearchPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_request",
+          "invalid_workspace",
+          "origin_forbidden",
+          "payload_too_large",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized",
+          "unsupported_media_type"
+        ]
+      }
+    },
     "/api/v1/session-activity": {
       "get": {
         "operationId": "listSessionActivity",
@@ -1987,6 +2051,118 @@
           "internal_error",
           "invalid_id",
           "invalid_request",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/sub-agents": {
+      "get": {
+        "operationId": "listSubAgents",
+        "summary": "Sub-agent tree of a session, with each sub-agent's live status",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "SubAgentRunList",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubAgentRunList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/trigger-results": {
+      "get": {
+        "operationId": "listTriggerResults",
+        "summary": "Harness trigger results recorded in a session and its sub-agent tree",
+        "tags": ["Sessions"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "TriggerResultList",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriggerResultList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
           "invalid_workspace",
           "not_found",
           "origin_forbidden",
@@ -5624,6 +5800,7 @@
           "console_not_configured",
           "console_unavailable",
           "deployment_mismatch",
+          "device_not_recognised",
           "engine_update_required",
           "enrolled_device_required",
           "enrollment_revoked",
@@ -5684,6 +5861,7 @@
           "console_not_configured",
           "console_unavailable",
           "deployment_mismatch",
+          "device_not_recognised",
           "engine_update_required",
           "enrolled_device_required",
           "enrollment_revoked",
@@ -5930,6 +6108,7 @@
           "console_misconfigured",
           "console_unavailable",
           "deployment_mismatch",
+          "device_not_recognised",
           "engine_update_required",
           "enrolled_device_required",
           "enrollment_revoked",
@@ -6362,6 +6541,359 @@
           "user_enrollment_disabled"
         ]
       }
+    },
+    "/api/v1/lessons": {
+      "get": {
+        "operationId": "listLessons",
+        "summary": "Lessons kept in the workspace",
+        "tags": ["Memory"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "name": "persona",
+            "in": "query",
+            "required": false,
+            "description": "Only this persona",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HarnessLessonList",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessLessonList"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_request",
+          "invalid_workspace",
+          "origin_forbidden",
+          "session_expired",
+          "unauthorized"
+        ]
+      },
+      "delete": {
+        "operationId": "clearLessons",
+        "summary": "Remove every lesson kept in the workspace",
+        "tags": ["Memory"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "LessonsCleared",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/LessonsCleared"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_workspace",
+          "origin_forbidden",
+          "session_expired",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/lessons/{lessonId}": {
+      "delete": {
+        "operationId": "deleteLesson",
+        "summary": "Remove one lesson",
+        "tags": ["Memory"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/lessonId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/sessions/{sessionId}/improvements": {
+      "post": {
+        "operationId": "startImprovement",
+        "summary": "Send a prompt through the improvement loop and return at once",
+        "tags": ["Turns"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          },
+          {
+            "$ref": "#/components/parameters/sessionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "TurnAccepted",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TurnAccepted"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "agent_not_available",
+          "client_api_unsupported",
+          "config_offline_expired",
+          "config_pending",
+          "device_key_unavailable",
+          "dlp_blocked",
+          "effort_not_permitted",
+          "engine_update_required",
+          "idempotency_key_in_progress",
+          "idempotency_key_reused",
+          "improvement_unavailable",
+          "internal_error",
+          "invalid_id",
+          "invalid_request",
+          "invalid_workspace",
+          "model_not_available",
+          "not_found",
+          "not_signed_in",
+          "origin_forbidden",
+          "payload_too_large",
+          "policy_hold",
+          "session_busy",
+          "session_expired",
+          "session_lease_lost",
+          "storage_busy",
+          "storage_fault",
+          "storage_locked",
+          "storage_unavailable",
+          "turn_failed",
+          "turn_in_progress",
+          "unauthorized",
+          "unsupported_media_type"
+        ]
+      }
+    },
+    "/api/v1/lessons/{lessonId}/confirmation": {
+      "post": {
+        "operationId": "keepLesson",
+        "summary": "Keep a pending lesson",
+        "tags": ["Memory"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/lessonId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HarnessLesson",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/HarnessLesson"
+                    }
+                  },
+                  "required": ["data"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "unauthorized"
+        ]
+      }
+    },
+    "/api/v1/lessons/{lessonId}/dismissal": {
+      "post": {
+        "operationId": "discardLesson",
+        "summary": "Discard a pending lesson",
+        "tags": ["Memory"],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClientHeader"
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceHeader"
+          },
+          {
+            "$ref": "#/components/parameters/lessonId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "x-ellmgate-api-revision": {
+                "$ref": "#/components/headers/ApiRevision"
+              }
+            }
+          },
+          "4XX": {
+            "$ref": "#/components/responses/Error"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "x-ellmgate-error-codes": [
+          "client_api_unsupported",
+          "engine_update_required",
+          "internal_error",
+          "invalid_id",
+          "invalid_workspace",
+          "not_found",
+          "origin_forbidden",
+          "session_expired",
+          "unauthorized"
+        ]
+      }
     }
   },
   "components": {
@@ -6491,6 +7023,10 @@
           "isDefault": {
             "type": "boolean",
             "description": "True for the agent the admin console sets as the default for the calling interface."
+          },
+          "improvementOffered": {
+            "type": "boolean",
+            "description": "True when this person's managed configuration targets the agent for the improvement loop, its harness has the loop switched on and sets a positive spend ceiling. startImprovement can still answer improvement_unavailable for per-session reasons."
           }
         },
         "required": ["name", "mode", "toolRules"],
@@ -6562,6 +7098,10 @@
           },
           "policyHold": {
             "$ref": "#/components/schemas/PolicyHold"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/SessionUsage",
+            "description": "Cost and tokens of the session and its sub-agents, once recorded"
           }
         },
         "required": ["id", "workspaceId", "workspacePath", "slug", "title", "engineVersion", "createdAt", "updatedAt"],
@@ -6612,6 +7152,29 @@
             "type": "string",
             "minLength": 1,
             "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "rootSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Set when a sub-agent asks for the decision: the session of the conversation the person sees. sessionId is the sub-agent's own session, which answers go to"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Set when a sub-agent asks for the decision: the name of the asking agent, for labelling"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/ProbeLabel",
+            "description": "Set when an improvement-loop attempt asks for the decision"
+          },
+          "harnessCheck": {
+            "$ref": "#/components/schemas/HarnessCheckLabel",
+            "description": "Set when a harness check script's run asks"
+          },
+          "harnessCheckSubAgent": {
+            "$ref": "#/components/schemas/HarnessCheckSubAgentLabel",
+            "description": "Set when a reviewer sub-agent started by a harness check (delegate_check) asks"
           },
           "permission": {
             "type": "string",
@@ -7448,7 +8011,9 @@
           "usage.status.changed",
           "workspace.instructions.synced",
           "settings.changed",
-          "console.heartbeat.refused"
+          "console.heartbeat.refused",
+          "improvement.progress",
+          "harness.trigger.ran"
         ],
         "description": "Every public event name"
       },
@@ -7806,6 +8371,12 @@
           },
           {
             "$ref": "#/components/schemas/ConsoleHeartbeatRefusedFrame"
+          },
+          {
+            "$ref": "#/components/schemas/ImprovementProgressFrame"
+          },
+          {
+            "$ref": "#/components/schemas/HarnessTriggerRanFrame"
           }
         ],
         "discriminator": {
@@ -7852,7 +8423,9 @@
             "workspace.instructions.synced": "#/components/schemas/WorkspaceInstructionsSyncedFrame",
             "settings.changed": "#/components/schemas/SettingsChangedFrame",
             "console.heartbeat.refused": "#/components/schemas/ConsoleHeartbeatRefusedFrame",
-            "worktree.creation.failed": "#/components/schemas/WorktreeCreationFailedFrame"
+            "worktree.creation.failed": "#/components/schemas/WorktreeCreationFailedFrame",
+            "improvement.progress": "#/components/schemas/ImprovementProgressFrame",
+            "harness.trigger.ran": "#/components/schemas/HarnessTriggerRanFrame"
           }
         }
       },
@@ -9566,6 +10139,29 @@
             "minLength": 1,
             "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
           },
+          "rootSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Set when a sub-agent asks the questions: the session of the conversation the person sees. sessionId is the sub-agent's own session, which answers go to"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Set when a sub-agent asks the questions: the name of the asking agent, for labelling"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/ProbeLabel",
+            "description": "Set when an improvement-loop attempt asks the questions"
+          },
+          "harnessCheck": {
+            "$ref": "#/components/schemas/HarnessCheckLabel",
+            "description": "Set when a harness check script's run asks"
+          },
+          "harnessCheckSubAgent": {
+            "$ref": "#/components/schemas/HarnessCheckSubAgentLabel",
+            "description": "Set when a reviewer sub-agent started by a harness check (delegate_check) asks"
+          },
           "items": {
             "type": "array",
             "items": {
@@ -11111,6 +11707,74 @@
           }
         },
         "required": ["sessionId", "status"],
+        "additionalProperties": false
+      },
+      "SessionSearchHit": {
+        "type": "object",
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/AgentSession"
+          },
+          "textMatch": {
+            "$ref": "#/components/schemas/SessionSearchMatch"
+          }
+        },
+        "required": ["session"],
+        "additionalProperties": false
+      },
+      "SessionSearchMatch": {
+        "type": "object",
+        "properties": {
+          "messageId": {
+            "type": "string",
+            "pattern": "^mg_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "blockId": {
+            "type": "string",
+            "pattern": "^bk_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "excerpt": {
+            "type": "string",
+            "description": "A short excerpt for a transcript text match",
+            "maxLength": 170
+          }
+        },
+        "required": ["messageId", "blockId", "excerpt"],
+        "additionalProperties": false
+      },
+      "SessionSearchPage": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionSearchHit"
+            }
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["data", "nextCursor"],
+        "additionalProperties": false
+      },
+      "SessionSearchRequest": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Next cursor for the same query, project and archive view"
+          }
+        },
+        "required": ["query", "archived"],
         "additionalProperties": false
       },
       "SessionList": {
@@ -14579,6 +15243,611 @@
         },
         "required": ["maxEffort", "defaultEffort", "allowAuto"],
         "additionalProperties": false
+      },
+      "ProbeLabel": {
+        "type": "object",
+        "description": "The improvement-loop attempt that asked",
+        "properties": {
+          "loopId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["loopId", "index"],
+        "additionalProperties": false
+      },
+      "HarnessTriggerEvent": {
+        "type": "string",
+        "enum": ["file_changed", "subagent_finished", "check_failed", "before_finish"],
+        "description": "The harness trigger event that ran an action"
+      },
+      "HarnessCheckLabel": {
+        "type": "object",
+        "description": "The harness check script whose run asked",
+        "properties": {
+          "script": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The check script name"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HarnessTriggerEvent"
+          }
+        },
+        "required": ["script", "event"],
+        "additionalProperties": false
+      },
+      "HarnessCheckSubAgentLabel": {
+        "type": "object",
+        "description": "The reviewer sub-agent a harness check started (delegate_check) that asked",
+        "properties": {
+          "persona": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The reviewer persona"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HarnessTriggerEvent"
+          }
+        },
+        "required": ["persona", "event"],
+        "additionalProperties": false
+      },
+      "HarnessTriggerAction": {
+        "type": "string",
+        "enum": ["run_script", "delegate_check", "remind"],
+        "description": "What a harness trigger did"
+      },
+      "HarnessTriggerOutcome": {
+        "type": "string",
+        "enum": [
+          "passed",
+          "failed",
+          "delegated",
+          "reminded",
+          "rejected",
+          "denied",
+          "stopped",
+          "not_run",
+          "limit",
+          "unknown_script",
+          "digest_mismatch",
+          "stage_failed",
+          "unsupported_shell",
+          "delegation_refused"
+        ],
+        "description": "How a harness trigger action ended"
+      },
+      "HarnessTriggerRanEvent": {
+        "type": "object",
+        "description": "A harness trigger action finished. Carries no script content or output",
+        "properties": {
+          "resultId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^tr_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Identifies this one trigger result; the same id is on the stored result that listTriggerResults returns"
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The session whose step fired the trigger"
+          },
+          "rootSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Set when that session is a sub-agent: the conversation the person sees"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HarnessTriggerEvent"
+          },
+          "action": {
+            "$ref": "#/components/schemas/HarnessTriggerAction"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The check script name for run_script, the reviewer persona for delegate_check, reminder for remind"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/HarnessTriggerOutcome"
+          },
+          "exitCode": {
+            "type": "integer",
+            "description": "The check script's exit code when the outcome is failed"
+          },
+          "childSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The reviewer sub-agent's session when the outcome is delegated"
+          }
+        },
+        "required": ["resultId", "sessionId", "event", "action", "name", "outcome"],
+        "additionalProperties": false
+      },
+      "HarnessTriggerRanFrame": {
+        "type": "object",
+        "description": "SSE frame of harness.trigger.ran",
+        "properties": {
+          "event": {
+            "const": "harness.trigger.ran"
+          },
+          "workspace": {
+            "type": ["string", "null"],
+            "description": "Absolute workspace path; null for engine-wide events"
+          },
+          "data": {
+            "$ref": "#/components/schemas/HarnessTriggerRanEvent"
+          }
+        },
+        "required": ["event", "workspace", "data"],
+        "additionalProperties": false
+      },
+      "TriggerResult": {
+        "type": "object",
+        "description": "A recorded harness trigger result: the harness.trigger.ran fields plus when it was recorded. Carries no script content, output or reminder text",
+        "properties": {
+          "resultId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^tr_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Identifies this one trigger result; the live harness.trigger.ran event for it carries the same id"
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The session whose step fired the trigger"
+          },
+          "rootSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "Set when that session is a sub-agent: the conversation the person sees"
+          },
+          "event": {
+            "$ref": "#/components/schemas/HarnessTriggerEvent"
+          },
+          "action": {
+            "$ref": "#/components/schemas/HarnessTriggerAction"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The check script name for run_script, the reviewer persona for delegate_check, reminder for remind"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/HarnessTriggerOutcome"
+          },
+          "exitCode": {
+            "type": "integer",
+            "description": "The check script's exit code when the outcome is failed"
+          },
+          "childSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The reviewer sub-agent's session when the outcome is delegated"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "messageId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^mg_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The message the trigger ran after, when the engine knows it"
+          }
+        },
+        "required": ["resultId", "sessionId", "event", "action", "name", "outcome", "createdAt"],
+        "additionalProperties": false
+      },
+      "TriggerResultList": {
+        "type": "object",
+        "description": "Trigger results of a session and every session in its sub-agent tree (the first 256 sessions found), a step still running included, oldest first, at most 200 (the newest)",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriggerResult"
+            }
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      },
+      "UsageTotals": {
+        "type": "object",
+        "description": "Cost and tokens added up over model calls",
+        "properties": {
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenUsage"
+          }
+        },
+        "required": ["costUsd", "tokens"],
+        "additionalProperties": false
+      },
+      "PersonaUsage": {
+        "type": "object",
+        "description": "Cost and tokens of one persona within a session tree",
+        "properties": {
+          "persona": {
+            "type": "string",
+            "minLength": 1
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokenUsage"
+          }
+        },
+        "required": ["persona", "costUsd", "tokens"],
+        "additionalProperties": false
+      },
+      "SessionUsage": {
+        "type": "object",
+        "description": "A session's cost: its own model calls, its whole sub-agent tree, and the tree per persona. Updated when a sub-agent run finishes",
+        "properties": {
+          "own": {
+            "$ref": "#/components/schemas/UsageTotals"
+          },
+          "subtree": {
+            "$ref": "#/components/schemas/UsageTotals"
+          },
+          "byPersona": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PersonaUsage"
+            }
+          }
+        },
+        "required": ["own", "subtree", "byPersona"],
+        "additionalProperties": false
+      },
+      "SubAgentStatus": {
+        "type": "string",
+        "enum": ["queued", "running", "waiting", "finished", "failed", "stopped"],
+        "description": "queued: admitted but not started (waiting for a place or a file scope); running; waiting: running and waiting on the person (an approval or a question); finished; failed: its last reply ended with an error; stopped: cancelled, or stopped before it started"
+      },
+      "SubAgentRun": {
+        "type": "object",
+        "description": "One sub-agent session in a session's tree",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$",
+            "description": "The session that started it"
+          },
+          "agent": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The sub-agent's persona"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubAgentStatus"
+          },
+          "scope": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "The file scope a writing sub-agent is held to"
+          },
+          "probe": {
+            "$ref": "#/components/schemas/ProbeLabel",
+            "description": "Set while the sub-agent is an improvement-loop attempt"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/SessionUsage"
+          }
+        },
+        "required": ["sessionId", "parentId", "title", "status", "createdAt"],
+        "additionalProperties": false
+      },
+      "SubAgentRunList": {
+        "type": "object",
+        "description": "Every sub-agent below a session, parents before their children, oldest first, at most 256 (the newest)",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubAgentRun"
+            }
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      },
+      "LessonEvidence": {
+        "type": "object",
+        "description": "Where a lesson came from",
+        "properties": {
+          "loopId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "candidate": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["loopId", "sessionId", "candidate"],
+        "additionalProperties": false
+      },
+      "LessonProvenance": {
+        "type": "object",
+        "description": "How a lesson was made",
+        "properties": {
+          "persona": {
+            "type": "string"
+          },
+          "harnessVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": ["persona", "harnessVersion", "providerId", "modelId", "recordedAt"],
+        "additionalProperties": false
+      },
+      "HarnessLesson": {
+        "type": "object",
+        "description": "A lesson kept for this person, persona and workspace",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^lsn_[0-9a-f]{16}$"
+          },
+          "workspacePath": {
+            "type": "string"
+          },
+          "persona": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LessonKind"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "note": {
+            "type": "string",
+            "description": "The sentence the engine renders for this kind and subject"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LessonStatus"
+          },
+          "evidence": {
+            "$ref": "#/components/schemas/LessonEvidence"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/LessonProvenance"
+          },
+          "createdAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "expiresAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "keptAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "wins": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "losses": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "retired": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "workspacePath",
+          "persona",
+          "kind",
+          "note",
+          "status",
+          "evidence",
+          "provenance",
+          "createdAt",
+          "expiresAt",
+          "wins",
+          "losses",
+          "retired"
+        ],
+        "additionalProperties": false
+      },
+      "HarnessLessonList": {
+        "type": "object",
+        "description": "Lessons kept in this workspace",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessLesson"
+            }
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false
+      },
+      "LessonsCleared": {
+        "type": "object",
+        "description": "How many lessons were removed",
+        "properties": {
+          "removedCount": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": ["removedCount"],
+        "additionalProperties": false
+      },
+      "ImprovementPhase": {
+        "type": "string",
+        "description": "Where an improvement loop is",
+        "enum": [
+          "starting",
+          "base",
+          "proposing",
+          "probing",
+          "composing",
+          "selecting",
+          "applying",
+          "reflecting",
+          "finished"
+        ]
+      },
+      "ImprovementProbeStatus": {
+        "type": "string",
+        "description": "State of one attempt",
+        "enum": ["waiting", "running", "finished", "failed", "stopped"]
+      },
+      "ProbeProgress": {
+        "type": "object",
+        "description": "One attempt of an improvement loop",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImprovementProbeStatus"
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": ["index", "sessionId", "status", "costUsd"],
+        "additionalProperties": false
+      },
+      "ImprovementProgressEvent": {
+        "type": "object",
+        "description": "An improvement loop moved on",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^sn_[0-9a-hjkmnp-tv-z]{26}$"
+          },
+          "loopId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase": {
+            "$ref": "#/components/schemas/ImprovementPhase"
+          },
+          "probes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProbeProgress"
+            }
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "ceilingUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pendingLesson": {
+            "$ref": "#/components/schemas/HarnessLesson"
+          }
+        },
+        "required": ["sessionId", "loopId", "phase", "probes", "costUsd", "ceilingUsd"],
+        "additionalProperties": false
+      },
+      "ImprovementProgressFrame": {
+        "type": "object",
+        "description": "SSE frame of improvement.progress",
+        "properties": {
+          "event": {
+            "const": "improvement.progress"
+          },
+          "workspace": {
+            "type": ["string", "null"],
+            "description": "Absolute workspace path; null for engine-wide events"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ImprovementProgressEvent"
+          }
+        },
+        "required": ["event", "workspace", "data"],
+        "additionalProperties": false
+      },
+      "LessonKind": {
+        "type": "string",
+        "description": "The approach a lesson recommends, from a fixed list",
+        "enum": [
+          "read_failing_test_first",
+          "run_targeted_tests_before_full",
+          "check_types_before_tests",
+          "inspect_callers_before_changing_signature",
+          "prefer_existing_helper",
+          "split_change_by_module",
+          "reproduce_before_fixing",
+          "update_docs_with_code",
+          "add_regression_test",
+          "check_config_schema",
+          "narrow_search_scope",
+          "verify_generated_files"
+        ]
+      },
+      "LessonStatus": {
+        "type": "string",
+        "description": "Pending until the person keeps it; only kept lessons are used",
+        "enum": ["pending", "kept"]
       }
     },
     "parameters": {
@@ -14738,6 +16007,16 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{16,128}$"
         }
+      },
+      "lessonId": {
+        "name": "lessonId",
+        "in": "path",
+        "required": true,
+        "description": "Lesson id",
+        "schema": {
+          "type": "string",
+          "minLength": 1
+        }
       }
     },
     "headers": {
@@ -14852,6 +16131,9 @@
       "statuses": [503]
     },
     "deployment_mismatch": {
+      "statuses": [409]
+    },
+    "device_not_recognised": {
       "statuses": [409]
     },
     "device_key_unavailable": {
@@ -15117,6 +16399,9 @@
     },
     "worktree_failed": {
       "statuses": [409]
+    },
+    "improvement_unavailable": {
+      "statuses": [409]
     }
   },
   "x-ellmgate-events": [
@@ -15330,6 +16615,16 @@
       "name": "console.heartbeat.refused",
       "data": "ConsoleHeartbeatRefusedEvent",
       "scope": "engine"
+    },
+    {
+      "name": "improvement.progress",
+      "data": "ImprovementProgressEvent",
+      "scope": "workspace"
+    },
+    {
+      "name": "harness.trigger.ran",
+      "data": "HarnessTriggerRanEvent",
+      "scope": "workspace"
     }
   ],
   "x-ellmgate-internal-events": [
@@ -15343,6 +16638,7 @@
     "agent.permission.denied",
     "policy.repeated_block",
     "execution.elevated_refused",
-    "execution.elevated_session"
+    "execution.elevated_session",
+    "harness.audit"
   ]
 }

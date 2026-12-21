@@ -307,7 +307,7 @@ async fn persist_compaction_messages(
     models: CompactionModels<'_>,
     splice: CompactionSplice,
     summary: CompactionSummary<'_>,
-) -> Result<u32> {
+) -> Result<()> {
     let CompactionSplice {
         parent_for_user,
         first_kept_id,
@@ -381,7 +381,7 @@ async fn persist_compaction_messages(
         .execute(scoped.tx().as_mut())
         .await?;
 
-    Ok(summary_prompt_tokens.max(0) as u32)
+    Ok(())
 }
 
 pub struct CompactSessionInput<'a> {
@@ -611,7 +611,7 @@ pub async fn run_session_compaction(input: CompactSessionInput<'_>) -> Result<Co
         return Ok(CompactionRun::NotRun);
     }
 
-    let prompt_after = persist_compaction_messages(
+    persist_compaction_messages(
         &mut scoped,
         input.kek,
         input.authed,
@@ -649,6 +649,11 @@ pub async fn run_session_compaction(input: CompactSessionInput<'_>) -> Result<Co
 
     scoped.commit().await?;
 
+    let prompt_after = summary::estimate_text_tokens(
+        [COMPACTION_USER_TEXT, summary_body.as_str()]
+            .into_iter()
+            .chain(to_keep.iter().map(|message| message.content.as_str())),
+    );
     Ok(CompactionRun::Compacted {
         summary_body,
         kept: to_keep.len(),

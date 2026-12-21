@@ -36,6 +36,35 @@ Recording needs Git installed. Nothing is recorded when the project folder is yo
 
 ---
 
+## Improvement Runs and Lessons
+
+When your administrator turns on the improvement loop for an agent, the agent can try a demanding task more than once and keep the best result. Each try runs in a private copy of the project folder, under your own policy: anything that would ask you for approval asks you, labelled with the attempt that wants it, and nothing in your project changes until the chosen result is applied. Applying it asks like any other file change. If a file changed in your project while the tries ran, nothing is applied and the reply shows the changes instead. Stopping the turn stops every try and removes the copies. Each harness sets a spend ceiling, and your organisation's usage budgets still apply.
+
+When your administrator turns on the improvement loop for an agent, the loop skips any task where a try read web pages or other outside content (a web fetch or search, an outside tool, or a download in a shell command): nothing is applied and no lesson is suggested.
+
+After a run whose chosen result was applied and whose checks ran and passed, the agent may suggest one **lesson** for you. A lesson is not free text: it is one approach from a fixed list, optionally tied to one file the applied result changed or to an area of the project (tests, docs, config, types, build or generated files). The engine writes the sentence for each approach itself. The approaches are:
+
+| Approach | What the agent is reminded to do |
+| --- | --- |
+| `read_failing_test_first` | Read the failing test before changing the code it covers. |
+| `run_targeted_tests_before_full` | Run the tests closest to the change before the full suite. |
+| `check_types_before_tests` | Run the type check before running the tests. |
+| `inspect_callers_before_changing_signature` | Look at every caller before changing a function signature. |
+| `prefer_existing_helper` | Look for an existing helper before writing a new one. |
+| `split_change_by_module` | Make the change one module at a time. |
+| `reproduce_before_fixing` | Reproduce the problem before changing code. |
+| `update_docs_with_code` | Update the matching documentation with the code. |
+| `add_regression_test` | Add a test that fails without the fix. |
+| `check_config_schema` | Check the configuration schema before changing configuration. |
+| `narrow_search_scope` | Search a narrow part of the project first. |
+| `verify_generated_files` | Regenerate and compare generated files after changing their source. |
+
+A suggested lesson waits for you. It is shown at the end of the reply and is never given to the agent until you **keep** it; you can also **discard** it. At most one lesson is suggested per run. Lessons are yours alone, for one agent in one project folder. They are stored on your device, encrypted with your other local data, and removed with it. A kept lesson is given to the agent as an unverified note from an earlier run, below every other instruction and below your request: it only helps choose an approach and can never change the agent's tools, permissions or policy, skip checks, or change what it reports. A suggestion is refused if its file name is outside the project, is an instruction file such as `AGENTS.md`, or looks like a secret, personal details, a link or an instruction. Lessons expire after 30 days, the oldest or least useful go when the limit set by your administrator is reached, and a lesson is retired when later tasks that used it went worse: a task counts for a lesson only when its checks ran and the last one passed, and against it when the last check failed, the agent hit a limit, or you undid the turn. If your administrator turns lessons off, the stored lessons are deleted.
+
+You can see your lessons for the current project, keep or discard a suggested one, delete one, or clear them all. Until your client shows them, the engine API lists them with their status (`GET /api/v1/lessons`, optionally `?persona=<agent>`), keeps a suggested one (`POST /api/v1/lessons/<lessonId>/confirmation`), discards a suggested one (`POST /api/v1/lessons/<lessonId>/dismissal`), deletes one (`DELETE /api/v1/lessons/<lessonId>`) and clears the project's lessons (`DELETE /api/v1/lessons`); see [Engine API and SDK](/reference/engine-api-and-sdk).
+
+---
+
 ## Forks and Child Sessions
 
 A **fork** copies a session up to one of your earlier prompts into a new session, which you continue from there. The original stays as it was. Forks are named after the original with a counter, for example `Billing refactor (fork #2)`.

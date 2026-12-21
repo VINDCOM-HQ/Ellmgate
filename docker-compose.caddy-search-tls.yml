@@ -1,0 +1,45 @@
+services:
+  gateway:
+    environment:
+      GATEWAY_WEB_SEARCH_URL: https://searxng:8080
+      GATEWAY_WEB_SEARCH_REQUIRE_TLS: "true"
+      GATEWAY_WEB_SEARCH_CA_FILE: /run/ellmgate/search-ca.pem
+    volumes:
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/search-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+
+  searxng:
+    ports: !reset []
+    environment:
+      GRANIAN_SSL_CERTIFICATE: /run/ellmgate/searxng/chain.pem
+      GRANIAN_SSL_KEYFILE: /run/ellmgate/searxng/key.pem
+    volumes:
+      - type: bind
+        source: ${HOST_SEARXNG_UPSTREAM_TLS_DIR:?Set to the directory holding the SearXNG chain.pem and PKCS#8 key.pem}
+        target: /run/ellmgate/searxng
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/search-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/searxng/.venv/bin/python
+        - -c
+        - >-
+          import http.client, ssl;
+          connection = http.client.HTTPSConnection('searxng', 8080, timeout=3, context=ssl.create_default_context(cafile='/run/ellmgate/search-ca.pem'));
+          connection.request('GET', '/healthz');
+          raise SystemExit(connection.getresponse().status != 200)

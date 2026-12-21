@@ -1,0 +1,51 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+(public_tls) {
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+}
+
+(upstream_tls) {
+	header_up Host {http.request.hostport}
+	transport http {
+		tls
+		tls_trust_pool file /run/ellmgate/upstream-ca.pem
+	}
+}
+
+https://{$ELLMGATE_CONSOLE_HOST} {
+	import public_tls
+	@private {
+		path /health /ready /internal /internal/*
+		not remote_ip 172.29.253.4/32
+	}
+	respond @private 404
+	reverse_proxy {$ELLMGATE_CADDY_CONSOLE_UPSTREAM:https://admin-console:3000} {
+		import upstream_tls
+	}
+}
+
+https://{$ELLMGATE_GATEWAY_HOST} {
+	import public_tls
+	@private {
+		path /health /ready /metrics /internal /internal/*
+		not remote_ip 172.29.253.3/32
+	}
+	respond @private 404
+	reverse_proxy {$ELLMGATE_CADDY_GATEWAY_UPSTREAM:https://gateway:8787} {
+		import upstream_tls
+	}
+}
+
+https://{$ELLMGATE_WEBUI_HOST} {
+	import public_tls
+	reverse_proxy {$ELLMGATE_CADDY_WEBUI_UPSTREAM:https://webui:8080} {
+		import upstream_tls
+	}
+}

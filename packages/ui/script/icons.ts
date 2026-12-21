@@ -8,6 +8,7 @@ const target = join(here, "../src/components/display/icon-set.ts")
 
 const glyphs: Record<string, string> = {
   archive: "archive",
+  bell: "bell",
   "arrow-down-to-line": "arrow-down-to-line",
   "arrow-left": "arrow-left",
   "arrow-right": "arrow-right",
@@ -79,6 +80,7 @@ const glyphs: Record<string, string> = {
   mcp: "plug",
   menu: "menu",
   models: "sparkles",
+  palette: "palette",
   "pencil-line": "pencil-line",
   photo: "image",
   plus: "plus",
@@ -93,6 +95,7 @@ const glyphs: Record<string, string> = {
   "speech-bubble": "message-square",
   "square-arrow-top-right": "square-arrow-out-up-right",
   stop: "square",
+  "sun-moon": "sun-moon",
   task: "clipboard-list",
   trash: "trash-2",
   "triangle-alert": "triangle-alert",

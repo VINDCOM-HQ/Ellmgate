@@ -59,13 +59,13 @@
       oninput={(e) => onupdate("envPattern", e.currentTarget.value)}
     />
   {:else}
-    <span class="text-xs text-slate-400 italic">Pick an intent to apply shell-agnostic matching.</span>
+    <span class="text-xs text-[var(--ellmgate-text-secondary)] italic">Pick an intent to apply shell-agnostic matching.</span>
   {/if}
   <span></span>
 </div>
 {#if rule.intent === "delete"}
   <div class="grid grid-cols-[120px_1fr_120px] gap-2 items-center pl-1">
-    <span class="text-xs text-slate-400 pl-1">Flags</span>
+    <span class="text-xs text-[var(--ellmgate-text-secondary)] pl-1">Flags</span>
     <div class="flex items-center gap-3">
       <label class="flex items-center gap-1.5 text-xs text-[var(--ellmgate-text-secondary)]">
         Recursive

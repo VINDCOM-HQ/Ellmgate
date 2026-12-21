@@ -68,7 +68,7 @@ mock.module("#lib/server/config-publisher.ts", () => ({
 }))
 mock.module("#lib/server/license-features.ts", () => ({
   ...actualLicense,
-  getEffectiveLicenseContext: async () => ({}),
+  getEffectiveLicenseContext: async () => ({ licensed: true, tier: "enterprise" }),
 }))
 mock.module("#lib/server/license-models-guard.ts", () => ({
   ...actualModelsGuard,

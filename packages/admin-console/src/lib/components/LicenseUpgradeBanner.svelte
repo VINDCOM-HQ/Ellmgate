@@ -37,15 +37,11 @@
 </script>
 
 {#if message}
-  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-700/50 dark:bg-amber-900/20">
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-100">
-        <Lock class="mt-0.5 h-4 w-4 shrink-0" />
-        <span>{message}</span>
-      </div>
-      {#if ctaLabel}
-        <a href={ctaHref} class="btn-primary shrink-0">{ctaLabel}</a>
-      {/if}
-    </div>
+  <div class="alert alert-warning flex-wrap sm:items-center">
+    <Lock class="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" aria-hidden="true" />
+    <p class="min-w-[16rem] flex-1">{message}</p>
+    {#if ctaLabel}
+      <a href={ctaHref} class="btn-primary shrink-0">{ctaLabel}</a>
+    {/if}
   </div>
 {/if}

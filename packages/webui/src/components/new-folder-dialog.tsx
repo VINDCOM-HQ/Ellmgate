@@ -1,80 +1,188 @@
-import { createSignal, onCleanup } from "solid-js"
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js"
 import { Portal } from "solid-js/web"
 import { folderNameFrom } from "@/components/session-folder-menu"
+import { SolarAltArrowDown } from "@/components/solar-linear-icons"
+import type { GatewayFolder } from "@/api/gateway-client"
 
-const buttonClass =
-  "px-3 py-1.5 type-label-sm rounded-lg border border-border text-muted-foreground hover:bg-[color:var(--webui-hover-subtle)] disabled:opacity-50"
-const primaryButtonClass =
-  "px-3 py-1.5 type-label-sm rounded-lg bg-(--webui-button-primary) text-card hover:opacity-90 disabled:opacity-50"
+type MoveFolder = {
+  current: string | null
+  folders: () => GatewayFolder[]
+  create: (name: string) => Promise<string | null>
+  apply: (id: string | null) => Promise<boolean>
+}
 
 export function NewFolderDialog(props: {
-  onCreate: (name: string) => void
+  onCreate?: (name: string) => Promise<boolean>
   onClose: () => void
   title?: string
   initialName?: string
   submitLabel?: string
+  move?: MoveFolder
 }) {
+  let dialog!: HTMLDialogElement
   const [draft, setDraft] = createSignal(props.initialName ?? "")
+  const [destination, setDestination] = createSignal(props.move?.current ?? "")
+  const [newDestination, setNewDestination] = createSignal<{ id: string; name: string }>()
+  const [pending, setPending] = createSignal(false)
+  const [error, setError] = createSignal("")
+  const naming = () => !props.move || destination() === "new"
   const name = () => folderNameFrom(draft())
+  const folders = createMemo(() => {
+    const saved = [...(props.move?.folders() ?? [])]
+    const created = newDestination()
+    if (created && !saved.some((f) => f.id === created.id)) return [...saved, created]
+    return saved.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+  })
+  const canSubmit = () => !pending() && (naming() ? !!name() : destination() !== (props.move?.current ?? ""))
 
-  const submit = () => {
-    const value = name()
-    if (!value) return
-    props.onCreate(value)
-    props.onClose()
-  }
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      event.preventDefault()
+  async function submit() {
+    if (!canSubmit()) return
+    setPending(true)
+    setError("")
+    try {
+      if (props.move) {
+        let id = destination() || null
+        if (id === "new") {
+          const value = name()!
+          id = await props.move.create(value)
+          if (!id) {
+            setError("Could not create this folder. Try again.")
+            return
+          }
+          setNewDestination({ id, name: value })
+          setDestination(id)
+        }
+        if (!(await props.move.apply(id))) {
+          setError("The chat was not moved. Try again or choose another folder.")
+          return
+        }
+      } else if (!(await props.onCreate?.(name()!))) {
+        setError("Could not save this folder. Try again.")
+        return
+      }
       props.onClose()
+    } catch {
+      setError("Could not save your change. Try again.")
+    } finally {
+      setPending(false)
     }
   }
-  document.addEventListener("keydown", onKeyDown)
-  onCleanup(() => document.removeEventListener("keydown", onKeyDown))
+
+  function close() {
+    if (!pending()) props.onClose()
+  }
+
+  onMount(() => {
+    dialog.showModal()
+    dialog.querySelector<HTMLElement>("select, input")?.focus()
+  })
+  onCleanup(() => {
+    if (dialog.open) dialog.close()
+  })
 
   return (
     <Portal>
-      <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      <dialog
+        ref={dialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="webui-new-folder-title"
-        onClick={() => props.onClose()}
+        class="webui-folder-dialog"
+        on:cancel={(event) => {
+          event.preventDefault()
+          close()
+        }}
+        on:click={(event) => {
+          if (event.target === dialog) close()
+        }}
+        on:keydown={(event) => {
+          event.stopPropagation()
+          if (event.key === "Escape") {
+            event.preventDefault()
+            close()
+          }
+          if (event.key !== "Tab") return
+          const focusable = dialog.querySelectorAll<HTMLElement>(
+            "button:not(:disabled), select:not(:disabled), input:not(:disabled)",
+          )
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          if (
+            !first ||
+            (event.shiftKey && document.activeElement === first) ||
+            (!event.shiftKey && document.activeElement === last)
+          ) {
+            event.preventDefault()
+            ;(event.shiftKey ? last : first)?.focus()
+          }
+        }}
       >
         <form
-          class="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-border bg-[var(--webui-composer-bg)] p-5 shadow-xl"
-          onClick={(event) => event.stopPropagation()}
-          onSubmit={(event) => {
+          aria-busy={pending()}
+          on:submit={(event) => {
             event.preventDefault()
-            submit()
+            void submit()
           }}
         >
           <h2 id="webui-new-folder-title" class="type-label text-foreground">
-            {props.title ?? "New folder"}
+            {props.title ?? (props.move ? "Move to folder" : "New folder")}
           </h2>
-          <label class="flex flex-col gap-1 text-11-regular text-muted-foreground">
-            Folder name
-            <input
-              type="text"
-              name="folder-name"
-              autocomplete="off"
-              class="rounded-md border border-border bg-transparent px-2 py-1.5 type-body-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--webui-focus-ring)]"
-              value={draft()}
-              ref={(el) => queueMicrotask(() => el?.focus())}
-              onInput={(event) => setDraft(event.currentTarget.value)}
-            />
-          </label>
-          <div class="flex items-center justify-end gap-2 pt-1">
-            <button type="button" class={buttonClass} onClick={() => props.onClose()}>
+          <Show when={props.move}>
+            <label>
+              Destination
+              <span class="webui-folder-destination">
+                <select
+                  disabled={pending()}
+                  value={destination()}
+                  on:change={(event) => {
+                    setDestination(event.currentTarget.value)
+                    setError("")
+                  }}
+                >
+                  <option value="">No folder</option>
+                  <For each={folders()}>{(folder) => <option value={folder.id}>{folder.name}</option>}</For>
+                  <option value="new">New folder…</option>
+                </select>
+                <SolarAltArrowDown size={18} />
+              </span>
+            </label>
+          </Show>
+          <Show when={naming()}>
+            <label>
+              Folder name
+              <input
+                type="text"
+                name="folder-name"
+                autocomplete="off"
+                disabled={pending()}
+                aria-invalid={draft().trim().length > 0 && !name()}
+                aria-describedby={draft().trim().length > 0 && !name() ? "folder-length-error" : undefined}
+                value={draft()}
+                on:input={(event) => {
+                  setDraft(event.currentTarget.value)
+                  setError("")
+                }}
+              />
+            </label>
+            <Show when={draft().trim().length > 0 && !name()}>
+              <p id="folder-length-error" role="status">
+                Use up to 100 characters.
+              </p>
+            </Show>
+          </Show>
+          <Show when={error()}>
+            <p role="alert">{error()}</p>
+          </Show>
+          <div class="webui-folder-dialog-actions">
+            <button type="button" disabled={pending()} on:click={close}>
               Cancel
             </button>
-            <button type="submit" class={primaryButtonClass} disabled={name() == null}>
-              {props.submitLabel ?? "Create"}
+            <button type="submit" disabled={!canSubmit()}>
+              {props.submitLabel ?? (props.move ? "Move" : "Create")}
             </button>
           </div>
         </form>
-      </div>
+      </dialog>
     </Portal>
   )
 }

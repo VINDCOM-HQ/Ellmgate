@@ -9,8 +9,13 @@ pub(crate) fn isolation_error(base: &Path) -> Option<String> {
     })
 }
 
+#[cfg(test)]
+pub(crate) fn physical_temp_dir() -> PathBuf {
+    dunce::canonicalize(std::env::temp_dir()).expect("resolve temporary directory")
+}
+
 pub(crate) fn isolated_dir(tag: &str) -> PathBuf {
-    let base = std::env::temp_dir();
+    let base = physical_temp_dir();
     if let Some(error) = isolation_error(&base) {
         panic!("{error}");
     }
@@ -59,6 +64,7 @@ mod tests {
     #[test]
     fn a_fresh_isolated_dir_is_outside_any_git_working_tree() {
         let dir = Cleanup(isolated_dir("guard-fresh"));
+        assert_eq!(dir.0, dunce::canonicalize(&dir.0).unwrap());
         assert!(isolation_error(&dir.0).is_none());
         assert!(!crate::project::is_git(&dir.0.to_string_lossy()));
     }

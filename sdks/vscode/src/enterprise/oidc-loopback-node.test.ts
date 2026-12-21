@@ -1,5 +1,9 @@
-import { describe, expect, it } from "bun:test"
+import { beforeEach, afterEach, describe, expect, it } from "bun:test"
 import * as net from "node:net"
+import * as https from "node:https"
+import { join } from "node:path"
+import { createScratchDirSync, removeScratchDirSync } from "@vindcom/platform-core/testing/scratch-dir"
+import { createCertificateAuthority, issueLeafCertificate, validFor, writePkiIdentity } from "@vindcom/platform-core/testing/test-pki"
 import {
   authenticateLoopback,
   BrowserOpenFailed,
@@ -67,6 +71,68 @@ function completingBrowser(opened: string[]) {
 }
 
 describe("authenticateLoopback", () => {
+  it("refuses a production callback without TLS before opening a browser", async () => {
+    process.env.ELLMGATE_ENV = "production"
+    let opened = false
+    await expect(
+      authenticateLoopback(fakeOidc({ verified: [], exchanged: [] }), CONFIG, {
+        openBrowser: async () => {
+          opened = true
+        },
+        timeoutMs: 100,
+      }),
+    ).rejects.toThrow("TLS_CERT_FILE")
+    expect(opened).toBe(false)
+  })
+  it("refuses incomplete TLS configuration in development before opening a browser", async () => {
+    process.env.ELLMGATE_ENGINE_TLS_KEY_FILE = ""
+    let opened = false
+    await expect(
+      authenticateLoopback(fakeOidc({ verified: [], exchanged: [] }), CONFIG, {
+        openBrowser: async () => { opened = true },
+      }),
+    ).rejects.toThrow("TLS_CERT_FILE")
+    expect(opened).toBe(false)
+  })
+
+  it("completes a TLS callback with the configured certificate and private key", async () => {
+    const scratch = createScratchDirSync("ellmgate-vscode-callback")
+    try {
+      const ca = await createCertificateAuthority("callback-ca")
+      const identity = await issueLeafCertificate({
+        name: "callback",
+        issuer: ca,
+        subjectAltNames: [{ type: "ip", value: "127.0.0.1" }],
+        validity: validFor(60_000),
+        extendedKeyUsages: ["serverAuth"],
+      })
+      writePkiIdentity(scratch.path, "callback", identity)
+      process.env.ELLMGATE_ENV = "production"
+      process.env.ELLMGATE_ENGINE_TLS_CERT_FILE = join(scratch.path, "callback.pem")
+      process.env.ELLMGATE_ENGINE_TLS_KEY_FILE = join(scratch.path, "callback.key")
+      const [port] = await freePorts(1)
+      const tokens = await authenticateLoopback(fakeOidc({ verified: [], exchanged: [] }), CONFIG, {
+        ports: [port],
+        openBrowser: async (url) => {
+          const params = new URL(url).searchParams
+          const callback = new URL(params.get("redirect_uri")!)
+          expect(callback.origin).toBe(`https://127.0.0.1:${port}`)
+          callback.searchParams.set("code", "code-1")
+          callback.searchParams.set("state", params.get("state")!)
+          await new Promise<void>((resolve, reject) => {
+            https.get(callback, { ca: ca.certPem }, (response) => {
+              response.resume()
+              response.once("end", resolve)
+            }).once("error", reject)
+          })
+        },
+      })
+      expect(tokens.accessToken).toBe("access")
+    } finally {
+      removeScratchDirSync(scratch)
+    }
+  })
+
   it("checks the exchanged tokens against the nonce it sent and the sign-in start", async () => {
     const recorded: Recorded = { verified: [], exchanged: [] }
     const opened: string[] = []
@@ -180,4 +246,21 @@ describe("authenticateLoopback cleanup", () => {
       process.off("unhandledRejection", record)
     }
   })
+})
+
+const originalTransport = Object.fromEntries(Object.entries({
+  ELLMGATE_ENV: process.env.ELLMGATE_ENV,
+  ELLMGATE_ENGINE_TLS_CERT_FILE: process.env.ELLMGATE_ENGINE_TLS_CERT_FILE,
+  ELLMGATE_ENGINE_TLS_KEY_FILE: process.env.ELLMGATE_ENGINE_TLS_KEY_FILE,
+}).filter(([, value]) => value !== undefined))
+beforeEach(() => {
+  delete process.env.ELLMGATE_ENGINE_TLS_CERT_FILE
+  delete process.env.ELLMGATE_ENGINE_TLS_KEY_FILE
+  process.env.ELLMGATE_ENV = "development"
+})
+afterEach(() => {
+  delete process.env.ELLMGATE_ENV
+  delete process.env.ELLMGATE_ENGINE_TLS_CERT_FILE
+  delete process.env.ELLMGATE_ENGINE_TLS_KEY_FILE
+  Object.assign(process.env, originalTransport)
 })

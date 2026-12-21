@@ -19,12 +19,7 @@ fn model_tier(name: &str) -> &'static str {
 }
 
 fn command_item(id: &str, label: &str, detail: &str) -> PickerItem {
-    PickerItem {
-        id: id.to_string(),
-        label: label.to_string(),
-        detail: detail.to_string(),
-        selectable: true,
-    }
+    PickerItem::new(id.to_string(), label.to_string(), detail.to_string())
 }
 
 pub(crate) fn picker_nav_code(key: &ratatui::crossterm::event::KeyEvent) -> KeyCode {
@@ -67,11 +62,12 @@ impl AppState {
         let items = self
             .sessions
             .iter()
-            .map(|session| PickerItem {
-                id: session.id.clone(),
-                label: session.title.clone(),
-                detail: session.workspace_path.clone(),
-                selectable: true,
+            .map(|session| {
+                PickerItem::new(
+                    session.id.clone(),
+                    session.title.clone(),
+                    session.workspace_path.clone(),
+                )
             })
             .collect();
         self.overlay = Some(Overlay::Sessions(PickerState::new(
@@ -85,12 +81,11 @@ impl AppState {
         if self.prefs.is_favorite(provider_id, model_id) {
             detail.push_str(" ★");
         }
-        PickerItem {
-            id: format!("{provider_id}\u{1f}{model_id}"),
-            label: model_id.to_string(),
+        PickerItem::new(
+            format!("{provider_id}\u{1f}{model_id}"),
+            model_id.to_string(),
             detail,
-            selectable: true,
-        }
+        )
     }
 
     pub(crate) fn model_exists(&self, provider_id: &str, model_id: &str) -> bool {
@@ -154,12 +149,7 @@ impl AppState {
     pub(crate) fn open_theme_picker(&mut self) {
         let items = crate::theme::THEME_NAMES
             .iter()
-            .map(|name| PickerItem {
-                id: name.to_string(),
-                label: name.to_string(),
-                detail: String::new(),
-                selectable: true,
-            })
+            .map(|name| PickerItem::new(name.to_string(), name.to_string(), String::new()))
             .collect();
         let mut picker = PickerState::new("theme · live preview · esc reverts", items);
         picker.restore(String::new(), &self.theme_name);
@@ -460,12 +450,7 @@ impl AppState {
                 } else {
                     "[ ]"
                 };
-                PickerItem {
-                    id: key.to_string(),
-                    label: format!("{mark} {label}"),
-                    detail: String::new(),
-                    selectable: true,
-                }
+                PickerItem::new(key.to_string(), format!("{mark} {label}"), String::new())
             })
             .collect();
         self.overlay = Some(Overlay::List {
@@ -484,11 +469,8 @@ impl AppState {
             .iter()
             .enumerate()
             .rev()
-            .map(|(index, draft)| PickerItem {
-                id: index.to_string(),
-                label: draft.replace('\n', " "),
-                detail: String::new(),
-                selectable: true,
+            .map(|(index, draft)| {
+                PickerItem::new(index.to_string(), draft.replace('\n', " "), String::new())
             })
             .collect();
         self.overlay = Some(Overlay::List {
@@ -512,12 +494,7 @@ impl AppState {
         }
         let items = running
             .iter()
-            .map(|id| PickerItem {
-                id: id.clone(),
-                label: self.session_title(id),
-                detail: String::from("running"),
-                selectable: true,
-            })
+            .map(|id| PickerItem::new(id.clone(), self.session_title(id), String::from("running")))
             .collect();
         self.overlay = Some(Overlay::List {
             kind: ListKind::KillAgents,
@@ -526,6 +503,9 @@ impl AppState {
     }
 
     pub(crate) fn open_tasks_picker(&mut self) -> Option<Effect> {
+        if let Some(effect) = self.open_tree_picker() {
+            return effect;
+        }
         let parent = self.current_session_id()?;
         let children = self.child_session_ids(&parent);
         if children.is_empty() {
@@ -534,11 +514,12 @@ impl AppState {
         }
         let items: Vec<PickerItem> = children
             .iter()
-            .map(|id| PickerItem {
-                id: id.clone(),
-                label: self.session_title(id),
-                detail: self.task_detail(id, "loading…"),
-                selectable: true,
+            .map(|id| {
+                PickerItem::new(
+                    id.clone(),
+                    self.session_title(id),
+                    self.task_detail(id, "loading…"),
+                )
             })
             .collect();
         self.overlay = Some(Overlay::Tasks(PickerState::new("subagents", items)));
@@ -606,6 +587,44 @@ impl AppState {
         )));
     }
 
+    pub(crate) fn open_todos_picker(&mut self) {
+        let todos = self
+            .transcript
+            .as_ref()
+            .map(Transcript::latest_todos)
+            .unwrap_or_default();
+        if todos.is_empty() {
+            self.toast("No to-dos in this chat");
+            return;
+        }
+        let complete = todos
+            .iter()
+            .filter(|(_, status)| status == "completed")
+            .count();
+        let total = todos.len();
+        let items = todos
+            .into_iter()
+            .enumerate()
+            .map(|(index, (content, status))| {
+                let detail = match status.as_str() {
+                    "completed" => "Done",
+                    "in_progress" => "In progress",
+                    "cancelled" => "Cancelled",
+                    _ => "Pending",
+                };
+                PickerItem::new(
+                    index.to_string(),
+                    crate::untrusted_text::plain_text(&content, 1000).unwrap_or_default(),
+                    detail,
+                )
+            })
+            .collect();
+        self.overlay = Some(Overlay::Todos(PickerState::new(
+            format!("To-do list · {complete}/{total} done"),
+            items,
+        )));
+    }
+
     pub(crate) fn user_message_items(&self) -> Vec<PickerItem> {
         let Some(transcript) = &self.transcript else {
             return Vec::new();
@@ -617,12 +636,11 @@ impl AppState {
             .filter_map(|entry| {
                 let text = entry.first_text()?;
                 let label: String = text.lines().next().unwrap_or("").chars().take(60).collect();
-                Some(PickerItem {
-                    id: entry.id().to_string(),
+                Some(PickerItem::new(
+                    entry.id().to_string(),
                     label,
-                    detail: String::new(),
-                    selectable: true,
-                })
+                    String::new(),
+                ))
             })
             .collect()
     }
@@ -667,7 +685,7 @@ impl AppState {
                 Some(effect)
             }
             ListKind::BackgroundProcesses => self.confirm_stop_background_process(id, None),
-            ListKind::Memory | ListKind::Status => None,
+            ListKind::Memory | ListKind::Status | ListKind::Lessons => None,
         }
     }
 }

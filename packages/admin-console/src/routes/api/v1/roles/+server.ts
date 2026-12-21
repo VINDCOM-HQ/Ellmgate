@@ -10,6 +10,7 @@ import { RoleChangeAuthority } from "#lib/server/role-change-authority.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
 import { validateRoleApplicability } from "#lib/server/role-applicability-validation.ts"
+import { requireLicenceForRoleGroups } from "#lib/server/role-group-licence.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import {
   applyAssignmentPlan,
@@ -32,13 +33,12 @@ import { ConsoleAccessHolders } from "#lib/server/console-access-holders.ts"
 const createRoleSchema = z
   .object({
     name: roleWriteFields.name,
-    entraGroupIds: roleWriteFields.entraGroupIds.default([]),
     idpGroupIds: roleWriteFields.idpGroupIds.default([]),
     permissions: roleWriteFields.permissions.default({}),
     effortPolicy: roleWriteFields.effortPolicy.optional(),
     departmentScopeId: roleWriteFields.departmentScopeId.optional(),
     advisorPolicy: roleWriteFields.advisorPolicy.optional(),
-    applicability: roleWriteFields.applicability.default("explicit_groups"),
+    applicability: roleWriteFields.applicability.default("explicit_subjects"),
     assignedUserIds: roleWriteFields.assignedUserIds.optional(),
   })
   .strict()
@@ -89,7 +89,6 @@ async function createRole(tx: ConsoleAccessHolders.Transaction, auth: AuthContex
 
   const validation = validateRoleApplicability({
     applicability: body.applicability,
-    entraGroupIds: body.entraGroupIds,
     idpGroupIds: body.idpGroupIds,
     assignedSubjectIds: subjectIds,
     permissions: body.permissions,
@@ -99,14 +98,19 @@ async function createRole(tx: ConsoleAccessHolders.Transaction, auth: AuthContex
   if (!validation.ok) {
     throw new ApiError(400, friendlyRoleError(validation.reasonCode), validation.reasonCode)
   }
+  await requireLicenceForRoleGroups({
+    stored: null,
+    applicability: body.applicability,
+    groupIds: body.idpGroupIds,
+    reservedBindingAllowed: false,
+  })
 
   const [created] = await tx
     .insert(roleTable)
     .values({
       tenantId: auth.tenantId,
       name: body.name,
-      entraGroupIds: body.entraGroupIds,
-      idpGroupIds: body.idpGroupIds.length > 0 ? body.idpGroupIds : body.entraGroupIds,
+      idpGroupIds: body.idpGroupIds,
       permissions,
       applicability: validation.applicability,
       isSystem: false,

@@ -1,0 +1,21 @@
+{
+  "id": "ap_01jcz8k3m5n6p7q8r9s0t00003",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "harnessCheck": {
+    "script": "run-tests",
+    "event": "before_finish"
+  },
+  "permission": "bash",
+  "patterns": [
+    "sh run-tests.sh"
+  ],
+  "metadata": {
+    "mcp": false,
+    "severity": "normal",
+    "sessionApproval": true
+  },
+  "alwaysPatterns": [
+    "sh run-tests.sh"
+  ],
+  "allowForSession": true
+}

@@ -275,6 +275,8 @@ pub struct UsageRecord {
     pub client_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persona_name: Option<String>,
     pub occurred_at: DateTime<Utc>,
     pub measurement_source: UsageMeasurement,
     #[serde(default, skip_serializing_if = "Option::is_none")]

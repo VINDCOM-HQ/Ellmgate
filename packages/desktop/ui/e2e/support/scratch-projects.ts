@@ -10,6 +10,8 @@ import {
 
 const ownedProjects = new Map<string, ScratchDir>()
 
+export const SCRATCH_PROJECT_PREFIX = "ellmgate-e2e-project"
+
 const GIT_IDENTITY = ["-c", "user.name=e2e", "-c", "user.email=e2e@example.com"]
 
 function git(cwd: string, args: readonly string[]): void {
@@ -23,16 +25,20 @@ function harnessSandbox(): ScratchDir | undefined {
   return { path, token }
 }
 
-export async function createTestProject(): Promise<string> {
-  const scratch = await createScratchDir("ellmgate-e2e-project")
+export async function createTestProject(options: { git?: boolean } = {}): Promise<string> {
+  const scratch = await createScratchDir(SCRATCH_PROJECT_PREFIX)
   ownedProjects.set(scratch.path, scratch)
 
-  await writeFile(join(scratch.path, "README.md"), "# e2e\n")
-  git(scratch.path, ["init"])
-  git(scratch.path, ["add", "-A"])
-  git(scratch.path, [...GIT_IDENTITY, "commit", "--allow-empty", "-m", "init"])
-
+  await initialiseTestProject(scratch.path, options.git !== false)
   return scratch.path
+}
+
+export async function initialiseTestProject(directory: string, useGit = true): Promise<void> {
+  await writeFile(join(directory, "README.md"), "# e2e\n")
+  if (!useGit) return
+  git(directory, ["init"])
+  git(directory, ["add", "-A"])
+  git(directory, [...GIT_IDENTITY, "commit", "--allow-empty", "-m", "init"])
 }
 
 export async function cleanupTestProject(directory: string): Promise<void> {

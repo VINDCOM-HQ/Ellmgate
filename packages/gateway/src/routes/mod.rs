@@ -264,11 +264,15 @@ async fn enforce_enterprise_inner(
         let ip = chat::client_ip(request.headers(), peer, &trusted_proxies);
         crate::ip_allowlist::enforce_ip_allowlist(ip, authed.integration_ip_allowlist())?;
     }
-    let facts = crate::request_facts::RequestFacts::read(
+    let facts = crate::request_facts::RequestFacts::from_listener(
         request.uri(),
         request.headers(),
         peer,
         &trusted_proxies.0,
+        request
+            .extensions()
+            .get::<crate::inbound_tls::DirectTls>()
+            .is_some(),
     );
     if !authed.is_integration() && !authed.is_console_assertion() {
         crate::device_proof::enforce(

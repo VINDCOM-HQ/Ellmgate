@@ -247,6 +247,11 @@ async fn send_once(
     at: tokio::time::Instant,
 ) -> Result<reqwest::Response, PinnedError> {
     let url = request.url();
+    validate_schemes(
+        &proxy.url,
+        url,
+        gateway_core::transport_policy::development(),
+    )?;
     match url.scheme() {
         "https" => {
             let stream = tunnel(proxy, tls, target).await?;
@@ -328,4 +333,31 @@ pub async fn send_by_name(
     tokio::time::timeout_at(at, send_once(proxy, &tls, &request, &target, at))
         .await
         .map_err(|_| PinnedError::Timeout)?
+}
+
+fn validate_schemes(
+    proxy: &reqwest::Url,
+    target: &reqwest::Url,
+    development: bool,
+) -> Result<(), PinnedError> {
+    if !development && (proxy.scheme() != "https" || target.scheme() != "https") {
+        return Err(PinnedError::Url);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod transport_policy_tests {
+    use super::*;
+
+    #[test]
+    fn production_pinned_hops_require_both_connections_to_use_tls() {
+        let secure = reqwest::Url::parse("https://fixture.example").unwrap();
+        let plain = reqwest::Url::parse("http://127.0.0.1:9").unwrap();
+        assert!(validate_schemes(&secure, &secure, false).is_ok());
+        assert!(validate_schemes(&plain, &secure, false).is_err());
+        assert!(validate_schemes(&secure, &plain, false).is_err());
+        assert!(validate_schemes(&plain, &plain, false).is_err());
+        assert!(validate_schemes(&plain, &plain, true).is_ok());
+    }
 }

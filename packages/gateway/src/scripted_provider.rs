@@ -64,6 +64,10 @@ impl ScriptedProvider {
 
 #[async_trait]
 impl ChatProvider for ScriptedProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream_tuned(
         &self,
         creds: &Credential,

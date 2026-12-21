@@ -16,9 +16,9 @@ import { applyManagedDebugLogLevel, debugLog, flushDebugLog, type DebugLogLevel 
 import { refreshManagedLogLevel } from "./managed-log-level"
 import { t } from "./l10n"
 import {
-  desktopClientHeader,
-  engineAuthorization,
-  provisionFailureKey,
+  desktopEngineTarget,
+  provisionBlockedLine,
+  provisionFailure,
   sessionEndOutcomeCode,
   signInFailureCode,
   signInFailureMessage,
@@ -183,12 +183,7 @@ export function EnterpriseAuthGate(props: Readonly<{ children: JSX.Element }>) {
   }
 
   async function engineTarget() {
-    const endpoint = await engineEndpoint()
-    return {
-      baseUrl: endpoint.url,
-      clientHeader: desktopClientHeader(__APP_VERSION__),
-      headers: engineAuthorization(endpoint.password),
-    }
+    return desktopEngineTarget(tauriFetch, await engineEndpoint(), __APP_VERSION__)
   }
 
   function applyDesktopLogLevel(level: DebugLogLevel | undefined, debugUntil: string | undefined): void {
@@ -200,7 +195,8 @@ export function EnterpriseAuthGate(props: Readonly<{ children: JSX.Element }>) {
 
   async function refreshEngineLogLevel(): Promise<void> {
     try {
-      const read = await refreshManagedLogLevel(tauriFetch, await engineTarget(), applyDesktopLogLevel)
+      const engine = await engineTarget()
+      const read = await refreshManagedLogLevel(engine.fetch, engine.endpoint, applyDesktopLogLevel)
       if (read.kind === "unavailable") debugLog.warn("managed log level unavailable; the last level stays")
     } catch {
       debugLog.warn("managed log level unavailable; the engine endpoint could not be read")
@@ -209,17 +205,18 @@ export function EnterpriseAuthGate(props: Readonly<{ children: JSX.Element }>) {
 
   async function provisionOrBlock(): Promise<boolean> {
     const engine = await engineTarget()
-    const answer = await EngineProvision.request(tauriFetch, engine)
+    const { answer, failure } = await EngineProvision.attempt(engine.fetch, engine.endpoint)
     const verdict = EngineProvision.verdict(answer)
     if (verdict.kind === "blocked") {
-      debugLog.error("syncAndStartServices: engine provisioning blocked:", verdict.reason)
+      debugLog.error(provisionBlockedLine(verdict.reason, failure))
       if (verdict.reason === "revoked") await endCurrentSession()
-      setAuthError(t(provisionFailureKey(verdict.reason, answer)))
+      const shown = provisionFailure(verdict, answer)
+      setAuthError(t(shown.key, "params" in shown ? shown.params : undefined))
       setAuthState(verdict.reason === "revoked" ? "enrol" : "error")
       await flushDebugLog()
       return false
     }
-    const managedLevel = await refreshManagedLogLevel(tauriFetch, engine, applyDesktopLogLevel)
+    const managedLevel = await refreshManagedLogLevel(engine.fetch, engine.endpoint, applyDesktopLogLevel)
     if (managedLevel.kind === "unavailable") debugLog.warn("managed log level unavailable; the last level stays")
     if (verdict.cached) {
       showToast({

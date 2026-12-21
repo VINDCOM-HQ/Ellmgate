@@ -135,7 +135,7 @@ async fn stub_gateway(
         let _ = axum::serve(listener, router).await;
     });
     StubGateway {
-        base_url: format!("http://{address}"),
+        base_url: crate::gateway_device::fixture_url(address),
         requests,
         task,
     }
@@ -478,22 +478,25 @@ async fn a_launch_url_the_client_cannot_open_is_refused_rather_than_returned() {
 }
 
 #[test]
-fn a_launch_url_may_only_downgrade_to_plaintext_when_the_gateway_already_is() {
+fn a_plaintext_launch_url_requires_the_same_opted_in_loopback_origin() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind fixture");
+    let base_url = crate::gateway_device::fixture_url(listener.local_addr().expect("address"));
+    let local_url = format!("{base_url}/x?lt=a");
     assert_eq!(
-        openable_launch_url(LAUNCH_URL, "http://127.0.0.1:8080"),
+        openable_launch_url(LAUNCH_URL, &base_url),
         Some(LAUNCH_URL.to_string())
     );
     assert_eq!(
-        openable_launch_url("http://gateway.example.com/x?lt=a", "http://127.0.0.1:8080"),
-        Some(String::from("http://gateway.example.com/x?lt=a"))
+        openable_launch_url(&local_url, &base_url),
+        Some(local_url.clone())
     );
     assert_eq!(
-        openable_launch_url(
-            "http://gateway.example.com/x?lt=a",
-            "https://gateway.example.com"
-        ),
-        None,
-        "a launch token must never be carried in clear text out of a TLS deployment"
+        openable_launch_url("http://gateway.example.com/x?lt=a", &base_url),
+        None
+    );
+    assert_eq!(
+        openable_launch_url(&local_url, "https://gateway.example.com"),
+        None
     );
 }
 

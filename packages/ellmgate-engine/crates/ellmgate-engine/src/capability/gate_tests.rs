@@ -127,15 +127,35 @@ async fn intents_only_the_new_analysis_finds_never_add_a_prompt() {
 }
 
 #[tokio::test]
-async fn intents_the_shell_parser_already_found_ask_exactly_as_before() {
+async fn a_catch_all_allow_decides_parsed_intents_and_a_tool_allow_still_asks() {
     let _guard = lock().await;
-    let ruleset = vec![allow_all()];
-    let outcome = run("parsed-intent", BASH, "cat README.md", &ruleset).await;
+    let outcome = run("parsed-intent", BASH, "cat README.md", &[allow_all()]).await;
+    assert!(outcome.allowed(), "{outcome:?}");
+    let bash_only = [json!({ "permission": "bash", "pattern": "*", "action": "allow" })];
+    let outcome = run("parsed-intent-tool", BASH, "cat README.md", &bash_only).await;
     assert_eq!(outcome.prompted(), Some("bash"));
 }
 
 #[tokio::test]
-async fn built_in_protected_paths_hold_in_every_shell_but_not_for_tools() {
+async fn an_organisation_intent_deny_on_a_secret_file_refuses_instead_of_asking() {
+    let _guard = lock().await;
+    for (session, pattern, command) in [
+        ("secret-deny-env", "*.env", "echo PORT=1 > .env"),
+        ("secret-deny-key", "*.key", "cp certs/dev.key server.key"),
+    ] {
+        let ruleset = vec![
+            allow_all(),
+            json!({ "permission": "*", "pattern": "*", "intent": "write", "pathPattern": pattern, "action": "deny", "managed": true }),
+        ];
+        assert!(
+            run(session, BASH, command, &ruleset).await.denied(),
+            "{command}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn built_in_protected_paths_hold_in_every_shell_and_a_tool_secret_file_write_asks() {
     let _guard = lock().await;
     let ruleset = vec![allow_all()];
     for (session, shell, command) in [
@@ -145,24 +165,47 @@ async fn built_in_protected_paths_hold_in_every_shell_but_not_for_tools() {
             POWERSHELL,
             "Remove-Item -Recurse -Force .git/hooks",
         ),
-        ("protected-cmd", CMD, "del .env"),
-        ("protected-redirect", CMD, "echo X=1 > .env"),
+        ("protected-cmd", CMD, "del .pypirc"),
+        ("protected-redirect", CMD, "echo X=1 > .pypirc"),
     ] {
         assert!(
             run(session, shell, command, &ruleset).await.denied(),
             "{command}"
         );
     }
-    assert!(
+    assert_eq!(
         tool(
-            "unprotected-tool",
+            "secret-file-tool",
             "write",
-            json!({ "filePath": ".env.example", "content": "x" }),
+            json!({ "filePath": ".env.local", "content": "x" }),
             &ruleset
         )
         .await
-        .allowed()
+        .prompted(),
+        Some("secret_file_write")
     );
+}
+
+#[tokio::test]
+async fn secret_files_force_an_ask_that_no_allow_rule_answers_in_every_shell() {
+    let _guard = lock().await;
+    let ruleset = vec![allow_all()];
+    for (session, shell, command) in [
+        ("secret-bash", BASH, "cp .env.example .env"),
+        ("secret-append", BASH, "echo PORT=1 >> .env.local"),
+        ("secret-ps", POWERSHELL, "Copy-Item .env.example .env"),
+        ("secret-cmd", CMD, "copy .env.example .env"),
+        ("secret-delete", BASH, "rm .env"),
+        ("secret-npmrc", CMD, "copy .npmrc.example .npmrc"),
+        ("secret-key", POWERSHELL, "Copy-Item certs/dev.key dev.key"),
+        ("secret-pem", BASH, "cp certs/dev.pem dev.pem"),
+    ] {
+        assert_eq!(
+            run(session, shell, command, &ruleset).await.prompted(),
+            Some("secret_file_write"),
+            "{command}"
+        );
+    }
 }
 
 const OPAQUE_COMMANDS: [(&str, &str); 5] = [

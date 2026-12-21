@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test"
-import { readFileSync } from "node:fs"
+import { readFileSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import { createScratchDirSync, removeScratchDirSync } from "@vindcom/platform-core/testing/scratch-dir"
+import { createCertificateAuthority } from "@vindcom/platform-core/testing/test-pki"
 import {
   buildArgv,
   cargoDir,
@@ -9,12 +12,14 @@ import {
   ENGINE_FEATURES,
   ENTRY,
   laneMarker,
+  machineConsoleEndpoint,
   machineLaneAvailability,
   machinePolicy,
   networkFor,
   secretLines,
   SWITCHED_OFF_REASON,
   WINDOWS_PRE_COMMIT_REASON,
+  writeRunDir,
 } from "./machine-lane"
 import { waitServing } from "./machine-session"
 
@@ -88,6 +93,61 @@ describe("machine-scope engine lane", () => {
     expect(() =>
       machinePolicy({ consoleUrl: "http://127.0.0.1:1", deploymentId: policy.expectedDeploymentId, pinnedKey: "x" }),
     ).toThrow("kid:publicKey")
+  })
+
+  it("writes the fixture CA only into the mounted machine policy and forwards the HTTPS listener port", async () => {
+    const scratch = createScratchDirSync("machine-lane-ca")
+    try {
+      const caFile = join(scratch.path, "root.crt")
+      const { certPem } = await createCertificateAuthority("conformance TLS fixture")
+      writeFileSync(caFile, certPem.replaceAll("\n", "\r\n"))
+      const { consolePort, ...console } = machineConsoleEndpoint("http://127.0.0.1:26000", {
+        origin: "https://localhost:26443",
+        caFile,
+      })
+      expect(consolePort).toBe(26443)
+      const policy = machinePolicy({
+        ...console,
+        deploymentId: "3e7c1a10-0000-4000-8000-000000000101",
+        pinnedKey: `k1_${"A".repeat(16)}:${"b".repeat(43)}`,
+      })
+      writeRunDir(scratch.path, policy)
+      expect(JSON.parse(readFileSync(join(scratch.path, "enrollment.json"), "utf8"))).toEqual({
+        consoleUrl: "https://localhost:26443",
+        expectedDeploymentId: "3e7c1a10-0000-4000-8000-000000000101",
+        pinnedKeys: [{ kid: `k1_${"A".repeat(16)}`, publicKey: "b".repeat(43) }],
+        allowUserEnrollment: false,
+        trustedCaCertificates: [certPem],
+      })
+      const args = containerArgv({
+        name: "fixture",
+        image: "machine-lane-fixture",
+        network: { mode: "forward", publish: 26014 },
+        cargo: "/cargo",
+        runDir: scratch.path,
+        env: { CONSOLE_PORT: String(consolePort) },
+      })
+      expect(args).toContain(`${scratch.path}:/lane/run:ro`)
+      expect(args).toContain("CONSOLE_PORT=26443")
+      expect(args.join(" ")).not.toContain("BEGIN CERTIFICATE")
+      expect(readFileSync(ENTRY, "utf8")).toContain(
+        'install -m 0644 "$LANE_RUN/enrollment.json" /etc/ellmgate/enrollment.json',
+      )
+      writeFileSync(caFile, "invalid fixture PEM")
+      expect(() =>
+        machineConsoleEndpoint("http://127.0.0.1:26000", { origin: "https://localhost:26443", caFile }),
+      ).toThrow("not valid PEM")
+    } finally {
+      removeScratchDirSync(scratch)
+    }
+  })
+
+  it("accepts only an explicit loopback HTTPS fixture origin when loading a private CA", () => {
+    const upstream = "http://127.0.0.1:26000"
+    expect(machineConsoleEndpoint(upstream)).toEqual({ consoleUrl: upstream, consolePort: 26000 })
+    for (const origin of [upstream, "https://console.example.test", "https://localhost:26443/other"]) {
+      expect(() => machineConsoleEndpoint(upstream, { origin, caFile: "/unused.pem" })).toThrow("HTTPS origin")
+    }
   })
 
   it("hands the token and the engine password over standard input only, never in argv or the environment", () => {

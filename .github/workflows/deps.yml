@@ -133,6 +133,7 @@ jobs:
     if: always()
     needs: [bun-audit, cargo-deny, osv-scanner, release-age]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Require every dependency check that ran
         env:

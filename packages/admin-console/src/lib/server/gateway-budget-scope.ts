@@ -88,7 +88,12 @@ export function applicablePolicyCondition(subject: BudgetSubject, provider: stri
   )
 }
 
-export function policyUsageConditions(policy: BudgetPolicyRow, tenantId: string, start: Date): SQL[] {
+export type BudgetUsageScope = Pick<
+  BudgetPolicyRow,
+  "scopeType" | "integrationAccessKeyId" | "userId" | "roleId" | "departmentId" | "provider" | "model"
+>
+
+export function policyUsageConditions(policy: BudgetUsageScope, tenantId: string, start: Date): SQL[] {
   const conditions: SQL[] = [
     eq(gatewayBudgetReservationTable.tenantId, tenantId),
     gte(gatewayBudgetReservationTable.createdAt, start),

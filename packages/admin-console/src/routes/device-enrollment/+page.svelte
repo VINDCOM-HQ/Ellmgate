@@ -6,6 +6,8 @@
   import { EnrollmentProtocol } from "@vindcom/platform-core/enrollment/protocol"
   import type { EnrollmentToken } from "@vindcom/platform-core/schemas/enrollment-token"
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
   import Sheet from "#lib/components/Sheet.svelte"
   import ActivationTable from "#lib/components/enrollment/ActivationTable.svelte"
   import AdoptionPanel from "#lib/components/enrollment/AdoptionPanel.svelte"
@@ -21,6 +23,15 @@
   import { BROWSER_SCOPE_NOTE } from "#lib/enrollment/enrolled-device-view.ts"
 
   type Notice = { readonly kind: "success" | "error"; readonly text: string }
+  type ActivationStatusFilter = "" | EnrollmentToken.ActivationStatus
+
+  const DEFAULT_STATUS_FILTER: ActivationStatusFilter = "active"
+  const STATUS_OPTIONS: ReadonlyArray<{ value: ActivationStatusFilter; label: string }> = [
+    { value: "active", label: "Enrolled" },
+    { value: "revoked", label: "Revoked" },
+    { value: "unenrolled", label: "Unenrolled" },
+    { value: "", label: "Any status" },
+  ]
   type PendingConfirm =
     | { readonly kind: "token"; readonly token: EnrollmentToken.Info }
     | { readonly kind: "token-delete"; readonly token: EnrollmentToken.Info }
@@ -36,8 +47,13 @@
   let activations = $state<EnrollmentToken.Activation[]>([])
   let activationsLoading = $state(true)
   let selected = $state<string[]>([])
-  let statusFilter = $state<"" | EnrollmentToken.ActivationStatus>("active")
+  let statusFilter = $state<ActivationStatusFilter>(DEFAULT_STATUS_FILTER)
   let tokenFilter = $state("")
+  let tokenOptions = $derived([
+    { value: "", label: "Any token" },
+    ...tokens.map((token) => ({ value: token.id, label: token.label })),
+  ])
+  let activeFilterCount = $derived((statusFilter !== DEFAULT_STATUS_FILTER ? 1 : 0) + (tokenFilter ? 1 : 0))
   let notice = $state<Notice | null>(null)
   let showCreate = $state(false)
   let created = $state<EnrollmentToken.Created | null>(null)
@@ -182,6 +198,22 @@
     }
   }
 
+  function setStatusFilter(value: ActivationStatusFilter): void {
+    statusFilter = value
+    void loadActivations()
+  }
+
+  function setTokenFilter(value: string): void {
+    tokenFilter = value
+    void loadActivations()
+  }
+
+  function clearActivationFilters(): void {
+    statusFilter = DEFAULT_STATUS_FILTER
+    tokenFilter = ""
+    void loadActivations()
+  }
+
   function showDevices(token: EnrollmentToken.Info): void {
     tokenFilter = token.id
     statusFilter = ""
@@ -263,20 +295,6 @@
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <label class="sr-only" for="activation-status">Status</label>
-        <select id="activation-status" class="select-field w-auto text-sm" bind:value={statusFilter} onchange={loadActivations}>
-          <option value="active">Enrolled</option>
-          <option value="revoked">Revoked</option>
-          <option value="unenrolled">Unenrolled</option>
-          <option value="">All</option>
-        </select>
-        <label class="sr-only" for="activation-token">Token</label>
-        <select id="activation-token" class="select-field w-auto text-sm" bind:value={tokenFilter} onchange={loadActivations}>
-          <option value="">All tokens</option>
-          {#each tokens as token (token.id)}
-            <option value={token.id}>{token.label}</option>
-          {/each}
-        </select>
         <button
           class="btn-ghost-destructive text-sm"
           disabled={selected.length === 0}
@@ -286,6 +304,26 @@
         </button>
         <button class="btn-ghost-destructive text-sm" onclick={() => (revokeAllOpen = true)}>Revoke every device</button>
       </div>
+    </div>
+    <div class="border-b border-[var(--ellmgate-border)] px-5 py-3">
+      <FilterBar activeCount={activeFilterCount} onClear={clearActivationFilters}>
+        {#snippet filters()}
+          <FilterMenu
+            label="Status"
+            bind:value={() => statusFilter, setStatusFilter}
+            options={STATUS_OPTIONS}
+            defaultValue={DEFAULT_STATUS_FILTER}
+            prefix={false}
+          />
+          <FilterMenu
+            label="Token"
+            bind:value={() => tokenFilter, setTokenFilter}
+            options={tokenOptions}
+            defaultValue=""
+            searchable={tokens.length > 6}
+          />
+        {/snippet}
+      </FilterBar>
     </div>
     <ActivationTable
       {activations}

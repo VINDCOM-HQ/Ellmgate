@@ -22,11 +22,13 @@ import { ThinkingIndicator } from "@/components/thinking-indicator"
 import { ToolApprovalPrompts } from "@/components/tool-approval-prompt"
 import { composerPlaceholderForChat } from "@/utils/composer-placeholder"
 import { readChatThreadTopInsetPx } from "@/utils/chat-thread-layout"
-import { firstNameFromEnterpriseUser, heroHeadlineForChat } from "@/utils/hero-headline"
+import { ChatStartBackdrop } from "@ellmgate-ai/ui/chat/start-backdrop"
+import { ChatStartHeading } from "@ellmgate-ai/ui/chat/start-heading"
 import { validateStagedFiles } from "@/utils/prompt-attachments"
-import { HeroBackdrop } from "@/components/hero-backdrop"
-import { WEBUI_CHAT_MESSAGES_ID, messagesScrollSig, type WebuiHealth } from "@/app-helpers"
-import { SidebarLogoMark } from "@/components/sidebar-logo-mark"
+import { SidebarToggleIcon } from "@/components/sidebar-toggle-icon"
+import { SolarChatRoundLine } from "@/components/solar-linear-icons"
+import { formatSessionTitleForDisplay } from "@/utils/session-title"
+import { WEBUI_CHAT_MESSAGES_ID, WEBUI_SIDEBAR_ID, messagesScrollSig, type WebuiHealth } from "@/app-helpers"
 import { sidebarBrandSource } from "@/components/sidebar-brand-source"
 import { ChatComposer } from "@/components/chat-composer"
 import { ShortcutsHelpDialog } from "@/components/shortcuts-help-dialog"
@@ -43,9 +45,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
   const enterprise = useEnterpriseConfig()
   const serverUrl = () => getGatewayUrl()
 
-  const sidebarBrand = createMemo(() =>
-    sidebarBrandSource(enterprise?.state.branding?.logoDark, theme() === "light" ? "light" : "dark"),
-  )
+  const sidebarBrand = createMemo(() => sidebarBrandSource(enterprise?.state.branding?.logoDark))
 
   const sidebarLogoCollapsedSrc = createMemo(() => "/assets/branding/logo-mark-collapsed.svg")
 
@@ -164,33 +164,29 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     commitEdit,
   } = sessionList
 
+  const conversationTitle = createMemo(() => {
+    const selected = chat.selectedSessionId()
+    if (!selected) return "New chat"
+    const title = sessionListSafe()?.find((session) => session.id === selected)?.title
+    return title ? formatSessionTitleForDisplay(title) : "Chat"
+  })
+
   const agentListSafe = createMemo((): ChatAgentOption[] | undefined => {
     const r = chatAgents.resource
     if (r.state === "errored") return undefined
     return (r.latest ?? r()) as ChatAgentOption[] | undefined
   })
 
-  const [heroLineVarietySalt, setHeroLineVarietySalt] = createSignal(0)
-  let lastHeroAgentKey = "__init__"
-  createEffect(() => {
-    const sel = chatAgents.selection()
-    const key = sel ?? "__null__"
-    if (key !== lastHeroAgentKey) {
-      lastHeroAgentKey = key
-      setHeroLineVarietySalt(Math.floor(Math.random() * 0x7fff_ffff))
-    }
-  })
-
-  const heroHeadline = createMemo(() =>
-    heroHeadlineForChat({
-      firstName: enterprise ? firstNameFromEnterpriseUser(enterprise.state.user) : undefined,
-      agentName: chatAgents.selection(),
-      agents: agentListSafe(),
-      varietySalt: heroLineVarietySalt(),
-    }),
-  )
-
   const messageListSafe = chat.messagesForDisplay
+  const rowsByViewKey = createMemo(
+    () =>
+      new Map(
+        (messageListSafe() ?? []).map((row) => {
+          const preview = row.info.role === "assistant" ? chat.thinkingForMessage(row.info.id) : undefined
+          return [preview?.viewKey ?? row.info.id, row] as const
+        }),
+      ),
+  )
 
   const messagesInitialLoad = createMemo(() => {
     if (chat.messages.state === "unresolved") return true
@@ -207,17 +203,27 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
   function scrollLastMessageToTop() {
     requestAnimationFrame(() => {
       const el = chatScrollRoot()
-      if (!el) return
+      if (
+        !el ||
+        (el.contains(document.activeElement) && document.activeElement?.closest('[data-component="turn-thinking"]'))
+      )
+        return
       const articles = el.querySelectorAll<HTMLElement>('article[data-testid="chat-message"]')
       const last = articles[articles.length - 1]
       if (!last) return
       const col = el.querySelector<HTMLElement>("[data-scroll-pad]")
+      const topInset = readChatThreadTopInsetPx()
       if (col) {
-        const pad = Math.max(0, el.clientHeight - last.offsetHeight)
+        const end = col.lastElementChild?.getBoundingClientRect().bottom
+        if (end !== undefined && end - col.getBoundingClientRect().top + topInset <= el.clientHeight) {
+          col.style.removeProperty("padding-bottom")
+          el.scrollTop = 0
+          return
+        }
+        const pad = Math.max(0, el.clientHeight - last.offsetHeight - topInset)
         col.style.paddingBottom = `${pad}px`
       }
-      const TOP_INSET = readChatThreadTopInsetPx()
-      const delta = last.getBoundingClientRect().top - el.getBoundingClientRect().top - TOP_INSET
+      const delta = last.getBoundingClientRect().top - el.getBoundingClientRect().top - topInset
       el.scrollTop += delta
     })
   }
@@ -272,7 +278,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     ),
   )
 
-  const { sendPromptText, attachmentNoticeFor } = usePromptSend({
+  const { sendPromptText, attachmentNoticeFor, attachmentModalities } = usePromptSend({
     enterprise: enterpriseRequired,
     models,
     chatAgents,
@@ -280,6 +286,14 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     catalogue,
     health,
     scrollLastMessageToTop,
+  })
+  const attachmentPickerAccept = createMemo(() => {
+    const modes = attachmentModalities()
+    const binaryTypes = [
+      modes?.includes("image") ? "image/*" : "",
+      modes?.includes("pdf") ? "application/pdf" : "",
+    ].filter(Boolean)
+    return binaryTypes.length ? [...binaryTypes, "text/plain", ".txt"].join(",") : ""
   })
 
   async function onSend() {
@@ -328,6 +342,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
     const effective = composerEffectiveModel()
     return (
       <>
+        <ModelPicker variant="composer" enterprise={enterprise} models={models} />
         <ComposerContextUsage
           promptTokens={composerPromptTokens}
           contextLimit={composerContextLimit}
@@ -344,7 +359,6 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
               : undefined
           }
         />
-        <ModelPicker variant="composer" enterprise={enterprise} models={models} />
       </>
     )
   })
@@ -369,7 +383,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
           type="file"
           class="hidden"
           multiple
-          accept="text/plain,image/*,application/pdf,.txt,.pdf"
+          accept={attachmentPickerAccept()}
           onChange={(e) => {
             addComposerAttachments(e.currentTarget.files)
             e.currentTarget.value = ""
@@ -377,7 +391,10 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
         />
         <ComposerAddMenu
           disabled={composerDisabled()}
-          onAddFiles={() => attachmentFileInputEl?.click()}
+          canAddFiles={() => !!attachmentPickerAccept()}
+          onAddFiles={() => {
+            if (attachmentPickerAccept()) attachmentFileInputEl?.click()
+          }}
           styleChoice={composerStyle}
           setStyleChoice={persistComposerStyle}
         />
@@ -482,8 +499,23 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
         navigateToRoute={navigateToRoute}
       />
 
-      <main class="flex min-w-0 flex-1 flex-col bg-card">
-        <div class="relative flex min-h-0 flex-1 flex-col bg-card">
+      <main class="webui-workspace flex min-w-0 flex-1 flex-col bg-card" inert={layout.mobileSidebarOpen()}>
+        <header class="webui-workspace-bar">
+          <button
+            id="webui-mobile-sidebar-trigger"
+            class="webui-mobile-nav-trigger"
+            type="button"
+            aria-label="Open chat navigation"
+            aria-controls={WEBUI_SIDEBAR_ID}
+            aria-expanded={layout.mobileSidebarOpen()}
+            onClick={layout.toggleSidebarCollapsed}
+          >
+            <SidebarToggleIcon />
+          </button>
+          <div class="webui-workspace-title">
+            <SolarChatRoundLine size={18} class="shrink-0" />
+            <span title={conversationTitle()}>{conversationTitle()}</span>
+          </div>
           <Show when={health().state === "ok"}>
             <ChatComposerContextIndicators
               modelLabel={composerContextModelLabel}
@@ -495,49 +527,31 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
               }
             />
           </Show>
+        </header>
+        <div class="relative flex min-h-0 flex-1 flex-col bg-card">
           <Show when={centeredLayout()}>
-            <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-              <div class="webui-chat-hero flex min-h-0 flex-1 flex-col overflow-hidden bg-card px-4 pb-12 pt-6">
-                <HeroBackdrop />
-                <div class="flex min-h-0 flex-1 flex-col items-center justify-center">
-                  <Show when={!chat.selectedSessionId()}>
-                    <div
-                      class="webui-chat-content-width flex w-full flex-row items-center justify-center gap-3 px-1 sm:gap-4"
-                      classList={{
-                        "mb-10": (sessionListSafe()?.length ?? 0) === 0,
-                        "mb-3": (sessionListSafe()?.length ?? 0) > 0,
-                      }}
-                    >
-                      <SidebarLogoMark src={sidebarLogoCollapsedSrc} decorative size="heroMark" />
-                      <h1 class="min-w-0 text-balance break-words text-center text-[1.75rem] font-medium leading-relaxed tracking-tight text-foreground">
-                        {heroHeadline()}
-                      </h1>
-                    </div>
-                    <Show when={(sessionListSafe()?.length ?? 0) > 0}>
-                      <p class="webui-chat-content-width mx-auto mb-10 text-center type-body text-subtle-foreground">
-                        Select a chat or create a new one.
-                      </p>
-                    </Show>
-                  </Show>
-                  <Show when={!!chat.selectedSessionId() && messagesInitialLoad()}>
-                    <p class="mb-6 type-body text-subtle-foreground">Loading messages…</p>
-                  </Show>
-                  <Show
-                    when={!!chat.selectedSessionId() && chat.messages.state !== "errored" && !messagesInitialLoad()}
-                  >
-                    <div class="webui-chat-content-width mb-10 flex w-full flex-row items-center justify-center gap-3 px-1 sm:gap-4">
-                      <SidebarLogoMark src={sidebarLogoCollapsedSrc} decorative size="heroMark" />
-                      <h1 class="min-w-0 text-balance break-words text-center text-[1.75rem] font-medium leading-relaxed tracking-tight text-foreground">
-                        {heroHeadline()}
-                      </h1>
-                    </div>
-                  </Show>
-                  <Show when={showCenterComposer()}>
-                    <AppComposer compactFooter />
-                  </Show>
-                </div>
+            <section class="webui-chat-hero">
+              <ChatStartBackdrop dark={theme() !== "light"} />
+              <div class="webui-welcome">
+                <Show
+                  when={!chat.selectedSessionId() || !messagesInitialLoad()}
+                  fallback={
+                    <p class="type-body text-subtle-foreground" role="status">
+                      Loading messages…
+                    </p>
+                  }
+                >
+                  <ChatStartHeading
+                    title="What are we working on?"
+                    logo={enterprise.state.branding?.logoLight}
+                    mark={theme() === "light" ? "/assets/branding/logo-dark.svg" : "/assets/branding/logo-mark-eg.svg"}
+                  />
+                </Show>
+                <Show when={showCenterComposer()}>
+                  <AppComposer compactFooter />
+                </Show>
               </div>
-            </div>
+            </section>
           </Show>
 
           <Show when={!centeredLayout()}>
@@ -566,24 +580,28 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
                           class="webui-chat-content-width webui-chat-thread-scroll-pad mx-auto flex w-full flex-col gap-3"
                           data-scroll-pad
                         >
-                          <For each={messageListSafe() ?? []}>
-                            {(row, index) => (
-                              <ChatMessageRow
-                                row={row}
-                                index={index}
-                                chat={chat}
-                                models={models}
-                                assistantFeedback={assistantFeedback}
-                                setAssistantFeedback={setAssistantFeedback}
-                                editingMessageId={editingMessageId}
-                                editDraft={editDraft}
-                                setEditDraft={setEditDraft}
-                                beginEdit={beginEdit}
-                                cancelEdit={cancelEdit}
-                                commitEdit={commitEdit}
-                                scrollLastMessageToTop={scrollLastMessageToTop}
-                                messageListSafe={messageListSafe}
-                              />
+                          <For each={[...rowsByViewKey().keys()]}>
+                            {(key, index) => (
+                              <Show when={rowsByViewKey().get(key)}>
+                                {(row) => (
+                                  <ChatMessageRow
+                                    row={row()}
+                                    index={index}
+                                    chat={chat}
+                                    models={models}
+                                    assistantFeedback={assistantFeedback}
+                                    setAssistantFeedback={setAssistantFeedback}
+                                    editingMessageId={editingMessageId}
+                                    editDraft={editDraft}
+                                    setEditDraft={setEditDraft}
+                                    beginEdit={beginEdit}
+                                    cancelEdit={cancelEdit}
+                                    commitEdit={commitEdit}
+                                    scrollLastMessageToTop={scrollLastMessageToTop}
+                                    messageListSafe={messageListSafe}
+                                  />
+                                )}
+                              </Show>
                             )}
                           </For>
                           <Show when={chat.sending()}>
@@ -618,7 +636,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
               </div>
 
               <Show when={showBottomComposer()}>
-                <div class="shrink-0 bg-card p-3">
+                <div class="webui-thread-composer shrink-0 bg-card">
                   <AppComposer resizable />
                 </div>
               </Show>
@@ -626,7 +644,7 @@ export function App(props: { extension: Accessor<WebuiEnterpriseExtension | null
           </Show>
 
           <Show when={health().state !== "ok"}>
-            <div class="shrink-0 bg-card p-3">
+            <div class="webui-thread-composer shrink-0 bg-card">
               <AppComposer resizable />
             </div>
           </Show>

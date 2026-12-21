@@ -46,9 +46,10 @@ export function authenticatedFetchWith(deps: AuthenticatedFetchDeps): typeof fet
   return async (input, init) => {
     const stripped = withoutCallerCredentials(init?.headers)
     const { method, url } = requestTarget(input, init)
-    const headers = isGatewayRequest(url, deps) ? await withGatewayHeaders(method, url, stripped, deps) : stripped
+    const gateway = isGatewayRequest(url, deps)
+    const headers = gateway ? await withGatewayHeaders(method, url, stripped, deps) : stripped
     headers.set("Cache-Control", "no-store")
-    return base(input, { ...init, headers })
+    return base(input, { ...init, headers, ...(gateway ? { redirect: "error" } : {}) })
   }
 }
 

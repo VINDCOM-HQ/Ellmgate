@@ -3,11 +3,14 @@ import { dom, keybindButton } from "../support/dom-hooks"
 import { storedSetting } from "../support/browser-storage"
 import { openSettingsDialog, openSettingsTab } from "./dialogs"
 
+export type SettingsSection = "General" | "Appearance" | "Notifications"
+
 export async function revealSettingsControl(
   page: Page,
   selector: string,
+  section: SettingsSection = "General",
 ): Promise<{ dialog: Locator; control: Locator }> {
-  const dialog = await openSettingsDialog(page)
+  const dialog = section === "General" ? await openSettingsDialog(page) : await openSettingsTab(page, section)
   const control = dialog.locator(selector)
   await expect(control).toBeVisible()
   return { dialog, control }
@@ -59,4 +62,8 @@ export async function rebindShortcut(
   await expect(button).toContainText(input.shows)
   await expectStoredSetting(page, ["keybinds", input.id], input.stored)
   return dialog
+}
+
+export function themeRadio(dialog: Locator, name: string): Locator {
+  return dialog.getByRole("radio", { name, exact: true })
 }

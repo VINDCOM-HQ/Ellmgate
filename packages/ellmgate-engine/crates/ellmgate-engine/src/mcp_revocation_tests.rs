@@ -160,7 +160,7 @@ async fn stub_gateway(status: StatusCode, body: &str) -> StubGateway {
         let _ = axum::serve(listener, router).await;
     });
     StubGateway {
-        base_url: format!("http://{address}"),
+        base_url: crate::gateway_device::fixture_url(address),
         requests,
         task,
     }

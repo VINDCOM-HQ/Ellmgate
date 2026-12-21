@@ -81,6 +81,7 @@ fn integration(client_type: Option<&str>) -> AuthContext {
             ip_allowlist: Arc::from([]),
             mcp_server_names: Arc::from([]),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: true,
         },
     )
@@ -101,6 +102,7 @@ impl Turn {
             authed,
             providers: ProviderRegistry::new(),
             caller: CallerMeta {
+                include_assistant_message_id: false,
                 ip: None,
                 user_agent: None,
                 trace: None,

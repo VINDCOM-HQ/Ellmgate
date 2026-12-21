@@ -70,7 +70,7 @@ fn the_broadcast_kinds_are_exactly_the_account_wide_events() {
 }
 
 #[test]
-fn the_audit_events_are_internal_and_nothing_else_is() {
+fn the_audit_and_harness_audit_events_are_internal_and_nothing_else_is() {
     let internal = names(
         EventKind::ALL
             .iter()
@@ -91,6 +91,7 @@ fn the_audit_events_are_internal_and_nothing_else_is() {
             "policy.repeated_block",
             "execution.elevated_refused",
             "execution.elevated_session",
+            "harness.audit",
         ])
     );
 }

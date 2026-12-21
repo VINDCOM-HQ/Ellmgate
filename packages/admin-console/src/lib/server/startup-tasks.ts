@@ -12,6 +12,8 @@ import { startDataKeyRotationScheduler } from "#lib/server/data-key-rotation/sch
 import { BuiltInPersonas } from "#lib/server/built-in-personas.ts"
 import { prepareFirstRunSetupCode } from "#lib/server/first-run-setup.ts"
 import { requireGatewayUrl } from "#lib/server/gateway-url-config.ts"
+import { findDeploymentTenant } from "#lib/server/gateway-tenant.ts"
+import { purgeExpiredIntegrationKeyArtifacts } from "#lib/server/integration-access-key.ts"
 import { envForIdentityProvider } from "#runtime-env"
 import { assertConsoleExtensionsEnv, loadOptionalConsoleExtensions } from "#lib/server/enterprise-loader.ts"
 import { startEnrollmentRetentionScheduler } from "#lib/server/enrollment/retention.ts"
@@ -41,6 +43,7 @@ import { startWebThreatFeedScheduler } from "#lib/server/web-threat-feeds/schedu
 
 const STALE_AGENT_CLEANUP_INTERVAL_MS = 3_600_000
 const BACKGROUND_JOBS_KEY = "admin-console:background-jobs"
+const INTEGRATION_KEY_ARTIFACT_CLEANUP_INTERVAL_MS = 5 * 60 * 1000
 
 export async function runBootMigrations(): Promise<void> {
   await runFatalTask(
@@ -110,6 +113,15 @@ async function cleanupStaleAgents(): Promise<void> {
   }
 }
 
+async function cleanupIntegrationKeyArtifacts(): Promise<void> {
+  try {
+    const tenant = await findDeploymentTenant()
+    if (tenant) await purgeExpiredIntegrationKeyArtifacts(tenant.id)
+  } catch (error) {
+    logger.error("expired integration key artifact cleanup failed", { error })
+  }
+}
+
 export function startBackgroundJobs(): void {
   if (!ProcessSingleton.claimOnce(BACKGROUND_JOBS_KEY)) {
     logger.info("background jobs already run in this process; restart the console to load scheduler changes")
@@ -121,6 +133,8 @@ export function startBackgroundJobs(): void {
     void cleanupStaleAgents()
   }, STALE_AGENT_CLEANUP_INTERVAL_MS)
   void cleanupStaleAgents()
+  void cleanupIntegrationKeyArtifacts()
+  setInterval(() => void cleanupIntegrationKeyArtifacts(), INTEGRATION_KEY_ARTIFACT_CLEANUP_INTERVAL_MS).unref()
   startLicenseHeartbeat()
   startIdentityProviderLicenceRefresh()
   syncAllStoredLicensesOnStartup().catch((error) => logger.error("startup license sync failed", { error }))

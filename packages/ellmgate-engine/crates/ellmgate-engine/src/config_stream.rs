@@ -100,14 +100,24 @@ async fn poll(state: AppState, last_run_ms: Arc<AtomicU64>, trailing_pending: Ar
     }
 }
 
+fn events_url(console_url: &str) -> Option<reqwest::Url> {
+    let mut url = crate::gateway_device::allowed_transport_url(console_url)?;
+    if url.query().is_some() {
+        return None;
+    }
+    let path = format!("{}{EVENTS_PATH}", url.path().trim_end_matches('/'));
+    url.set_path(&path);
+    Some(url)
+}
+
 fn events_request(
     client: &reqwest::Client,
-    base_url: &str,
+    url: reqwest::Url,
     bearer: &str,
     proof: Option<&AttachedProof>,
     last_event_id: Option<&str>,
 ) -> reqwest::RequestBuilder {
-    let mut request = crate::house_headers::house(client.get(format!("{base_url}{EVENTS_PATH}")))
+    let mut request = crate::house_headers::house(client.get(url))
         .header("Accept", ellmgate_sse::CONTENT_TYPE)
         .header("Authorization", format!("Bearer {bearer}"));
     if let Some(id) = last_event_id {
@@ -120,6 +130,7 @@ async fn connect(state: &AppState, last_event_id: Option<&str>) -> Option<reqwes
     let console = console::resolve_admin_console_for(console::ConsoleConsumer::ConfigStream)
         .ok()
         .flatten()?;
+    let url = events_url(console.url())?;
     let bearer = crate::provision::read_bearer()?;
     let anchor = crate::config_trust::resolve_anchor(&console, console::managed_dir())
         .await
@@ -133,16 +144,10 @@ async fn connect(state: &AppState, last_event_id: Option<&str>) -> Option<reqwes
     )
     .await
     .ok()?;
-    let response = events_request(
-        &state.client,
-        console.url(),
-        &bearer,
-        proof.as_ref(),
-        last_event_id,
-    )
-    .send()
-    .await
-    .ok()?;
+    let response = events_request(&state.client, url, &bearer, proof.as_ref(), last_event_id)
+        .send()
+        .await
+        .ok()?;
     response.status().is_success().then_some(response)
 }
 

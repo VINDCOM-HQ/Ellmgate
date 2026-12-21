@@ -36,15 +36,23 @@ fn resolved(target: &str, base: &Path) -> PathBuf {
     }
 }
 
+const MAX_POINTER_BYTES: u64 = 4096;
+
+fn pointer_text(path: &Path) -> Option<String> {
+    match crate::capability::bounded_text(path, MAX_POINTER_BYTES) {
+        crate::capability::Bounded::Text(text) => Some(text),
+        _ => None,
+    }
+}
+
 pub(crate) fn pointed_dir(file: &Path, base: &Path) -> Option<PathBuf> {
-    let text = std::fs::read_to_string(file).ok()?;
+    let text = pointer_text(file)?;
     let target = text.lines().next()?.strip_prefix("gitdir:")?.trim();
     Some(resolved(target, base))
 }
 
 pub(crate) fn common_dir(git_dir: &Path) -> PathBuf {
-    std::fs::read_to_string(git_dir.join("commondir"))
-        .ok()
+    pointer_text(&git_dir.join("commondir"))
         .map(|text| resolved(text.trim(), git_dir))
         .unwrap_or_else(|| git_dir.to_path_buf())
 }

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::sessions::{new_session, session_body};
 use super::{SqliteRepository, atomically};
+use crate::harness_triggers::history;
 use crate::id_mint::{EidKind, mint_string};
 use crate::store::codec::{self, BLOCK_TOP, MESSAGE_TIME, MESSAGE_TOP, Rebuild};
 use crate::store::error::{RepoError, RepoResult};
@@ -139,6 +140,10 @@ fn remapped_message_body(
             .cloned()
     {
         body.insert("parentId".to_owned(), json!(parent));
+    }
+    if let Some(record) = body.get(history::FIELD) {
+        let copied = history::forked(record, id_map);
+        body.insert(history::FIELD.to_owned(), copied);
     }
     body.insert("v".to_owned(), json!(codec::BODY_VERSION));
     serde_json::to_vec(&Value::Object(body)).map_err(|_| RepoError::InvalidRecord("record"))
@@ -276,6 +281,16 @@ impl Transcripts for SqliteRepository {
     fn transcript(&self, workspace: &str, session_id: &str) -> RepoResult<Vec<Value>> {
         self.run("read_message", |store| {
             transcript_of(store, workspace, session_id)
+        })
+    }
+
+    fn message_infos(&self, workspace: &str, session_id: &str) -> RepoResult<Vec<Value>> {
+        self.run("read_message", |store| {
+            store
+                .messages(workspace, session_id)?
+                .iter()
+                .map(message_record)
+                .collect()
         })
     }
 

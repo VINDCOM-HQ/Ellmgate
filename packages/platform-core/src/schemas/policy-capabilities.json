@@ -15,7 +15,10 @@
     { "id": "container_exec", "label": "Container Exec", "description": "docker exec/run, kubectl exec" },
     { "id": "git_destructive", "label": "Git Destructive", "description": "push --force, reset --hard, clean -f" },
     { "id": "destructive_io", "label": "Destructive I/O", "description": "dd, mkfs, diskutil erase, Format-Volume, diskpart" },
-    { "id": "disk_write_bulk", "label": "Bulk Disk Write", "description": "truncate, fallocate, tee overwrite, fsutil file createnew" }
+    { "id": "disk_write_bulk", "label": "Bulk Disk Write", "description": "truncate, fallocate, tee overwrite, fsutil file createnew" },
+    { "id": "persistence_write", "label": "Startup and Persistence Files", "description": "shell startup files, PowerShell profiles, autostart and launch agents, systemd user units, ~/.gitconfig, .git/hooks" },
+    { "id": "root_delete", "label": "Root Deletion", "description": "deleting or moving a drive root, the home folder or the workspace root" },
+    { "id": "credential_store_write", "label": "Credential Store Changes", "description": "Commands whose normal job is to change a credential or identity store, such as kubectl config, docker login, gpg key imports, ssh-keygen and cloud CLI logins. Asked every time by default." }
   ],
   "presets": [
     {
@@ -215,7 +218,10 @@
         "container_exec",
         "git_destructive",
         "destructive_io",
-        "disk_write_bulk"
+        "disk_write_bulk",
+        "persistence_write",
+        "root_delete",
+        "credential_store_write"
       ],
       "classes": [
         "interpreter",

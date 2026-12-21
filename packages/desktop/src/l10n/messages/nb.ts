@@ -1,13 +1,8 @@
 import type { DesktopMessages } from "./en"
 
 export const messages = {
-  "desktop.menubar.app.checkUpdates": "Se etter oppdateringer…",
   "desktop.menubar.app.reloadInterface": "Last inn grensesnittet på nytt",
   "desktop.menubar.app.restart": "Start Ellmgate på nytt",
-
-  "desktop.notice.updatesManaged": "Oppdateringer styres av IT",
-  "desktop.notice.updatesManagedDetail":
-    "IT-avdelingen i organisasjonen din styrer oppdateringer av Ellmgate. Be administratoren om den nyeste versjonen.",
 
   "desktop.dialog.chooseFolder": "Plukk ut en mappe",
   "desktop.dialog.chooseFile": "Plukk ut en fil",

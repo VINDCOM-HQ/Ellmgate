@@ -53,7 +53,7 @@ export const newLog = (): RequestLog => ({ requests: [] })
 export const sent = (log: RequestLog, method: string, suffix: string) =>
   log.requests.filter((entry) => entry.method === method && entry.path.endsWith(suffix))
 
-const E2E_EID = (prefix: string, serial: number) =>
+export const E2E_EID = (prefix: string, serial: number) =>
   `${prefix}_01jcz8k3m5n6p7q8r9s0e2e${String(serial).padStart(3, "0")}`
 
 export function sessionApproval(sessionId: string, allowForSession: boolean): ApprovalRequest {

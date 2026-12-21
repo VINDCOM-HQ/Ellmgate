@@ -138,8 +138,7 @@ async function execute(input: {
       results.push(result)
       process.stdout.write(`${scrub(formatResult(result), needles)}\n`)
     },
-  })
-  writeReport(input.report, results, needles)
+  }).finally(() => writeReport(input.report, results, needles))
   const failed = results.filter(blocking)
   const gaps = results.filter((result) => result.verdict === "known-gap").length
   const skipped = results.filter((result) => result.verdict === "skipped").length

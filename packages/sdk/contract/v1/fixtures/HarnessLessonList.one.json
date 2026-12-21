@@ -1,0 +1,31 @@
+{
+  "data": [
+    {
+      "id": "lsn_0123456789abcdef",
+      "workspacePath": "/home/dev/projects/atlas",
+      "persona": "build",
+      "kind": "run_targeted_tests_before_full",
+      "subject": "tests",
+      "note": "Run the tests closest to the change before the full suite. Applies to: tests.",
+      "status": "kept",
+      "evidence": {
+        "loopId": "lp_0123456789abcdef0123",
+        "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+        "candidate": 1
+      },
+      "provenance": {
+        "persona": "build",
+        "harnessVersion": 3,
+        "providerId": "anthropic",
+        "modelId": "model-a",
+        "recordedAt": "2024-11-14T02:06:40.000Z"
+      },
+      "createdAt": "2024-11-14T02:06:40.000Z",
+      "expiresAt": "2024-12-14T02:06:40.000Z",
+      "keptAt": "2024-11-14T02:10:00.000Z",
+      "wins": 1,
+      "losses": 0,
+      "retired": false
+    }
+  ]
+}

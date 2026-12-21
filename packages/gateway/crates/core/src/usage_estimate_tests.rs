@@ -4,6 +4,7 @@ use crate::providers::{ChatMessage, MessageRole, ToolCallFunction};
 fn request(prompt: &str) -> ChatRequest {
     ChatRequest {
         messages: vec![ChatMessage {
+            reasoning: None,
             role: MessageRole::User,
             content: prompt.to_string(),
             tool_calls: None,
@@ -69,6 +70,7 @@ fn prompt_size_counts_tool_calls_and_tool_definitions() {
     };
     let mut with_tools = request("x");
     with_tools.messages.push(ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![call]),
@@ -104,6 +106,7 @@ fn image_and_pdf_parts_are_charged_in_a_disconnect_estimate() {
         attachment(crate::providers::AttachmentKind::Pdf),
     ];
     with_parts.messages.push(crate::providers::ChatMessage {
+        reasoning: None,
         attachments: vec![attachment(crate::providers::AttachmentKind::Image)],
         ..crate::providers::ChatMessage::text(crate::providers::MessageRole::User, String::new())
     });

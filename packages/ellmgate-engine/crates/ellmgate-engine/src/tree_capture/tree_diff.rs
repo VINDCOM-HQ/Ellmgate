@@ -6,6 +6,7 @@ use super::store::ShadowStore;
 
 const BINARY_SNIFF_BYTES: usize = 8192;
 const SUBMODULE_MODE: &str = "160000";
+const LINK_MODE: &str = "120000";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Change {
@@ -28,8 +29,9 @@ impl Change {
 pub(super) struct Entry {
     pub(super) path: String,
     pub(super) change: Change,
-    before: Option<String>,
-    after: Option<String>,
+    pub(super) before: Option<String>,
+    pub(super) after: Option<String>,
+    pub(super) special: bool,
 }
 
 fn blob_side(mode: &str, object: &str) -> Option<String> {
@@ -62,6 +64,9 @@ pub(super) fn parse_raw(raw: &[u8]) -> Vec<Entry> {
             change,
             before: blob_side(old_mode, old_object),
             after: blob_side(new_mode, new_object),
+            special: [old_mode, new_mode]
+                .iter()
+                .any(|mode| **mode == LINK_MODE || **mode == SUBMODULE_MODE),
         });
     }
     entries
@@ -104,7 +109,7 @@ pub(super) fn parse_batch(raw: &[u8]) -> HashMap<String, Vec<u8>> {
     blobs
 }
 
-fn looks_binary(bytes: &[u8]) -> bool {
+pub(super) fn looks_binary(bytes: &[u8]) -> bool {
     bytes[..bytes.len().min(BINARY_SNIFF_BYTES)].contains(&0)
 }
 

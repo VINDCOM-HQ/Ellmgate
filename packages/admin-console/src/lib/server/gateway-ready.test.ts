@@ -12,7 +12,7 @@ function readyReply(): Response {
   return new Response(JSON.stringify({ status: "ok" }), { status: 200 })
 }
 
-function harness(reply: (call: Call) => Promise<Response>, gatewayUrl = "http://gateway.internal:8787") {
+function harness(reply: (call: Call) => Promise<Response>, gatewayUrl = "https://gateway.internal:8787") {
   const calls: Call[] = []
   const clock = { now: 1_000 }
   const fetchImpl: GatewayReadyFetch = (url, init) => {
@@ -68,7 +68,7 @@ describe("createGatewayReadyProbe", () => {
     const { calls, probe } = harness(async () => readyReply())
     expect(await probe.probe()).toBe(true)
     expect(calls).toHaveLength(1)
-    expect(calls[0]?.url).toBe("http://gateway.internal:8787/ready")
+    expect(calls[0]?.url).toBe("https://gateway.internal:8787/ready")
     expect(calls[0]?.init.redirect).toBe("error")
     expect(calls[0]?.init.method).toBe("GET")
     expect(calls[0]?.init.signal).toBeInstanceOf(AbortSignal)

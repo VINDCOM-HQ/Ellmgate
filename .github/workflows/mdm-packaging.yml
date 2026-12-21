@@ -43,6 +43,7 @@ jobs:
   version:
     name: Resolve version
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
@@ -68,6 +69,7 @@ jobs:
   validate:
     name: Validate templates
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,6 +99,7 @@ jobs:
     name: Windows policy MSI
     needs: [version, validate]
     runs-on: windows-2022
+    timeout-minutes: 60
     env:
       MDM_VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -139,6 +142,7 @@ jobs:
     name: macOS profile templates
     needs: [version, validate]
     runs-on: macos-26
+    timeout-minutes: 60
     env:
       MDM_VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -171,6 +175,7 @@ jobs:
     name: Linux enrolment helper and Salt states
     needs: [validate]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -213,6 +218,7 @@ jobs:
     name: CycloneDX SBOM
     needs: [version, validate]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       MDM_VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -260,6 +266,7 @@ jobs:
     needs: [version, windows-msi, macos-pkg, linux-scripts, sbom]
     if: startsWith(github.ref, 'refs/tags/mdm-v') || (github.event_name == 'workflow_dispatch' && inputs.release)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       MDM_VERSION: ${{ needs.version.outputs.version }}
     permissions:

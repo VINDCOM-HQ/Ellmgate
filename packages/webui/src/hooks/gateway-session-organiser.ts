@@ -38,8 +38,10 @@ export function createGatewaySessionOrganiser(options: GatewaySessionOrganiserOp
     }),
   )
 
+  const sessionFolders = createMemo(() => new Map(rawSessions().map((session) => [session.id, session.folderId])))
+
   function folderIdOf(sessionId: string): string | null {
-    return rawSessions().find((s) => s.id === sessionId)?.folderId ?? null
+    return sessionFolders().get(sessionId) ?? null
   }
 
   async function createFolder(name: string): Promise<string | null> {
@@ -54,17 +56,19 @@ export function createGatewaySessionOrganiser(options: GatewaySessionOrganiserOp
       return null
     }
   }
-  async function renameFolder(folderId: string, name: string): Promise<void> {
+  async function renameFolder(folderId: string, name: string): Promise<boolean> {
     setFlowError(null)
     try {
       await client.renameFolder(folderId, name)
       await foldersApi.refetch()
       broadcast.notify("folder.list.changed")
+      return true
     } catch (e) {
       setFlowError(messageFromError(e))
+      return false
     }
   }
-  async function deleteFolder(folderId: string): Promise<void> {
+  async function deleteFolder(folderId: string): Promise<boolean> {
     setFlowError(null)
     try {
       await client.deleteFolder(folderId)
@@ -72,18 +76,22 @@ export function createGatewaySessionOrganiser(options: GatewaySessionOrganiserOp
       await refetchSessions()
       broadcast.notify("folder.list.changed")
       broadcast.notify("session.list.changed")
+      return true
     } catch (e) {
       setFlowError(messageFromError(e))
+      return false
     }
   }
-  async function setSessionFolder(sessionId: string, folderId: string | null): Promise<void> {
+  async function setSessionFolder(sessionId: string, folderId: string | null): Promise<boolean> {
     setFlowError(null)
     try {
       await client.setSessionFolder(sessionId, folderId)
       await refetchSessions()
       broadcast.notify("session.list.changed")
+      return true
     } catch (e) {
       setFlowError(messageFromError(e))
+      return false
     }
   }
 

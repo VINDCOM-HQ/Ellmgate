@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { onMount } from "svelte"
   import type { EnrollmentUserKeyAdmin } from "@vindcom/platform-core/schemas/enrollment-user-key-admin"
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte"
@@ -162,14 +163,13 @@
       Require enrolled device
     </div>
     <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">
-      When enforced, agents are admitted only from machine-attested devices with a recent attestation or from devices
-      enrolled with a single-device token, at the console and at the gateway. Report only admits every device and
-      records who would be refused.
+      Enforce admits agents only from recently attested devices or devices enrolled with a single-device token. Report
+      only admits every device and records who would be refused.
     </p>
   </div>
 
   {#if loadError}
-    <div class="alert-error rounded-lg px-3 py-2 text-sm" role="alert">{loadError}</div>
+    <SettingsNotice tone="error" role="alert">{loadError}</SettingsNotice>
   {:else if !settings || !readiness || !summary || !badge}
     <PanelSkeleton />
   {:else}
@@ -207,7 +207,7 @@
     </fieldset>
 
     {#if webuiNotice}
-      <div class="alert-warning rounded-lg px-3 py-2 text-sm" role="status" data-testid="webui-warning">{webuiNotice}</div>
+      <SettingsNotice tone="warning" role="status" testId="webui-warning">{webuiNotice}</SettingsNotice>
     {/if}
 
     {#if (mode !== "enforce" && !selectable("enforce")) || (mode !== "report" && !selectable("report"))}

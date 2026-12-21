@@ -38,7 +38,7 @@ The restored database still holds your config signing key, so devices reconnect 
 Use the rest of this page when there is no usable backup. The pieces are:
 
 - Recovery key generated at first-run setup, shown once
-- Owner action to generate a key on an existing deployment, and to rotate it (Encryption page; `POST /api/v1/settings/recovery-key` generates, `POST /api/v1/settings/recovery-key/rotations` rotates)
+- Owner action to generate a key on an existing deployment, and to rotate it (Settings, Encryption & keys; `POST /api/v1/settings/recovery-key` generates, `POST /api/v1/settings/recovery-key/rotations` rotates)
 - Recovery public key published in every signed bootstrap and config response
 - Offline endorsement tool (`recovery-key-tool`)
 - Restore at console start from `DR_RESTORE_FILE`
@@ -82,7 +82,7 @@ The checksum covers the deployment ID, key ID, public key and private key, so a 
 2. Keep at least two copies in separate secure places (for example a printed copy in a safe and an encrypted removable drive). Do not store it on the console host, in the same backup set as the database, or in a password manager that the console's operators can all read.
 3. Record where the copies are in your business-continuity plan, with the deployment ID.
 
-If the console has no recovery key yet, for example because it was set up through single sign-on without `/setup`, the owner generates one from **Operations → Risk & compliance → Encryption & Keys → Deployment recovery key**. This needs step-up: local accounts re-enter their password; SSO accounts must have signed in within the last five minutes (sign out and back in first). Generating is refused once a key exists.
+If the console has no recovery key yet, for example because it was set up through single sign-on without `/setup`, the owner generates one from **System → Settings → Encryption & keys → Deployment recovery key**. This needs step-up: local accounts re-enter their password; SSO accounts must have signed in within the last five minutes (sign out and back in first). Generating is refused once a key exists.
 
 ### Rotating the recovery key
 
@@ -95,7 +95,7 @@ bun run --cwd packages/admin-console dr:recovery-key rotate \
   --out-proof /media/offline/rotation-proof.json
 ```
 
-Store the new key offline, then, as the owner (with step-up), upload `rotation-proof.json` on the Encryption page. The console accepts it only if the current recovery key signed it (domain `ellmgate.recovery-key-rotation.v1`). Devices replace their pinned recovery key the next time they verify a signed response that carries the rotation. A device that was offline across two rotations still pins the oldest key, so keep the previous key until every device has refreshed.
+Store the new key offline, then, as the owner (with step-up), upload `rotation-proof.json` in **Settings → Encryption & keys**. The console accepts it only if the current recovery key signed it (domain `ellmgate.recovery-key-rotation.v1`). Devices replace their pinned recovery key the next time they verify a signed response that carries the rotation. A device that was offline across two rotations still pins the oldest key, so keep the previous key until every device has refreshed.
 
 If the current recovery key is lost, it cannot be replaced: there is nothing to sign the rotation. The deployment then has no recovery path, and a future rebuild means re-enrolling the fleet.
 
@@ -187,7 +187,7 @@ There is no HTTP import endpoint: the deployment ID and endorsement can only be 
 
 ## Without the Recovery Key
 
-A rebuilt console without the recovery key gets a new deployment ID and a new signing key that no device trusts. Devices report "This device is enrolled to a different Ellmgate deployment" (error `deployment_mismatch`). Re-enrol the fleet:
+A rebuilt console without the recovery key gets a new deployment ID and a new signing key that no device trusts. Devices report "This device is enrolled with a different Ellmgate deployment" (error `deployment_mismatch`). Re-enrol the fleet:
 
 1. Set up the new console and note its deployment ID and signing key.
 2. Push updated machine policy (console URL, `ExpectedDeploymentId`, `PinnedKeys`) through MDM ([MDM deployment](/admin-console/mdm-deployment)), or have users re-enrol with a new enrolment token ([enrolment](/admin-console/device-enrollment)).

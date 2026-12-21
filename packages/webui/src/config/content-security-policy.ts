@@ -7,7 +7,7 @@ export namespace WebuiCsp {
 
   export class InvalidOrigin extends Error {
     constructor(readonly setting: string) {
-      super(`${setting} must be an https URL without credentials (http only for a loopback address)`)
+      super(`${setting} must be an https URL without credentials`)
       this.name = "WebuiCspInvalidOrigin"
     }
   }
@@ -28,11 +28,6 @@ export namespace WebuiCsp {
     return (env[key] ?? "").trim()
   }
 
-  function isLoopback(hostname: string): boolean {
-    const host = hostname.replace(/^\[|\]$/g, "").toLowerCase()
-    return host === "localhost" || host === "::1" || /^127(?:\.\d{1,3}){3}$/.test(host)
-  }
-
   function parsed(raw: string): URL | null {
     try {
       return new URL(raw)
@@ -44,7 +39,7 @@ export namespace WebuiCsp {
   function originOf(setting: string, raw: string): string {
     const url = parsed(raw)
     const credentialFree = url !== null && url.username === "" && url.password === "" && url.hostname !== ""
-    const secure = url?.protocol === "https:" || (url?.protocol === "http:" && isLoopback(url.hostname))
+    const secure = url?.protocol === "https:"
     if (!url || !credentialFree || !secure) throw new InvalidOrigin(setting)
     return url.origin
   }

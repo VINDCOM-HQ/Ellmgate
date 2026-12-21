@@ -170,6 +170,25 @@ describe("gateway quota/records", () => {
     expect(insertedRows.map((row) => row.usageSource)).toEqual(["console_assistant", "admin_chat"])
   })
 
+  test("records the persona name a client turn carried", async () => {
+    const response = await post({ ...baseBody, requestId: "req-persona", clientType: "tui", personaName: "code-review" })
+    expect(response.status).toBe(202)
+    expect(insertedRows[0]?.personaName).toBe("code-review")
+    expect(insertedRows[0]?.usageSource).toBe("tui")
+  })
+
+  test("records no persona when the gateway sends none", async () => {
+    await post({ ...baseBody, requestId: "req-no-persona", clientType: "desktop" })
+    expect(insertedRows[0]?.personaName).toBeNull()
+  })
+
+  test("refuses a persona name outside the persona name rules", async () => {
+    for (const personaName of ["Code Review", "", "-x", "p".repeat(129), null]) {
+      expect((await post({ ...baseBody, personaName })).status).toBe(400)
+    }
+    expect(insertedRows).toHaveLength(0)
+  })
+
   test("labels integration traffic as integration", async () => {
     await post({ ...baseBody, agentId: AGENT_ID, clientId: "ellmgate-webui" })
     expect(insertedRows[0]?.usageSource).toBe("integration")

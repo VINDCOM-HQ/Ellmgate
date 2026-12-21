@@ -13,10 +13,14 @@
   background: var(--card);
   border-radius: var(--eg-composer-radius);
   box-shadow: var(--depth-input);
-  transition: box-shadow 0.15s ease;
+  transition: box-shadow var(--eg-press) var(--eg-ease-out);
 
   &:focus-within {
-    box-shadow: var(--depth-input-focus);
+    box-shadow:
+      0 0 0 1px var(--eg-focus),
+      0 0 0 4px color-mix(in srgb, var(--ring) 16%, transparent),
+      var(--overlay-highlight),
+      var(--elevation-2);
   }
 
   &.eg-composer-card--shell:focus-within {
@@ -46,10 +50,10 @@
   max-inline-size: 220px;
   padding: 2px 6px 2px 8px;
   font: var(--eg-mono-tiny) var(--type-mono);
-  color: var(--link);
-  background: var(--selected);
-  border-radius: var(--eg-control-radius);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--primary) 9%, var(--card));
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, var(--border));
 }
 
 .eg-pill-text {
@@ -122,11 +126,25 @@
   max-inline-size: 180px;
 }
 
+.eg-agent-dot {
+  position: absolute;
+  inset-inline-start: 10px;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+  pointer-events: none;
+}
+
+.eg-select--agent .eg-select-control {
+  padding-inline-start: 24px;
+}
+
 .eg-shell-badge {
   padding: 3px 10px;
   font: 600 10px var(--type-mono);
   letter-spacing: 0.08em;
-  color: var(--success);
+  color: var(--eg-text-success);
   text-transform: uppercase;
 }
 
@@ -142,17 +160,9 @@
   border: none;
   border-radius: var(--radius-pill);
   cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    filter 0.12s ease,
-    scale 0.12s ease;
 
   &:hover:not(:disabled) {
     filter: brightness(1.08);
-  }
-
-  &:active:not(:disabled) {
-    scale: 0.94;
   }
 
   &:disabled {
@@ -186,6 +196,7 @@
   animation: eg-rise 0.18s var(--eg-ease-out);
 
   &:hover {
-    color: var(--link);
+    color: var(--foreground);
+    background: var(--raised-hover);
   }
 }

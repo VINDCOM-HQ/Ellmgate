@@ -74,7 +74,6 @@ export const sidebar = [
         collapsed: true,
         items: [
           page("admin-console/models"),
-          page("admin-console/market-intelligence"),
           page("admin-console/personas"),
           page("admin-console/instructions"),
           page("admin-console/language-and-style"),
@@ -134,9 +133,9 @@ export const sidebar = [
         collapsed: true,
         items: [
           page("admin-console/settings"),
+          page("admin-console/encryption-and-keys"),
           page("admin-console/branding"),
           page("admin-console/config-packs-and-console-assistant", "Config Packs and Assistant"),
-          page("admin-console/encryption-and-keys"),
           page("admin-console/disaster-recovery"),
           page("admin-console/upgrade-notes"),
           page("admin-console/troubleshooting"),

@@ -26,7 +26,13 @@ pub fn secure_remote_url_for(raw: &str, allow_loopback_http: bool) -> Result<req
 }
 
 pub fn secure_remote_url(raw: &str) -> Result<reqwest::Url, String> {
-    secure_remote_url_for(raw, cfg!(debug_assertions))
+    secure_remote_url_for(raw, development_transport())
+}
+
+pub fn development_transport() -> bool {
+    cfg!(debug_assertions)
+        && std::env::var("ELLMGATE_ENV").as_deref() == Ok("development")
+        && std::env::var("NODE_ENV").as_deref() != Ok("production")
 }
 
 const USER_AGENT_PRODUCT: &str = "Ellmgate-Oidc";

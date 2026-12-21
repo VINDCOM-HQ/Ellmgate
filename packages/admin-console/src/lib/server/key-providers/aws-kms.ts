@@ -1,7 +1,7 @@
 import { z } from "zod"
 import type { KeyProvider } from "../key-provider"
 import { signedHeaders } from "./sigv4"
-import { KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
+import { fetchKeyProvider, KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
 
 export interface AwsKmsConfig {
   keyId: string
@@ -39,7 +39,7 @@ export class AwsKmsKeyProvider implements KeyProvider {
       body: payload,
       now: this.clock(),
     })
-    const res = await this.fetchImpl(`https://${host}/`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `https://${host}/`, {
       method: "POST",
       headers: keyProviderHeaders(headers),
       body: payload,

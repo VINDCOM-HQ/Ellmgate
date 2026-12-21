@@ -1,26 +1,30 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test"
 import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { GatewayIdentityApi } from "@vindcom/platform-core/internal-api/gateway-identity"
+import * as actualDb from "#db"
 
 const SERVICE_TOKEN = "gateway-service-token"
 const KEY = "0b6f3c1e-2d4a-4f5b-8c7d-9e0f1a2b3c4d"
+const ACTOR = "1b6f3c1e-2d4a-4f5b-8c7d-9e0f1a2b3c4d"
 const HASH = "a".repeat(64)
 
 type Rotated = {
-  row: { id: string; rotatedAt: Date | null; previousTokenExpiresAt: Date | null }
+  row: { id: string; actingUserId: string }
   plaintextToken: string
   replayed: boolean
 }
 
 const mockRotate = mock(
   async (_input: Record<string, unknown>): Promise<Rotated> => ({
-    row: { id: "key-1", rotatedAt: new Date("2026-11-17T01:30:00Z"), previousTokenExpiresAt: null },
+    row: { id: "key-1", actingUserId: ACTOR },
     plaintextToken: "igk_new",
     replayed: false,
   }),
 )
 const mockAudit = mock(async () => {})
+const mockTransaction = mock(async (_tenantId: string, work: () => Promise<Rotated>) => work())
 
+mock.module("#db", () => ({ ...actualDb, withTenantDbTransaction: mockTransaction }))
 mock.module("#runtime-env", () => ({ env: () => ({ GATEWAY_TO_CONSOLE_TOKEN: SERVICE_TOKEN }) }))
 mock.module("#lib/server/audit.ts", () => ({ auditLog: mockAudit }))
 mock.module("#lib/server/integration-access-key.ts", () => ({
@@ -51,6 +55,7 @@ describe("POST /internal/v1/gateway/integration-access-key-rotations", () => {
   beforeEach(() => {
     mockRotate.mockClear()
     mockAudit.mockClear()
+    mockTransaction.mockClear()
   })
 
   it("answers 401 without the gateway service credential or with a wrong one", async () => {
@@ -106,11 +111,50 @@ describe("POST /internal/v1/gateway/integration-access-key-rotations", () => {
       overlapSeconds: 60,
     })
     expect(mockAudit).toHaveBeenCalledTimes(1)
+    expect(mockAudit).toHaveBeenCalledWith(expect.objectContaining({ userId: ACTOR }), expect.any(Request), 201, {
+      resource: "integration_access_key",
+      resourceId: "key-1",
+      action: "integration_access_key.self_rotate",
+      details: {
+        relayedBy: "gateway-service",
+        change: {
+          v: 1,
+          fields: ["previousTokenExpiresAt", "rotatedAt", "tokenHash"],
+          masked: ["tokenHash"],
+        },
+      },
+    })
+  })
+
+  it("rejects the whole rotation transaction when the audit write fails", async () => {
+    const auditFailure = new Error("audit insertion failed")
+    const committed = mock(() => {})
+    mockTransaction.mockImplementationOnce(async (tenantId, work) => {
+      expect(tenantId).toBe("tenant-1")
+      expect(mockRotate).not.toHaveBeenCalled()
+      mockAudit.mockImplementationOnce(async () => {
+        expect(mockRotate).toHaveBeenCalledTimes(1)
+        throw auditFailure
+      })
+      const result = await work()
+      committed()
+      return result
+    })
+
+    const failed = await call({ tokenHash: HASH, overlapSeconds: 60 })
+    expect(failed.status).toBe(500)
+    expect(mockTransaction).toHaveBeenCalledTimes(1)
+    expect(mockAudit).toHaveBeenCalledTimes(1)
+    expect(committed).not.toHaveBeenCalled()
+
+    const retry = await call({ tokenHash: HASH, overlapSeconds: 60 })
+    expect(retry.status).toBe(201)
+    expect(mockAudit).toHaveBeenCalledTimes(2)
   })
 
   it("answers a replay with 200 and the original token without auditing again", async () => {
     mockRotate.mockImplementationOnce(async () => ({
-      row: { id: "key-1", rotatedAt: null, previousTokenExpiresAt: null },
+      row: { id: "key-1", actingUserId: ACTOR },
       plaintextToken: "igk_new",
       replayed: true,
     }))

@@ -24,7 +24,17 @@ pub(crate) fn estimate_chat_input(
         return None;
     }
     let encoded = serde_json::to_vec(&(history, tools)).ok()?;
-    u64::try_from(encoded.len()).ok()?.checked_add(1024)
+    let reasoning_bytes = history.iter().try_fold(0u64, |total, message| {
+        let Some(reasoning) = message.reasoning.as_ref() else {
+            return Some(total);
+        };
+        let encoded = serde_json::to_vec(reasoning.as_str()).ok()?;
+        total.checked_add(u64::try_from(encoded.len()).ok()?.checked_add(32)?)
+    })?;
+    u64::try_from(encoded.len())
+        .ok()?
+        .checked_add(reasoning_bytes)?
+        .checked_add(1024)
 }
 
 pub(crate) fn output_limit_after_reservation(
@@ -148,6 +158,23 @@ mod tests {
                 Some(reservation)
             ),
             Some(128)
+        );
+    }
+}
+
+#[cfg(test)]
+mod reasoning_budget_tests {
+    use super::*;
+    #[test]
+    fn ephemeral_reasoning_is_charged_to_the_input_estimate() {
+        let mut message =
+            ChatMessage::text(crate::providers::MessageRole::Assistant, "answer".into());
+        let baseline = estimate_chat_input(&[message.clone()], &None, false).unwrap();
+        message.reasoning =
+            Some(crate::providers::ReasoningHistory::try_from("x".repeat(4096)).unwrap());
+        assert_eq!(
+            estimate_chat_input(&[message], &None, false),
+            Some(baseline + 4096 + 34)
         );
     }
 }

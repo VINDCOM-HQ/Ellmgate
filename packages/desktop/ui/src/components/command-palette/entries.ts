@@ -1,4 +1,4 @@
-import type { Timestamp } from "@ellmgate-ai/sdk"
+import type { SessionSearchMatch, Timestamp } from "@ellmgate-ai/sdk"
 import type { CommandOption } from "@/context/actions/actions"
 import { isFeatured } from "@/context/actions/registry"
 
@@ -23,6 +23,7 @@ export type PaletteEntry =
       sessionId: string
       archived?: Timestamp
       updated?: Timestamp
+      textMatch?: SessionSearchMatch
     }
 
 export type SessionHit = {
@@ -32,6 +33,7 @@ export type SessionHit = {
   description: string
   archived?: Timestamp
   updated?: Timestamp
+  textMatch?: SessionSearchMatch
 }
 
 export const commandEntry = (option: CommandOption, category: string): PaletteEntry => ({
@@ -62,6 +64,7 @@ export const sessionEntry = (hit: SessionHit, category: string): PaletteEntry =>
   sessionId: hit.id,
   archived: hit.archived,
   updated: hit.updated,
+  textMatch: hit.textMatch,
 })
 
 export function uniqueBy<T>(items: readonly T[], keyOf: (item: T) => string): T[] {

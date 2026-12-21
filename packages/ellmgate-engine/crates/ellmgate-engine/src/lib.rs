@@ -1,5 +1,6 @@
 mod abort;
 mod agent;
+mod agent_builtins;
 mod agent_controls;
 mod agent_request;
 mod agents_md;
@@ -36,6 +37,7 @@ pub(crate) mod console_contract;
 #[path = "testing/credential_fixtures.rs"]
 mod credential_fixtures;
 mod declarative;
+mod delegation;
 mod denial_tracker;
 mod deployment_binding;
 mod device_api;
@@ -63,6 +65,9 @@ mod gateway_persona;
 pub mod gateway_read;
 pub mod gateway_tool_parts;
 mod git_path;
+mod harness;
+mod harness_audit;
+mod harness_triggers;
 mod heartbeat;
 mod heartbeat_device;
 mod host_identity;
@@ -70,7 +75,9 @@ mod host_instructions;
 mod house_headers;
 mod id_mint;
 mod ids;
+mod improvement;
 mod legacy_state;
+mod lessons;
 mod local_integrity;
 #[doc(hidden)]
 pub mod log_export_api;
@@ -110,6 +117,7 @@ mod project_id_cache;
 mod projects;
 pub mod prompt;
 mod prompt_gate;
+mod protected_locations;
 mod providers;
 mod provision;
 mod pty;
@@ -120,9 +128,12 @@ pub(crate) mod refusal_classes;
 #[cfg(test)]
 mod release_environment_guard_tests;
 mod repeat_guard;
+mod repository_index;
+mod resources;
 mod retention;
 mod route_catalog;
 mod routed_model;
+mod run_usage;
 mod runtime_auth;
 mod sandbox;
 pub mod section_seam;
@@ -170,6 +181,7 @@ mod turn_gate;
 #[path = "turn_gate_fixture_tests.rs"]
 mod turn_gate_fixture;
 mod turn_timing;
+mod turn_tools;
 mod vcs;
 mod web_category_packs;
 mod worktree;
@@ -261,7 +273,8 @@ async fn run(args: Vec<String>) -> Result<()> {
         return Ok(());
     }
 
-    let log_export = log_export_seam::context();
+    let log_export =
+        log_export_seam::context().context("could not configure HTTP certificate trust")?;
     let log_folder =
         log_export_seam::prepare_then(log_export_seam::hooks(), config::client_log_folder);
     let log_options = ellmgate_platform_log::InitOpts::new(bot_mode::current().log_destination());
@@ -299,6 +312,9 @@ async fn run(args: Vec<String>) -> Result<()> {
         tracing::warn!(
             "insecure test storage is active: local storage keys are plain files and this build must never ship"
         );
+        if enrollment::acl::ISOLATED_MACHINE {
+            tracing::warn!("isolated test machine is active");
+        }
     }
 
     let port: u16 = arg_value(&args, "--port")
@@ -322,8 +338,11 @@ async fn run(args: Vec<String>) -> Result<()> {
     }
 
     let state = AppState {
-        client: crate::gateway_device::client(crate::network_proxy::builder())
-            .context("could not build the HTTP client")?,
+        client: crate::gateway_device::client(
+            crate::network_proxy::builder()
+                .context("could not configure HTTP certificate trust")?,
+        )
+        .context("could not build the HTTP client")?,
         storage: Storage::resolve().context("could not open protected local storage")?,
     };
 
@@ -350,12 +369,14 @@ async fn run(args: Vec<String>) -> Result<()> {
             tracing::warn!("the sign-in session could not be restored");
         }
     }
+    tokio::task::spawn_blocking(improvement::scratch::sweep_leftovers);
     tokio::spawn(session_timeout::watch(state.clone()));
     tokio::spawn(config_stream::watch(state.clone()));
     elevated_execution::log_at_start();
     tokio::spawn(heartbeat::watch(state.clone()));
     tokio::spawn(permission::revoke_on_policy_refresh());
     tokio::spawn(audit::watch(state.clone()));
+    harness_triggers::start();
     log_export_seam::hooks().start(&log_export);
     device_report_seam::hooks().start(&device_report_seam::context(state.client.clone()));
     tokio::spawn(sandbox::loopback_gc::run_at_startup());
@@ -382,6 +403,7 @@ async fn run(args: Vec<String>) -> Result<()> {
 }
 
 async fn serve_over_tcp(hostname: &str, port: u16, state: AppState) -> Result<()> {
+    let tls = ellmgate_engine_api::transport_tls::from_env()?;
     let listener = tokio::net::TcpListener::bind(format!("{hostname}:{port}"))
         .await
         .with_context(|| format!("could not bind {hostname}:{port}"))?;
@@ -389,7 +411,8 @@ async fn serve_over_tcp(hostname: &str, port: u16, state: AppState) -> Result<()
         .local_addr()
         .map(|addr| addr.port())
         .unwrap_or(port);
-    let url = format!("http://{hostname}:{bound_port}");
+    let scheme = if tls.is_some() { "https" } else { "http" };
+    let url = format!("{scheme}://{hostname}:{bound_port}");
     let generated = (!auth::server_password_configured())
         .then(serve_credential::GeneratedCredential::generate)
         .transpose()?;
@@ -410,8 +433,20 @@ async fn serve_over_tcp(hostname: &str, port: u16, state: AppState) -> Result<()
     }
     println!("{}", ellmgate_engine_api::launch::announce_line(&url));
 
-    let drained =
-        serve_drain::serve(listener, app, shutdown::token(), shutdown::DRAIN_DEADLINE).await;
+    let drained = match tls {
+        Some(tls) => {
+            serve_drain::serve(
+                serve_drain::TlsListener::new(listener, tls),
+                app,
+                shutdown::token(),
+                shutdown::DRAIN_DEADLINE,
+            )
+            .await
+        }
+        None => {
+            serve_drain::serve(listener, app, shutdown::token(), shutdown::DRAIN_DEADLINE).await
+        }
+    };
     serve_drain::report(drained);
     if let Some(credential) = &generated {
         serve_credential::retire(&credential_file, credential);

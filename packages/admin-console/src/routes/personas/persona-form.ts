@@ -56,3 +56,16 @@ export const emptyRule = (): RoutingRuleEntry => ({
   priority: 0,
   label: "",
 })
+
+const PERSONA_COLOR = /^#[0-9a-fA-F]{6}$/
+
+export function isPersonaColor(value: string): boolean {
+  return PERSONA_COLOR.test(value)
+}
+
+export function personaColorPayload(value: string, editing: boolean): string | null | undefined {
+  const trimmed = value.trim()
+  if (isPersonaColor(trimmed)) return trimmed
+  if (trimmed === "" && editing) return null
+  return undefined
+}

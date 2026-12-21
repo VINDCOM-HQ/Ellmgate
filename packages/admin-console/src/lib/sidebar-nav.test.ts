@@ -21,6 +21,7 @@ import {
   subsectionStorageKey,
   toggleExpandedSection,
   toggleExpandedSubsection,
+  visibleNavShortcuts,
 } from "./sidebar-nav"
 
 describe("sidebar-nav", () => {
@@ -53,6 +54,30 @@ describe("sidebar-nav", () => {
     expect(enrollment?.section).toBe("system")
     expect(enrollment?.label).toBe("Device enrolment")
     expect(sidebarNav.some((item) => item.href === "/downloads")).toBe(false)
+  })
+
+  it("keeps Encryption & keys in Settings under System, not in Risk & compliance", () => {
+    const risk = sidebarNav.filter((item) => item.section === "operations" && item.subsection === "risk")
+    expect(risk.map((item) => item.href)).toEqual(["/shadow-ai"])
+    expect(sidebarNav.some((item) => item.href === "/encryption")).toBe(false)
+    const settings = sidebarNav.find((item) => item.href === "/settings")
+    expect(settings?.section).toBe("system")
+    expect(settings?.keywords).toContain("encryption")
+    expect(buildTopBarBreadcrumbs("/settings")).toEqual([{ label: "System" }, { label: "Settings", href: "/settings" }])
+  })
+
+  it("offers Encryption & keys as a command palette shortcut to the Settings section", () => {
+    const shortcuts = visibleNavShortcuts({ view_configuration: true })
+    expect(shortcuts.map(({ shortcut }) => [shortcut.label, shortcut.href])).toEqual([
+      ["Encryption & keys", "/settings#encryption"],
+    ])
+    expect(shortcuts[0]?.parent.href).toBe("/settings")
+    expect(commandPaletteSectionLabel(shortcuts[0]?.parent.section, shortcuts[0]?.parent.subsection)).toBe("System")
+  })
+
+  it("hides the Encryption & keys shortcut from people who cannot open Settings", () => {
+    expect(visibleNavShortcuts({ manage_security: true, manage_devices: true })).toEqual([])
+    expect(visibleNavShortcuts({})).toEqual([])
   })
 
   it("renames session navigation labels", () => {
@@ -158,7 +183,7 @@ describe("sidebar-nav", () => {
   })
 
   it("builds top bar breadcrumbs from sidebar section and page labels", () => {
-    expect(buildTopBarBreadcrumbs("/")).toEqual([{ label: "Dashboard" }, { label: "Home" }])
+    expect(buildTopBarBreadcrumbs("/")).toEqual([{ label: "Dashboard" }])
     expect(buildTopBarBreadcrumbs("/departments")).toEqual([
       { label: "Identity & Access" },
       { label: "Departments", href: "/departments" },

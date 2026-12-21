@@ -20,21 +20,17 @@
 >
   <div class="flex items-start justify-between gap-3">
     <div class="flex min-w-0 flex-1 items-center gap-3">
-      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-700/50">
+      <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--ellmgate-primary)_10%,transparent)]">
         <Icon class="h-5 w-5 text-[var(--ellmgate-primary)]" />
       </div>
       <h3 class="min-w-0 text-sm font-semibold text-[var(--ellmgate-text)]">{task.title}</h3>
     </div>
-    <span
-      class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium {complete
-        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-        : 'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300'}"
-    >
+    <span class="badge shrink-0 gap-1 px-2 text-[11px] {complete ? 'badge-green' : 'badge-gray'}">
       {#if complete}
-        <CheckCircle2 class="h-3 w-3" />
+        <CheckCircle2 class="h-3 w-3" aria-hidden="true" />
         Complete
       {:else}
-        <Circle class="h-3 w-3" />
+        <Circle class="h-3 w-3" aria-hidden="true" />
         To do
       {/if}
     </span>

@@ -8,7 +8,7 @@ use crate::storage::Storage;
 mod prompt;
 mod write;
 
-pub(crate) use prompt::system_prompt_block;
+pub(crate) use prompt::{Fenced, fenced_block, single_line, system_prompt_block};
 pub(crate) use write::{
     MAX_DIGEST_TOKENS, MAX_HALL_CHARS, MemoryPolicy, NewFact, WriteRejection, normalize_hall,
     remember,
@@ -145,7 +145,7 @@ fn list_facts(storage: &Storage, workspace: &str, hall: Option<&str>) -> Vec<Val
     facts
 }
 
-fn tokenize(text: &str) -> Vec<String> {
+pub(crate) fn tokenize(text: &str) -> Vec<String> {
     text.to_lowercase()
         .split(|character: char| !character.is_alphanumeric())
         .filter(|token| !token.is_empty())
@@ -153,7 +153,7 @@ fn tokenize(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn query_terms(query: &str) -> Vec<String> {
+pub(crate) fn query_terms(query: &str) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
     tokenize(query)
         .into_iter()
@@ -162,7 +162,7 @@ fn query_terms(query: &str) -> Vec<String> {
         .collect()
 }
 
-fn bm25_scores(query: &[String], docs: &[Vec<String>]) -> Vec<f64> {
+pub(crate) fn bm25_scores(query: &[String], docs: &[Vec<String>]) -> Vec<f64> {
     const K1: f64 = 1.2;
     const B: f64 = 0.75;
     let count = docs.len();

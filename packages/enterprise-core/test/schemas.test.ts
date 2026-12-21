@@ -20,7 +20,8 @@ function makeRole(overrides: Partial<Role.Info> = {}): Role.Info {
     id: UUID_A,
     tenantId: UUID_B,
     name: "Developer",
-    entraGroupIds: [UUID_C],
+    entraGroupIds: [],
+    idpGroupIds: [UUID_C],
     permissions: { tools: {}, filePatterns: [], models: [] },
     isSystem: false,
     priority: 0,
@@ -264,6 +265,28 @@ describe("Role", () => {
     expect(Role.Info.safeParse(role).success).toBe(true)
   })
 
+  test("reads a legacy role whose entra group list holds a non-UUID group", () => {
+    const parsed = Role.Info.safeParse(makeRole({ idpGroupIds: [], entraGroupIds: ["local_admin_group"] }))
+    expect(parsed.success).toBe(true)
+  })
+
+  test("defaults the legacy entra group list to empty", () => {
+    const parsed = Role.Info.parse({ ...makeRole(), entraGroupIds: undefined })
+    expect(parsed.entraGroupIds).toEqual([])
+  })
+
+  test("Create carries group IDs only in idpGroupIds", () => {
+    const parsed = Role.Create.parse({
+      name: "Engineers",
+      idpGroupIds: ["okta-eng"],
+      entraGroupIds: [UUID_C],
+      permissions: {},
+      priority: 0,
+    })
+    expect(parsed.idpGroupIds).toEqual(["okta-eng"])
+    expect(parsed).not.toHaveProperty("entraGroupIds")
+  })
+
   test("Permission defaults tools to empty", () => {
     const result = Role.Permission.parse({})
     expect(result.tools).toEqual({})
@@ -295,36 +318,8 @@ describe("Role", () => {
     }
   })
 
-  describe("resolveFromGroups()", () => {
-    const roleA = makeRole({ id: UUID_A, name: "Developer", entraGroupIds: [UUID_C], priority: 10 })
-    const roleB = makeRole({ id: UUID_B, name: "Admin", entraGroupIds: [UUID_D], priority: 5 })
-    const roleC = makeRole({ id: UUID_C, name: "Viewer", entraGroupIds: [UUID_C, UUID_D], priority: 1 })
-
-    test("returns roles matching user groups", () => {
-      const matched = Role.resolveFromGroups([roleA, roleB], [UUID_C])
-      expect(matched).toHaveLength(1)
-      expect(matched[0].name).toBe("Developer")
-    })
-
-    test("returns empty array for no matching groups", () => {
-      const matched = Role.resolveFromGroups([roleA, roleB], ["ffffffff-ffff-ffff-ffff-ffffffffffff"])
-      expect(matched).toEqual([])
-    })
-
-    test("sorts results by priority ascending", () => {
-      const matched = Role.resolveFromGroups([roleA, roleB, roleC], [UUID_C, UUID_D])
-      expect(matched).toHaveLength(3)
-      expect(matched[0].name).toBe("Viewer")
-      expect(matched[1].name).toBe("Admin")
-      expect(matched[2].name).toBe("Developer")
-    })
-
-    test("does not mutate the input array", () => {
-      const input = [roleA, roleB, roleC]
-      const copy = [...input]
-      Role.resolveFromGroups(input, [UUID_C, UUID_D])
-      expect(input).toEqual(copy)
-    })
+  test("carries no group resolver of its own", () => {
+    expect(Object.keys(Role).filter((key) => key.startsWith("resolveFrom"))).toEqual([])
   })
 })
 

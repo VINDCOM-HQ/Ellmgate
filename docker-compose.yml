@@ -7,7 +7,7 @@ services:
     ports:
       - "${ADMIN_CONSOLE_PORT:-3000}:3000"
     environment:
-      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console
+      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console?sslmode=verify-full
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
       - REDIS_URL=${ADMIN_REDIS_URL:-rediss://redis:6380}
       - REQUIRE_REDIS_TLS=${REQUIRE_REDIS_TLS:-true}
@@ -26,14 +26,14 @@ services:
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set (64-char hex, generate with openssl rand -hex 32)}
       - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:?GATEWAY_TO_CONSOLE_TOKEN must be set (>=32 chars)}
       - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:?CONSOLE_TO_GATEWAY_TOKEN must be set (>=32 chars)}
-      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-http://localhost:3000}
+      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-https://localhost:3000}
       - GATEWAY_URL=${GATEWAY_URL:?GATEWAY_URL must be set to the URL users devices use to reach the gateway}
       - ADDITIONAL_CORS_ORIGINS=${ADDITIONAL_CORS_ORIGINS:-}
       - ADDRESS_HEADER=${ADDRESS_HEADER:-}
       - XFF_DEPTH=${XFF_DEPTH:-1}
       - PROTOCOL_HEADER=${PROTOCOL_HEADER:-}
       - HOST_HEADER=${HOST_HEADER:-}
-      - GATEWAY_DATABASE_URL=postgresql://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway
+      - GATEWAY_DATABASE_URL=postgresql://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway?sslmode=verify-full
       - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-/app/certs/deployment-ca.crt}
       - APP_NAME=${APP_NAME:-Ellmgate Admin Console}
       - BRANDING_DIR=/app/branding
@@ -41,9 +41,9 @@ services:
       - ADMIN_CONSOLE_LOG_LEVEL=${ADMIN_CONSOLE_LOG_LEVEL:-info}
       - PASSWORD_BREACH_LOOKUP=${PASSWORD_BREACH_LOOKUP:-off}
       - COMPROMISED_PASSWORD_LIST_PATH=${COMPROMISED_PASSWORD_LIST_PATH:-}
-      - TLS_CERT=${TLS_CERT:-}
-      - TLS_KEY=${TLS_KEY:-}
-      - TLS_CA=${TLS_CA:-}
+      - TLS_CERT=${TLS_CERT:-/run/ellmgate/console/chain.pem}
+      - TLS_KEY=${TLS_KEY:-/run/ellmgate/console/key.pem}
+      - TLS_CA=${TLS_CA:-/run/ellmgate/upstream-ca.pem}
       - PORT_HEADER=${PORT_HEADER:-}
       - BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-512K}
       - DATABASE_READ_URL=${DATABASE_READ_URL:-}
@@ -69,6 +69,9 @@ services:
       - BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
       - BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
       - UPDATE_CHECK_ENABLED=${UPDATE_CHECK_ENABLED:-}
+      - UPDATE_CATALOG_PUBLIC_JWKS=${UPDATE_CATALOG_PUBLIC_JWKS:-}
+      - GATEWAY_INSTALLED_VERSION=${GATEWAY_INSTALLED_VERSION:-}
+      - WEB_UI_INSTALLED_VERSION=${WEB_UI_INSTALLED_VERSION:-}
       - GITHUB_REPO=${GITHUB_REPO:-}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - MODELS_DEV_REFRESH_ENABLED=${MODELS_DEV_REFRESH_ENABLED:-}
@@ -83,9 +86,34 @@ services:
       - MCP_DISCOVERY_SCHEDULER_ENABLED=${MCP_DISCOVERY_SCHEDULER_ENABLED:-}
       - WEB_THREAT_FEED_SCHEDULER_ENABLED=${WEB_THREAT_FEED_SCHEDULER_ENABLED:-}
       - ENROLLMENT_RETENTION_ENABLED=${ENROLLMENT_RETENTION_ENABLED:-}
+      - POSTGRES_TLS_CA_FILE=/run/ellmgate/postgres-ca.pem
+      - TLS_HEALTH_SERVER_NAME=admin-console
+      - REDIS_TLS_CA_FILE=/app/certs/deployment-ca.crt
+      - ELLMGATE_ENV=production
     volumes:
       - ${HOST_BRANDING_DIR:-./branding}:/app/branding:ro
       - ${HOST_TRUST_CERTS_DIR:-./certs/trust}:/app/certs:ro,z
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:-./certs/postgres/ca.pem}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_CONSOLE_UPSTREAM_TLS_DIR:-./certs/console}
+        target: /run/ellmgate/console
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:-./certs/trust/deployment-ca.crt}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
     networks:
       - backend
     depends_on:
@@ -100,13 +128,7 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
-        ]
+      test: ["CMD", "bun", "/app/scripts/healthcheck.mjs"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -119,16 +141,16 @@ services:
       context: .
       dockerfile: packages/gateway/Dockerfile
     ports:
-      - "${GATEWAY_PORT:-8787}:8787"
+      - "${GATEWAY_PORT:-127.0.0.1:8787}:8787"
     environment:
       - GATEWAY_BIND_ADDR=0.0.0.0:8787
       - GATEWAY_METRICS_BIND_ADDR=${GATEWAY_METRICS_BIND_ADDR:-127.0.0.1:9464}
-      - GATEWAY_DATABASE_URL=postgres://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway
-      - GATEWAY_REDIS_URL=redis://redis:6379/3
-      - GATEWAY_ADMIN_CONSOLE_URL=${GATEWAY_ADMIN_CONSOLE_URL:-http://admin-console:3000}
+      - GATEWAY_DATABASE_URL=postgres://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway?sslmode=verify-full&sslrootcert=/run/ellmgate/postgres-ca.pem
+      - GATEWAY_REDIS_URL=rediss://redis:6380/3
+      - GATEWAY_ADMIN_CONSOLE_URL=${GATEWAY_ADMIN_CONSOLE_URL:-https://admin-console:3000}
       - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:?GATEWAY_TO_CONSOLE_TOKEN must be set (>=32 chars)}
       - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:?CONSOLE_TO_GATEWAY_TOKEN must be set (>=32 chars)}
-      - GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL=${GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL:-true}
+      - GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL=${GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL:-false}
       - GATEWAY_ALLOW_INSECURE_OIDC=${GATEWAY_ALLOW_INSECURE_OIDC:-false}
       - GATEWAY_TRUST_SYNC_INTERVAL_SECS=${GATEWAY_TRUST_SYNC_INTERVAL_SECS:-}
       - GATEWAY_CONFIG_TRUST_ANCHOR=${GATEWAY_CONFIG_TRUST_ANCHOR:-}
@@ -148,7 +170,7 @@ services:
       - GATEWAY_LOG_LEVEL=${GATEWAY_LOG_LEVEL:-info}
       - GATEWAY_LOG_DIR=/app/logs
       - GATEWAY_MAX_STREAMS_PER_POD=${GATEWAY_MAX_STREAMS_PER_POD:-250}
-      - GATEWAY_WEB_SEARCH_URL=${GATEWAY_WEB_SEARCH_URL:-http://searxng:8080}
+      - GATEWAY_WEB_SEARCH_URL=${GATEWAY_WEB_SEARCH_URL:-https://searxng:8080}
       - GATEWAY_OUTBOUND_PROXY=${GATEWAY_OUTBOUND_PROXY:-}
       - GATEWAY_OUTBOUND_NO_PROXY=${GATEWAY_OUTBOUND_NO_PROXY:-}
       - GATEWAY_EXTRA_CA_FILE=${GATEWAY_EXTRA_CA_FILE:-}
@@ -169,7 +191,7 @@ services:
       - GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS=${GATEWAY_DEVICE_REFUSAL_AUDIT_MAX_WINDOWS:-}
       - GATEWAY_ALLOWED_PROVIDER_HOSTS=${GATEWAY_ALLOWED_PROVIDER_HOSTS:-}
       - GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS=${GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS:-}
-      - GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=${GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS:-}
+      - GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=${GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS:-false}
       - GATEWAY_TITLE_MODEL=${GATEWAY_TITLE_MODEL:-}
       - GATEWAY_FAILOVER_ENABLED=${GATEWAY_FAILOVER_ENABLED:-}
       - GATEWAY_FAILOVER_CONFIG_JSON=${GATEWAY_FAILOVER_CONFIG_JSON:-}
@@ -184,8 +206,53 @@ services:
       - GATEWAY_SHUTDOWN_DRAIN_SECS=${GATEWAY_SHUTDOWN_DRAIN_SECS:-}
       - GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS=${GATEWAY_SHUTDOWN_HTTP_DRAIN_SECS:-}
       - GATEWAY_SHUTDOWN_READY_DELAY_SECS=${GATEWAY_SHUTDOWN_READY_DELAY_SECS:-}
+      - GATEWAY_REDIS_CA_FILE=/app/certs/deployment-ca.crt
+      - GATEWAY_TLS_CERT_FILE=/run/ellmgate/gateway/chain.pem
+      - GATEWAY_TLS_KEY_FILE=/run/ellmgate/gateway/key.pem
+      - GATEWAY_TLS_HEALTH_SERVER_NAME=gateway
+      - GATEWAY_TLS_HEALTH_CA_FILE=/run/ellmgate/upstream-ca.pem
+      - GATEWAY_METRICS_TLS_CERT_FILE=/run/ellmgate/metrics/chain.pem
+      - GATEWAY_METRICS_TLS_KEY_FILE=/run/ellmgate/metrics/key.pem
+      - GATEWAY_WEB_SEARCH_REQUIRE_TLS=true
+      - GATEWAY_WEB_SEARCH_CA_FILE=/run/ellmgate/search-ca.pem
+      - ELLMGATE_ENV=production
     volumes:
       - ${HOST_TRUST_CERTS_DIR:-./certs/trust}:/app/certs:ro,z
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:-./certs/postgres/ca.pem}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_GATEWAY_METRICS_TLS_DIR:-./certs/metrics}
+        target: /run/ellmgate/metrics
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_GATEWAY_UPSTREAM_TLS_DIR:-./certs/gateway}
+        target: /run/ellmgate/gateway
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:-./certs/trust/deployment-ca.crt}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:-./certs/trust/deployment-ca.crt}
+        target: /run/ellmgate/search-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
     networks:
       - backend
     depends_on:
@@ -234,9 +301,25 @@ services:
     environment:
       - SEARXNG_SECRET=${SEARXNG_SECRET:-}
       - FORCE_OWNERSHIP=false
+      - GRANIAN_SSL_CERTIFICATE=/run/ellmgate/searxng/chain.pem
+      - GRANIAN_SSL_KEYFILE=/run/ellmgate/searxng/key.pem
     volumes:
       - ${SEARXNG_SETTINGS_FILE:-./docker/searxng/settings.yml}:/etc/searxng/settings.yml:ro,Z
       - searxng_cache:/var/cache/searxng
+      - type: bind
+        source: ${HOST_SEARXNG_UPSTREAM_TLS_DIR:-./certs/searxng}
+        target: /run/ellmgate/searxng
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:-./certs/trust/deployment-ca.crt}
+        target: /run/ellmgate/search-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
     networks:
       - backend
     restart: unless-stopped
@@ -258,12 +341,16 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      test:
+        - CMD
+        - /usr/local/searxng/.venv/bin/python
+        - -c
+        - import http.client, ssl; connection = http.client.HTTPSConnection('searxng', 8080, timeout=3, context=ssl.create_default_context(cafile='/run/ellmgate/search-ca.pem')); connection.request('GET',
+          '/healthz'); raise SystemExit(connection.getresponse().status != 200)
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 20s
-
   webui:
     image: ${DOCKER_IMAGE_WEBUI:-vindcomofficial/ellmgate-webui-community}:${DOCKER_TAG:?DOCKER_TAG must be set (release version tag)}
     profiles: [webui, all]
@@ -288,6 +375,11 @@ services:
       - VITE_ELLMGATE_WEBUI_APP_TAGLINE=${VITE_ELLMGATE_WEBUI_APP_TAGLINE:-}
       - ELLMGATE_WEBUI_CONNECT_SRC=${ELLMGATE_WEBUI_CONNECT_SRC:-}
       - ELLMGATE_WEBUI_HSTS=${ELLMGATE_WEBUI_HSTS:-auto}
+      - ELLMGATE_WEBUI_TLS_CERT_FILE=/run/ellmgate/webui/chain.pem
+      - ELLMGATE_WEBUI_TLS_KEY_FILE=/run/ellmgate/webui/key.pem
+      - ELLMGATE_WEBUI_TLS_HEALTH_SERVER_NAME=webui
+      - ELLMGATE_WEBUI_TLS_HEALTH_CA_FILE=/run/ellmgate/upstream-ca.pem
+      - ELLMGATE_ENV=production
     read_only: true
     tmpfs:
       - /var/lib/ellmgate-webui:uid=65532,gid=65532,mode=0755,size=1m
@@ -303,6 +395,21 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    volumes:
+      - type: bind
+        source: ${HOST_WEBUI_UPSTREAM_TLS_DIR:-./certs/webui}
+        target: /run/ellmgate/webui
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:-./certs/trust/deployment-ca.crt}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
 
   postgres:
     image: docker.io/pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
@@ -317,6 +424,27 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro,Z
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:-./certs/postgres/ca.pem}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_DIR:-./certs/postgres}
+        target: /run/ellmgate/postgres
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ./docker/postgres/pg_hba.tls.conf
+        target: /run/ellmgate/pg_hba.conf
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
     networks:
       - backend
     logging:
@@ -325,11 +453,26 @@ services:
         max-size: "10m"
         max-file: "3"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test:
+        - CMD-SHELL
+        - PGPASSWORD="$${POSTGRES_ADMIN_CONSOLE_PASSWORD:-$$POSTGRES_PASSWORD}" PGSSLMODE=verify-full PGSSLROOTCERT=/run/ellmgate/postgres-ca.pem PGGSSENCMODE=disable psql -X -qAt -h postgres
+          -U admin_console -d admin_console -v ON_ERROR_STOP=1 -c 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()' | grep -qx t
       interval: 5s
       timeout: 5s
       retries: 5
     restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/run/ellmgate/postgres/chain.pem
+      - -c
+      - ssl_key_file=/run/ellmgate/postgres/key.pem
+      - -c
+      - hba_file=/run/ellmgate/pg_hba.conf
 
   redis:
     image: docker.io/library/redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99
@@ -337,7 +480,7 @@ services:
     command:
       - redis-server
       - --port
-      - "6379"
+      - "0"
       - --tls-port
       - "6380"
       - --tls-cert-file
@@ -353,7 +496,7 @@ services:
       - --maxmemory-policy
       - allkeys-lru
     ports:
-      - "${REDIS_HOST_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6380"
     volumes:
       - redisdata:/data
       - ${HOST_REDIS_CERTS_DIR:-./certs/redis}:/tls:ro,Z

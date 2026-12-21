@@ -242,7 +242,7 @@ prepare_keyring_folder() {
     [ -d "$keyring_home/$part" ] || "$@" mkdir -m 0700 "$keyring_home/$part" ||
       fail "$keyring_user could not create $keyring_home/$part for its keyring"
   done
-  [ "$(stat -c %U "$keyring_home/.local/share/keyrings")" = "$keyring_user" ] ||
+  [ "$(find "$keyring_home/.local/share/keyrings" -prune -user "$keyring_user" -print 2>/dev/null)" = "$keyring_home/.local/share/keyrings" ] ||
     fail "$keyring_home/.local/share/keyrings does not belong to $keyring_user"
 }
 
@@ -262,18 +262,22 @@ start_engine() {
     set -- setpriv --reuid "$(id -u "$engine_user")" --regid "$(id -g "$engine_user")" --init-groups --
   fi
   prepare_keyring_folder "$engine_home" "$engine_user" "$@"
-  "$@" env HOME="$engine_home" XDG_RUNTIME_DIR="$engine_logs/runtime" dbus-run-session -- sh -c "printf secret | gnome-keyring-daemon --unlock --components=secrets >\"\$1\" 2>&1; exec \"\$0\" serve --hostname 127.0.0.1 --port 0" "$engine_bin" "$engine_logs/keyring.log" </dev/null >"$engine_logs/engine.log" 2>&1 &
+  engine_socket=$engine_logs/runtime/engine.sock
+  "$@" env HOME="$engine_home" XDG_RUNTIME_DIR="$engine_logs/runtime" dbus-run-session -- sh -c '
+    printf secret | gnome-keyring-daemon --unlock --components=secrets >"$2" 2>&1
+    exec "$1" serve --socket "$3" >"$4"
+  ' sh "$engine_bin" "$engine_logs/keyring.log" "$engine_socket" "$engine_logs/engine.stdout" </dev/null >"$engine_logs/engine.log" 2>&1 &
   waited=0
   while [ "$waited" -lt 30 ]; do
     found=$(pids_of "$engine_bin" | head -n 1)
-    if [ -n "$found" ] && grep -q 'listening on' "$engine_logs/engine.log"; then
+    if [ -n "$found" ] && [ -S "$engine_socket" ] && grep -Fxq "ellmgate engine listening on unix:$engine_socket" "$engine_logs/engine.stdout"; then
       printf '%s' "$found"
       return 0
     fi
     sleep 1
     waited=$((waited + 1))
   done
-  cat "$engine_logs/keyring.log" "$engine_logs/engine.log" >&2 || true
+  cat "$engine_logs/keyring.log" "$engine_logs/engine.stdout" "$engine_logs/engine.log" >&2 || true
   fail "$engine_bin serve did not start, so the stop cannot be checked"
 }
 

@@ -63,6 +63,15 @@ mock.module("#lib/server/gateway-budget-warning.ts", () => ({
   listCurrentBudgetWarnings: async () => currentWarnings,
 }))
 
+let periodUsage = new Map<string, Record<string, unknown>>()
+const usageReads: Array<{ tenantId: string; policyIds: string[] }> = []
+mock.module("#lib/server/gateway-budget-usage.ts", () => ({
+  readGatewayBudgetUsage: async (tenantId: string, policies: Array<{ id: string }>) => {
+    usageReads.push({ tenantId, policyIds: policies.map((policy) => policy.id) })
+    return periodUsage
+  },
+}))
+
 mock.module("#lib/server/created-once.ts", () => ({
   createdOnce: async (_name: string, _request: Request, _auth: unknown, _body: unknown, run: () => Promise<Response>) =>
     run(),
@@ -115,6 +124,27 @@ describe("GET /api/v1/gateway-budget-policies", () => {
     expect(body.data[0]!.softLimitReachedAt).toBe(today.toISOString())
     listedPolicies = []
     currentWarnings = []
+  })
+
+  it("adds this period's usage to each policy, read in the caller's tenant", async () => {
+    const policyId = "c0000000-0000-4000-8000-000000000003"
+    const otherId = "c0000000-0000-4000-8000-000000000004"
+    listedPolicies = [
+      { id: policyId, scopeType: "tenant", periodType: "monthly", requestLimit: 10 },
+      { id: otherId, scopeType: "tenant", periodType: "daily", requestLimit: 10 },
+    ]
+    const used = { periodStart: "2026-12-01T00:00:00.000Z", requests: 4, tokens: 120, costMicroCents: 9 }
+    periodUsage = new Map([[policyId, used]])
+    usageReads.length = 0
+    const response = await GET(listEvent())
+    const body = (await response.json()) as { data: Array<{ id: string; usage: unknown }> }
+    expect(body.data.map((policy) => [policy.id, policy.usage])).toEqual([
+      [policyId, used],
+      [otherId, null],
+    ])
+    expect(usageReads).toEqual([{ tenantId: HOME_TENANT_ID, policyIds: [policyId, otherId] }])
+    listedPolicies = []
+    periodUsage = new Map()
   })
 
   it("answers the policies as a data array with no sibling keys", async () => {

@@ -1,6 +1,16 @@
 use super::analysis::Analysis;
 use super::words::Word;
 
+fn windows_switch(text: &str) -> bool {
+    text.strip_prefix('/').is_some_and(|rest| {
+        !rest.is_empty()
+            && rest.len() <= 2
+            && rest
+                .chars()
+                .all(|character| character.is_ascii_alphabetic() || character == '?')
+    })
+}
+
 fn positionals<'a>(args: &'a [Word], value_flags: &[&str]) -> Vec<&'a Word> {
     let mut found = Vec::new();
     let mut index = 0;
@@ -13,7 +23,7 @@ fn positionals<'a>(args: &'a [Word], value_flags: &[&str]) -> Vec<&'a Word> {
             if value_flags.contains(&word.text.as_str()) {
                 index += 1;
             }
-        } else if !word.text.starts_with('/') || word.text.len() > 3 || word.text.contains('.') {
+        } else if !windows_switch(&word.text) {
             found.push(word);
         }
         index += 1;
@@ -185,6 +195,7 @@ pub(super) fn record_windows_delete(args: &[Word], analysis: &mut Analysis) {
 }
 
 pub(super) fn record(name: &str, args: &[Word], analysis: &mut Analysis) {
+    super::destinations::record(name, args, analysis);
     match name {
         "rm" | "unlink" | "srm" | "trash" | "trash-put" | "shred" | "wipe" => {
             delete_each(args, analysis)
@@ -236,7 +247,7 @@ fn curl_output(args: &[Word], analysis: &mut Analysis) {
             .iter()
             .any(|word| matches!(word.text.as_str(), "-O" | "--remote-name" | "-J")) =>
         {
-            analysis.write_unknown()
+            analysis.write_into_cwd()
         }
         None => {}
     }
@@ -246,12 +257,21 @@ fn wget_output(args: &[Word], analysis: &mut Analysis) {
     match value_after(args, &["-O", "--output-document"]) {
         Some(target) if target.text == "-" => {}
         Some(target) => analysis.write(target),
-        None => analysis.write_unknown(),
+        None => analysis.write_into_cwd(),
     }
+}
+
+const OPENSSL_OUTPUTS: [&str; 2] = ["-out", "-keyout"];
+
+fn openssl_outputs(args: &[Word], analysis: &mut Analysis) {
+    args.windows(2)
+        .filter(|pair| OPENSSL_OUTPUTS.contains(&pair[0].text.as_str()))
+        .for_each(|pair| analysis.write(&pair[1]));
 }
 
 fn record_more(name: &str, args: &[Word], analysis: &mut Analysis) {
     match name {
+        "openssl" => openssl_outputs(args, analysis),
         "perl" | "ruby" => {
             if analysis
                 .capabilities
@@ -262,9 +282,18 @@ fn record_more(name: &str, args: &[Word], analysis: &mut Analysis) {
                     .for_each(|word| analysis.write(word));
             }
         }
-        "tar" | "unzip" | "7z" | "7za" | "gzip" | "gunzip" | "bzip2" | "bunzip2" | "xz"
-        | "unxz" | "zstd" | "unzstd" | "zip" | "split" | "csplit" | "patch" | "cpio" | "expand"
-        | "replace" => {
+        "tar" | "bsdtar" | "gtar" | "unzip" | "7z" | "7za" => {}
+        "gzip" | "gunzip" | "bzip2" | "bunzip2" | "xz" | "unxz" | "zstd" | "unzstd" | "zip" => {
+            if analysis
+                .capabilities
+                .contains(&super::Capability::FileWrite)
+            {
+                positionals(args, &["-S", "--suffix"])
+                    .into_iter()
+                    .for_each(|word| analysis.write(word));
+            }
+        }
+        "split" | "csplit" | "cpio" | "expand" | "replace" => {
             if analysis
                 .capabilities
                 .contains(&super::Capability::FileWrite)

@@ -373,3 +373,91 @@ fn a_refusal_carries_the_contract_codes() {
         Err(ReplyRefusal::NotPending)
     );
 }
+
+fn layered(rule: Value, layer: &str, authority_only: bool) -> Value {
+    let mut fields = rule.as_object().cloned().unwrap_or_default();
+    fields.insert(String::from("managed"), Value::Bool(true));
+    fields.insert(String::from("managedLayer"), Value::from(layer));
+    if authority_only {
+        fields.insert(String::from(AUTHORITY_ONLY), Value::Bool(true));
+    }
+    Value::Object(fields)
+}
+
+fn persona(rule: Value) -> Value {
+    layered(rule, crate::agent::PERSONA_LAYER, false)
+}
+
+fn policy(rule: Value) -> Value {
+    layered(rule, "policy", true)
+}
+
+fn shell_action(command: &str, ruleset: &[Value]) -> String {
+    let normalised =
+        crate::shell_parser::normalise_command(command, crate::shell_parser::Shell::Bash);
+    let decisions: Vec<Value> = build_contexts_with(
+        TargetKind::Text,
+        "bash",
+        &[command.to_string()],
+        ruleset,
+        &[],
+        Some(&normalised),
+    )
+    .into_iter()
+    .map(|(_, rule)| rule)
+    .collect();
+    combine_decisions(&decisions)
+        .get("action")
+        .and_then(Value::as_str)
+        .unwrap_or("ask")
+        .to_string()
+}
+
+const SIDE_EFFECTS: [&str; 3] = ["mkdir x", "cat README.md", "curl https://example.com"];
+
+#[test]
+fn a_persona_catch_all_allow_under_a_policy_bash_ask_still_asks_for_side_effects() {
+    let ruleset = [
+        rule("bash", "*", "ask"),
+        persona(rule("*", "*", "allow")),
+        policy(rule("bash", "*", "ask")),
+    ];
+    for command in SIDE_EFFECTS {
+        assert_eq!(shell_action(command, &ruleset), "ask", "{command}");
+    }
+}
+
+#[test]
+fn a_persona_catch_all_allow_under_a_policy_catch_all_allow_runs_side_effects() {
+    let ruleset = [
+        rule("bash", "*", "ask"),
+        persona(rule("*", "*", "allow")),
+        policy(rule("*", "*", "allow")),
+    ];
+    for command in SIDE_EFFECTS {
+        assert_eq!(shell_action(command, &ruleset), "allow", "{command}");
+    }
+}
+
+#[test]
+fn a_policy_network_intent_deny_beats_a_persona_catch_all_allow() {
+    let ruleset = [
+        persona(rule("*", "*", "allow")),
+        policy(rule("*", "*", "allow")),
+        json!({ "permission": "*", "intent": "network", "pattern": "*", "action": "deny", "managed": true }),
+    ];
+    assert_eq!(shell_action("curl https://example.com", &ruleset), "deny");
+    assert_eq!(shell_action("mkdir x", &ruleset), "allow");
+}
+
+#[test]
+fn a_persona_bash_allow_without_a_catch_all_keeps_asking_for_side_effects() {
+    let ruleset = [
+        rule("bash", "*", "ask"),
+        persona(rule("bash", "*", "allow")),
+        policy(rule("*", "*", "allow")),
+    ];
+    for command in SIDE_EFFECTS {
+        assert_eq!(shell_action(command, &ruleset), "ask", "{command}");
+    }
+}

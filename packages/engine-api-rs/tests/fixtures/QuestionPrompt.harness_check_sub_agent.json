@@ -1,0 +1,21 @@
+{
+  "id": "qn_03",
+  "sessionId": "sn_reviewer",
+  "rootSessionId": "sn_root",
+  "agent": "code-review",
+  "probe": {
+    "loopId": "lp_0123456789abcdefghij",
+    "index": 1
+  },
+  "harnessCheckSubAgent": {
+    "persona": "code-review",
+    "event": "file_changed"
+  },
+  "items": [
+    {
+      "text": "Should the review cover the generated files?",
+      "heading": "Scope",
+      "choices": []
+    }
+  ]
+}

@@ -62,7 +62,7 @@ fn the_event_stream_request_targets_the_device_route_with_the_bearer() {
     let client = reqwest::Client::new();
     let request = events_request(
         &client,
-        "https://console.example.test",
+        events_url("https://console.example.test").unwrap(),
         "token-1",
         None,
         None,
@@ -81,6 +81,22 @@ fn the_event_stream_request_targets_the_device_route_with_the_bearer() {
     assert_eq!(
         request.headers().get("accept").map(|v| v.as_bytes()),
         Some(b"text/event-stream".as_slice())
+    );
+}
+
+#[test]
+fn the_event_stream_requires_https_or_a_registered_local_fixture() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let fixture = crate::gateway_device::fixture_url(listener.local_addr().unwrap());
+    assert!(events_url(&fixture).is_some());
+    assert!(events_url("http://console.example.test").is_none());
+    assert!(events_url("http://localhost:5000").is_none());
+    assert!(events_url("https://console.example.test?unexpected=query").is_none());
+    assert_eq!(
+        events_url("https://console.example.test/platform%20root")
+            .unwrap()
+            .as_str(),
+        "https://console.example.test/platform%20root/api/v1/device/events"
     );
 }
 
@@ -161,7 +177,7 @@ fn a_reconnect_sends_the_last_event_id() {
     let client = reqwest::Client::new();
     let request = events_request(
         &client,
-        "https://console.example.test",
+        events_url("https://console.example.test").unwrap(),
         "token-1",
         None,
         Some("41"),
@@ -174,7 +190,7 @@ fn a_reconnect_sends_the_last_event_id() {
     );
     let fresh = events_request(
         &client,
-        "https://console.example.test",
+        events_url("https://console.example.test").unwrap(),
         "token-1",
         None,
         None,

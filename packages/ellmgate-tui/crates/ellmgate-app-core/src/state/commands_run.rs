@@ -46,6 +46,17 @@ impl AppState {
             CommandId::NextSubagent => self.cycle_sibling(true),
             CommandId::PrevSubagent => self.cycle_sibling(false),
             CommandId::Tasks => self.open_tasks_picker(),
+            CommandId::Waiting => self.open_waiting(),
+            CommandId::Cost => {
+                self.open_cost_details();
+                None
+            }
+            CommandId::Improve => self.start_improvement(args),
+            CommandId::Lessons => Some(Effect::LoadList(ListKind::Lessons)),
+            CommandId::ClearLessons => {
+                self.confirm_clear_lessons();
+                None
+            }
             CommandId::Kill => {
                 self.open_kill_agents_picker();
                 None
@@ -214,6 +225,10 @@ impl AppState {
                 self.sidebar_initialized = true;
                 let text = flip(&mut self.show_sidebar, "sidebar shown", "sidebar hidden");
                 self.toast(text);
+                None
+            }
+            CommandId::Todos => {
+                self.open_todos_picker();
                 None
             }
             CommandId::Details => {

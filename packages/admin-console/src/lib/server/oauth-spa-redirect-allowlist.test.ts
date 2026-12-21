@@ -50,3 +50,21 @@ describe("spa OAuth redirect allowlist", () => {
     expect(isAllowedWebuiRedirectUri("tauri://localhost/auth/callback")).toBe(false)
   })
 })
+
+it("requires explicit development for a plaintext SPA callback", () => {
+  const environment = process.env.ELLMGATE_ENV
+  const node = process.env.NODE_ENV
+  try {
+    delete process.env.ELLMGATE_ENV
+    process.env.NODE_ENV = "development"
+    expect(isAllowedSpaOAuthRedirectUri("http://localhost:4455/auth/callback")).toBe(false)
+    process.env.ELLMGATE_ENV = "development"
+    expect(isAllowedSpaOAuthRedirectUri("http://localhost:4455/auth/callback")).toBe(true)
+    process.env.NODE_ENV = "production"
+    expect(isAllowedSpaOAuthRedirectUri("http://localhost:4455/auth/callback")).toBe(false)
+  } finally {
+    if (environment === undefined) delete process.env.ELLMGATE_ENV
+    else process.env.ELLMGATE_ENV = environment
+    restore("NODE_ENV", node)
+  }
+})

@@ -126,12 +126,12 @@
     <PanelSkeleton lines={4} />
   {:else}
     <div class="card p-0 overflow-hidden">
-      <div class="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-[var(--ellmgate-border)]">
+      <div class="flex items-center justify-between px-4 py-2.5 bg-[var(--muted)] border-b border-[var(--ellmgate-border)]">
         <div class="flex items-center gap-3">
           <span class="text-xs font-medium text-[var(--ellmgate-text-secondary)] uppercase tracking-wide">Markdown</span>
           {#if isDirty}
-            <span class="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
-              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span class="badge badge-amber gap-1.5" role="status">
+              <span class="status-dot" data-tone="amber" aria-hidden="true"></span>
               Unsaved changes
             </span>
           {/if}
@@ -160,7 +160,7 @@
         ></textarea>
       </div>
 
-      <div class="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-[var(--ellmgate-border)]">
+      <div class="flex items-center justify-between px-4 py-2.5 bg-[var(--muted)] border-t border-[var(--ellmgate-border)]">
         <div class="text-xs text-[var(--ellmgate-text-secondary)] flex items-center gap-4">
           <span>{lineCount} {lineCount === 1 ? "line" : "lines"}</span>
           <span>{wordCount} {wordCount === 1 ? "word" : "words"}</span>
@@ -172,16 +172,14 @@
       </div>
     </div>
 
-    <div class="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/50 rounded-lg p-4">
-      <div class="flex gap-3">
-        <Info class="h-5 w-5 text-blue-500 dark:text-blue-400 flex-shrink-0 mt-0.5" strokeWidth={1.5} />
-        <div class="text-sm text-blue-800 dark:text-blue-300 space-y-1">
-          <p class="font-medium">How it works</p>
-          <p class="text-blue-700 dark:text-blue-400">
-            The gateway adds these instructions to every model request, from every client, ahead of the agent's own system prompt. Nothing is written to agent machines, and a change applies to the next request.
-            Use Markdown formatting &mdash; headings, lists, code blocks &mdash; to structure your instructions clearly.
-          </p>
-        </div>
+    <div class="alert alert-info">
+      <Info class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+      <div class="min-w-0 flex-1 space-y-1">
+        <p class="font-medium">How it works</p>
+        <p>
+          The gateway adds these instructions to every model request, from every client, ahead of the agent's own system prompt. Nothing is written to agent machines, and a change applies to the next request.
+          Use Markdown formatting &mdash; headings, lists, code blocks &mdash; to structure your instructions clearly.
+        </p>
       </div>
     </div>
   {/if}
@@ -233,9 +231,9 @@
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Tips</h3>
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)]">
           <ul class="space-y-2 text-[var(--ellmgate-text-secondary)]">
-            <li>Use Markdown headings (<code class="text-xs px-1 bg-slate-200 dark:bg-slate-700 rounded">#</code>, <code class="text-xs px-1 bg-slate-200 dark:bg-slate-700 rounded">##</code>) to group related rules</li>
+            <li>Use Markdown headings (<code class="text-xs px-1 bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] rounded">#</code>, <code class="text-xs px-1 bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] rounded">##</code>) to group related rules</li>
             <li>Be specific and actionable &mdash; vague instructions produce inconsistent results</li>
-            <li>Upload an existing <code class="text-xs px-1 bg-slate-200 dark:bg-slate-700 rounded">.md</code> file using the upload button to populate the editor</li>
+            <li>Upload an existing <code class="text-xs px-1 bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] rounded">.md</code> file using the upload button to populate the editor</li>
             <li>Reference internal documentation paths that exist on agent machines</li>
             <li>Test instructions by asking an agent a relevant question and checking compliance</li>
             <li>Changes propagate to agents within ~60 seconds (or immediately via SSE)</li>
@@ -246,8 +244,8 @@
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Resources</h3>
         <ul class="space-y-1.5">
-          <li><a href="https://docs.ellmgate.ai/configure/rules/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Ellmgate Rules Documentation</a> &mdash; How agents load and prioritise instructions</li>
-          <li><a href="https://docs.ellmgate.ai/configure/agents/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Ellmgate Agents Guide</a> &mdash; Agent configuration and system prompt customisation</li>
+          <li><a href="https://docs.ellmgate.ai/configure/rules/" target="_blank" rel="noopener noreferrer" class="text-[var(--ellmgate-info)] hover:underline">Ellmgate Rules Documentation</a> &mdash; How agents load and prioritise instructions</li>
+          <li><a href="https://docs.ellmgate.ai/configure/agents/" target="_blank" rel="noopener noreferrer" class="text-[var(--ellmgate-info)] hover:underline">Ellmgate Agents Guide</a> &mdash; Agent configuration and system prompt customisation</li>
         </ul>
       </div>
     </div>

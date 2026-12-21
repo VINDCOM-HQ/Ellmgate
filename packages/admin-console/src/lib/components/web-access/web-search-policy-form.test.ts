@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test"
 import {
   buildPolicyUpdate,
+  DEFAULT_POLICY_FORM,
   POLICY_CHANGED_ELSEWHERE,
+  policyFormFromReply,
   policySaveFailureMessage,
   policyWriteHeaders,
   type WebSearchPolicyForm,
@@ -56,5 +58,38 @@ describe("web search policy writes", () => {
     const body = { error: { code: "invalid_request", message: "Mode is not valid", status: 400 } }
     expect(policySaveFailureMessage(400, body, "Failed to save policy.")).toBe("Mode is not valid")
     expect(policySaveFailureMessage(500, null, "Failed to save policy.")).toBe("Failed to save policy.")
+  })
+})
+
+describe("web search policy replies", () => {
+  test("read the saved policy and drop retired search index fields", () => {
+    const loaded = policyFormFromReply({ data: { ...form, searchBackend: "searxng", searxngUrl: "http://searxng.internal:8080" } })
+    expect(loaded).toEqual(form)
+    expect(loaded).not.toHaveProperty("searchBackend")
+  })
+
+  test("treat a missing local services setting as on, the default", () => {
+    const withoutLocal = Object.fromEntries(Object.entries(form).filter(([key]) => key !== "allowLocalServices"))
+    expect(policyFormFromReply({ data: withoutLocal })?.allowLocalServices).toBe(true)
+    expect(policyFormFromReply({ data: { ...form, allowLocalServices: false } })?.allowLocalServices).toBe(false)
+  })
+
+  test("refuse a malformed reply instead of guessing", () => {
+    expect(policyFormFromReply(null)).toBeNull()
+    expect(policyFormFromReply({ data: { ...form, mode: "everything" } })).toBeNull()
+    expect(policyFormFromReply({ data: { ...form, blockedDomains: "example.com" } })).toBeNull()
+  })
+
+  test("start from an enforced, empty blocklist with local services on", () => {
+    expect(DEFAULT_POLICY_FORM).toEqual({
+      mode: "blocklist",
+      blockedDomains: [],
+      blockedCategories: [],
+      allowedDomains: [],
+      enabled: true,
+      enforcement: "enforce",
+      recordSearchTerms: false,
+      allowLocalServices: true,
+    })
   })
 })

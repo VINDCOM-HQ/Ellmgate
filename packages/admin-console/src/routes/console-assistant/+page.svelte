@@ -270,7 +270,7 @@
     <div class="card p-6 space-y-4">
       <div class="flex items-center justify-between gap-4">
         <div class="flex items-center gap-2">
-          <Bot class="h-5 w-5 text-slate-500" />
+          <Bot class="h-5 w-5 text-[var(--ellmgate-text-secondary)]" />
           <h2 class="text-lg font-medium text-[var(--ellmgate-text)]">Status</h2>
         </div>
         <span class="badge {statusBadgeClass}">{statusLabel}</span>
@@ -380,7 +380,7 @@
         </div>
 
         {#if personas.length === 0}
-          <p class="text-sm text-amber-700 dark:text-amber-300">
+          <p class="text-sm text-[color-mix(in_srgb,var(--ellmgate-warning)_60%,var(--ellmgate-text))]">
             No personas exist yet. Create one with a fixed or routed model strategy before assigning the console assistant.
           </p>
         {/if}

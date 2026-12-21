@@ -1,19 +1,22 @@
+import type { AgentProfile } from "@ellmgate-ai/sdk"
 import type { ContentPart, DraftParts } from "@/context/composer/draft-model"
 import { appendTextToPrompt } from "./voice-transcript"
 
 export type PopoverTrigger = { kind: "at"; query: string } | { kind: "slash"; query: string }
 
+const MENTION_AT_CARET = /(^|[^\p{L}\p{N}\p{M}_.%+-])@(\S*)$/u
+
 export function detectPopoverTrigger(text: string, caret: number): PopoverTrigger | undefined {
-  const mention = /@(\S*)$/.exec(text.slice(0, caret))
-  if (mention) return { kind: "at", query: mention[1].replaceAll("\\", "/") }
+  const mention = MENTION_AT_CARET.exec(text.slice(0, caret))
+  if (mention) return { kind: "at", query: mention[2].replaceAll("\\", "/") }
   const command = /^\/(\S*)$/.exec(text)
   if (command) return { kind: "slash", query: command[1] }
   return undefined
 }
 
 export function mentionStart(text: string, caret: number): number | undefined {
-  const mention = /@(\S*)$/.exec(text.slice(0, caret))
-  return mention ? mention.index : undefined
+  const mention = MENTION_AT_CARET.exec(text.slice(0, caret))
+  return mention ? mention.index + mention[1].length : undefined
 }
 
 type HistoryKeyInput = {
@@ -92,6 +95,23 @@ export function textOnlyPrompt(text: string): DraftParts {
 }
 
 export type PrimaryAction = { kind: "stop"; type: "button" } | { kind: "send"; type: "submit" }
+
+type ImproveInput = {
+  readonly mode: "normal" | "shell"
+  readonly working: boolean
+  readonly agent: Pick<AgentProfile, "improvementOffered"> | undefined
+  readonly topLevel: boolean
+  readonly loopRunning: boolean
+}
+
+export function improveShown(input: ImproveInput): boolean {
+  const offered = input.agent?.improvementOffered === true && input.topLevel && !input.loopRunning
+  return offered && input.mode === "normal" && !input.working
+}
+
+export function sessionTopLevel(sessionId: string | undefined, session: { readonly parentId?: string } | undefined) {
+  return sessionId === undefined || (session !== undefined && !session.parentId)
+}
 
 export function primaryAction(input: { working: boolean }): PrimaryAction {
   return input.working ? { kind: "stop", type: "button" } : { kind: "send", type: "submit" }

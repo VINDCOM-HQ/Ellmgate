@@ -64,7 +64,7 @@ Attach a file in any of these ways:
   alt="An image and a PDF attached in the WebUI composer, ready to send."
 />
 
-- Select **+**, then **Add files or photos**.
+- Select **+**, then **Add files or photos**. This option appears when the selected model lists image or PDF support.
 - Drag files onto the composer.
 - Paste an image or file into the message box.
 
@@ -76,7 +76,7 @@ Attached files show above the composer's buttons. Select the cross on a file to 
 | Files per message | 8                                                          |
 | Size per file     | 12 MB                                                      |
 
-SVG images are not accepted. A plain text file is added to your message as text, headed with its file name. Images and PDF files are sent as files. In the sent message, images are shown in place and a PDF appears as a file you can select to download again.
+A plain text file becomes part of your message, headed with its file name. Sent images preview in place and PDF files appear below the message as downloads. You can see them again when you reopen the chat while the files are retained. SVG images are excluded.
 
 Some models cannot read images or PDF files. When the selected model cannot, the WebUI does not attach the file and says so:
 
@@ -159,6 +159,10 @@ HiveMind Wiki, an Enterprise Edition knowledge base, is coming soon.
 
 ## While a Reply Is Written
 
+Each reply shows the persona used for that turn when its name is available. Older replies without a recorded name show **Assistant**. Changing the composer persona applies to your next message.
+
+When a provider sends a thinking preview, **Thinking** opens above the reply. It closes as the visible answer starts unless you have toggled it yourself. You can reopen the preview above a completed reply while this chat stays open, even after changing persona. The WebUI keeps up to 32 recent previews in tab memory. Leaving the chat, signing out or reloading clears them.
+
 A status line under the conversation shows what the assistant is doing:
 
 | Status                          | Meaning                                                    |
@@ -210,7 +214,7 @@ When a reply contains an HTML or SVG code block, a **Show HTML preview** or **Sh
 
 Next to **Model**, a ring shows how full the model's context window is, and hovering over it shows the exact token counts. It turns to a warning at 75%.
 
-Select **Summarize** to replace the earlier part of the chat with a summary, so the conversation can continue. The gateway may also do this on its own when a chat gets long; the composer then shows a notice. If a chat is too long for the model, the WebUI says "This conversation is too long for the selected model. Compact it or start a new session."
+Select **Summarize** to keep the four most recent messages on the current branch and replace the older messages with a summary. This removes attachments on the replaced messages and any other branches descending from them. Your next turn uses the summary and the retained messages. The immediate context reading estimates their text size. The gateway may also do this on its own when a chat gets long; the composer then shows a notice. If a chat is too long for the model, the WebUI says "This conversation is too long for the selected model. Compact it or start a new session."
 
 ---
 

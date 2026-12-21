@@ -1,7 +1,9 @@
 import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { userTable } from "#schema"
-import { assignPrimaryDepartment, resolveDepartmentFromIdpGroups } from "#lib/server/department-utils.ts"
+import { applyIdpDepartmentRules, type IdpRuleAssignment } from "#lib/server/department-utils.ts"
+import { ApiError } from "./api-utils"
+import { isReservedHumanIdentity } from "./service-principal"
 
 export type IdpBearerUser = {
   readonly tenantId: string
@@ -14,13 +16,11 @@ export type IdpBearerUser = {
 export type IdpBearerUserDeps = {
   readonly insertNew: (user: IdpBearerUser) => Promise<{ readonly id: string } | undefined>
   readonly refresh: (user: IdpBearerUser) => Promise<void>
-  readonly departmentFor: (tenantId: string, groups: readonly string[]) => Promise<string | null>
-  readonly assign: (input: {
+  readonly applyRules: (input: {
     readonly tenantId: string
     readonly userId: string
-    readonly departmentId: string
-    readonly source: "idp_rule"
-  }) => Promise<unknown>
+    readonly groupIds: readonly string[]
+  }) => Promise<IdpRuleAssignment>
 }
 
 async function insertNew(user: IdpBearerUser): Promise<{ readonly id: string } | undefined> {
@@ -49,19 +49,18 @@ async function refresh(user: IdpBearerUser): Promise<void> {
 const DEPS: IdpBearerUserDeps = {
   insertNew,
   refresh,
-  departmentFor: resolveDepartmentFromIdpGroups,
-  assign: (input) => assignPrimaryDepartment(input),
+  applyRules: applyIdpDepartmentRules,
 }
 
 export async function upsertIdpBearerUserWith(user: IdpBearerUser, deps: IdpBearerUserDeps): Promise<void> {
+  if (isReservedHumanIdentity(user.subject)) throw new ApiError(403, "Service accounts cannot sign in")
   const created = await deps.insertNew(user)
   if (created === undefined) {
     await deps.refresh(user)
     return
   }
-  const departmentId = user.groups.length === 0 ? null : await deps.departmentFor(user.tenantId, user.groups)
-  if (departmentId !== null)
-    await deps.assign({ tenantId: user.tenantId, userId: created.id, departmentId, source: "idp_rule" })
+  if (user.groups.length > 0)
+    await deps.applyRules({ tenantId: user.tenantId, userId: created.id, groupIds: user.groups })
 }
 
 export function upsertIdpBearerUser(user: IdpBearerUser): Promise<void> {

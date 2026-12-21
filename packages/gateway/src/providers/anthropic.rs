@@ -41,6 +41,10 @@ fn auth_header(creds: &Credential) -> (&'static str, &str) {
 
 #[async_trait]
 impl ChatProvider for AnthropicProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -89,7 +93,25 @@ impl ChatProvider for AnthropicProvider {
         let (tx, rx) = mpsc::channel::<Result<ChatEvent, ProviderError>>(16);
         tokio::spawn(async move {
             let mut state = StreamState::default();
-            while let Some(frame) = upstream.next().await {
+            let mut deadline = None;
+            loop {
+                let next = if let Some(at) = deadline {
+                    match tokio::time::timeout_at(at, upstream.next()).await {
+                        Ok(next) => next,
+                        Err(_) => {
+                            let _ = tx.send(Err(crate::client_tools::invalid_call())).await;
+                            return;
+                        }
+                    }
+                } else {
+                    upstream.next().await
+                };
+                let Some(frame) = next else {
+                    if state.limits.started() {
+                        let _ = tx.send(Err(crate::client_tools::invalid_call())).await;
+                    }
+                    return;
+                };
                 let frame = match frame {
                     Ok(f) => f,
                     Err(e) => {
@@ -102,10 +124,15 @@ impl ChatProvider for AnthropicProvider {
                 if data.is_empty() {
                     continue;
                 }
-                if let Some(evt) = state.handle(frame.event.as_str(), data)
-                    && tx.send(evt).await.is_err()
-                {
-                    return;
+                if let Some(evt) = state.handle(frame.event.as_str(), data) {
+                    let end = matches!(evt, Err(_) | Ok(ChatEvent::Done { .. }));
+                    if tx.send(evt).await.is_err() || end {
+                        return;
+                    }
+                }
+                if state.limits.started() && deadline.is_none() {
+                    deadline =
+                        Some(tokio::time::Instant::now() + std::time::Duration::from_secs(120));
                 }
             }
         });
@@ -128,6 +155,8 @@ struct StreamState {
     cache_write_tokens: u32,
     stop_reason: Option<String>,
     tool_blocks: HashMap<u64, ToolAccum>,
+    tool_indexes: std::collections::HashSet<u64>,
+    limits: crate::client_tools::Limits,
 }
 
 impl StreamState {
@@ -143,9 +172,25 @@ impl StreamState {
                 None
             }
             "content_block_start" => {
-                if let Ok(v) = serde_json::from_str::<ContentBlockStart>(data)
-                    && v.content_block.r#type == "tool_use"
-                {
+                let Ok(v) = serde_json::from_str::<ContentBlockStart>(data) else {
+                    return Some(Err(crate::client_tools::invalid_call()));
+                };
+                if v.content_block.r#type == "tool_use" {
+                    let name_len = v.content_block.name.as_ref().map_or(0, String::len);
+                    let id_len = v.content_block.id.as_ref().map_or(0, String::len);
+                    if !self.limits.begin()
+                        || !self.limits.charge(name_len + id_len)
+                        || !self.tool_indexes.insert(v.index)
+                        || name_len > 128
+                        || id_len > 256
+                        || !v
+                            .content_block
+                            .input
+                            .as_ref()
+                            .is_some_and(|v| v.as_object().is_some_and(|obj| obj.is_empty()))
+                    {
+                        return Some(Err(crate::client_tools::invalid_call()));
+                    }
                     self.tool_blocks.insert(
                         v.index,
                         ToolAccum {
@@ -158,16 +203,30 @@ impl StreamState {
                 None
             }
             "content_block_delta" => {
-                let parsed: ContentBlockDelta = serde_json::from_str(data).ok()?;
+                let Ok(parsed) = serde_json::from_str::<ContentBlockDelta>(data) else {
+                    return Some(Err(crate::client_tools::invalid_call()));
+                };
+                if self.tool_blocks.contains_key(&parsed.index)
+                    && !matches!(&parsed.delta, BlockDelta::InputJson { .. })
+                {
+                    return Some(Err(crate::client_tools::invalid_call()));
+                }
                 match parsed.delta {
                     BlockDelta::Text { text } => Some(Ok(ChatEvent::Delta(text))),
                     BlockDelta::Thinking { thinking } => {
                         Some(Ok(ChatEvent::Reasoning { thinking }))
                     }
                     BlockDelta::InputJson { partial_json } => {
-                        if let Some(acc) = self.tool_blocks.get_mut(&parsed.index) {
-                            acc.json.push_str(&partial_json);
+                        let Some(acc) = self.tool_blocks.get_mut(&parsed.index) else {
+                            return Some(Err(crate::client_tools::invalid_call()));
+                        };
+                        if !self.limits.charge(partial_json.len())
+                            || acc.json.len() + partial_json.len()
+                                > crate::client_tools::MAX_ARGUMENTS
+                        {
+                            return Some(Err(crate::client_tools::invalid_call()));
                         }
+                        acc.json.push_str(&partial_json);
                         None
                     }
                     BlockDelta::Other => None,
@@ -205,6 +264,13 @@ impl StreamState {
                     None
                 }
             },
+            "message_stop"
+                if !self.tool_blocks.is_empty()
+                    || (self.limits.started()
+                        && self.stop_reason.as_deref() != Some("tool_use")) =>
+            {
+                Some(Err(crate::client_tools::invalid_call()))
+            }
             "message_stop" => Some(Ok(ChatEvent::Done {
                 finish_reason: map_stop_reason(self.stop_reason.as_deref()),
             })),
@@ -221,6 +287,7 @@ fn map_stop_reason(reason: Option<&str>) -> String {
     match reason {
         Some("tool_use") => "tool_calls",
         Some("max_tokens") => "length",
+        Some("refusal") => "content_filter",
         _ => "stop",
     }
     .to_string()
@@ -440,6 +507,7 @@ struct ContentBlockStart {
 
 #[derive(Deserialize)]
 struct ContentBlockInfo {
+    input: Option<serde_json::Value>,
     #[serde(rename = "type")]
     r#type: String,
     #[serde(default)]

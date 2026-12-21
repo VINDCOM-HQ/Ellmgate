@@ -6,7 +6,7 @@ import {
   CLOSED_GATE,
   EXPORTS_CONTEXT_KEY,
   audienceItems,
-  buildAudience,
+  chooseAudienceScope,
   checkShareGate,
   confirmDetail,
   emptyAudience,
@@ -170,7 +170,20 @@ async function pickAudience(client: SessionExportClient, policy: EngineExport.Po
   }
   const selected = await searchAudience(client, initial.data)
   if (!selected) return undefined
-  return buildAudience(selected, policy.audience.includeSubDepartments && initial.data.audience.includeSubDepartments)
+  return chooseAudienceScope(
+    selected,
+    policy.audience.includeSubDepartments && initial.data.audience.includeSubDepartments,
+    async () => {
+      const choice = await vscode.window.showQuickPick(
+        [
+          { label: "Selected departments only", includeSubDepartments: false },
+          { label: "Include their sub-departments", includeSubDepartments: true },
+        ],
+        { placeHolder: "Who in the selected departments may open the share?" },
+      )
+      return choice?.includeSubDepartments
+    },
+  )
 }
 
 function toQuickPickItem(item: AudienceItem): AudienceQuickPickItem {

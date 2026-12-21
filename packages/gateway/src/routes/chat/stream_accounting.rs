@@ -164,6 +164,7 @@ pub(super) async fn commit_usage(ctx: CommitScope<'_>, tally: &UsageTally) -> bo
         client_id: ctx.authed.client_id().map(str::to_string),
         client_type: ctx.authed.client_type().map(str::to_string),
         usage_source: ctx.authed.usage_source().map(str::to_string),
+        persona_name: ctx.provisional.record.persona_name.clone(),
         occurred_at: crate::clock::now()
             - chrono::Duration::milliseconds(i64::try_from(elapsed_ms).unwrap_or(i64::MAX)),
         measurement_source: if tally.usage_reported {

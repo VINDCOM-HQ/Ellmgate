@@ -3,8 +3,6 @@ use ellmgate_tui_core::local_sign_in::LocalOutcome;
 use super::*;
 use crate::login_form::{FormKey, LoginForm};
 
-pub const RESUMING_SIGN_IN: &str = "Checking your saved sign-in\u{2026}";
-
 impl AppState {
     pub(crate) fn uses_local_sign_in(&self) -> bool {
         self.auth_config
@@ -32,13 +30,6 @@ impl AppState {
         let local = state.form.is_some();
         self.overlay = Some(Overlay::Login(state));
         (!local).then_some(Effect::StartEnterpriseLogin)
-    }
-
-    pub(crate) fn resume_local_sign_in(&mut self) -> Option<Effect> {
-        let mut state = LoginState::password(String::new());
-        state.submitting = true;
-        self.overlay = Some(Overlay::Login(state));
-        Some(Effect::ResumeLocalSignIn)
     }
 
     fn local_login_state(&mut self) -> Option<&mut LoginState> {

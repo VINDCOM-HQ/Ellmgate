@@ -21,6 +21,10 @@ export type EngineErrorBody = z.infer<typeof EngineErrorBody>
 export const EngineErrorResponse = z.strictObject({ error: EngineErrorBody })
 export type EngineErrorResponse = z.infer<typeof EngineErrorResponse>
 
+export class EngineRequestRefused extends TypeError {
+  override readonly name = "EngineRequestRefused"
+}
+
 export type EngineEndpoint = {
   readonly baseUrl: string
   readonly clientHeader: string

@@ -137,17 +137,21 @@ pub struct Endpoint {
     pub token: String,
 }
 
+pub(crate) fn configured_base_url() -> Option<String> {
+    crate::config_get::gateway_url().or_else(|| {
+        crate::config::development_env("ELLMGATE_GATEWAY_URL").filter(|url| !url.trim().is_empty())
+    })
+}
+
+pub(crate) fn resolve_base_url(configured: Option<String>) -> anyhow::Result<String> {
+    let raw = configured.ok_or_else(|| {
+        anyhow::anyhow!("No gateway is configured. The admin console must provision a gateway URL.")
+    })?;
+    crate::gateway_device::base_url(&raw)
+}
+
 pub fn resolve_endpoint() -> anyhow::Result<Endpoint> {
-    let base_url = crate::config_get::gateway_url()
-        .or_else(|| {
-            crate::config::development_env("ELLMGATE_GATEWAY_URL")
-                .filter(|url| !url.trim().is_empty())
-        })
-        .ok_or_else(|| {
-            anyhow::anyhow!(
-                "No gateway is configured. The admin console must provision a gateway URL."
-            )
-        })?;
+    let base_url = resolve_base_url(configured_base_url())?;
     let token = crate::provision::read_bearer()
         .filter(|token| !token.trim().is_empty())
         .or_else(|| {
@@ -157,10 +161,7 @@ pub fn resolve_endpoint() -> anyhow::Result<Endpoint> {
         .ok_or_else(|| {
             anyhow::anyhow!("No session token available for the gateway. Sign in again.")
         })?;
-    Ok(Endpoint {
-        base_url: base_url.trim().trim_end_matches('/').to_string(),
-        token,
-    })
+    Ok(Endpoint { base_url, token })
 }
 
 pub fn endpoint() -> Option<Endpoint> {
@@ -455,6 +456,7 @@ pub async fn stream_completion(
 }
 
 enum StreamFailure {
+    InvalidEndpoint,
     NoResponse,
     Stalled,
     ConnectionLost(reqwest::Error),
@@ -465,6 +467,7 @@ enum StreamFailure {
 impl StreamFailure {
     fn code(&self) -> TurnErrorCode {
         match self {
+            Self::InvalidEndpoint => TurnErrorCode::GatewayUnreachable,
             Self::NoResponse => TurnErrorCode::GatewayNoResponse,
             Self::Stalled => TurnErrorCode::GatewayStalled,
             Self::ConnectionLost(_) => TurnErrorCode::GatewayUnreachable,
@@ -475,6 +478,7 @@ impl StreamFailure {
 
     fn message(&self) -> &'static str {
         match self {
+            Self::InvalidEndpoint => crate::gateway_device::INVALID_GATEWAY_URL,
             Self::NoResponse => GATEWAY_NO_RESPONSE_MESSAGE,
             Self::Stalled => GATEWAY_STALLED_MESSAGE,
             Self::ConnectionLost(_) => GATEWAY_CONNECTION_LOST_MESSAGE,
@@ -495,6 +499,9 @@ pub async fn stream_completion_within(
     if let Err(failure) = relay_completion(client, base_url, token, body, &tx, limits).await {
         let event = GatewayFailure::new(failure.code(), failure.message());
         match failure {
+            StreamFailure::InvalidEndpoint => {
+                tracing::warn!("the gateway request was refused because its URL is invalid")
+            }
             StreamFailure::ConnectionLost(error) => {
                 tracing::warn!(error = %error.without_url(), "gateway connection failed")
             }
@@ -531,11 +538,12 @@ async fn relay_completion(
     limits: StreamLimits,
 ) -> Result<(), StreamFailure> {
     let endpoint = turns_endpoint(base_url, body.session_id);
-    let mut request = crate::house_headers::house(client.post(&endpoint))
-        .header("Content-Type", "application/json")
-        .header("Accept", "text/event-stream")
-        .headers(crate::gateway_device::headers("POST", &endpoint, token))
-        .body(serde_json::to_vec(&body.request).unwrap_or_default());
+    let mut request =
+        crate::gateway_device::request(client, reqwest::Method::POST, &endpoint, token)
+            .map_err(|_| StreamFailure::InvalidEndpoint)?
+            .header("Content-Type", "application/json")
+            .header("Accept", "text/event-stream")
+            .body(serde_json::to_vec(&body.request).unwrap_or_default());
     if let Some((traceparent, trace_id)) = new_traceparent() {
         tracing::debug!(trace_id = %trace_id, "gateway request");
         request = request.header(TRACEPARENT_HEADER, traceparent);

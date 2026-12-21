@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test"
-import { budgetPolicyBody, budgetScopeLabel, parseBudgetInteger, parseBudgetUsd } from "./gateway-budget-form"
+import {
+  budgetFormFromPolicy,
+  budgetPolicyBody,
+  budgetScopeLabel,
+  emptyBudgetForm,
+  microCentsToUsdInput,
+  parseBudgetInteger,
+  parseBudgetUsd,
+  sameBudgetTarget,
+} from "./gateway-budget-form"
 
 test("USD budgets convert exactly to micro-cents", () => {
   expect(parseBudgetUsd("0.10")).toBe(10_000_000)
@@ -103,4 +112,54 @@ test("a budget's subject is described in words", () => {
       names,
     ),
   ).toBe("Integration key: Nightly job")
+})
+
+test("a new budget starts for everyone with a daily request cap, or for the key it was opened from", () => {
+  expect(emptyBudgetForm()).toMatchObject({ scopeType: "tenant", integrationAccessKeyId: "", periodType: "daily", requestLimit: "1000", hardLimitEnabled: true, enabled: true })
+  expect(emptyBudgetForm("k1")).toMatchObject({ scopeType: "integration_key", integrationAccessKeyId: "k1" })
+})
+
+const stored = {
+  scopeType: "role",
+  integrationAccessKeyId: null,
+  userId: null,
+  roleId: "r1",
+  departmentId: null,
+  periodType: "monthly",
+  requestLimit: null,
+  tokenLimit: 5000,
+  estimatedCostLimitMicroCents: 1_250_000_000,
+  provider: "openai",
+  model: null,
+  hardLimitEnabled: false,
+  enabled: true,
+}
+
+test("a stored budget loads into the form and saves back to the same budget", () => {
+  const loaded = budgetFormFromPolicy(stored)
+  expect(loaded).toMatchObject({ scopeType: "role", roleId: "r1", periodType: "monthly", requestLimit: "", tokenLimit: "5000", costUsd: "12.5", provider: "openai", model: "", hardLimitEnabled: false })
+  expect(budgetPolicyBody(loaded)).toEqual({
+    scopeType: "role",
+    roleId: "r1",
+    periodType: "monthly",
+    requestLimit: null,
+    tokenLimit: 5000,
+    estimatedCostLimitMicroCents: 1_250_000_000,
+    provider: "openai",
+    model: null,
+    hardLimitEnabled: false,
+    enabled: true,
+  })
+  expect(budgetFormFromPolicy({ ...stored, scopeType: "unknown" }).scopeType).toBe("tenant")
+  expect(microCentsToUsdInput(null)).toBe("")
+})
+
+test("a new budget is recognised as replacing one with the same subject, period, provider and model", () => {
+  const loaded = budgetFormFromPolicy(stored)
+  expect(sameBudgetTarget(stored, loaded)).toBe(true)
+  expect(sameBudgetTarget(stored, { ...loaded, provider: " OpenAI " })).toBe(true)
+  expect(sameBudgetTarget(stored, { ...loaded, periodType: "daily" })).toBe(false)
+  expect(sameBudgetTarget(stored, { ...loaded, roleId: "r2" })).toBe(false)
+  expect(sameBudgetTarget(stored, { ...loaded, model: "gpt" })).toBe(false)
+  expect(sameBudgetTarget(stored, { ...loaded, scopeType: "tenant" })).toBe(false)
 })

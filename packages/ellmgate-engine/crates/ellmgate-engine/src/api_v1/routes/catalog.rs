@@ -13,6 +13,8 @@ use crate::api_v1::body::{Body, data_body};
 use crate::api_v1::extract::{V1Query, Workspace};
 use crate::api_v1::map::fields::{object, opt_bool, opt_number, opt_text, strings, text};
 use crate::api_v1::map::session::tool_rules;
+use crate::improvement::eligibility::offered;
+use crate::improvement::view::{self, View};
 
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -29,8 +31,8 @@ pub(crate) async fn list_tools(
 ) -> Body<Vec<ToolDescriptor>> {
     let config = crate::config_get::config_get_internal(workspace.as_str());
     let _provider = query.provider_id;
-    let model_id = query.model_id.unwrap_or_default();
-    let tools = crate::tool_catalog::tool_catalog(&config, &model_id, workspace.as_str());
+    let _model = query.model_id;
+    let tools = crate::tool_catalog::tool_catalog(&config, workspace.as_str());
     data_body(
         tools
             .iter()
@@ -122,7 +124,7 @@ fn routing_rules(value: &Value) -> Option<Vec<RoutingRule>> {
     )
 }
 
-fn agent_profile(value: &Value) -> AgentProfile {
+fn agent_profile(value: &Value, improvement: &View) -> AgentProfile {
     AgentProfile {
         name: text(value, "name"),
         description: opt_text(value, "description"),
@@ -143,6 +145,7 @@ fn agent_profile(value: &Value) -> AgentProfile {
         prompt: opt_text(value, "prompt"),
         max_steps: opt_number(value, "steps"),
         is_default: opt_bool(value, "default"),
+        improvement_offered: Some(offered(improvement)),
     }
 }
 
@@ -153,7 +156,12 @@ pub(crate) async fn list_agent_profiles(
     let axum::Json(agents) = crate::agent::agent_list(State(state), headers).await;
     let profiles = agents
         .as_array()
-        .map(|items| items.iter().map(agent_profile).collect())
+        .map(|items| {
+            items
+                .iter()
+                .map(|item| agent_profile(item, &view::for_agent(&text(item, "name"))))
+                .collect()
+        })
         .unwrap_or_default();
     data_body(profiles)
 }

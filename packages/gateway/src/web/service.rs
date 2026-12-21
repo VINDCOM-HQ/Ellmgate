@@ -160,11 +160,19 @@ pub(crate) async fn scan_with(
 
 impl WebService {
     pub fn new(search_url: Option<String>, fetcher: Fetcher) -> Self {
+        Self::with_search_client(search_url, fetcher, search_client().ok())
+    }
+
+    pub(crate) fn with_search_client(
+        search_url: Option<String>,
+        fetcher: Fetcher,
+        search_client: Option<reqwest::Client>,
+    ) -> Self {
         Self {
             search_url: search_url
                 .map(|url| url.trim().to_string())
                 .filter(|url| !url.is_empty()),
-            search_client: search_client().ok(),
+            search_client,
             fetcher,
             policies: PolicyCache::new(),
         }

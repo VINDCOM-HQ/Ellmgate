@@ -4,6 +4,7 @@ import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 hydratePackageDotenvFromDisk(join(import.meta.dir, ".."))
 
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import { selectPrimaryMembershipAt } from "../src/lib/server/department-logic"
 
 const DATABASE_URL = process.env.DATABASE_URL
@@ -76,7 +77,7 @@ async function resolvePrimaryDepartmentAt(
 }
 
 async function main(): Promise<void> {
-  const client = postgres(DATABASE_URL)
+  const client = postgres(DATABASE_URL, { ...postgresTlsOptions(DATABASE_URL) })
 
   const rows = tenantFilter
     ? await client<UsageRow[]>`

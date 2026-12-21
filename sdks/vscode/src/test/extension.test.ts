@@ -1,5 +1,8 @@
 import * as assert from "assert"
 import * as vscode from "vscode"
+import { EllmgateAuthProvider } from "../enterprise/auth-provider"
+import { AUTH_PROVIDER_ID } from "../enterprise/auth-provider-identity"
+import { createSessionVault } from "../enterprise/session-vault"
 
 const EXTENSION_ID = "vindcom.ellmgate"
 
@@ -90,9 +93,20 @@ suite("Ellmgate extension", () => {
     assert.strictEqual(inspected?.defaultValue, undefined, "ellmgate.adminConsoleUrl is not contributed")
   })
 
-  test("registers the enterprise authentication provider", () => {
-    assert.doesNotThrow(() => {
-      void vscode.authentication.getSession("ellmgate-enterprise", [], { silent: true })
-    })
+  test("registers the Ellmgate authentication provider without a saved session", async () => {
+    const config = {
+      tenantId: "",
+      clientId: "ellmgate-vscode",
+      adminConsoleUrl: "https://console.example.test",
+      scopes: ["openid"],
+      idpType: "local",
+    }
+    const provider = new EllmgateAuthProvider(config, "development", undefined, createSessionVault())
+    try {
+      const session = await vscode.authentication.getSession(AUTH_PROVIDER_ID, [], { silent: true })
+      assert.strictEqual(session, undefined)
+    } finally {
+      provider.dispose()
+    }
   })
 })

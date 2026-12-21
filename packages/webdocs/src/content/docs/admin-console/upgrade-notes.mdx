@@ -9,6 +9,8 @@ This page explains how to move an Ellmgate deployment from one public release to
 
 ## Upgrade the Admin Console and Gateway
 
+Open **Releases** in the Admin Console to compare installed and available versions. When the verified catalogue is available, the page also lists server image digests and client packages for deployment.
+
 1. Read the [changelog](https://github.com/VINDCOM-HQ/ellmgate/blob/main/CHANGELOG.md) entries for every release between yours and the new one. An entry says when a release needs action before or after the upgrade.
 2. Take a backup of both databases and confirm you hold the key-encryption key, as described in [Disaster Recovery](/admin-console/disaster-recovery#back-up-the-console).
 3. Set the new image references for the admin console and the gateway. The release Compose file requires them as `ADMIN_CONSOLE_IMAGE_REF` and `GATEWAY_IMAGE_REF`, and always pulls them.

@@ -170,6 +170,7 @@ pub(super) struct MeterScope<'a> {
     pub selected: &'a ModelInfo,
     pub session_id: Uuid,
     pub request_id: Uuid,
+    pub persona_name: Option<&'a str>,
     pub trace: Option<&'a crate::trace_context::TraceParent>,
 }
 
@@ -187,6 +188,7 @@ pub(super) async fn open_metered(
             selected: params.selected,
             session_id: Some(params.session_id),
             request_id: params.request_id,
+            persona_name: params.persona_name,
             reservation,
         },
         crate::provisional_usage::ProvisionalUsage::estimated_prompt_tokens(chat_req),

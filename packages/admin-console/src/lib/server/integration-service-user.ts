@@ -1,8 +1,9 @@
 import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import { agentRegistrationTable } from "#schema"
+import { INTEGRATION_IDP_PREFIX } from "./service-principal"
 
-export const INTEGRATION_IDP_PREFIX = "integration:"
+export { INTEGRATION_IDP_PREFIX }
 export const INTEGRATION_AGENT_TYPE = "integration"
 export const INTEGRATION_AGENT_VERSION = "gateway"
 export const INTEGRATION_AUTH_SOURCE = "integration"

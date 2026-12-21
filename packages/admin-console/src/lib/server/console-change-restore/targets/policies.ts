@@ -30,6 +30,7 @@ import {
   policyTargetAuditDetails,
 } from "../../policy-targets"
 import { ConsoleRestore } from "../target"
+import { EditionLimitGuard } from "#lib/server/edition-limit-guard.ts"
 
 export const POLICY_ORDER_KEY = "order"
 
@@ -219,13 +220,16 @@ async function recreatePolicy(tenantId: string, policyId: string, values: Consol
   const parsed = ConsoleRestore.parse(PolicyValues, values)
   const checked = await checkedPolicy(tenantId, policyId, parsed, null)
   const priority = await priorityForCreate(tenantId, checked.type, parsed.priority)
-  const [created] = await withPriorityConflict(priority, () =>
-    db()
-      .insert(policyTable)
-      .values({ ...parsed, id: policyId, tenantId, rules: checked.rules, priority })
-      .onConflictDoNothing({ target: policyTable.id })
-      .returning(),
-  )
+  const [created] = await db().transaction(async (tx) => {
+    await EditionLimitGuard.assertCanAdd(tx, tenantId, "policies", [parsed.name])
+    return withPriorityConflict(priority, () =>
+      tx
+        .insert(policyTable)
+        .values({ ...parsed, id: policyId, tenantId, rules: checked.rules, priority })
+        .onConflictDoNothing({ target: policyTable.id })
+        .returning(),
+    )
+  })
   if (!created) {
     throw new ApiError(409, "The deleted policy's id is in use, so it cannot be recreated", "restore_unsupported")
   }

@@ -237,7 +237,6 @@ describe("access restore targets", () => {
     expect(state.patched).toEqual([
       {
         name: "Analysts",
-        entraGroupIds: [],
         idpGroupIds: ["analysts"],
         applicability: "explicit_groups",
         permissions: { view_all_usage: true },
@@ -248,6 +247,15 @@ describe("access restore targets", () => {
     ])
     expect(state.patched[0]).not.toHaveProperty("assignedUserIds")
     expect(applied.details).toEqual({ applicability: "explicit_groups", assignmentsKept: true })
+  })
+
+  it("restores the groups of a recorded legacy role through idpGroupIds only", () => {
+    expect(roleUpdateOf({ idpGroupIds: [], entraGroupIds: ["local_admin_group"] })).toEqual({
+      idpGroupIds: ["local_admin_group"],
+    })
+    expect(roleUpdateOf({ entraGroupIds: [] })).toEqual({ idpGroupIds: [] })
+    expect(roleUpdateOf({ idpGroupIds: ["ops"], entraGroupIds: ["legacy"] })).toEqual({ idpGroupIds: ["ops"] })
+    expect(roleUpdateOf({ name: "Analysts" })).toEqual({ name: "Analysts" })
   })
 
   it("refuses recorded role values the current role schema rejects", async () => {

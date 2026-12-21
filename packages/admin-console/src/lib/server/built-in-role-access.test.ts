@@ -24,6 +24,12 @@ const READ_ONLY_LOOKUP_POSTS: readonly string[] = ["api/v1/audit-trail/fingerpri
 const isWrite = (handler: Handler): boolean =>
   handler.method !== "GET" && !(handler.method === "POST" && READ_ONLY_LOOKUP_POSTS.includes(handler.file))
 
+const SELF_APPROVALS = "api/v1/self/integration-key-approvals/+server.ts"
+const APPROVAL_GATED_SELF_ISSUANCE = "api/v1/self/integration-keys/+server.ts"
+
+const isAdministrativeWrite = (handler: Handler): boolean =>
+  isWrite(handler) && !(handler.method === "POST" && handler.file === APPROVAL_GATED_SELF_ISSUANCE)
+
 const READS_COUNTED_FOR_READERS: readonly string[] = [
   "api/v1/security-config/canary-tokens/email-recipients/+server.ts",
   "api/v1/security-config/canary-tokens/settings/+server.ts",
@@ -49,7 +55,7 @@ function reachable(name: string, filter: (handler: Handler) => boolean = () => t
 
 function writesOutside(name: string, allowed: readonly string[]): string[] {
   const role = builtInRole(name)!
-  return HANDLERS.filter(isWrite)
+  return HANDLERS.filter(isAdministrativeWrite)
     .filter((handler) => reaches(role, handler))
     .filter((handler) => handler.requirements.every((requirement) => !requirement.some((key) => allowed.includes(key))))
     .map((handler) => `${handler.method} ${handler.file}`)
@@ -57,7 +63,7 @@ function writesOutside(name: string, allowed: readonly string[]): string[] {
 
 function writesRefusedWithin(name: string, area: string): string[] {
   const role = builtInRole(name)!
-  return HANDLERS.filter(isWrite)
+  return HANDLERS.filter(isAdministrativeWrite)
     .filter((handler) =>
       handler.requirements.every((requirement) => requirement.length === 1 && requirement[0] === area),
     )
@@ -85,8 +91,8 @@ describe("built-in role reach over the route permission map", () => {
     )
   })
 
-  it("lets the Global Reader read but never write", () => {
-    expect(reachable("Global Reader", isWrite)).toEqual([])
+  it("lets the Global Reader read without administrative write access", () => {
+    expect(reachable("Global Reader", isAdministrativeWrite)).toEqual([])
     const unread = HANDLERS.filter((handler) => !isWrite(handler))
       .filter((handler) => !reaches(builtInRole("Global Reader")!, handler))
       .map((handler) => handler.file)
@@ -101,6 +107,21 @@ describe("built-in role reach over the route permission map", () => {
         "api/v1/security-config/canary-tokens/[id]/value/+server.ts",
         "api/v1/usage/adjustments/+server.ts",
         "api/v1/usage/adjustments/[id]/+server.ts",
+        ...[
+          "commands/[id]", "commands/new",
+          "declarative-plugins/[id]/edit", "declarative-plugins/new",
+          "departments/[id]", "departments/new",
+          "elevated-execution/[id]/edit", "elevated-execution/new",
+          "integration-access-keys/[id]", "integration-access-keys/new",
+          "mcp-servers/[id]", "mcp-servers/[id]/access", "mcp-servers/new",
+          "models/[id]", "models/new",
+          "personas/[id]", "personas/new",
+          "policies/[id]/edit", "policies/new",
+          "releases", "roles/new",
+          "sandbox-policies/[id]/edit", "sandbox-policies/new",
+          "skills/[id]", "skills/new", "users/new",
+          "usage/gateway-budgets/new", "usage/token-limits/new",
+        ].map((route) => `${route}/+page.server.ts`),
       ].sort(),
     )
   })
@@ -120,11 +141,12 @@ describe("built-in role reach over the route permission map", () => {
   })
 
   it("lets the Audit Reader reach only the audit trail, operational logs and signed-in reads", () => {
-    expect(reachable("Audit Reader", isWrite)).toEqual([])
+    expect(reachable("Audit Reader", isAdministrativeWrite)).toEqual([])
     const reads = HANDLERS.filter((handler) => !isWrite(handler)).filter((handler) =>
       reaches(builtInRole("Audit Reader")!, handler),
     )
     const outside = reads.filter((handler) =>
+      handler.file !== SELF_APPROVALS &&
       handler.requirements.every(
         (requirement) =>
           !requirement.includes(SIGNED_IN) &&
@@ -144,6 +166,13 @@ describe("built-in role reach over the route permission map", () => {
     expect(content.length).toBeGreaterThan(0)
     for (const role of BUILT_IN_ROLES) {
       expect(content.filter((handler) => reaches(role, handler)).map((handler) => handler.file)).toEqual([])
+    }
+  })
+
+  it("allows signed-in console readers to reach approval-gated self-issuance", () => {
+    for (const name of ["Global Reader", "Audit Reader"]) {
+      expect(reachable(name)).toContain(`GET ${SELF_APPROVALS}`)
+      expect(reachable(name)).toContain(`POST ${APPROVAL_GATED_SELF_ISSUANCE}`)
     }
   })
 

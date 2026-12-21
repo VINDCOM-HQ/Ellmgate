@@ -81,6 +81,9 @@ pub(crate) async fn verify_runtime_identity(
             Refusal::EnrolledDeviceRequired => {
                 return Err(RuntimeIdentityError::EnrolledDeviceRequired);
             }
+            Refusal::DeviceNotRecognised => {
+                return Err(RuntimeIdentityError::DeviceNotRecognised);
+            }
             Refusal::UserKeyRevoked | Refusal::UserKeyRejected if had_proof => {}
             Refusal::Other | Refusal::UserKeyRevoked | Refusal::UserKeyRejected => {
                 return Err(RuntimeIdentityError::Rejected(anyhow::anyhow!(
@@ -176,6 +179,7 @@ pub(crate) enum RuntimeIdentityError {
     TrustUnavailable,
     Revoked,
     EnrolledDeviceRequired,
+    DeviceNotRecognised,
 }
 
 impl std::fmt::Display for RuntimeIdentityError {
@@ -195,6 +199,9 @@ impl std::fmt::Display for RuntimeIdentityError {
             Self::Revoked => f.write_str("the admin console revoked this device's enrolment"),
             Self::EnrolledDeviceRequired => {
                 f.write_str("the admin console requires an enrolled device")
+            }
+            Self::DeviceNotRecognised => {
+                f.write_str("the admin console does not recognise this device's enrolment")
             }
         }
     }

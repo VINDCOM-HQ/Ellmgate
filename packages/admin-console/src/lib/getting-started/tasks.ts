@@ -37,7 +37,7 @@ export const GETTING_STARTED_TASK_DEFINITIONS: GettingStartedTaskDefinition[] = 
       "that is enabled, out of sub-agent mode, and on a Fixed or Routed model. " +
       "Inherit and User choice cannot run the console assistant.",
     href: "/personas",
-    required: true,
+    required: false,
     anyOfPermissions: ["manage_ai"],
   },
   {
@@ -46,13 +46,13 @@ export const GETTING_STARTED_TASK_DEFINITIONS: GettingStartedTaskDefinition[] = 
     description:
       "On System → Console Assistant, assign an eligible persona. It must stay enabled and use a Fixed or Routed model.",
     href: "/console-assistant",
-    required: true,
+    required: false,
     anyOfPermissions: ["manage_platform"],
   },
   {
     id: "roles",
     title: "Review roles & permissions",
-    description: "Map IdP groups to roles and confirm tool, model, and file access defaults.",
+    description: "Choose who holds each role and confirm tool, model, and file access defaults.",
     href: "/roles",
     required: true,
     anyOfPermissions: ROLE_WRITE_PERMISSIONS,

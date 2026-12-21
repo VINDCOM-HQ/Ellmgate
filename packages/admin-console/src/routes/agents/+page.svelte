@@ -1,13 +1,16 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte"
   import { z } from "zod"
-  import { CircleHelp, RefreshCw, X } from "@lucide/svelte"
+  import { CircleHelp, RefreshCw } from "@lucide/svelte"
   import { page } from "$app/state"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { allPages } from "#lib/console-pages.ts"
   import { consoleFetch, readConsoleData } from "#lib/console-fetch.ts"
   import PageHeader from "#lib/components/PageHeader.svelte"
-  import SearchInput from "#lib/components/SearchInput.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterSearch from "#lib/components/filters/FilterSearch.svelte"
+  import FilterToggle from "#lib/components/filters/FilterToggle.svelte"
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { agentHeartbeatStatus } from "#lib/utils/agent-fleet-status.ts"
@@ -25,13 +28,14 @@
   import { usageReportOf } from "#lib/utils/usage-metrics.ts"
   import { canCleanUpOfflineRegistrations } from "#lib/agent-registration-actions.ts"
   import {
-    agentUpdateStatusView,
+    AGENT_UPDATE_FILTER_OPTIONS,
     filterByUpdateStatus,
     parseUpdateFilter,
     summarizeAgentUpdates,
     type AgentUpdateFilter,
   } from "#lib/agent-update-status.ts"
   import {
+    CONNECTION_STATUSES,
     connectionStatusView,
     countCleanableOffline,
     countConnections,
@@ -50,14 +54,35 @@
   const DeviceRevocation = z.object({ revokedAt: z.string().nullable().optional() })
 
   const SORT_OPTIONS: ReadonlyArray<{ value: AgentFleetSortFilter; label: string }> = [
-    { value: "status", label: "Sort: Status" },
-    { value: "last_seen", label: "Sort: Last seen" },
-    { value: "hostname", label: "Sort: Hostname" },
-    { value: "user", label: "Sort: User" },
-    { value: "tokens", label: "Sort: Most tokens" },
-    { value: "cost", label: "Sort: Highest cost" },
-    { value: "uptime", label: "Sort: Longest uptime" },
-    { value: "sessions", label: "Sort: Most sessions" },
+    { value: "status", label: "Status" },
+    { value: "last_seen", label: "Last seen" },
+    { value: "hostname", label: "Hostname" },
+    { value: "user", label: "User" },
+    { value: "tokens", label: "Most tokens" },
+    { value: "cost", label: "Highest cost" },
+    { value: "uptime", label: "Longest uptime" },
+    { value: "sessions", label: "Most sessions" },
+  ]
+
+  const CONNECTION_OPTIONS: ReadonlyArray<{ value: AgentFleetStatusFilter; label: string }> = [
+    { value: "", label: "Any connection" },
+    ...CONNECTION_STATUSES.map((status) => ({ value: status, label: connectionStatusView(status).label })),
+  ]
+
+  const UPDATE_OPTIONS: ReadonlyArray<{ value: AgentUpdateFilter; label: string }> = [
+    { value: "", label: "Any update status" },
+    ...AGENT_UPDATE_FILTER_OPTIONS,
+  ]
+
+  const TYPE_OPTIONS: ReadonlyArray<{ value: AgentFleetTypeFilter; label: string }> = [
+    { value: "", label: "Any client" },
+    ...AGENT_FLEET_TYPE_OPTIONS,
+  ]
+
+  const USAGE_OPTIONS: ReadonlyArray<{ value: AgentFleetUsageFilter; label: string }> = [
+    { value: "", label: "Any usage" },
+    { value: "with", label: "Has usage" },
+    { value: "without", label: "No usage" },
   ]
 
   let agents: FleetAgentRow[] = $state([])
@@ -109,24 +134,6 @@
     countActiveAgentFleetFilters({ searchQuery, statusFilter, typeFilter, usageFilter, upnMismatchOnly, sortBy }) +
       (updateFilter ? 1 : 0),
   )
-
-  const activeChips = $derived.by(() => {
-    const chips: Array<{ key: string; label: string; clear: () => void }> = []
-    if (statusFilter) chips.push({ key: "status", label: `Connection: ${connectionStatusView(statusFilter).label}`, clear: () => { statusFilter = "" } })
-    if (updateFilter) chips.push({ key: "update", label: `Update: ${agentUpdateStatusView(updateFilter).label}`, clear: () => { updateFilter = "" } })
-    if (typeFilter) {
-      const type = AGENT_FLEET_TYPE_OPTIONS.find((option) => option.value === typeFilter)?.label ?? typeFilter
-      chips.push({ key: "type", label: `Client: ${type}`, clear: () => { typeFilter = "" } })
-    }
-    if (usageFilter) chips.push({ key: "usage", label: usageFilter === "with" ? "Has usage" : "No usage", clear: () => { usageFilter = "" } })
-    if (upnMismatchOnly) chips.push({ key: "upn", label: "UPN mismatch only", clear: () => { upnMismatchOnly = false } })
-    if (searchQuery.trim()) chips.push({ key: "search", label: `Search: “${searchQuery.trim()}”`, clear: () => { searchQuery = "" } })
-    if (sortBy !== "status") {
-      const sort = SORT_OPTIONS.find((option) => option.value === sortBy)?.label ?? sortBy
-      chips.push({ key: "sort", label: sort, clear: () => { sortBy = "status" } })
-    }
-    return chips
-  })
 
   const menuItems = $derived<FleetMenuItem[]>([
     {
@@ -333,80 +340,28 @@
 
   <section id="fleet-agents" class="card overflow-hidden scroll-mt-6" aria-labelledby="fleet-agents-heading">
     <div class="space-y-3 border-b border-[var(--ellmgate-border)] px-5 py-4">
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="fleet-agents-heading" class="text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Agents</h2>
-        {#if !loading}
-          <p class="text-xs text-[var(--ellmgate-text-secondary)]" aria-live="polite" data-testid="fleet-result-count">
-            {#if activeFilterCount > 0}
-              {filteredAgents.length} of {pluralize(agents.length, "agent", "agents")} match
-            {:else}
-              {pluralize(agents.length, "agent", "agents")}
-            {/if}
-          </p>
-        {/if}
-      </div>
-
-      <div class="fleet-toolbar" role="search" aria-label="Filter agents">
-        <SearchInput
-          bind:value={searchQuery}
-          placeholder="Search user, hostname, UPN or integration…"
-          maxWidth="fleet-search"
-        />
-        <div class="fleet-controls">
-          <select
-            value={typeFilter}
-            onchange={(e) => { typeFilter = e.currentTarget.value as AgentFleetTypeFilter }}
-            class="select-field fleet-select"
-            aria-label="Filter by client type"
-          >
-            <option value="">All clients</option>
-            {#each AGENT_FLEET_TYPE_OPTIONS as option (option.value)}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-          <select
-            value={usageFilter}
-            onchange={(e) => { usageFilter = e.currentTarget.value as AgentFleetUsageFilter }}
-            class="select-field fleet-select"
-            aria-label="Filter by monthly usage"
-          >
-            <option value="">Any usage</option>
-            <option value="with">Has usage</option>
-            <option value="without">No usage</option>
-          </select>
-          <select
-            value={sortBy}
-            onchange={(e) => { sortBy = e.currentTarget.value as AgentFleetSortFilter }}
-            class="select-field fleet-select"
-            aria-label="Sort agents"
-          >
-            {#each SORT_OPTIONS as option (option.value)}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-          <button
-            type="button"
-            class="chip-toggle fleet-toggle {upnMismatchOnly ? 'chip-toggle-active' : ''}"
-            aria-pressed={upnMismatchOnly}
-            title="Show only agents whose machine UPN does not match the signed-in user"
-            onclick={() => { upnMismatchOnly = !upnMismatchOnly }}
-          >UPN mismatch only</button>
-        </div>
-      </div>
-
-      {#if activeChips.length > 0}
-        <div class="flex flex-wrap items-center gap-2" aria-label="Active filters">
-          {#each activeChips as chip (chip.key)}
-            <span class="active-filter">
-              <span class="truncate">{chip.label}</span>
-              <button type="button" class="active-filter-remove" onclick={chip.clear} aria-label={`Remove filter ${chip.label}`}>
-                <X class="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </span>
-          {/each}
-          <button type="button" class="link-primary text-xs" onclick={clearFilters}>Clear all</button>
-        </div>
-      {/if}
+      <h2 id="fleet-agents-heading" class="text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Agents</h2>
+      <FilterBar
+        shown={loading ? undefined : filteredAgents.length}
+        total={loading ? undefined : agents.length}
+        noun={{ one: "agent", many: "agents" }}
+        activeCount={activeFilterCount}
+        onClear={clearFilters}
+      >
+        {#snippet search()}
+          <FilterSearch bind:value={searchQuery} placeholder="Search user, hostname, UPN or integration" label="Search agents" />
+        {/snippet}
+        {#snippet filters()}
+          <FilterMenu label="Connection" bind:value={statusFilter} options={CONNECTION_OPTIONS} defaultValue="" />
+          <FilterMenu label="Update" bind:value={updateFilter} options={UPDATE_OPTIONS} defaultValue="" />
+          <FilterMenu label="Client" bind:value={typeFilter} options={TYPE_OPTIONS} defaultValue="" />
+          <FilterMenu label="Usage" bind:value={usageFilter} options={USAGE_OPTIONS} defaultValue="" />
+          <FilterToggle label="UPN mismatch only" bind:pressed={upnMismatchOnly} />
+        {/snippet}
+        {#snippet sort()}
+          <FilterMenu label="Sort" bind:value={sortBy} options={SORT_OPTIONS} defaultValue="status" clearable={false} prefix={false} align="end" />
+        {/snippet}
+      </FilterBar>
     </div>
 
     <AgentFleetTable
@@ -476,71 +431,3 @@
 {/if}
 
 <FleetHelpSheet bind:open={showHelp} />
-
-<style>
-  .fleet-toolbar {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fleet-toolbar :global(.fleet-search) {
-    width: 100%;
-  }
-
-  .fleet-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .fleet-select {
-    width: auto;
-    min-width: 9.5rem;
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-  }
-
-  .fleet-toggle {
-    padding-top: 0.5rem;
-    padding-bottom: 0.5rem;
-    font-size: 0.875rem;
-  }
-
-  .active-filter {
-    display: inline-flex;
-    max-width: 20rem;
-    align-items: center;
-    gap: 0.25rem;
-    border-radius: 9999px;
-    padding: 0.125rem 0.25rem 0.125rem 0.625rem;
-    font-size: 0.75rem;
-    line-height: 1.25rem;
-    color: var(--ellmgate-text);
-    background: color-mix(in srgb, var(--ellmgate-primary) 10%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ellmgate-primary) 30%, transparent);
-  }
-
-  .active-filter-remove {
-    display: inline-flex;
-    height: 1.25rem;
-    width: 1.25rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    color: var(--ellmgate-text-secondary);
-  }
-
-  .active-filter-remove:hover {
-    color: var(--ellmgate-text);
-    background: color-mix(in srgb, var(--ellmgate-text) 10%, transparent);
-  }
-
-  @media (min-width: 1280px) {
-    .fleet-toolbar {
-      grid-template-columns: minmax(16rem, 1fr) auto;
-      align-items: center;
-    }
-  }
-</style>

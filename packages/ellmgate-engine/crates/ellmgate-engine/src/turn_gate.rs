@@ -526,6 +526,14 @@ pub(crate) fn gate_agent_available(
     if let Some(agent) = crate::agent::agent_get(directory, agent_name) {
         return Ok(agent);
     }
+    if crate::agent::withheld_from_this_app(directory, agent_name) {
+        crate::delegation::audit_refusal(
+            directory,
+            session_id,
+            crate::harness::availability::REFUSAL_PERMISSION,
+            &crate::harness::availability::refusal_message(agent_name),
+        );
+    }
     let refusal = Refusal::AgentNotAvailable;
     crate::event_hub::publish(
         directory,

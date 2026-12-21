@@ -9,6 +9,8 @@ mod outcome;
 #[cfg(target_os = "linux")]
 mod overlay;
 #[cfg(test)]
+mod persona_colour_tests;
+#[cfg(test)]
 #[path = "provision/support_tests.rs"]
 mod test_support;
 mod transform;
@@ -37,7 +39,7 @@ use crate::enrollment::protocol::ProofPurpose;
 use crate::enrollment::user_key::{device_cert_header, refresh_device_cert};
 
 pub(crate) use etag::forget_config_etag;
-use etag::{cached_config_etag, store_config_etag};
+use etag::{ConfigValidator, cached_config_etag, store_config_etag};
 pub use format_status::{CONFIG_FORMAT_UNSUPPORTED, ENGINE_UPDATE_REQUIRED, config_format_status};
 use format_status::{mark_engine_update_required, mark_format_supported, mark_format_unsupported};
 #[cfg(test)]
@@ -151,6 +153,7 @@ struct TrustedWrite {
 
 const TRUST_CHANGED: &str =
     "This device's trust changed while contacting the admin console; try again.";
+static CONFIG_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn commit_failure(console: &AdminConsole, error: &CommitError) -> Provisioned {
     match error {
@@ -190,9 +193,13 @@ fn write_then_confirm(
     data: &Value,
     typed: &ManagedConfigV2,
     binding: &ConfigBinding,
+    nonce: Option<&str>,
     confirm: impl FnOnce() -> anyhow::Result<bool>,
 ) -> Result<(), Provisioned> {
-    if let Err(error) = write_all(dir, data, typed, binding) {
+    let _writing = CONFIG_WRITES.lock().map_err(|_| {
+        provision_failure("The configuration write state is unavailable.", "integrity")
+    })?;
+    if let Err(error) = write_all(dir, data, typed, binding, nonce) {
         return Err(finish_with_reason(
             &error,
             "unreachable",
@@ -220,6 +227,7 @@ async fn write_if_trust_unchanged(
     data: &Value,
     typed: ManagedConfigV2,
     trusted: TrustedWrite,
+    nonce: &str,
 ) -> Result<(), Provisioned> {
     let Some(dir) = provisioned_dir() else {
         return Err(finish_with_reason(
@@ -231,8 +239,9 @@ async fn write_if_trust_unchanged(
     let console = console.clone();
     let data = data.clone();
     let cleanup = dir.clone();
+    let nonce = nonce.to_owned();
     let written = crate::blocking::spawn_blocking(move || {
-        write_then_confirm(&dir, &data, &typed, &trusted.binding, || {
+        write_then_confirm(&dir, &data, &typed, &trusted.binding, Some(&nonce), || {
             config_trust::confirm_binding_now(
                 &console,
                 &trusted.expected,
@@ -367,7 +376,9 @@ pub(crate) async fn run_provision(state: &AppState) -> Provisioned {
     let deployment = trusted.binding.deployment_id.clone();
 
     let web_packs = web_pack_policy(body.config.web_search.as_ref());
-    if let Err(failure) = write_if_trust_unchanged(&console, &data, body.config, trusted).await {
+    if let Err(failure) =
+        write_if_trust_unchanged(&console, &data, body.config, trusted, &nonce).await
+    {
         return failure;
     }
     if let Some(dir) = provisioned_dir() {
@@ -409,15 +420,31 @@ fn bound_meta(dir: &Path, deployment_id: &str) -> Option<Value> {
     read_config_meta(dir).filter(|meta| config_bound_to(meta, deployment_id))
 }
 
-fn record_console_confirmation(dir: &Path) {
-    if let Err(error) = write::confirm_config_meta(dir, crate::clock::now_ms()) {
-        tracing::warn!(
-            event = "managed_config",
-            outcome = "confirmation_not_recorded",
-            error = %error,
-            "the admin console confirmed the cached configuration but the confirmation could not be saved"
-        );
-    }
+fn validator_matches_meta(
+    meta: &Value,
+    binding: &ConfigBinding,
+    validator: &ConfigValidator,
+) -> bool {
+    meta.get("configNonce").and_then(Value::as_str) == Some(validator.nonce.as_str())
+        && meta.get("enrollmentId").and_then(Value::as_str) == binding.enrollment_id.as_deref()
+        && outcome::allows_conditional_refresh(
+            meta,
+            Some(&binding.deployment_id),
+            crate::clock::now_ms(),
+        )
+}
+
+fn validator_is_current(
+    dir: &Path,
+    binding: Option<&ConfigBinding>,
+    validator: &ConfigValidator,
+) -> bool {
+    let Ok(_writes) = CONFIG_WRITES.try_lock() else {
+        return false;
+    };
+    binding.is_some_and(|binding| {
+        read_config_meta(dir).is_some_and(|meta| validator_matches_meta(&meta, binding, validator))
+    })
 }
 
 pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
@@ -467,8 +494,11 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
             .header("Accept", "application/json")
             .header(config_signature::NONCE_HEADER, &nonce)
             .timeout(Duration::from_secs(BOOTSTRAP_TIMEOUT_SECS));
-    if let Some(etag) = cached_config_etag() {
-        request = request.header("If-None-Match", etag);
+    let binding = config_binding(&anchor);
+    let validator = cached_config_etag()
+        .filter(|validator| validator_is_current(&dir, binding.as_ref(), validator));
+    if let Some(validator) = &validator {
+        request = request.header("If-None-Match", &validator.etag);
     }
 
     let response = match managed::attach(request, proof.as_ref()).send().await {
@@ -489,18 +519,20 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
         }
     };
 
-    if response.status().as_u16() == 304 {
-        if bound
-            .as_deref()
-            .and_then(|deployment| bound_meta(&dir, deployment))
-            .is_some()
-        {
-            record_console_confirmation(&dir);
+    if response.status() == reqwest::StatusCode::NOT_MODIFIED {
+        let confirmed_etag = response
+            .headers()
+            .get(reqwest::header::ETAG)
+            .and_then(|value| value.to_str().ok());
+        if validator.as_ref().is_some_and(|validator| {
+            Some(validator.etag.as_str()) == confirmed_etag
+                && validator_is_current(&dir, binding.as_ref(), validator)
+        }) {
             return provision_cached();
         }
         forget_config_etag();
         return provision_failure(
-            "The cached configuration does not belong to this deployment; fetching it again.",
+            "The admin console did not return a signed configuration when required. The next refresh will request it again.",
             "integrity",
         );
     }
@@ -585,7 +617,7 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
     let web_packs = web_pack_policy(typed.web_search.as_ref());
     let session_timeouts = typed.session_timeouts;
     let deployment = trusted.binding.deployment_id.clone();
-    if let Err(failure) = write_if_trust_unchanged(&console, &data, typed, trusted).await {
+    if let Err(failure) = write_if_trust_unchanged(&console, &data, typed, trusted, &nonce).await {
         return failure;
     }
     crate::elevated_execution::grant::retain(
@@ -605,7 +637,7 @@ pub(crate) async fn run_config_refresh(state: &AppState) -> Provisioned {
     }
     crate::web_category_packs::sync_after_provision(&state.client, web_packs.as_ref()).await;
 
-    store_config_etag(new_etag);
+    store_config_etag(new_etag.map(|etag| ConfigValidator { etag, nonce }));
 
     let (license_blocked_reason, approved_models, enabled_providers) = provision_counts(&data);
     provision_success(license_blocked_reason, approved_models, enabled_providers)
@@ -681,8 +713,21 @@ fn provisioning_reply(outcome: Provisioned) -> axum::response::Response {
     use axum::response::IntoResponse;
     match outcome {
         Ok(result) => crate::api_v1::body::data_body(result).into_response(),
-        Err(failure) => failure.api_error().into_response(),
+        Err(failure) => {
+            let host = failure
+                .names_the_console()
+                .then(enrolled_console_host)
+                .flatten();
+            failure.api_error_for(host).into_response()
+        }
     }
+}
+
+fn enrolled_console_host() -> Option<String> {
+    crate::enrollment::console::resolve_admin_console()
+        .ok()
+        .flatten()
+        .map(|console| console.host())
 }
 
 pub async fn provision(

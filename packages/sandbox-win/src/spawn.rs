@@ -174,9 +174,14 @@ pub fn refuse_protected_roots(args: &Args) -> Result<()> {
         &|name| std::env::var(name).ok(),
     );
     let roots = writable_roots(&args.workspace, &args.state_dir, &args.allow_paths);
+    let protected = crate::protected_roots::with_resolved(&protected);
     crate::protected_roots::refuse_covering(
         &crate::protected_roots::with_resolved(&roots),
-        &crate::protected_roots::with_resolved(&protected),
+        &protected,
+    )?;
+    crate::protected_roots::refuse_broad_reads(
+        &crate::protected_roots::with_resolved(&args.read_paths),
+        &protected,
     )
 }
 

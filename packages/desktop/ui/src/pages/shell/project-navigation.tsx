@@ -15,25 +15,26 @@ type NavigationDeps = {
   i18n: ReturnType<typeof useLocale>
   navigate: (href: string) => void
   lastSession: (directory: string) => string | undefined
+  currentProject: () => string | undefined
   resetHover: () => void
 }
 
 export type PickedDirectories = string | string[] | null
 
 export function projectHref(directory: string, session?: string) {
-  const base = `/${toBase64Url(directory)}`
-  return session ? `${base}/session/${session}` : base
+  const base = `/${toBase64Url(directory)}/session`
+  return session ? `${base}/${session}` : base
 }
 
 export function createProjectNavigation(deps: NavigationDeps) {
   const { workbench, engineLink } = deps
 
-  const goToProject = (directory: string | undefined, options?: { newSession?: boolean }) => {
+  const goToProject = (directory: string | undefined, options?: { newSession?: boolean; keepSidebar?: boolean }) => {
     if (!directory) return
     deps.resetHover()
     engineLink.projects.touch(directory)
     deps.navigate(projectHref(directory, options?.newSession ? undefined : deps.lastSession(directory)))
-    workbench.mobileSidebar.hide()
+    if (!options?.keepSidebar) workbench.mobileSidebar.hide()
   }
 
   const goToSession = (session: AgentSession | undefined) => {
@@ -50,8 +51,11 @@ export function createProjectNavigation(deps: NavigationDeps) {
 
   const closeProject = (directory: string) => {
     const projects = workbench.projects.list()
-    const successor = projects[projects.findIndex((project) => project.worktree === directory) + 1]
+    const index = projects.findIndex((project) => project.worktree === directory)
+    const active = deps.currentProject() === directory
     workbench.projects.close(directory)
+    if (!active) return
+    const successor = projects[index + 1] ?? projects[index - 1]
     if (successor) goToProject(successor.worktree)
     else deps.navigate("/")
   }

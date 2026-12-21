@@ -43,6 +43,7 @@ pub(crate) async fn get_current_workspace(
 ) -> ApiResult<Body<Workspace>> {
     let record = crate::projects::current_project(&state, workspace.as_str())?;
     crate::snapshot_queue::warm(&state, workspace.as_str());
+    crate::repository_index::warm(workspace.as_str());
     Ok(data_body(resources::workspace(&record)))
 }
 

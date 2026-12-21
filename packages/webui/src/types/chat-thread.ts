@@ -23,6 +23,7 @@ export type ThreadAssistantMessage = {
   id: string
   sessionId: string
   role: "assistant"
+  personaName?: string
   time: { created: number }
   parentId: string
   modelId: string

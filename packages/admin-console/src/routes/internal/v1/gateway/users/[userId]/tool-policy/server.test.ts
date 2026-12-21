@@ -70,7 +70,9 @@ mock.module("#lib/server/gateway-auth.ts", () => ({
     if (!serviceAuthorised) throw new ApiError(401, "unauthorized")
   },
 }))
+import * as actualGatewayTenant from "#lib/server/gateway-tenant.ts"
 mock.module("#lib/server/gateway-tenant.ts", () => ({
+  ...actualGatewayTenant,
   gatewayDeploymentTenantId: async () => HOME_TENANT_ID,
 }))
 mock.module("#lib/server/gateway-user.ts", () => ({

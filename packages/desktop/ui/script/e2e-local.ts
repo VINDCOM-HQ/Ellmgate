@@ -10,7 +10,7 @@ import {
   engineEnvironment,
   engineExecutableFromCargoMessages,
   insecureStorageProbeArgs,
-  reportsInsecureTestStorage,
+  reportsIsolatedTestEngine,
   sandboxLayout,
   seedModel,
 } from "./e2e-engine"
@@ -22,7 +22,8 @@ import {
   warmSnapshotStore,
   type SnapshotStorePort,
 } from "./e2e-local-support"
-import { fakeModelEnvironment, startFakeGateway } from "./e2e-fake-gateway"
+import { fakeModelEnvironment, startFakeGateway, type FakeGateway } from "./e2e-fake-gateway"
+import { initialiseTestProject } from "../e2e/support/scratch-projects"
 import { ENGINE_PROXY_PREFIX } from "./vite-engine-proxy"
 import { createScratchDir, removeScratchDir } from "@vindcom/platform-core/testing/scratch-dir"
 
@@ -30,6 +31,7 @@ const LOOPBACK = "127.0.0.1"
 const HEALTH_DEADLINE_MS = 120_000
 const HEALTH_INTERVAL_MS = 250
 const PROBE_TIMEOUT_MS = 30_000
+const TEST_ENGINE_FEATURES = "testing,insecure-test-storage"
 const WARM_UP_CHECKPOINT = "e2e snapshot warm-up"
 const CHECKPOINT_UNAVAILABLE = 422
 
@@ -47,7 +49,7 @@ function cargoBuildArgs(repoDir: string) {
     "--bin",
     "ellmgate-engine",
     "--features",
-    "insecure-test-storage",
+    TEST_ENGINE_FEATURES,
     "--message-format=json-render-diagnostics",
   ]
 }
@@ -55,7 +57,7 @@ function cargoBuildArgs(repoDir: string) {
 async function resolveEngineBinary(repoDir: string) {
   const prebuilt = process.env.ELLMGATE_E2E_ENGINE
   if (prebuilt) return prebuilt
-  announce("building ellmgate-engine with insecure-test-storage...")
+  announce(`building ellmgate-engine with ${TEST_ENGINE_FEATURES}...`)
   const cargo = Bun.spawn(cargoBuildArgs(repoDir), { stdout: "pipe", stderr: "inherit" })
   const messages = await new Response(cargo.stdout).text()
   const status = await cargo.exited
@@ -63,15 +65,15 @@ async function resolveEngineBinary(repoDir: string) {
   return engineExecutableFromCargoMessages(messages)
 }
 
-async function requireInsecureTestStorage(binary: string, env: Record<string, string>) {
+async function requireIsolatedTestEngine(binary: string, env: Record<string, string>) {
   const probe = Bun.spawn([binary, ...insecureStorageProbeArgs()], { env, stdout: "pipe", stderr: "pipe" })
   const watchdog = setTimeout(() => probe.kill(), PROBE_TIMEOUT_MS)
   const transcript = await Promise.all([new Response(probe.stdout).text(), new Response(probe.stderr).text()])
   await probe.exited
   clearTimeout(watchdog)
-  if (reportsInsecureTestStorage(transcript.join(""))) return
+  if (reportsIsolatedTestEngine(transcript.join(""))) return
   throw new Error(
-    `${binary} was not built with the insecure-test-storage feature; refusing to start it because it would use the real OS keystore`,
+    `Refusing to start ${binary} without isolated machine policy and test storage. Rebuild with --features ${TEST_ENGINE_FEATURES}.`,
   )
 }
 
@@ -127,17 +129,19 @@ async function seedProject(baseUrl: string, projectDir: string, authorization: s
 type Plan = {
   appDir: string
   repoDir: string
+  projectDir: string
   serverPort: number
   webPort: number
   serverUrl: string
 }
 
-function planRun(): Plan {
+function planRun(sandboxRoot: string): Plan {
   const appDir = process.cwd()
   const [serverPort, webPort] = reservePorts(2)
   return {
     appDir,
     repoDir: path.resolve(appDir, "../../.."),
+    projectDir: path.join(sandboxRoot, "project"),
     serverPort,
     webPort,
     serverUrl: `http://${LOOPBACK}:${serverPort}`,
@@ -147,7 +151,7 @@ function planRun(): Plan {
 function playwrightEnvironment(plan: Plan, sandbox: { path: string; token: string }) {
   return {
     ...definedEnvironment(process.env),
-    ELLMGATE_E2E_PROJECT_DIR: plan.repoDir,
+    ELLMGATE_E2E_PROJECT_DIR: plan.projectDir,
     ELLMGATE_E2E_SANDBOX_DIR: sandbox.path,
     ELLMGATE_E2E_SANDBOX_TOKEN: sandbox.token,
     PLAYWRIGHT_SERVER_HOST: LOOPBACK,
@@ -184,7 +188,7 @@ async function runSuite(
     exitCode: () => engine.exitCode,
   })
   announce("health check passed, seeding through the engine API")
-  await seedProject(plan.serverUrl, plan.repoDir, authorization)
+  await seedProject(plan.serverUrl, plan.projectDir, authorization)
   announce(`starting playwright (webPort=${plan.webPort})...`)
   const playwright = Bun.spawn(["bun", "test:e2e", ...passthroughArgs(process.argv)], {
     cwd: plan.appDir,
@@ -196,43 +200,44 @@ async function runSuite(
 }
 
 async function main(): Promise<number> {
-  const plan = planRun()
   const sandbox = await createScratchDir("ellmgate-e2e")
-  await Promise.all(Object.values(sandboxLayout(sandbox.path)).map((dir) => fs.mkdir(dir, { recursive: true })))
-  const gateway = startFakeGateway(LOOPBACK)
-  announce(`scripted fake model gateway on ${gateway.url}`)
-  const engineEnv = {
-    ...engineEnvironment(sandbox.path, plan.repoDir, process.env),
-    ...fakeModelEnvironment(gateway),
-    ELLMGATE_ALLOWED_ORIGINS: `http://${LOOPBACK}:${plan.webPort}`,
-  }
-
-  const binary = await resolveEngineBinary(plan.repoDir)
+  let gateway: FakeGateway | undefined
+  let engine: Bun.Subprocess | undefined
   try {
-    await requireInsecureTestStorage(binary, engineEnv)
-  } catch (error) {
-    gateway.stop()
-    await removeScratchDir(sandbox)
-    throw error
-  }
-
-  const engine = Bun.spawn([binary, "serve", "--hostname", LOOPBACK, "--port", String(plan.serverPort)], {
-    cwd: plan.repoDir,
-    env: engineEnv,
-    stdout: "inherit",
-    stderr: "inherit",
-  })
-  announce(`ellmgate-engine starting on ${plan.serverUrl} (sandbox ${sandbox.path})`)
-
-  try {
+    const plan = planRun(sandbox.path)
+    await Promise.all(Object.values(sandboxLayout(sandbox.path)).map((dir) => fs.mkdir(dir, { recursive: true })))
+    const desktopPackage = path.join(plan.projectDir, "packages", "desktop")
+    await fs.mkdir(desktopPackage, { recursive: true })
+    await Promise.all(
+      [plan.projectDir, desktopPackage].map((directory) =>
+        fs.writeFile(path.join(directory, "package.json"), '{"private":true}\n'),
+      ),
+    )
+    await initialiseTestProject(plan.projectDir)
+    gateway = startFakeGateway(LOOPBACK)
+    announce(`scripted fake model gateway on ${gateway.url}`)
+    const engineEnv = {
+      ...engineEnvironment(sandbox.path, plan.projectDir, process.env),
+      ...fakeModelEnvironment(gateway),
+      ELLMGATE_ALLOWED_ORIGINS: `http://${LOOPBACK}:${plan.webPort}`,
+    }
+    const binary = await resolveEngineBinary(plan.repoDir)
+    await requireIsolatedTestEngine(binary, engineEnv)
+    engine = Bun.spawn([binary, "serve", "--hostname", LOOPBACK, "--port", String(plan.serverPort)], {
+      cwd: plan.projectDir,
+      env: engineEnv,
+      stdout: "inherit",
+      stderr: "inherit",
+    })
+    announce(`ellmgate-engine starting on ${plan.serverUrl} (sandbox ${sandbox.path})`)
     return await runSuite(plan, engine, playwrightEnvironment(plan, sandbox), engineEnv)
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
     return 1
   } finally {
-    engine.kill()
-    await engine.exited
-    gateway.stop()
+    engine?.kill()
+    await engine?.exited
+    gateway?.stop()
     await removeScratchDir(sandbox)
   }
 }

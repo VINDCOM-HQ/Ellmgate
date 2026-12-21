@@ -73,6 +73,9 @@ export const AGENT_CONFIG_ROUTE_KEYS = [
   "controls",
   "policyBlock",
   "elevatedExecution",
+  "agentAvailability",
+  "subagentPolicy",
+  "improvementPolicy",
   "extensions",
 ] as const satisfies readonly (keyof ManagedConfigV2.Body)[]
 

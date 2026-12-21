@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import { fetch } from "undici"
+import { fetchEngine } from "../panel/engine-fetch"
 import { PasswordHandoffFile } from "@vindcom/platform-core/security/password-handoff-file"
 import { appendPromptRequest, resolveTerminalLaunch, type TerminalLaunch } from "../enterprise/launch-gate"
 import { openWithPasswordHandoff } from "../enterprise/terminal-handoff"
@@ -100,7 +100,7 @@ export function tuiTerminals(deps: TuiTerminalDeps) {
     try {
       const connection = await deps.panel.engineConnection()
       const request = appendPromptRequest(connection, text)
-      const response = await fetch(request.url, { ...request.init, dispatcher: connection.dispatcher })
+      const response = await fetchEngine(request.url, { ...request.init, dispatcher: connection.dispatcher })
       if (!response.ok) throw new Error(`The engine answered ${response.status}.`)
     } catch {
       await vscode.window.showWarningMessage("Ellmgate could not insert the reference into the terminal.")

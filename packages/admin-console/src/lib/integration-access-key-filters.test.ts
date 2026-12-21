@@ -173,3 +173,19 @@ describe("integration-access-key-filters", () => {
     ).toEqual(["a", "b", "c"])
   })
 })
+
+describe("integration key toolbar filters", () => {
+  it("combines all filters and counts every active one", () => {
+    const filters = { ...defaultIntegrationKeyFilterState(), searchQuery: "n8n", statusFilter: "active" as const, roleFilter: "role-admin", assignedUserFilter: "user-1", modelsFilter: "restricted" as const, ipAllowlistFilter: "with" as const, sortBy: "created" as const }
+    const keys = [baseKey(), baseKey({ id: "excluded", ipAllowlist: [] })]
+    expect(filterAndSortIntegrationKeys(keys, filters, context, nowMs)).toEqual([keys[0]])
+    expect(countActiveIntegrationKeyFilters(filters)).toBe(7)
+    const withoutIpFilter = { ...filters, ipAllowlistFilter: defaultIntegrationKeyFilterState().ipAllowlistFilter }
+    expect(filterAndSortIntegrationKeys(keys, withoutIpFilter, context, nowMs)).toHaveLength(2)
+  })
+  it("counts nothing for the default state or a blank search", () => {
+    const remaining = defaultIntegrationKeyFilterState()
+    expect(countActiveIntegrationKeyFilters(remaining)).toBe(0)
+    expect(countActiveIntegrationKeyFilters({ ...remaining, searchQuery: "  " })).toBe(0)
+  })
+})

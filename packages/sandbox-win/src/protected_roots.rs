@@ -65,6 +65,23 @@ pub fn refuse_covering(roots: &[PathBuf], protected: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
+pub fn refuse_broad_reads(reads: &[PathBuf], protected: &[PathBuf]) -> Result<()> {
+    for read in reads {
+        let text = read.to_string_lossy();
+        if is_drive_root(&text) {
+            bail!("a read-only folder is a whole drive; name the one folder the sandbox may read");
+        }
+        let contains_protected = protected.iter().any(|entry| {
+            let entry = entry.to_string_lossy();
+            covers(&text, &entry) && normalised(&text) != normalised(&entry)
+        });
+        if contains_protected {
+            bail!("a read-only folder contains a folder the sandbox must protect; name the one folder the sandbox may read");
+        }
+    }
+    Ok(())
+}
+
 const KNOWN_FOLDERS: [&str; 8] = [
     "USERPROFILE",
     "APPDATA",
@@ -196,6 +213,40 @@ mod tests {
             r"\\server\share\project",
         ] {
             assert!(!refused(root), "{root}");
+        }
+    }
+
+    const CHECKS: &str = r"C:\Users\u\AppData\Local\Ellmgate\data\harness-checks";
+
+    fn with_checks() -> Vec<PathBuf> {
+        protected()
+            .into_iter()
+            .chain(std::iter::once(PathBuf::from(CHECKS)))
+            .collect()
+    }
+
+    fn read_refused(read: &str) -> bool {
+        refuse_broad_reads(&[PathBuf::from(read)], &with_checks()).is_err()
+    }
+
+    #[test]
+    fn the_engine_check_folder_may_be_read_although_no_command_may_write_it() {
+        assert!(refuse_covering(&[PathBuf::from(CHECKS)], &with_checks()).is_err());
+        assert!(!read_refused(CHECKS));
+        assert!(!read_refused(r"C:\Users\u\source\repo\tools"));
+    }
+
+    #[test]
+    fn a_read_folder_that_is_a_drive_or_contains_a_protected_folder_is_refused() {
+        for read in [
+            r"C:\",
+            r"\\server\share",
+            r"C:\Users\u",
+            r"C:\Users\u\AppData\Local",
+            r"C:\Users\u\AppData\Local\Ellmgate",
+            r"C:\Users\u\AppData\Local\Ellmgate\data",
+        ] {
+            assert!(read_refused(read), "{read}");
         }
     }
 

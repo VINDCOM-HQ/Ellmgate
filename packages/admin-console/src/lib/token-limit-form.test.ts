@@ -7,6 +7,8 @@ import {
   readApiError,
   tokenLimitFormFromRecord,
   tokenLimitStatus,
+  tokenLimitTargetLabel,
+  tokenLimitTypeLabel,
   utcInputToIso,
   type TokenLimitFormValues,
 } from "./token-limit-form"
@@ -104,5 +106,15 @@ describe("token limit form", () => {
     ).toBe("Ended")
     expect(tokenLimitStatus({ enabled: false, startsAt: "2026-01-01T00:00:00.000Z" }, now)).toBe("Disabled")
     expect(tokenLimitStatus({ enabled: true, startsAt: "2026-01-01T00:00:00.000Z" }, now)).toBe("Active")
+  })
+
+  it("describes who a limit applies to and what it caps", () => {
+    const names = { roles: new Map([[ROLE, "Engineers"]]), departments: new Map([["d1", "Platform"]]) }
+    expect(tokenLimitTargetLabel({ target: "global" }, names)).toBe("Global")
+    expect(tokenLimitTargetLabel({ target: "role", roleId: ROLE }, names)).toBe("Role: Engineers")
+    expect(tokenLimitTargetLabel({ target: "department", departmentId: "d9" }, names)).toBe("Department: d9")
+    expect(tokenLimitTypeLabel("tokens")).toBe("Tokens")
+    expect(tokenLimitTypeLabel("cost")).toBe("Cost")
+    expect(tokenLimitTypeLabel("both")).toBe("Tokens and cost")
   })
 })

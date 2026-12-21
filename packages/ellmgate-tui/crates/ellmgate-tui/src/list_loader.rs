@@ -4,7 +4,7 @@ use ellmgate_client::api::catalog::{AgentMode, AgentProfile};
 use ellmgate_client::api::version::{Edition, StorageState};
 
 use crate::runtime;
-use crate::state::{ENGINE_ROW_PREFIX, ListKind};
+use crate::state::{ENGINE_ROW_PREFIX, ListKind, ListRow};
 
 type Row = (String, String, String);
 
@@ -46,23 +46,32 @@ async fn engine_status_rows(client: &Client) -> Vec<Row> {
     rows
 }
 
-fn agent_rows(agents: Vec<AgentProfile>) -> Vec<Row> {
+fn agent_rows(agents: Vec<AgentProfile>) -> Vec<ListRow> {
     agents
         .into_iter()
         .filter(|agent| agent.mode != AgentMode::Subagent && agent.hidden != Some(true))
-        .map(|agent| {
-            (
-                agent.name.clone(),
-                agent.name,
-                agent.description.unwrap_or_default(),
-            )
+        .map(|agent| ListRow {
+            id: agent.name.clone(),
+            label: agent.name,
+            detail: agent.description.unwrap_or_default(),
+            accent: agent.color,
         })
         .collect()
 }
 
-pub(crate) async fn load_list(client: &Client, kind: ListKind) -> Vec<Row> {
+pub(crate) async fn load_list(client: &Client, kind: ListKind) -> Vec<ListRow> {
     match kind {
         ListKind::Agents => agent_rows(client.list_agents().await.unwrap_or_default()),
+        other => load_plain_rows(client, other)
+            .await
+            .into_iter()
+            .map(ListRow::from)
+            .collect(),
+    }
+}
+
+async fn load_plain_rows(client: &Client, kind: ListKind) -> Vec<Row> {
+    match kind {
         ListKind::Skills => client
             .list_skills()
             .await
@@ -107,7 +116,15 @@ pub(crate) async fn load_list(client: &Client, kind: ListKind) -> Vec<Row> {
                 (id, short, String::from("interrupted"))
             })
             .collect(),
-        ListKind::KillAgents
+        ListKind::Lessons => client
+            .list_lessons()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .map(crate::state::lesson_row)
+            .collect(),
+        ListKind::Agents
+        | ListKind::KillAgents
         | ListKind::Drafts
         | ListKind::StatusConfig
         | ListKind::BackgroundProcesses => Vec::new(),

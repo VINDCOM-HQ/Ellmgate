@@ -123,18 +123,19 @@ fn names_are_plain_text_without_control_or_escape_sequences() {
 #[test]
 fn the_status_list_shows_the_shadow_ai_rows_after_the_local_rows() {
     use crate::dialog::Overlay;
-    use crate::state::{AppEvent, AppState, ListKind};
+    use crate::state::{AppEvent, AppState, ListKind, ListRow};
 
     let engine_row = (
         String::new(),
         String::from("engine version"),
         String::from("1.0.0"),
     );
-    let loaded: Vec<Row> = std::iter::once(engine_row)
+    let loaded: Vec<ListRow> = std::iter::once(engine_row)
         .chain(shadow_ai_rows(&[report(
             DeviceReportStatus::Sent,
             vec![item("Ollama CLI", "cli_tool", Vec::new())],
         )]))
+        .map(ListRow::from)
         .collect();
     let mut app = AppState::new();
     app.apply(AppEvent::ListLoaded(ListKind::Status, loaded));

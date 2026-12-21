@@ -1,3 +1,4 @@
+use crate::preview_origin::PreviewOrigin;
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use std::net::{IpAddr, SocketAddr};
@@ -100,6 +101,9 @@ pub struct RawArgs {
     )]
     pub internet_only: bool,
 
+    #[arg(long = "preview-loopback", conflicts_with_all = ["internet_only", "deny_loopback", "allow_hosts", "allow_ports", "allow_ip_literals", "web_policy", "web_policy_only", "web_policy_stdin", "upstream_proxy_from_env"])]
+    pub preview_loopback: Option<PreviewOrigin>,
+
     #[arg(
         long = "parent-pid",
         help = "OS process ID to monitor. The proxy shuts down when this process exits."
@@ -160,6 +164,7 @@ pub struct Args {
     pub upstream_credentials_file: Option<PathBuf>,
     pub deny_loopback: bool,
     pub internet_only: bool,
+    pub preview_loopback: Option<PreviewOrigin>,
     pub parent_pid: u32,
     pub log_file: PathBuf,
     pub log_level: Option<String>,
@@ -193,7 +198,12 @@ impl Args {
         validate_accept_rate(raw.accept_rate_per_sec)?;
 
         #[cfg(feature = "observation-mode")]
-        let deny_log_only = raw.deny_log_only;
+        let deny_log_only = {
+            if raw.preview_loopback.is_some() && raw.deny_log_only {
+                bail!("--preview-loopback does not support observation mode");
+            }
+            raw.deny_log_only
+        };
         #[cfg(not(feature = "observation-mode"))]
         let deny_log_only = false;
 
@@ -215,6 +225,7 @@ impl Args {
             upstream_credentials_file: raw.upstream_credentials_file,
             deny_loopback: raw.deny_loopback,
             internet_only: raw.internet_only,
+            preview_loopback: raw.preview_loopback,
             parent_pid: raw.parent_pid,
             log_file: raw.log_file,
             log_level: raw.log_level,
@@ -374,6 +385,7 @@ mod tests {
             upstream_credentials_file: None,
             deny_loopback: false,
             internet_only: false,
+            preview_loopback: None,
             parent_pid: 1,
             log_file: PathBuf::from("/tmp/t.jsonl"),
             log_level: None,

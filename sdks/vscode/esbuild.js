@@ -101,7 +101,7 @@ function webviewTarget(production) {
   }
 }
 
-const INTEGRATION_TESTS = ["attachments", "engine-flows", "extension"]
+const INTEGRATION_TESTS = ["attachments", "engine-flows", "extension", "harness-flows"]
 
 function listedIntegrationTests() {
   const found = fs

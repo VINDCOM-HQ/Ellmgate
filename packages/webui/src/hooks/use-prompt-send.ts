@@ -38,14 +38,14 @@ export function usePromptSend(options: PromptSendOptions) {
   } = options.catalogue
   const messageListSafe = chat.messagesForDisplay
 
-  function attachmentNoticeFor(files: readonly File[]): string | null {
-    if (files.length === 0) return null
+  function attachmentModalities() {
     const res = models.resource
     const providers = res.state === "errored" ? undefined : (res.latest ?? undefined)
-    return unsupportedAttachmentNotice(
-      files.map(inferMime),
-      selectedModelInputModalities(providers, models.selection()),
-    )
+    return selectedModelInputModalities(providers, models.selection())
+  }
+
+  function attachmentNoticeFor(files: readonly File[]): string | null {
+    return files.length ? unsupportedAttachmentNotice(files.map(inferMime), attachmentModalities()) : null
   }
 
   async function sendPromptText(
@@ -53,6 +53,7 @@ export function usePromptSend(options: PromptSendOptions) {
     opts: { files?: File[]; tag?: "voice-note"; onCommitted?: () => void } = {},
   ): Promise<{ ok: boolean; reply: string }> {
     if (health().state !== "ok" || chat.sending()) return { ok: false, reply: "" }
+    const initialSession = chat.selectedSessionId()
     const trimmed = text.trim()
     const files = opts.files ?? []
     if (!trimmed && files.length === 0) return { ok: false, reply: "" }
@@ -65,6 +66,7 @@ export function usePromptSend(options: PromptSendOptions) {
 
     const extra =
       files.length > 0 ? await filesToPromptParts(files) : { ok: true as const, parts: [] as PromptPartInput[] }
+    if (chat.selectedSessionId() !== initialSession) return { ok: false, reply: "" }
     if (!extra.ok) {
       chat.setFlowError(extra.error)
       return { ok: false, reply: "" }
@@ -73,7 +75,7 @@ export function usePromptSend(options: PromptSendOptions) {
 
     if (!chat.selectedSessionId()) {
       const id = await chat.createSession()
-      if (!id) return { ok: false, reply: "" }
+      if (!id || chat.selectedSessionId() !== id) return { ok: false, reply: "" }
     }
 
     const sel = models.selection()
@@ -127,6 +129,8 @@ export function usePromptSend(options: PromptSendOptions) {
     }
     const effectiveAgent =
       expanded.command?.agent && expanded.command.agent.length > 0 ? expanded.command.agent : agentName
+    const sessionId = chat.selectedSessionId()
+    const precedingMessage = messageListSafe()?.at(-1)?.info.id
     const sendPromise = chat.sendPrompt(
       promptText,
       model,
@@ -138,36 +142,18 @@ export function usePromptSend(options: PromptSendOptions) {
     )
     queueMicrotask(() => scrollLastMessageToTop())
     const ok = await sendPromise
-    if (ok) {
-      const sid = chat.selectedSessionId()
-      const reply = await captureFinalAssistantText(sid)
-      return { ok: true, reply }
-    }
-    return { ok: false, reply: "" }
-  }
-
-  async function captureFinalAssistantText(sessionId: string | null | undefined): Promise<string> {
-    if (!sessionId) return ""
-    const deadline = Date.now() + 45_000
-    while (Date.now() < deadline) {
-      if (!chat.sending()) {
-        const list = messageListSafe()
-        if (!list) return ""
-        for (let i = list.length - 1; i >= 0; i -= 1) {
-          const row = list[i]
-          if (row && messageRole(row.info) === "assistant") {
-            return markdownSourceFromParts(row.parts)
-          }
-        }
-        return ""
-      }
-      await new Promise((r) => setTimeout(r, 200))
-    }
-    return ""
+    if (!ok || chat.selectedSessionId() !== sessionId) return { ok: false, reply: "" }
+    const last = messageListSafe()?.at(-1)
+    const reply =
+      !chat.sending() && last && last.info.id !== precedingMessage && messageRole(last.info) === "assistant"
+        ? markdownSourceFromParts(last.parts)
+        : ""
+    return { ok: true, reply }
   }
 
   return {
     sendPromptText,
     attachmentNoticeFor,
+    attachmentModalities,
   }
 }

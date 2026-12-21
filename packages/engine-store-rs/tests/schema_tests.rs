@@ -11,8 +11,9 @@ use ellmgate_engine_store::{
 
 static WITH_SECOND: &[Migration] = &[
     MIGRATIONS[0],
+    MIGRATIONS[1],
     Migration {
-        version: 2,
+        version: 3,
         name: "extra",
         sql: "CREATE TABLE extra (id TEXT PRIMARY KEY) STRICT;",
     },
@@ -20,8 +21,9 @@ static WITH_SECOND: &[Migration] = &[
 
 static GAPPED: &[Migration] = &[
     MIGRATIONS[0],
+    MIGRATIONS[1],
     Migration {
-        version: 3,
+        version: 4,
         name: "gap",
         sql: "CREATE TABLE gap (id TEXT PRIMARY KEY) STRICT;",
     },
@@ -40,19 +42,20 @@ fn table_names(root: &std::path::Path) -> Vec<String> {
 }
 
 #[test]
-fn a_fresh_store_has_schema_one_and_only_the_planned_tables() {
+fn a_fresh_store_has_schema_two_and_only_the_planned_tables() {
     let scratch = ScratchDir::new("fresh");
     let root = scratch.root();
     let store = open(&root);
-    assert_eq!(SCHEMA_VERSION, 1);
-    assert_eq!(store.schema_version().unwrap(), 1);
-    assert_eq!(store.applied_migrations().unwrap(), vec![1]);
+    assert_eq!(SCHEMA_VERSION, 2);
+    assert_eq!(store.schema_version().unwrap(), 2);
+    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2]);
     assert!(!store.is_read_only());
     assert_eq!(
         table_names(&root),
         vec![
             "block",
             "checkpoint",
+            "harness_lesson",
             "memory_fact",
             "message",
             "meta",
@@ -107,14 +110,29 @@ fn migrations_apply_once_and_in_order() {
     let mut upgraded = options();
     upgraded.migrations = WITH_SECOND;
     let store = Store::open(&root, cipher(), upgraded).unwrap();
-    assert_eq!(store.schema_version().unwrap(), 2);
-    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2]);
+    assert_eq!(store.schema_version().unwrap(), 3);
+    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2, 3]);
     drop(store);
     let mut again = options();
     again.migrations = WITH_SECOND;
     let store = Store::open(&root, cipher(), again).unwrap();
-    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2]);
+    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2, 3]);
     assert!(table_names(&root).contains(&"extra".to_owned()));
+}
+
+static FIRST_ONLY: &[Migration] = &[MIGRATIONS[0]];
+
+#[test]
+fn a_schema_one_store_gains_the_lesson_table_on_upgrade() {
+    let scratch = ScratchDir::new("upgrade-lessons");
+    let root = scratch.root();
+    let mut first = options();
+    first.migrations = FIRST_ONLY;
+    drop(Store::open(&root, cipher(), first).unwrap());
+    assert!(!table_names(&root).contains(&"harness_lesson".to_owned()));
+    let store = open(&root);
+    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2]);
+    assert!(table_names(&root).contains(&"harness_lesson".to_owned()));
 }
 
 #[test]
@@ -147,12 +165,12 @@ fn a_newer_schema_opens_read_only_and_refuses_writes() {
         error,
         StoreError::NewerSchema {
             found: 7,
-            supported: 1
+            supported: 2
         }
     );
     assert_eq!(error.code(), "storage_newer_schema");
     assert!(!store.fault().is_faulted());
-    assert_eq!(store.applied_migrations().unwrap(), vec![1]);
+    assert_eq!(store.applied_migrations().unwrap(), vec![1, 2]);
 }
 
 #[test]
@@ -161,7 +179,7 @@ fn a_running_store_stops_writing_when_another_process_upgrades_the_schema() {
     let root = scratch.root();
     let mut store = open(&root);
     create_session(&mut store, SESSION);
-    raw(&root).pragma_update(None, "user_version", 2).unwrap();
+    raw(&root).pragma_update(None, "user_version", 3).unwrap();
     let error = store.delete_session(WORKSPACE, SESSION).unwrap_err();
     assert_eq!(error.code(), "storage_newer_schema");
     assert!(store.is_read_only());

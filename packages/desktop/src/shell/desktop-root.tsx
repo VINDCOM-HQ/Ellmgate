@@ -26,12 +26,12 @@ function MenuActionSink(props: { attach: (run: (id: string) => void) => void }) 
 }
 
 export function DesktopRoot(props: { attachMenu: (run: (id: string) => void) => void }) {
-  const [sidecarSecret, setSidecarSecret] = createSignal<string | null>(null)
-  const host = desktopHost(sidecarSecret)
+  const [sidecar, setSidecar] = createSignal<SidecarEndpoint | null>(null)
+  const host = desktopHost(sidecar)
   routeExternalLinkClicks((href) => void host.openLink(href))
 
   const connect = (endpoint: SidecarEndpoint) => {
-    setSidecarSecret(endpoint.password)
+    setSidecar(endpoint)
     resumeEngineSignIn()
     return endpoint.url
   }
@@ -42,9 +42,9 @@ export function DesktopRoot(props: { attachMenu: (run: (id: string) => void) => 
         <WindowDragStrip whileOverlaid />
         <WindowCaptions snapTarget />
       </Show>
-      <EnrollmentPrompt />
-      <EnterpriseAuthGate>
-        <AppBaseProviders>
+      <AppBaseProviders>
+        <EnrollmentPrompt />
+        <EnterpriseAuthGate>
           <ServerGate>
             {(endpoint) => {
               const url = connect(endpoint())
@@ -55,8 +55,8 @@ export function DesktopRoot(props: { attachMenu: (run: (id: string) => void) => 
               )
             }}
           </ServerGate>
-        </AppBaseProviders>
-      </EnterpriseAuthGate>
+        </EnterpriseAuthGate>
+      </AppBaseProviders>
     </HostProvider>
   )
 }

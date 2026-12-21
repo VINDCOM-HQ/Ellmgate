@@ -2,6 +2,9 @@ import { describe, expect, mock, test } from "bun:test"
 import { PgDialect } from "drizzle-orm/pg-core"
 
 mock.module("#db", () => ({
+  withTenantDbTransaction: () => {
+    throw new Error("database must not be touched in unit tests")
+  },
   db: () => {
     throw new Error("database must not be touched in unit tests")
   },
@@ -41,6 +44,7 @@ describe("planRetentionTargets", () => {
       audit_trail: daysBefore(365),
       audit_ingest_receipt: daysBefore(365),
       mcp_tool_call_capture: NOW.toISOString(),
+      integration_observed_client_tool: daysBefore(30),
     })
   })
 
@@ -86,6 +90,17 @@ describe("planRetentionTargets", () => {
 })
 
 describe("purgeBatchSql", () => {
+  test("expires observed names by last seen time using the full scoped key", () => {
+    const query = dialect.sqlToQuery(retention.purgeBatchSql({
+      table: "integration_observed_client_tool", tenantId: TENANT, before: new Date(daysBefore(30)),
+    }, 500))
+    expect(query.sql).toContain('"last_seen_at" <')
+    expect(query.sql).not.toContain("gateway_mcp_tool_allowlist")
+    expect(retention.planRetentionTargets(NOW, [TENANT], []).some((target) => String(target.table) === "gateway_mcp_tool_allowlist")).toBe(false)
+    expect(query.sql).toContain('"integration_access_key_id"')
+    expect(query.sql).toContain("FOR UPDATE SKIP LOCKED")
+    expect(query.params).toEqual([TENANT, daysBefore(30), 500])
+  })
   test("deletes in bounded, skip-locked batches scoped to one tenant and older than the cutoff", () => {
     const query = dialect.sqlToQuery(
       retention.purgeBatchSql({ table: "trace_span", tenantId: TENANT, before: new Date(daysBefore(30)) }, 500),

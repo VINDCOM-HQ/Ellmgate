@@ -1,0 +1,13 @@
+{
+  "event": "harness.trigger.ran",
+  "workspace": "/home/dev/projects/atlas",
+  "data": {
+    "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00105",
+    "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+    "event": "file_changed",
+    "action": "delegate_check",
+    "name": "code-review",
+    "outcome": "delegated",
+    "childSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002"
+  }
+}

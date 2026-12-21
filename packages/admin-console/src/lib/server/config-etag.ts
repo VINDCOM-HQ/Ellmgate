@@ -30,6 +30,7 @@ import {
   loggingSettingsTable,
   documentSettingsTable,
   policyBlockSettingsTable,
+  personaAvailabilityTable,
 } from "#schema"
 import { computeETag, missingTableFallback, safeTableFallback } from "#lib/server/api-utils.ts"
 import { env } from "#runtime-env"
@@ -325,6 +326,7 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
     loggingRows,
     documentSettingsRows,
     policyBlockRows,
+    personaAvailabilityRows,
   ] = await Promise.all([
     db().select({ updatedAt: tenantTable.updatedAt }).from(tenantTable).where(eq(tenantTable.id, tenantId)).limit(1),
     db().select({ updatedAt: roleTable.updatedAt }).from(roleTable).where(eq(roleTable.tenantId, tenantId)),
@@ -432,6 +434,12 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
         .from(policyBlockSettingsTable)
         .where(eq(policyBlockSettingsTable.tenantId, tenantId)),
     ).catch(missingTableFallback([] as TimestampRow[])),
+    withTenantDbTransaction(tenantId, (tx) =>
+      tx
+        .select({ updatedAt: personaAvailabilityTable.updatedAt })
+        .from(personaAvailabilityTable)
+        .where(eq(personaAvailabilityTable.tenantId, tenantId)),
+    ).catch(missingTableFallback([] as TimestampRow[])),
   ])
 
   return [
@@ -458,6 +466,7 @@ async function collectConfigTimestamps(tenantId: string): Promise<number[]> {
     ...loggingRows,
     ...documentSettingsRows,
     ...policyBlockRows,
+    ...personaAvailabilityRows,
   ].map((r) => r.updatedAt?.getTime() ?? 0)
 }
 

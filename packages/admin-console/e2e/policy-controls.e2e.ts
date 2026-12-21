@@ -88,6 +88,7 @@ async function openPolicy(browser: Browser, state: State) {
   await mockApi(page, state)
   await page.goto("/policies", { waitUntil: "domcontentloaded" })
   await page.getByRole("cell", { name: "Engineering guard", exact: true }).click()
+  await page.getByRole("button", { name: "Rules and controls", exact: true }).click()
   const panel = page.getByRole("region", { name: "Organisation controls" })
   await expect(panel).toBeVisible()
   return { context, page, panel }

@@ -635,3 +635,18 @@ fn a_failure_is_classified_by_its_code_not_its_text() {
         "a dismissed question is neither a policy block nor a rejection: {dismissed:?}"
     );
 }
+
+#[test]
+fn a_compaction_request_marker_does_not_claim_the_summary_has_finished() {
+    let lines = super::compaction_lines(&crate::theme::Theme::dusk(), 60);
+    assert!(
+        lines
+            .iter()
+            .any(|line| line.to_string().contains("context compaction requested"))
+    );
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.to_string().contains("context compacted"))
+    );
+}

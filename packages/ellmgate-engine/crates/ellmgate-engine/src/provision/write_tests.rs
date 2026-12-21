@@ -14,7 +14,7 @@ fn jira_manifest() -> Value {
 }
 
 fn write_data(dir: &Path, data: &Value, binding: &ConfigBinding) -> Result<(), String> {
-    write_all(dir, data, &typed(&data["config"]), binding)
+    write_all(dir, data, &typed(&data["config"]), binding, None)
 }
 
 fn binding() -> ConfigBinding {
@@ -95,28 +95,6 @@ fn only_a_directory_holding_engine_written_meta_is_an_engine_cache() {
 }
 
 #[test]
-fn a_console_confirmation_stamps_the_meta_and_keeps_everything_else() {
-    let (base, dir) = managed_dir_with_test_key("confirm-meta");
-    assert!(confirm_config_meta(&dir, 5).is_err());
-    write_data(&dir, &sample_bootstrap(), &binding()).unwrap();
-    let before = read_config_meta(&dir).expect("meta");
-    confirm_config_meta(&dir, 42).expect("first confirmation");
-    confirm_config_meta(&dir, 99).expect("second confirmation");
-    let after = read_config_meta(&dir).expect("meta");
-    assert_eq!(after["confirmedAt"], json!(99));
-    let without_stamp = |meta: &Value| -> Map<String, Value> {
-        meta.as_object()
-            .expect("object")
-            .iter()
-            .filter(|(key, _)| key.as_str() != "confirmedAt")
-            .map(|(key, value)| (key.clone(), value.clone()))
-            .collect()
-    };
-    assert_eq!(without_stamp(&after), without_stamp(&before));
-    let _ = std::fs::remove_dir_all(&base);
-}
-
-#[test]
 fn a_config_refresh_without_a_tenant_ttl_keeps_the_ttl_the_last_bootstrap_wrote() {
     let (base, dir) = managed_dir_with_test_key("refresh-ttl");
     let mut bootstrap = sample_bootstrap();
@@ -189,11 +167,6 @@ fn the_written_metadata_carries_a_device_keyed_mac_that_a_reader_checks() {
         &mac,
         "device-integrity-key-0000000000000000"
     ));
-    confirm_config_meta(&dir, 77).expect("confirmation keeps the meta verifiable");
-    assert_eq!(
-        read_config_meta(&dir).expect("meta")["confirmedAt"],
-        json!(77)
-    );
     let mut tampered = stored.as_object().cloned().unwrap();
     tampered.insert("bootstrappedAt".into(), json!(u64::MAX / 2));
     std::fs::write(
@@ -202,7 +175,6 @@ fn the_written_metadata_carries_a_device_keyed_mac_that_a_reader_checks() {
     )
     .unwrap();
     assert!(read_config_meta(&dir).is_none());
-    assert!(confirm_config_meta(&dir, 78).is_err());
     let _ = std::fs::remove_dir_all(&base);
 }
 

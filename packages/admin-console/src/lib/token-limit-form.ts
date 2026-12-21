@@ -1,5 +1,7 @@
 import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
-import { parseBudgetInteger, parseBudgetUsd } from "#lib/gateway-budget-form.ts"
+import { microCentsToUsdInput, parseBudgetInteger, parseBudgetUsd } from "#lib/gateway-budget-form.ts"
+
+export { microCentsToUsdInput }
 
 export type LimitTarget = "global" | "role" | "department"
 export type LimitPeriod = "daily" | "monthly"
@@ -48,15 +50,6 @@ export function utcInputToIso(value: string): string | null {
   if (!UTC_INPUT_PATTERN.test(text)) return null
   const parsed = new Date(`${text}:00.000Z`)
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString()
-}
-
-export function microCentsToUsdInput(microCents: number | null | undefined): string {
-  if (microCents === null || microCents === undefined || microCents <= 0) return ""
-  const whole = Math.floor(microCents / 100_000_000)
-  const fraction = String(microCents % 100_000_000)
-    .padStart(8, "0")
-    .replace(/0+$/, "")
-  return fraction ? `${whole}.${fraction}` : String(whole)
 }
 
 export function emptyTokenLimitForm(now: Date = new Date()): TokenLimitFormValues {
@@ -155,4 +148,26 @@ export function tokenLimitStatus(
   if (new Date(limit.startsAt).getTime() > now.getTime()) return "Scheduled"
   if (limit.endsAt && new Date(limit.endsAt).getTime() <= now.getTime()) return "Ended"
   return "Active"
+}
+
+export type TokenLimitTargetNames = {
+  roles: ReadonlyMap<string, string>
+  departments: ReadonlyMap<string, string>
+}
+
+export function tokenLimitTargetLabel(
+  limit: Pick<TokenLimitRecord, "target" | "roleId" | "departmentId">,
+  names: TokenLimitTargetNames,
+): string {
+  if (limit.target === "role") return `Role: ${limit.roleId ? (names.roles.get(limit.roleId) ?? limit.roleId) : "unknown"}`
+  if (limit.target === "department") {
+    return `Department: ${limit.departmentId ? (names.departments.get(limit.departmentId) ?? limit.departmentId) : "unknown"}`
+  }
+  return "Global"
+}
+
+export function tokenLimitTypeLabel(limitType: string): string {
+  if (limitType === "cost") return "Cost"
+  if (limitType === "both") return "Tokens and cost"
+  return "Tokens"
 }

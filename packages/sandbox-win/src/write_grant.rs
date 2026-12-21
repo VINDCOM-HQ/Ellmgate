@@ -173,6 +173,12 @@ pub fn has_write_access(path: &Path, sid: &WriteSid) -> Result<bool> {
 }
 
 #[cfg(test)]
+pub fn grants_mask(path: &Path, trustee: &[u8], mask: u32) -> Result<bool> {
+    let security = FileSecurity::read(&wide(path))?;
+    dacl_grants_mask(&security, trustee, path.is_dir(), mask)
+}
+
+#[cfg(test)]
 pub fn grants_trustee(path: &Path, trustee: &[u8]) -> Result<bool> {
     let security = FileSecurity::read(&wide(path))?;
     dacl_grants_mask(&security, trustee, path.is_dir(), write_mask())

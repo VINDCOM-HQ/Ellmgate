@@ -158,11 +158,7 @@ fn time_field(meta: &Map<String, Value>, field: &str) -> u64 {
 }
 
 fn latest_time_seen(previous: Option<&Map<String, Value>>, meta: &Map<String, Value>) -> u64 {
-    let fields = [
-        CLOCK_HIGH_WATER_FIELD,
-        "bootstrappedAt",
-        super::outcome::CONFIRMED_AT_FIELD,
-    ];
+    let fields = [CLOCK_HIGH_WATER_FIELD, "bootstrappedAt"];
     previous
         .into_iter()
         .chain(std::iter::once(meta))
@@ -239,6 +235,17 @@ pub(crate) fn write_meta(dir: &Path, meta: &Map<String, Value>) -> Result<(), St
 }
 
 pub(crate) fn record_clock(dir: &Path, now_ms: u64) -> Result<(), String> {
+    record_clock_with_lock(dir, now_ms, &super::CONFIG_WRITES)
+}
+
+pub(super) fn record_clock_with_lock(
+    dir: &Path,
+    now_ms: u64,
+    writes: &std::sync::Mutex<()>,
+) -> Result<(), String> {
+    let Ok(_writes) = writes.try_lock() else {
+        return Ok(());
+    };
     let Some(Value::Object(meta)) = read_config_meta(dir) else {
         return Ok(());
     };
@@ -255,23 +262,6 @@ pub(crate) fn record_clock(dir: &Path, now_ms: u64) -> Result<(), String> {
 }
 
 const CLOCK_RECORD_INTERVAL_MS: u64 = 10 * 60_000;
-
-pub(super) fn confirm_config_meta(dir: &Path, now_ms: u64) -> Result<(), String> {
-    let Some(Value::Object(meta)) = read_config_meta(dir) else {
-        return Err(String::from(
-            "the cached configuration has no readable metadata",
-        ));
-    };
-    let confirmed: Map<String, Value> = meta
-        .into_iter()
-        .filter(|(key, _)| key != super::outcome::CONFIRMED_AT_FIELD)
-        .chain([(
-            super::outcome::CONFIRMED_AT_FIELD.to_string(),
-            json!(now_ms),
-        )])
-        .collect();
-    write_meta(dir, &confirmed)
-}
 
 pub(super) fn read_existing_hoisted_names(dir: &Path) -> Option<Vec<Value>> {
     read_config_meta(dir).and_then(|meta| {
@@ -332,6 +322,7 @@ pub(super) fn write_config_meta(
     dir: &Path,
     data: &Value,
     binding: &ConfigBinding,
+    nonce: Option<&str>,
 ) -> Result<(), String> {
     let tenant_id = tenant_string(data, "id");
     let ttl = data
@@ -358,6 +349,9 @@ pub(super) fn write_config_meta(
     meta.insert("formatVersion".into(), json!(FORMAT_VERSION));
     meta.insert("bootstrappedAt".into(), json!(clock::now_ms()));
     meta.insert("configTtlHours".into(), json!(ttl));
+    if let Some(nonce) = nonce {
+        meta.insert("configNonce".into(), json!(nonce));
+    }
     if let Some(tenant_id) = tenant_id {
         meta.insert("tenantId".into(), Value::String(tenant_id));
     }
@@ -387,6 +381,7 @@ pub(super) fn write_all(
     data: &Value,
     typed: &ManagedConfigV2,
     binding: &ConfigBinding,
+    nonce: Option<&str>,
 ) -> Result<(), String> {
     let config_section = data.get("config").cloned().unwrap_or_else(|| json!({}));
     let skills = managed_skills(&config_section)?;
@@ -467,7 +462,7 @@ pub(super) fn write_all(
         serde_json::to_string(&typed.model_pricing).map_err(|error| error.to_string())?;
     write_secure_file(&dir.join(MODEL_PRICING_FILE), &pricing_content)?;
 
-    write_config_meta(dir, data, binding)?;
+    write_config_meta(dir, data, binding, nonce)?;
     sync_dir(dir);
     Ok(())
 }

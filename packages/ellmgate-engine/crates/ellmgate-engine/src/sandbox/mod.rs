@@ -1,6 +1,7 @@
 mod policy;
 mod state;
 
+mod harness_checks;
 mod landlock;
 #[cfg(target_os = "linux")]
 mod landlock_exec;
@@ -10,6 +11,7 @@ pub(crate) mod loopback_gc;
 mod macos;
 mod managed_view;
 mod netproxy;
+pub(crate) mod protected_profiles;
 mod windows;
 mod windows_roots;
 
@@ -648,6 +650,14 @@ fn windows_protected_programs(
             machine_managed,
             engine_program: programs.engine.as_deref(),
             sandbox_helper: programs.helper.as_deref(),
+            built_in: &crate::protected_locations::sandbox_paths_with(
+                "windows",
+                &crate::config::home(),
+                false,
+            )
+            .into_iter()
+            .map(std::path::PathBuf::from)
+            .collect::<Vec<_>>(),
         },
         lookup,
     )
@@ -822,3 +832,7 @@ pub fn wrap_with_web_policy(
 #[cfg(test)]
 #[path = "mod_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "protected_profile_tests.rs"]
+mod protected_profile_tests;

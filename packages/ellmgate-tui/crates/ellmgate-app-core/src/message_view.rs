@@ -57,7 +57,8 @@ impl Entry {
             SessionMessage::User(message) => &message.agent,
             SessionMessage::Assistant(message) => &message.agent,
         };
-        Some(agent.as_str()).filter(|agent| !agent.is_empty())
+        let agent = agent.trim();
+        (!agent.is_empty() && !agent.chars().any(char::is_control)).then_some(agent)
     }
 
     pub fn created_at(&self) -> u64 {

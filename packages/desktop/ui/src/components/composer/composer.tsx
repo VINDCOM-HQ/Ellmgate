@@ -11,7 +11,8 @@ import { useLocale } from "@/context/locale/locale"
 import { useComposerDraft, type ContentPart, type DraftParts } from "@/context/composer/composer-draft"
 import { blankDraft, promptText } from "@/context/composer/draft-model"
 import { useVoiceOptional } from "@/context/voice"
-import { createPromptAttachments } from "./attachments"
+import { acceptsModelFile } from "@ellmgate-ai/sdk/model-file-input"
+import { createPromptAttachments, ACCEPTED_FILE_TYPES } from "./attachments"
 import { revealCaret } from "./caret-scroll"
 import { createCommentNavigation } from "./comment-navigation"
 import { ComposerActions } from "./composer-actions"
@@ -34,7 +35,7 @@ import { PLACEHOLDER_ROTATE_MS, PROMPT_EXAMPLE_COUNT, promptExampleKey, promptPl
 import { SendBlockedStatus, sendBlockedText } from "./send-blocked-status"
 import { PromptPopover, type AtOption, type SlashCommand } from "./slash-popover"
 import { SuggestionChips } from "./smart-suggestions"
-import { createPromptSubmit } from "./submit"
+import { createPromptSubmit, type SubmitOptions } from "./submit"
 import { createVoiceBridge } from "./voice-bridge"
 import { appendTextToPrompt } from "./voice-transcript"
 
@@ -44,6 +45,7 @@ type ComposerProps = {
   onSubmit?: () => void
   ref?: (el: HTMLDivElement) => void
   onWorktreeChoiceCleared?: () => void
+  improvementRunning?: boolean
 }
 
 type ComposerMode = "normal" | "shell"
@@ -205,7 +207,15 @@ export const Composer: Component<ComposerProps> = (props) => {
     return Boolean(found)
   }
 
+  const acceptedFiles = createMemo(() =>
+    view.mode === "normal" ? ACCEPTED_FILE_TYPES.filter((mime) => acceptsModelFile(mime, state.fileInput())) : [],
+  )
+  const attachmentBlocked = createMemo(() =>
+    view.mode === "normal" && state.images().some(({ mime }) => !acceptsModelFile(mime, state.fileInput())),
+  )
+
   const attachments = createPromptAttachments({
+    acceptedFiles,
     editor,
     isFocused: focused,
     isDialogActive: () => Boolean(dialogs.current),
@@ -234,6 +244,14 @@ export const Composer: Component<ComposerProps> = (props) => {
     onNeedsAuth: (providerId) => dialogs.open(() => <ProviderSetupDialog provider={providerId} />),
   })
 
+  const submit = (event: Event, options: SubmitOptions = {}) => {
+    if (attachmentBlocked() && !state.working()) {
+      event.preventDefault()
+      return
+    }
+    void submission.handleSubmit(event, options)
+  }
+
   const onKeyDown = createComposerKeydown({
     editor: requireEditor,
     mode: () => view.mode,
@@ -255,7 +273,7 @@ export const Composer: Component<ComposerProps> = (props) => {
     },
     stepHistory,
     abort: () => void submission.abort(),
-    submit: (event) => void submission.handleSubmit(event),
+    submit,
   })
 
   const dropMedia = (id: string) => draft.set(draft.current().filter((part) => part.type !== "media" || part.id !== id))
@@ -302,11 +320,11 @@ export const Composer: Component<ComposerProps> = (props) => {
       </Show>
 
       <form
-        onSubmit={submission.handleSubmit}
+        onSubmit={submit}
         class={props.class ? `${FORM_CLASS} ${props.class}` : FORM_CLASS}
-        classList={{ "border-dashed border-info": view.dragging, hidden: voiceBridge.liveOpen() }}
+        classList={{ "border-dashed border-info": view.dragging && acceptedFiles().length > 0, hidden: voiceBridge.liveOpen() }}
       >
-        <PromptDragOverlay dragging={view.dragging} label={t("compose.drop")} />
+        <PromptDragOverlay dragging={view.dragging && acceptedFiles().length > 0} label={t("compose.drop")} />
         <PromptContextItems
           items={draft.context.items()}
           active={comments.isActive}
@@ -343,20 +361,27 @@ export const Composer: Component<ComposerProps> = (props) => {
           onKeyDown={onKeyDown}
           onComposing={setComposing}
         />
-        <SendBlockedStatus message={sendBlockedText(state.sendBlocked(), t)} />
+        <SendBlockedStatus message={state.working() ? undefined : attachmentBlocked()
+          ? t("compose.attachment.modelUnsupported")
+          : sendBlockedText(state.sendBlocked(), t)} />
         <div class="relative flex items-center justify-between gap-2 p-3">
           <ComposerToolbar mode={view.mode} />
           <ComposerActions
             mode={view.mode}
             working={state.working()}
+            improveAgent={state.agent()}
+            topLevel={state.topLevel()}
+            loopRunning={props.improvementRunning ?? false}
             dirty={draft.dirty()}
             commentCount={state.commentCount()}
-            sendBlocked={Boolean(state.sendBlocked())}
+            sendBlocked={Boolean(state.sendBlocked()) || (!state.working() && attachmentBlocked())}
+            acceptedFiles={acceptedFiles()}
             voiceAvailable={Boolean(voice)}
             onAttach={(file) => void attachments.addImageAttachment(file)}
             onOpenVoiceNote={voiceBridge.openNote}
             onOpenLiveVoice={voiceBridge.openLive}
             onStop={() => void submission.abort()}
+            onImprove={(event) => submit(event, { improve: true })}
           />
         </div>
       </form>

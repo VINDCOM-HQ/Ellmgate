@@ -17,6 +17,7 @@ pub(crate) struct ProvisionalScope<'a> {
     pub selected: &'a ModelInfo,
     pub session_id: Option<Uuid>,
     pub request_id: Uuid,
+    pub persona_name: Option<&'a str>,
     pub reservation: Option<IntegrationBudgetReservation>,
 }
 
@@ -31,6 +32,7 @@ pub(crate) async fn open(
             model: scope.selected,
             session_id: scope.session_id,
             request_id: scope.request_id,
+            persona_name: scope.persona_name,
             reservation_id: scope.reservation.map(|reservation| reservation.id),
             estimated_input_tokens,
         },

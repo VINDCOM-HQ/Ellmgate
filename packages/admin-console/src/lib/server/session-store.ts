@@ -6,6 +6,7 @@ import { env } from "#runtime-env"
 import { z } from "zod"
 import { logger } from "./server-logger"
 import { idpSubjectSpace } from "./subject-space"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const SESSION_PREFIX = "session:"
 const USER_SESSIONS_PREFIX = "user_sessions:"
@@ -39,6 +40,12 @@ const MAX_SESSION_TTL_SECONDS = 24 * 60 * 60
 const PROACTIVE_REFRESH_THRESHOLD_SECS = 120
 
 const MAX_SESSIONS_PER_USER = 10
+
+const LOCAL_SESSION_IDP_TYPE = "local"
+
+export function trustedSessionGroups(idpType: string, groups: readonly string[]): string[] {
+  return idpType === LOCAL_SESSION_IDP_TYPE ? [...groups] : ReservedGroups.withoutReserved(groups)
+}
 
 type RedisClient = NonNullable<Awaited<ReturnType<typeof getCommandClient>>>
 
@@ -111,7 +118,7 @@ export const SessionStore = {
       userId: params.userId,
       email: params.email,
       displayName: params.displayName,
-      groups: params.groups,
+      groups: trustedSessionGroups(params.idpType, params.groups),
       directoryId: params.directoryId,
       idpType: params.idpType,
       idpToken: params.idpToken,
@@ -406,7 +413,8 @@ async function openSealedSession(raw: string): Promise<string | null> {
 function parseSessionPayload(plaintext: string): SessionData | null {
   try {
     const parsed = SealedSessionSchema.safeParse(JSON.parse(plaintext))
-    return parsed.success ? parsed.data : null
+    if (!parsed.success) return null
+    return { ...parsed.data, groups: trustedSessionGroups(parsed.data.idpType, parsed.data.groups) }
   } catch {
     return null
   }

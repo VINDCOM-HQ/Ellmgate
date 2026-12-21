@@ -34,20 +34,20 @@ Shell commands then run inside the [sandbox](/configure/sandbox) your organisati
 
 ## Working with You and Other Agents
 
-| Tool        | What it does                                                                                                                                                                                                | Permission               |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| `question`  | Asks you one or more multiple-choice questions and waits. You can also type your own answer. Offered in Desktop, the TUI and VS Code; the built-in primary agents may use it by default, subagents may not. | `question`               |
-| `todowrite` | Keeps a task list for multi-step work. Not available to subagents.                                                                                                                                          | `todowrite`              |
-| `task`      | Hands one piece of work to a [subagent](/configure/agents#two-kinds-of-agent).                                                                                                                              | `task`, by subagent name |
-| `teammate`  | Starts several subagents together, in parallel or in order.                                                                                                                                                 | `task`                   |
-| `skill`     | Loads a [skill's](/configure/skills) instructions into the conversation.                                                                                                                                    | `skill`                  |
+| Tool        | What it does                                                                                                                                                                                        | Permission               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| `question`  | Asks you one or more multiple-choice questions and waits. You can also type your own answer. Offered in Desktop, the TUI and VS Code to every agent and subagent, and never blocked by permissions. | Never blocked            |
+| `todowrite` | Keeps a task list for multi-step work. Not available to subagents.                                                                                                                                  | `todowrite`              |
+| `task`      | Hands one piece of work to a [subagent](/configure/agents#two-kinds-of-agent).                                                                                                                      | `task`, by subagent name |
+| `teammate`  | Starts several subagents together, in parallel or in order.                                                                                                                                         | `task`                   |
+| `skill`     | Loads a [skill's](/configure/skills) instructions into the conversation.                                                                                                                            | `skill`                  |
 
 ## Memory and Knowledge
 
-| Tool                 | What it does                                                                    | When it is available                    |
-| -------------------- | ------------------------------------------------------------------------------- | --------------------------------------- |
-| `session_search`     | Searches your earlier session transcripts.                                      | Always                                  |
-| `remember`, `recall` | Save and look up memories. Governed by the `remember` and `recall` permissions. | When your administrator turns memory on |
+| Tool                 | What it does                                                                                                 | When it is available                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| `session_search`     | Searches your earlier session transcripts. Governed by the `session_search` permission (allowed by default). | Always                                  |
+| `remember`, `recall` | Save and look up memories. Governed by the `remember` and `recall` permissions.                              | When your administrator turns memory on |
 
 In Desktop, the TUI and VS Code the agent also has tools to move between the `build`, `plan`, `spec` and `harness` modes, governed by `plan_enter`, `plan_exit`, `spec_enter`, `spec_exit`, `harness_enter` and `harness_exit`. Each one asks you first, and the interface follows the agent you accept. Every interface gets the same tools; what an agent may use is decided only by its permissions.
 

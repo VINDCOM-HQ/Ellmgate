@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { OIDC_USER_AGENT } from "./user-agent"
 import { UrlValidation } from "@vindcom/platform-core/security/url-validation"
 import { DiscoveryDocument } from "./types"
@@ -86,6 +87,17 @@ export namespace OidcDiscovery {
       throw new DiscoveryHttpError(response.status)
     }
     const document = DiscoveryDocument.parse(JSON.parse(await readCapped(response)))
+    for (const endpoint of [
+      document.issuer,
+      document.authorization_endpoint,
+      document.token_endpoint,
+      document.jwks_uri,
+      document.end_session_endpoint,
+      document.userinfo_endpoint,
+      document.device_authorization_endpoint,
+    ]) {
+      if (endpoint) requireHttpTransport(endpoint)
+    }
     assertIssuerBinding(document, documentUrl)
     return document
   }

@@ -41,6 +41,14 @@ describe("release VSIX contents", () => {
     expect(ignored).toContain("bin/**")
   })
 
+  it("leaves the developer .env and its example out of the packaged extension", async () => {
+    const ignored = (await Bun.file(path.join(import.meta.dir, "../../.vscodeignore")).text())
+      .split("\n")
+      .map((line) => line.trim())
+    expect(ignored).toContain(".env")
+    expect(ignored).toContain(".env.*")
+  })
+
   it("ships the licence and the generated third-party notices at the extension root", async () => {
     const root = path.join(import.meta.dir, "../..")
     const ignored = (await Bun.file(path.join(root, ".vscodeignore")).text()).split("\n").map((line) => line.trim())

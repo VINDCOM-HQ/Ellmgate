@@ -39,6 +39,14 @@ impl AppState {
             return self.mcp_key(key);
         }
 
+        if matches!(self.overlay, Some(Overlay::Lesson(_))) {
+            return self.lesson_key(key.code);
+        }
+
+        if self.lessons_list_key(key) {
+            return None;
+        }
+
         if matches!(
             self.overlay,
             Some(Overlay::Share(_)) | Some(Overlay::Exports(_))
@@ -320,6 +328,7 @@ impl AppState {
             | Some(Overlay::Checkpoints(picker))
             | Some(Overlay::Tasks(picker))
             | Some(Overlay::Timeline(picker))
+            | Some(Overlay::Todos(picker))
             | Some(Overlay::List { picker, .. }) => picker.handle_key(code),
             _ => PickerOutcome::Idle,
         };
@@ -385,6 +394,21 @@ impl AppState {
                         .find(|item| item.id == id)
                         .map(|item| item.label.clone());
                     self.confirm_stop_background_process(id, label)
+                }
+                (
+                    Some(Overlay::List {
+                        kind: ListKind::Lessons,
+                        picker,
+                    }),
+                    Some(id),
+                ) => {
+                    let note = picker
+                        .items
+                        .iter()
+                        .find(|item| item.id == id)
+                        .map(|item| item.label.clone())
+                        .unwrap_or_default();
+                    self.choose_lesson_row(&id, note)
                 }
                 (Some(Overlay::List { kind, .. }), Some(id)) => self.list_choose(kind, id),
                 _ => None,

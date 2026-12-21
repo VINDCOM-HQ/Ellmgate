@@ -7,7 +7,12 @@ import type {
   ThreadUserMessage,
 } from "@/types/chat-thread"
 
-export type SessionMessageRow = { info: ThreadMessage; parts: ThreadBlock[]; attachments?: GatewayAttachment[] }
+export type SessionMessageRow = {
+  info: ThreadMessage
+  parts: ThreadBlock[]
+  attachments?: GatewayAttachment[]
+  pendingAttachmentNames?: string[]
+}
 
 export const OPTIMISTIC_USER_ID = "gw-optimistic-user"
 export const STREAMING_ASSISTANT_ID = "gw-streaming-assistant"
@@ -41,6 +46,7 @@ export function gatewayMessageToRow(m: GatewayMessage, sessionId: string): Sessi
           id: m.id,
           sessionId: sessionId,
           role: "assistant",
+          personaName: m.personaName ?? undefined,
           time,
           parentId: "",
           modelId: m.modelId ?? "",
@@ -52,7 +58,7 @@ export function gatewayMessageToRow(m: GatewayMessage, sessionId: string): Sessi
           sessionId: sessionId,
           role: "user",
           time,
-          agent: "",
+          agent: m.personaName ?? "",
           model: { providerId: m.providerId ?? "", modelId: m.modelId ?? "" },
         }
   return { info, parts: [textBlock(`${m.id}-0`, sessionId, m.id, m.content)], attachments: m.attachments }
@@ -68,6 +74,7 @@ export function buildOptimisticUserRow(
   modelId: string,
   providerId: string,
   agent: string,
+  attachmentNames: string[],
 ): SessionMessageRow {
   const info: ThreadUserMessage = {
     id: OPTIMISTIC_USER_ID,
@@ -77,7 +84,11 @@ export function buildOptimisticUserRow(
     agent,
     model: { providerId, modelId: modelId },
   }
-  return { info, parts: [textBlock(`${OPTIMISTIC_USER_ID}-0`, sessionId, OPTIMISTIC_USER_ID, text, true)] }
+  return {
+    info,
+    parts: [textBlock(`${OPTIMISTIC_USER_ID}-0`, sessionId, OPTIMISTIC_USER_ID, text, true)],
+    pendingAttachmentNames: attachmentNames,
+  }
 }
 
 export function buildStreamingAssistantRow(
@@ -85,9 +96,11 @@ export function buildStreamingAssistantRow(
   text: string,
   modelId: string,
   providerId: string,
+  personaName?: string,
 ): SessionMessageRow {
   const info: ThreadAssistantMessage = {
     id: STREAMING_ASSISTANT_ID,
+    personaName,
     sessionId: sessionId,
     role: "assistant",
     time: { created: Date.now() },

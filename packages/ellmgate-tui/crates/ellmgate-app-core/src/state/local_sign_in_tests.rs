@@ -47,12 +47,12 @@ fn form_ready() -> AppState {
 }
 
 #[test]
-fn a_community_deployment_first_tries_the_saved_sign_in_and_never_a_browser() {
+fn a_community_deployment_asks_for_the_password_and_never_a_browser() {
     let (app, effect) = booted(IdpType::Local);
-    assert!(matches!(effect, Some(Effect::ResumeLocalSignIn)));
+    assert!(effect.is_none());
     let state = login(&app);
     assert!(state.form.is_some());
-    assert!(state.submitting);
+    assert!(!state.submitting);
     assert!(state.auth_url.is_none());
 }
 

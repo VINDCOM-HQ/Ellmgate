@@ -24,6 +24,28 @@ pub async fn report_failure(
     let _ = tx.send(failed).await;
 }
 
+pub async fn report_compaction_failure(
+    tx: &tokio::sync::mpsc::Sender<AppEvent>,
+    session_id: &str,
+    error: &anyhow::Error,
+) {
+    let follow_ups = refusal_follow_ups(session_id, error);
+    if follow_ups.is_empty() {
+        let message = match error.downcast_ref::<EngineError>() {
+            Some(refusal) if refusal.status == 409 && refusal.code == "session_busy" => {
+                "The session is busy. Try /compact after the current turn finishes."
+            }
+            Some(_) => "The compaction request failed.",
+            None => "Could not confirm the compaction request. Check the session before retrying.",
+        };
+        let _ = tx.send(AppEvent::Toast(message.to_string())).await;
+    } else {
+        for event in follow_ups {
+            let _ = tx.send(event).await;
+        }
+    }
+}
+
 pub async fn report_approval_refusal(
     tx: &tokio::sync::mpsc::Sender<AppEvent>,
     session_id: String,
@@ -64,6 +86,47 @@ mod tests {
     use ellmgate_client::{EngineIncompatible, ExpiryReason, SessionExpired, TurnRefusal};
 
     use super::*;
+
+    #[tokio::test]
+    async fn compaction_reports_busy_or_unrecognised_errors_without_echoing_the_response() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(2);
+        report_compaction_failure(&tx, "s", &refused(409, "session_busy")).await;
+        assert!(
+            matches!(rx.recv().await, Some(AppEvent::Toast(message)) if message.contains("session is busy"))
+        );
+        let private_response = anyhow::Error::new(EngineError {
+            status: 500,
+            code: "internal".into(),
+            message: "synthetic private response".into(),
+            details: None,
+            retry_after_seconds: None,
+        });
+        report_compaction_failure(&tx, "s", &private_response).await;
+        assert!(
+            matches!(rx.recv().await, Some(AppEvent::Toast(message)) if message == "The compaction request failed.")
+        );
+        report_compaction_failure(
+            &tx,
+            "s",
+            &anyhow::anyhow!("synthetic private transport details"),
+        )
+        .await;
+        assert!(
+            matches!(rx.recv().await, Some(AppEvent::Toast(message)) if message.starts_with("Could not confirm") && !message.contains("private"))
+        );
+    }
+
+    #[tokio::test]
+    async fn compaction_preserves_the_existing_typed_model_refusal() {
+        let (tx, mut rx) = tokio::sync::mpsc::channel(2);
+        let refusal = anyhow::Error::new(TurnRefused(TurnRefusal::ConfigPending));
+        report_compaction_failure(&tx, "s", &refusal).await;
+        assert!(matches!(
+            rx.recv().await,
+            Some(AppEvent::ModelRefused(TurnRefusal::ConfigPending))
+        ));
+        assert!(rx.try_recv().is_err());
+    }
 
     fn event(name: &str) -> EngineEvent {
         ellmgate_client::api::EventFrame {

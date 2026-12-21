@@ -49,14 +49,15 @@ export function gatewayChatActivityLabel(input: {
   return "Thinking…"
 }
 
-export function truncateThinkingPreview(text: string, maxChars = 600): string {
+export const THINKING_PREVIEW_LIMIT = 600
+
+export function truncateThinkingPreview(text: string, maxChars = THINKING_PREVIEW_LIMIT): string {
   const trimmed = text.trim()
   if (trimmed.length <= maxChars) return trimmed
   return `${trimmed.slice(0, maxChars - 1)}…`
 }
 
 export function gatewayChatActivityDetail(input: {
-  streamingReasoning: string
   runningSubagents: SubagentRun[]
   runningTools?: RunningToolCall[]
   pendingApprovals?: readonly AwaitingToolApproval[]
@@ -86,7 +87,5 @@ export function gatewayChatActivityDetail(input: {
   if (tools.length > 1) {
     return truncateThinkingPreview(tools.map((t) => humanizeToolName(t.toolName)).join(", "), 240)
   }
-  const reasoning = input.streamingReasoning.trim()
-  if (reasoning.length > 0) return truncateThinkingPreview(reasoning)
   return null
 }

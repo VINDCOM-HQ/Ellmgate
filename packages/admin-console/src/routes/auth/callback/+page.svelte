@@ -66,9 +66,9 @@
   <title>Authenticating - {page.data.branding?.appName ?? "Admin Console"}</title>
 </svelte:head>
 
-<div class="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+<div class="min-h-screen flex items-center justify-center bg-[var(--ellmgate-background)]">
   <div class="text-center">
-    <div class="h-8 w-8 animate-spin rounded-full border-2 border-[var(--ellmgate-border)] mx-auto mb-4" style="border-top-color:var(--ellmgate-primary, #3b82f6)"></div>
+    <div class="h-8 w-8 animate-spin rounded-full border-2 border-[var(--ellmgate-border)] border-t-[var(--ellmgate-primary)] mx-auto mb-4"></div>
     <p class="text-sm text-[var(--ellmgate-text-secondary)]">{status}</p>
   </div>
 </div>

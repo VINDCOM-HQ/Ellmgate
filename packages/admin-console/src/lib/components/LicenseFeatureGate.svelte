@@ -28,16 +28,14 @@
 
 {#if locked}
   {#if compact}
-    <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-700/50 dark:bg-amber-900/20">
-      <div class="flex flex-col gap-3">
-        <div class="flex items-start gap-2 text-sm text-amber-900 dark:text-amber-100">
-          <Lock class="mt-0.5 h-4 w-4 shrink-0" />
-          <div class="space-y-1">
-            <p class="font-medium">{featureLabel}</p>
-            {#if message}
-              <p>{message}</p>
-            {/if}
-          </div>
+    <div class="alert alert-warning">
+      <Lock class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <div class="flex min-w-0 flex-1 flex-col gap-3">
+        <div class="space-y-1">
+          <p class="font-medium">{featureLabel}</p>
+          {#if message}
+            <p>{message}</p>
+          {/if}
         </div>
         <a href={ctaHref} class="btn-primary w-fit">{ctaLabel}</a>
       </div>

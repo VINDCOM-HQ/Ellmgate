@@ -167,23 +167,22 @@ export async function waitForHttp(
   child: Tracked | null = null,
   caFile: string | null = null,
 ): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + timeoutMs
+  for (;;) {
     if (child !== null && !isAlive(child.pid)) return false
-    try {
-      const response = await fetch(url, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(3000),
-        ...(caFile === null ? {} : { tls: { ca: Bun.file(caFile) } }),
-      })
+    const response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(3000),
+      ...(caFile === null ? {} : { tls: { ca: Bun.file(caFile) } }),
+    }).catch(() => null)
+    if (response !== null) {
+      await response.body?.cancel()
       if (accept(response.status)) return true
-    } catch {
-      await Bun.sleep(1000)
-      continue
     }
-    await Bun.sleep(1000)
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) return false
+    await Bun.sleep(Math.min(1000, remaining))
   }
-  return false
 }
 
 export function run(

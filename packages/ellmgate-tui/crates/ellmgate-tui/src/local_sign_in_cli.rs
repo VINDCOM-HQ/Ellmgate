@@ -165,14 +165,8 @@ async fn local_config(client: &Client) -> Result<AuthConfig, String> {
     Ok(config)
 }
 
-async fn keep(config: &AuthConfig, client: &Client, tokens: &UserTokens) -> Result<(), String> {
-    if let Err(message) = crate::auth_effects::persist(&config.admin_console_url, tokens) {
-        sign_in_audit::note(sign_in_audit::sign_in_failed(
-            sign_in_audit::KEYSTORE_UNAVAILABLE,
-        ));
-        return Err(message);
-    }
-    match client
+async fn verify(config: &AuthConfig, client: &Client, tokens: &UserTokens) -> Result<(), String> {
+    let accepted = match client
         .set_session_bearer(
             bearer_for(tokens),
             true,
@@ -182,13 +176,18 @@ async fn keep(config: &AuthConfig, client: &Client, tokens: &UserTokens) -> Resu
     {
         Ok(()) => {
             sign_in_audit::note(sign_in_audit::signed_in(SignInKind::Interactive));
+            let _ = client
+                .end_session(ellmgate_client::SessionEnd::SignedOut)
+                .await;
             Ok(())
         }
         Err(error) => {
             sign_in_audit::note(sign_in_audit::bearer_refused(&error));
             Err(error.message())
         }
-    }
+    };
+    let _ = ellmgate_tui_core::oidc_sign_in::revoke(config, tokens).await;
+    accepted
 }
 
 async fn with_engine() -> anyhow::Result<i32> {
@@ -209,9 +208,11 @@ async fn with_engine() -> anyhow::Result<i32> {
     })
     .await;
     let code = match signed {
-        Ok((email, tokens)) => match keep(&config, &client, &tokens).await {
+        Ok((email, tokens)) => match verify(&config, &client, &tokens).await {
             Ok(()) => {
-                eprintln!("Signed in as {email}.");
+                eprintln!(
+                    "{email} signed in. Nothing is saved: Ellmgate asks you to sign in each time it starts."
+                );
                 EXIT_OK
             }
             Err(message) => {

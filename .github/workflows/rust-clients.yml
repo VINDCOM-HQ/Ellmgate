@@ -98,6 +98,8 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Tests (cargo test --locked)
+        env:
+          ELLMGATE_ENV: development
         run: cargo test --locked --workspace
 
   desktop:
@@ -149,6 +151,8 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Tests (cargo test --locked)
+        env:
+          ELLMGATE_ENV: development
         run: cargo test --locked
 
   keychain-helper:

@@ -1,82 +1,54 @@
 <script lang="ts">
   import Sheet from "#lib/components/Sheet.svelte"
+  import { ExternalLink } from "@lucide/svelte"
+  import { USAGE_DOCS } from "./usage-copy.ts"
 
   let { open = $bindable(false) }: { open?: boolean } = $props()
+
+  const panel = "space-y-2 rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-background)] p-4 text-[var(--ellmgate-text-secondary)]"
+  const link = "inline-flex items-center gap-1 text-[var(--ellmgate-primary)] hover:underline underline-offset-4"
 </script>
 
 <Sheet bind:open title="Usage & Limits" width="2xl">
   {#snippet content()}
-    <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
-      <p>Monitor token consumption and cost across your organization. Set limits by scope to control spend and enforce governance policies.</p>
+    <div class="space-y-6 px-6 py-5 text-sm text-[var(--ellmgate-text)]">
+      <p class="text-[var(--ellmgate-text-secondary)]">
+        See what your organisation uses and cap it. The gateway checks token limits and gateway budgets before every request, for every client.
+      </p>
 
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Usage Analytics</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
-          <li>Set <strong class="text-[var(--ellmgate-text-secondary)]">From / To</strong> dates and <strong class="text-[var(--ellmgate-text-secondary)]">Group By</strong> (day includes model usage per day; also model, user, agent, department), then click Apply.</li>
-          <li>Summary cards show total tokens, cost, requests, and active models for the selected period.</li>
-          <li>Governance widgets highlight unassigned spend, top departments, and limits near or over threshold.</li>
-          <li>Export chargeback CSV for finance and cost allocation reporting.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Health metrics</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Avg Latency</strong> — mean end-to-end duration per usage event with recorded latency.</li>
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Gateway Error Rate</strong> — percentage of failed gateway chats (errors and cancellations) in the period.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Token Usage chart</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Chart type</strong> — Bar, Line, or Pie (independent of the date-range filter above).</li>
-          <li><strong class="text-[var(--ellmgate-text-secondary)]">Period</strong> — Day (every day this month), Month (every month this year), or Year (2 years before and after).</li>
-          <li>Subtitle includes total tokens, cost, and request count for the chart period.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Breakdown table</h3>
-        <p class="text-[var(--ellmgate-text-secondary)] mb-2">Rows follow the Group By dimension. Day view lists each model used per day. All groupings include these token columns:</p>
-        <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-[var(--ellmgate-background)]">
-              <tr>
-                <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)] w-[120px]">Column</th>
-                <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Description</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--ellmgate-border)]">
-              <tr><td class="px-4 py-2.5 font-medium align-top">Input / Output</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Standard prompt and completion tokens.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Reasoning</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Extended thinking / reasoning tokens where reported by the provider.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Cache Read / Cache Write</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Prompt cache hit and creation tokens.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Cost / Requests</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Spend in micro-cents and completed request count. A totals row sums the visible period.</td></tr>
-            </tbody>
-          </table>
+      <section class="space-y-2" aria-labelledby="usage-help-analytics">
+        <h3 id="usage-help-analytics" class="font-semibold">Analytics</h3>
+        <div class={panel}>
+          <p>Days are UTC. Cost is <strong class="text-[var(--ellmgate-text)]">known cost</strong>: unpriced requests add tokens but no cost, and are counted on their own. Total tokens are input + output + cache write.</p>
+          <p><strong class="text-[var(--ellmgate-text)]">Pending reservations</strong> are amounts the gateway set aside before sending a request and has not yet settled against the provider's reported usage. They are not part of the recorded usage for the range.</p>
+          <a href={USAGE_DOCS.analytics} target="_blank" rel="noopener noreferrer" class={link}>Analytics guide <ExternalLink class="h-3.5 w-3.5" /></a>
         </div>
-      </div>
+      </section>
 
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Token Limits tab</h3>
-        <p class="text-[var(--ellmgate-text-secondary)] mb-3">Configure caps on the Token Limits tab. The table shows name, limit type, target scope, period, caps, status, and edit/delete actions.</p>
-        <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-[var(--ellmgate-background)]"><tr><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 w-[120px]">Field</th><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Description</th></tr></thead>
-            <tbody class="divide-y divide-[var(--ellmgate-border)]">
-              <tr><td class="px-4 py-2.5 font-medium align-top">Name</td><td class="px-4 py-2.5 text-slate-500">Descriptive label for the limit.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Target</td><td class="px-4 py-2.5 text-slate-500">Global, role (select role), or department (select department).</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Period</td><td class="px-4 py-2.5 text-slate-500">Daily or monthly reset window.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Limit Type</td><td class="px-4 py-2.5 text-slate-500">Token cap, cost cap (micro-cents), or both.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Start / End</td><td class="px-4 py-2.5 text-slate-500">Optional validity window for temporary limits.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Enabled</td><td class="px-4 py-2.5 text-slate-500">Disabled limits are retained but not enforced.</td></tr>
-            </tbody>
-          </table>
+      <section class="space-y-2" aria-labelledby="usage-help-limits">
+        <h3 id="usage-help-limits" class="font-semibold">Token limits</h3>
+        <div class={panel}>
+          <p>Daily or monthly caps on tokens, known cost or both, for everyone (global), a role or a department. Global and role limits count each person's own usage; a department limit shares one total across the department and those below it.</p>
+          <p>Only active limits are enforced: enabled, started and not ended. The first limit reached stops the request.</p>
+          <a href={USAGE_DOCS.tokenLimits} target="_blank" rel="noopener noreferrer" class={link}>Token limits guide <ExternalLink class="h-3.5 w-3.5" /></a>
         </div>
-      </div>
+      </section>
+
+      <section class="space-y-2" aria-labelledby="usage-help-budgets">
+        <h3 id="usage-help-budgets" class="font-semibold">Gateway budgets</h3>
+        <div class={panel}>
+          <p>Caps on requests, tokens or estimated cost for everyone, a user, a role, a department or an integration key. They cover every caller: integration keys, the WebUI, and the TUI, Desktop and VS Code. A request must fit both its budgets and its token limits.</p>
+          <p><strong class="text-[var(--ellmgate-text)]">Hard</strong> budgets refuse requests once reached. <strong class="text-[var(--ellmgate-text)]">Soft</strong> budgets let requests continue; the first request that reaches one each period carries a warning, is audited and marks the budget.</p>
+          <p>Token and cost limits need a bounded request and model pricing; a request the gateway cannot estimate is refused. Cost limits use estimates, not provider invoices. Usage that is never reported keeps its reservation.</p>
+          <p>Saving a budget for the same subject, period, provider and model as another replaces that budget's limits.</p>
+          <a href={USAGE_DOCS.gatewayBudgets} target="_blank" rel="noopener noreferrer" class={link}>Gateway budgets guide <ExternalLink class="h-3.5 w-3.5" /></a>
+        </div>
+      </section>
+
+      <a href={USAGE_DOCS.page} target="_blank" rel="noopener noreferrer" class={link}>Read the full Usage and Limits guide <ExternalLink class="h-3.5 w-3.5" /></a>
     </div>
   {/snippet}
   {#snippet footer()}
-    <div class="px-6 py-4 flex justify-end"><button class="btn-primary" onclick={() => { open = false }}>Got it</button></div>
+    <div class="flex justify-end px-6 py-4"><button class="btn-primary" onclick={() => { open = false }}>Got it</button></div>
   {/snippet}
 </Sheet>

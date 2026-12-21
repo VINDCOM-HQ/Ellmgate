@@ -172,6 +172,18 @@ describe("ConsoleChangeFields.diff", () => {
 })
 
 describe("ConsoleChangeFields.snapshot", () => {
+  it("keeps execution mappings out of saved credential history", () => {
+    expect(ConsoleChangeFields.snapshot("integration-access-keys", {
+      clientExecutionRules: [{ tool: "dispatch", path: "job.argv", operation: "program", value: "runner" }],
+    }).values).toEqual({ clientExecutionRules: ConsoleChangeFields.MASKED })
+  })
+  it("masks tool names while retaining policy decisions", () => {
+    expect(ConsoleChangeFields.snapshot("gateway-mcp-tool-allowlists", {
+      capabilityNameNormalised: "confidential_tool", capabilityKind: "client_function", isAllowed: true,
+    }).values).toEqual({
+      capabilityNameNormalised: ConsoleChangeFields.MASKED, capabilityKind: "client_function", isAllowed: true,
+    })
+  })
   it("keeps listed plain values, masks secrets, personal data and unlisted fields, keeps booleans", () => {
     const snapshot = ConsoleChangeFields.snapshot("models", {
       enabled: true,

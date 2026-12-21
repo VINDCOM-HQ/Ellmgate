@@ -3,6 +3,7 @@ import { z } from "zod"
 import { parseBody, handleError, ApiError, apiErrorResponse } from "#lib/server/api-utils.ts"
 import { LocalAdmin } from "#lib/server/local-admin.ts"
 import { LocalAuth } from "#lib/server/local-auth.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import { establishBrowserSession } from "#lib/server/session-cookies.ts"
 import { FIRST_RUN_SETUP_UNAVAILABLE, firstRunSetupOpen } from "#lib/server/first-run-setup.ts"
 import { auditAuthEvent } from "#lib/server/auth.ts"
@@ -73,7 +74,7 @@ export const POST: RequestHandler = async ({ request, cookies }) => {
       userId: identity.userId,
       email: identity.email,
       displayName: identity.displayName,
-      groups: [LocalAuth.LOCAL_ADMIN_GROUP],
+      groups: ReservedGroups.forSubject({ isOwner: identity.isOwner, externalGroups: [] }),
       directoryId: "local",
       idpType: "local",
       idpToken: null,

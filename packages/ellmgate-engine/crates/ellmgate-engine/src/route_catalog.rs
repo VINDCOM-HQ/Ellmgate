@@ -254,6 +254,7 @@ const APPROVAL: (&str, Param) = ("approvalId", Param::Id(IdKind::Approval));
 const QUESTION: (&str, Param) = ("questionId", Param::Id(IdKind::Question));
 const TERMINAL: (&str, Param) = ("terminalId", Param::Id(IdKind::Pty));
 const MEMORY: (&str, Param) = ("memoryId", Param::Id(IdKind::MemoryFact));
+const LESSON: (&str, Param) = ("lessonId", Param::Opaque("lesson"));
 const EXPORT: (&str, Param) = ("exportId", Param::Opaque("export"));
 const MCP_SERVER: (&str, Param) = ("serverName", Param::Opaque("mcp_server"));
 const FLOW: (&str, Param) = ("flowId", Param::Opaque("flow"));

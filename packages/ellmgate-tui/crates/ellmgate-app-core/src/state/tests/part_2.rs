@@ -573,6 +573,7 @@ fn answering_a_permission_resets_the_selection_for_the_next_queued_one() {
 #[test]
 fn question_asked_queues_and_answers_with_selected_label() {
     let mut app = AppState::new();
+    open(&mut app, "s");
     app.apply(question_asked("q1"));
     assert_eq!(app.questions.len(), 1);
     app.apply(key(KeyCode::Down));
@@ -580,15 +581,77 @@ fn question_asked_queues_and_answers_with_selected_label() {
     assert!(
         matches!(effect, Some(Effect::AnswerQuestion { request_id, answers }) if request_id == "q1" && answers == vec![vec![String::from("No")]])
     );
+    assert_eq!(app.questions.len(), 1);
+    assert!(app.apply(key(KeyCode::Enter)).is_none());
+    let failed = app.apply(AppEvent::QuestionDelivered {
+        request_id: "q1".into(),
+        accepted: false,
+    });
+    assert!(matches!(failed, Some(Effect::LoadQuestions(id)) if id == "s"));
+    let retry = app.apply(key(KeyCode::Enter));
+    assert!(
+        matches!(retry, Some(Effect::AnswerQuestion { request_id, answers }) if request_id == "q1" && answers == vec![vec![String::from("No")]])
+    );
+    app.apply(AppEvent::QuestionDelivered {
+        request_id: "q1".into(),
+        accepted: true,
+    });
     assert!(app.questions.is_empty());
 }
 
 #[test]
 fn question_esc_rejects() {
     let mut app = AppState::new();
+    open(&mut app, "s");
     app.apply(question_asked("q1"));
     let effect = app.apply(key(KeyCode::Esc));
     assert!(matches!(effect, Some(Effect::RejectQuestion { request_id }) if request_id == "q1"));
+    assert_eq!(app.questions.len(), 1);
+    app.apply(AppEvent::QuestionDelivered {
+        request_id: "q1".into(),
+        accepted: true,
+    });
+    assert!(app.questions.is_empty());
+}
+
+#[test]
+fn pending_questions_are_recovered_only_in_their_own_session() {
+    let mut app = AppState::new();
+    open(&mut app, "other");
+    app.apply(question_asked("q1"));
+    assert!(app.active_question().is_none());
+
+    let AppEvent::Server(ellmgate_engine_api::EngineEvent::QuestionRequested(requested)) =
+        question_asked("q2")
+    else {
+        panic!("expected question")
+    };
+    let revision = app.question_revision();
+    app.apply(AppEvent::QuestionsLoaded {
+        session_id: "other".into(),
+        revision,
+        prompts: vec![requested.question.clone()],
+    });
+    assert_eq!(app.questions.len(), 1);
+    open(&mut app, "s");
+    app.apply(AppEvent::QuestionsLoaded {
+        session_id: "s".into(),
+        revision,
+        prompts: vec![requested.question.clone()],
+    });
+    assert_eq!(app.active_question().map(|q| q.id.as_str()), Some("q2"));
+
+    app.apply(AppEvent::QuestionDelivered {
+        request_id: "q2".into(),
+        accepted: true,
+    });
+    let stale = app.apply(AppEvent::QuestionsLoaded {
+        session_id: "s".into(),
+        revision,
+        prompts: vec![requested.question],
+    });
+    assert!(matches!(stale, Some(Effect::LoadQuestions(id)) if id == "s"));
+    assert!(app.active_question().is_none());
 }
 
 #[test]

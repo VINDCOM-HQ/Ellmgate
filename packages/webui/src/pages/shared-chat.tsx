@@ -1,5 +1,6 @@
 import { createGatewayClient, GatewayRequestError } from "@/api/gateway-client"
 import type { SharedView } from "@vindcom/platform-core/gateway-api/schemas.gen"
+import { ReadingShell } from "@/components/reading-shell"
 import { getGatewayUrl } from "@/config/gateway-url"
 import { useEnterpriseConfig } from "@/context/enterprise-config"
 import { sharedViewOutcome, type SharedViewOutcome } from "@/utils/shared-view-outcome"
@@ -27,7 +28,7 @@ function Notice(props: { title: string; detail: string }) {
 function Provenance(props: { view: SharedView }) {
   const owner = () => props.view.provenance.ownerDisplayName ?? "A colleague"
   return (
-    <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-11-regular text-subtle-foreground">
+    <dl class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 break-words type-body-sm text-subtle-foreground">
       <dt>Shared by</dt>
       <dd class="text-muted-foreground">{owner()}</dd>
       <dt>Purpose</dt>
@@ -87,77 +88,75 @@ export default function SharedChat() {
   }
 
   return (
-    <div class="webui-chat-theme min-h-dvh bg-card text-foreground">
-      <div class="mx-auto flex max-w-[min(100%,46rem)] flex-col gap-4 px-4 py-8">
-        <Suspense fallback={<p class="type-body-sm text-subtle-foreground">Loading…</p>}>
-          <Switch>
-            <Match when={outcome()?.kind === "unavailable"}>
-              <Notice
-                title="This shared chat isn’t available"
-                detail="It may have expired or been revoked, or it was not shared with you. Ask the person who shared it to add you."
-              />
-            </Match>
-            <Match when={outcome()?.kind === "error"}>
-              <Notice
-                title="This shared chat couldn’t be loaded"
-                detail="Ellmgate could not confirm your access right now, so nothing is shown. Try again shortly."
-              />
-            </Match>
-            <Match when={readyView()}>
-              {(view) => (
-                <>
-                  <header class="border-b border-border pb-3">
-                    <h1 class="text-18-medium text-foreground">{view().title}</h1>
-                    <p class="mt-1 text-11-regular text-subtle-foreground">Shared chat · read-only snapshot</p>
-                    <Provenance view={view()} />
-                  </header>
-                  <Show when={olderAvailable()}>
-                    <button
-                      type="button"
-                      class="self-center text-11-regular text-subtle-foreground underline"
-                      disabled={loadingOlder()}
-                      onClick={() => void loadOlder()}
+    <ReadingShell backHref="/" backLabel="Back to chats">
+      <Suspense fallback={<p class="type-body-sm text-subtle-foreground">Loading…</p>}>
+        <Switch>
+          <Match when={outcome()?.kind === "unavailable"}>
+            <Notice
+              title="This shared chat isn’t available"
+              detail="It may have expired or been revoked, or it was not shared with you. Ask the person who shared it to add you."
+            />
+          </Match>
+          <Match when={outcome()?.kind === "error"}>
+            <Notice
+              title="This shared chat couldn’t be loaded"
+              detail="Ellmgate could not confirm your access right now, so nothing is shown. Try again shortly."
+            />
+          </Match>
+          <Match when={readyView()}>
+            {(view) => (
+              <>
+                <header class="webui-reading-heading">
+                  <h1>{view().title}</h1>
+                  <p class="mt-2 type-body-sm text-subtle-foreground">Shared chat · read-only snapshot</p>
+                  <Provenance view={view()} />
+                </header>
+                <Show when={olderAvailable()}>
+                  <button
+                    type="button"
+                    class="self-center text-11-regular text-subtle-foreground underline"
+                    disabled={loadingOlder()}
+                    onClick={() => void loadOlder()}
+                  >
+                    {loadingOlder() ? "Loading…" : "Show earlier messages"}
+                  </button>
+                </Show>
+                <Show when={olderFailed()}>
+                  <p class="self-center text-11-regular text-subtle-foreground" role="alert">
+                    Earlier messages couldn’t be loaded. Try again.
+                  </p>
+                </Show>
+                <Show when={capReached()}>
+                  <p class="self-center text-11-regular text-subtle-foreground">
+                    Older messages in this shared chat are not shown.
+                  </p>
+                </Show>
+                <For each={transcript()?.messages ?? []}>
+                  {(m) => (
+                    <article
+                      class="flex w-full min-w-0"
+                      classList={{ "justify-end": m.role === "user", "justify-start": m.role !== "user" }}
                     >
-                      {loadingOlder() ? "Loading…" : "Show earlier messages"}
-                    </button>
-                  </Show>
-                  <Show when={olderFailed()}>
-                    <p class="self-center text-11-regular text-subtle-foreground" role="alert">
-                      Earlier messages couldn’t be loaded. Try again.
-                    </p>
-                  </Show>
-                  <Show when={capReached()}>
-                    <p class="self-center text-11-regular text-subtle-foreground">
-                      Older messages in this shared chat are not shown.
-                    </p>
-                  </Show>
-                  <For each={transcript()?.messages ?? []}>
-                    {(m) => (
-                      <article
-                        class="flex w-full min-w-0"
-                        classList={{ "justify-end": m.role === "user", "justify-start": m.role !== "user" }}
-                      >
-                        <Show
-                          when={m.role === "user"}
-                          fallback={
-                            <div class="min-w-0 max-w-full break-words px-0 py-0.5 type-body">
-                              <Markdown text={m.content} class="webui-chat-markdown" />
-                            </div>
-                          }
-                        >
-                          <div class="min-w-0 max-w-[min(85%,28rem)] break-words whitespace-pre-wrap rounded-[var(--webui-user-bubble-radius,18px)] bg-[color:var(--webui-user-msg-bg)] px-4 py-2.5 type-body shadow-sm">
-                            {m.content}
+                      <Show
+                        when={m.role === "user"}
+                        fallback={
+                          <div class="min-w-0 max-w-full break-words px-0 py-0.5 type-body">
+                            <Markdown text={m.content} class="webui-chat-markdown" />
                           </div>
-                        </Show>
-                      </article>
-                    )}
-                  </For>
-                </>
-              )}
-            </Match>
-          </Switch>
-        </Suspense>
-      </div>
-    </div>
+                        }
+                      >
+                        <div class="min-w-0 max-w-[min(85%,28rem)] break-words whitespace-pre-wrap rounded-[var(--webui-user-bubble-radius,18px)] bg-[color:var(--webui-user-msg-bg)] px-4 py-2.5 type-body shadow-sm">
+                          {m.content}
+                        </div>
+                      </Show>
+                    </article>
+                  )}
+                </For>
+              </>
+            )}
+          </Match>
+        </Switch>
+      </Suspense>
+    </ReadingShell>
   )
 }

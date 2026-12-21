@@ -113,6 +113,7 @@ mod admin_client_1;
 mod admin_client_2;
 mod admin_client_3;
 mod canary_trip_http;
+mod integration_observed_client_tools_http;
 mod mcp_tool_call_http;
 pub(crate) use admin_client_3::reply_status_and_code;
 
@@ -123,6 +124,7 @@ pub(crate) const HTTP_ADMIN_SOURCE: &str = concat!(
     include_str!("admin/admin_client_1.rs"),
     include_str!("admin/admin_client_2.rs"),
     include_str!("admin/admin_client_3.rs"),
+    include_str!("admin/integration_observed_client_tools_http.rs"),
     include_str!("admin/mcp_tool_call_http.rs"),
     include_str!("admin/canary_trip_http.rs"),
 );
@@ -159,6 +161,16 @@ impl AdminClient for HttpAdminClient {
 
     async fn validate_integration_key(&self, token_hash: &str) -> Result<ValidatedIntegrationKey> {
         self.validate_integration_key_http(token_hash).await
+    }
+
+    async fn report_integration_client_tools(
+        &self,
+        auth: &AuthContext,
+        key_id: uuid::Uuid,
+        tool_names: &[String],
+    ) -> Result<()> {
+        self.report_integration_client_tools_http(auth, key_id, tool_names)
+            .await
     }
 
     async fn integration_rotation_due(&self, token_hash: &str) -> Result<IntegrationRotationDue> {
@@ -479,8 +491,19 @@ impl AdminClient for HttpAdminClient {
         auth: &AuthContext,
         integration_access_key_id: uuid::Uuid,
     ) -> Result<Vec<String>> {
-        self.fetch_mcp_tool_allowlist_http(auth, integration_access_key_id)
+        self.fetch_mcp_tool_allowlist_http(auth, integration_access_key_id, false)
             .await
+            .map(Option::unwrap_or_default)
+    }
+
+    async fn fetch_client_tool_blocklist(
+        &self,
+        auth: &AuthContext,
+        integration_access_key_id: uuid::Uuid,
+    ) -> Result<Vec<String>> {
+        self.fetch_mcp_tool_allowlist_http(auth, integration_access_key_id, true)
+            .await?
+            .ok_or(GatewayError::AdminConsoleUnavailable)
     }
 
     async fn reserve_integration_budget(
@@ -652,6 +675,7 @@ mod scope_header_tests {
                 ip_allowlist: Arc::from([]),
                 mcp_server_names: Arc::from([]),
                 allow_client_declared_tools: false,
+                client_execution_rules: Default::default(),
                 plant_canary_tokens: true,
             },
         )

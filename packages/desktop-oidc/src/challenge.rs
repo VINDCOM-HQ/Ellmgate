@@ -161,7 +161,7 @@ pub fn local_issuer_from(
 
 pub async fn discover_local_issuer(issuer: &str) -> Result<LocalIssuer, String> {
     let found = discovery::discover(issuer).await?;
-    local_issuer_from(issuer, &found, cfg!(debug_assertions))
+    local_issuer_from(issuer, &found, crate::remote::development_transport())
 }
 
 fn valid_auth_session(value: &str) -> bool {
@@ -294,8 +294,8 @@ async fn post_challenge(
     endpoint: &str,
     form: &[(&str, &str)],
 ) -> Result<ChallengeReply, TokenError> {
-    let url =
-        secure_remote_url_for(endpoint, cfg!(debug_assertions)).map_err(|_| TokenError::NotSent)?;
+    let url = secure_remote_url_for(endpoint, crate::remote::development_transport())
+        .map_err(|_| TokenError::NotSent)?;
     let response = remote_client(TOKEN_TIMEOUT)
         .map_err(|_| TokenError::NotSent)?
         .post(url)

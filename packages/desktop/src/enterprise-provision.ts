@@ -2,8 +2,10 @@ import z from "zod"
 import type { Reauthentication } from "@vindcom/platform-core/auth/reauthentication"
 import { clientHeaderValue } from "@ellmgate-ai/sdk"
 import { engineErrorOf } from "@ellmgate-ai/sdk/engine-http"
-import type { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
+import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 import type { SessionEndCode, SignInFailure, SignInPrompt } from "./bindings"
+import { withSidecarAuth } from "./host/sidecar-auth"
+import type { SidecarEndpoint } from "./shell/server-gate"
 
 export function provisionMessageKey(reason: EngineProvision.BlockReason) {
   return `desktop.provision.error.${reason}` as const
@@ -11,15 +13,51 @@ export function provisionMessageKey(reason: EngineProvision.BlockReason) {
 
 const POLICY_UPDATE_REQUIRED = "engine_update_required"
 
+export function provisionBlockedLine(
+  reason: EngineProvision.BlockReason,
+  failure: EngineProvision.Failure | null,
+): string {
+  const cause = failure ? ` cause=${EngineProvision.describeFailure(failure)}` : ""
+  return `syncAndStartServices: engine provisioning blocked: reason=${reason}${cause}`
+}
+
 export function provisionFailureKey(reason: EngineProvision.BlockReason, answer: EngineProvision.Answer | null) {
   const refusal = answer ? engineErrorOf(answer.status, answer.body) : undefined
   return refusal?.code === POLICY_UPDATE_REQUIRED ? ("update.required.body" as const) : provisionMessageKey(reason)
 }
 
-export type EngineEndpoint = { readonly url: string; readonly password: string | null }
+const CONSOLE_REASONS = ["other_deployment", "device_not_recognised", "config_unverified", "revoked"] as const
+type ConsoleReason = (typeof CONSOLE_REASONS)[number]
 
-export function engineAuthorization(password: string | null): Record<string, string> {
-  return password ? { Authorization: `Basic ${btoa(`ellmgate:${password}`)}` } : {}
+function namesConsole(reason: EngineProvision.BlockReason): reason is ConsoleReason {
+  return CONSOLE_REASONS.some((named) => named === reason)
+}
+
+export type ProvisionFailure =
+  | { readonly key: ReturnType<typeof provisionFailureKey> }
+  | { readonly key: `desktop.provision.error.${ConsoleReason}_at`; readonly params: { readonly host: string } }
+
+export function provisionFailure(
+  blocked: { readonly reason: EngineProvision.BlockReason; readonly consoleHost?: string },
+  answer: EngineProvision.Answer | null,
+): ProvisionFailure {
+  const { reason, consoleHost } = blocked
+  if (consoleHost && namesConsole(reason)) {
+    return { key: `desktop.provision.error.${reason}_at`, params: { host: consoleHost } }
+  }
+  return { key: provisionFailureKey(reason, answer) }
+}
+
+export function desktopEngineTarget(
+  transport: typeof globalThis.fetch,
+  sidecar: SidecarEndpoint,
+  version: string,
+  development?: boolean,
+) {
+  return {
+    endpoint: { baseUrl: sidecar.url, clientHeader: desktopClientHeader(version) },
+    fetch: withSidecarAuth(transport, () => sidecar, development),
+  }
 }
 
 export function desktopClientHeader(version: string): string {
@@ -56,6 +94,7 @@ const FAILURE_CODES = [
   "trust_store_set_aside",
   "enrolled_console_mismatch",
   "machine_policy_invalid",
+  "device_not_recognised",
 ] as const satisfies readonly SignInFailure[]
 
 const FailureCode = z.enum(FAILURE_CODES)
@@ -80,8 +119,12 @@ const FAILURE_MESSAGES: Readonly<Record<FailureCode, string>> = {
   keystore_unavailable: "The secure credential store is unavailable.",
   enrollment_revoked: "This device's enrolment was revoked by your administrator. Ask IT to re-enrol it.",
   enrolled_device_required: "This organisation requires an enrolled device. Ask IT to enrol this device.",
-  deployment_mismatch: "This device is enrolled to a different Ellmgate deployment. Ask IT to re-enrol it.",
-  untrusted_console: "The admin console signing key is not trusted on this device.",
+  deployment_mismatch:
+    "This device is enrolled with a different Ellmgate deployment. Ask your IT administrator to re-enrol it for this organisation.",
+  device_not_recognised:
+    "Your organisation's admin console does not recognise this device's enrolment. The device may have been unenrolled, or the console was replaced by a different deployment. Ask your IT administrator to re-enrol it for this organisation.",
+  untrusted_console:
+    "This device does not trust the admin console's signing key. If the admin console was replaced or reinstalled, this device is still enrolled with the old deployment. Ask your IT administrator to re-enrol it for this organisation.",
   console_misconfigured:
     "The admin console address configured on this device is not valid for this Ellmgate build. Ask IT to check the console address.",
   insecure_console: "The admin console address must use HTTPS. Ask IT to check the console address.",

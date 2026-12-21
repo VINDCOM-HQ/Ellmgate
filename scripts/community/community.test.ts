@@ -346,6 +346,19 @@ describe("smoke binaries", () => {
 })
 
 describe("rust targets", () => {
+  it("enables local transport only for the Rust tests that need loopback fixtures", () => {
+    const specs = rustSpecs("/repo", { CI: "1" })
+    const envFor = (name: string) => specs.find((spec) => spec.name === name)?.env
+    for (const crate of ["gateway", "engine", "tui", "desktop-oidc"]) {
+      expect(envFor(`cargo test ${crate}`)).toMatchObject({ CI: "1", NODE_ENV: "test", ELLMGATE_ENV: "development" })
+      expect(envFor(`cargo build ${crate}`)).toEqual({ CI: "1" })
+      expect(envFor(`cargo clippy ${crate}`)).toEqual({ CI: "1" })
+    }
+    expect(envFor("cargo test engine")?.ELLMGATE_ALLOW_LOCAL_HTTP).toBe("true")
+    expect(envFor("cargo test gateway")?.ELLMGATE_ALLOW_LOCAL_HTTP).toBeUndefined()
+    expect(envFor("cargo test platform-log")).toEqual({ CI: "1" })
+  })
+
   it("checks Desktop in its own target directory so its sidecar placeholders never replace built binaries", () => {
     const specs = rustSpecs("/repo", { CARGO_TARGET_DIR: join("/t", "target") })
     const desktop = specs.find((spec) => spec.name === "cargo check desktop")

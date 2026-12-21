@@ -93,6 +93,7 @@ async fn page(
         State(Arc::clone(kek)),
         Path(session_id),
         Query(MessageListQuery {
+            include_persona_names: false,
             cursor,
             limit: Some(2),
         }),
@@ -151,6 +152,110 @@ async fn the_session_transcript_pages_newest_first_with_each_page_in_order() {
     let foreign = AuthedUser::for_test(TenantId::new(Uuid::new_v4()), UserId::new(Uuid::new_v4()));
     assert!(matches!(
         page(&db, &kek, &foreign, session_id, None).await,
+        Err(GatewayError::NotFound)
+    ));
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser) + applied migrations"]
+async fn explicit_persona_names_are_projected_only_for_the_owner_and_correct_parent_turn() {
+    let Some(db) = connect().await else { return };
+    let kek = kek();
+    let owner = AuthedUser::for_test(TenantId::new(Uuid::new_v4()), UserId::new(Uuid::new_v4()));
+    let session = seed_session(&db, &kek, &owner).await;
+    let mut last = None;
+    let mut replies = Vec::new();
+    for name in [Some("build"), Some("API Reviewer"), None] {
+        let prompt = add_message(&db, &kek, &owner, session, last, "fixture").await;
+        let reply = add_message(&db, &kek, &owner, session, Some(prompt), "fixture").await;
+        let mut scoped = db.scope(&owner).await.expect("scope");
+        sqlx::query("UPDATE chat_messages SET role = 'assistant' WHERE id = $1")
+            .bind(reply)
+            .execute(scoped.tx().as_mut())
+            .await
+            .expect("reply");
+        if let Some(name) = name {
+            let bytes =
+                serde_json::to_vec(&serde_json::json!({"model":"fixture","personaName":name}))
+                    .expect("parameters");
+            let sealed = crypto::seal(
+                &kek,
+                owner.tenant(),
+                owner.user(),
+                crypto::aad::TURN_PARAMETERS,
+                &bytes,
+            )
+            .expect("seal");
+            sqlx::query("UPDATE chat_messages SET turn_parameters_ct=$1, turn_parameters_nonce=$2 WHERE id=$3")
+                .bind(sealed.ciphertext).bind(sealed.nonce.to_vec()).bind(prompt)
+                .execute(scoped.tx().as_mut()).await.expect("parameters");
+        }
+        scoped.commit().await.expect("commit");
+        replies.push((reply, name));
+        last = Some(reply);
+    }
+
+    let parent = add_message(&db, &kek, &owner, session, last, "default persona request").await;
+    let model = crate::admin::ModelInfo {
+        provider_id: "fixture".into(),
+        model_id: "fixture".into(),
+    };
+    for resolved in ["Plan Agent", "Renamed default"] {
+        let reply = crate::routes::chat::persist_message(
+            &db,
+            &owner,
+            &kek,
+            crate::routes::chat::NewMessage {
+                session_id: session,
+                role: crate::providers::MessageRole::Assistant,
+                content: "fixture",
+                model: &model,
+                parent_id: Some(parent),
+                tokens_prompt: 0,
+                tokens_completion: 0,
+                turn_parameters: Some(
+                    crate::routes::chat::turn_replay::MessageTurnMetadata::ReplyPersona(resolved),
+                ),
+            },
+        )
+        .await
+        .expect("reply with its resolved persona");
+        replies.push((reply, Some(resolved)));
+    }
+    for include in [false, true] {
+        let axum::Json(page) = list_messages(
+            owner.clone(),
+            State(db.clone()),
+            State(Arc::clone(&kek)),
+            Path(session),
+            Query(MessageListQuery {
+                include_persona_names: include,
+                ..Default::default()
+            }),
+        )
+        .await
+        .expect("page");
+        for (id, name) in &replies {
+            let reply = page.data.iter().find(|m| &m.id == id).expect("reply");
+            assert_eq!(
+                reply.persona_name.as_deref(),
+                if include { *name } else { None }
+            );
+        }
+    }
+    let other = AuthedUser::for_test(owner.tenant(), UserId::new(Uuid::new_v4()));
+    assert!(matches!(
+        list_messages(
+            other,
+            State(db.clone()),
+            State(kek),
+            Path(session),
+            Query(MessageListQuery {
+                include_persona_names: true,
+                ..Default::default()
+            })
+        )
+        .await,
         Err(GatewayError::NotFound)
     ));
 }

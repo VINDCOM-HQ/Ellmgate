@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { UPDATE_COMPONENTS } from "#lib/update-notice.ts"
 import { db } from "#db"
 import { updateDismissedTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
@@ -7,8 +8,8 @@ import { parseBody, handleError } from "#lib/server/api-utils.ts"
 import type { RequestHandler } from "./$types"
 
 const dismissSchema = z.strictObject({
-  component: z.enum(["tui", "admin_console"]),
-  version: z.string().min(1).max(32),
+  component: z.enum(UPDATE_COMPONENTS),
+  version: z.string().min(1).max(64),
 })
 
 export const POST: RequestHandler = async ({ request }) => {

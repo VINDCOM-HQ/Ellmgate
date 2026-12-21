@@ -114,7 +114,7 @@ function onError(ctx: PlanContext, failure: { sessionId?: string; error: TurnErr
   }
 }
 
-function onApproval(ctx: PlanContext, approval: { sessionId: string; permission: string }): Reaction {
+function onApproval(ctx: PlanContext, approval: { sessionId: string }): Reaction {
   const sessionId = approval.sessionId
   return {
     record: {
@@ -126,12 +126,6 @@ function onApproval(ctx: PlanContext, approval: { sessionId: string; permission:
     },
     sound: "permissions",
     toasts: [],
-    notify: {
-      channel: "permissions",
-      title: `Approval needed: ${approval.permission || "tool"}`,
-      body: ctx.findSession(sessionId)?.title ?? sessionId,
-      href: sessionHref(ctx.directory, sessionId),
-    },
   }
 }
 

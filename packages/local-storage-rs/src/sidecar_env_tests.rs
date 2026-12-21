@@ -16,6 +16,24 @@ fn names(env: &[EnvPair]) -> Vec<String> {
 }
 
 #[test]
+fn tls_identity_paths_survive_without_ambient_trust_overrides() {
+    let kept = inherited_engine_env(vars(&[
+        ("ELLMGATE_ENGINE_TLS_CERT_FILE", "/managed/engine.pem"),
+        ("ELLMGATE_ENGINE_TLS_KEY_FILE", "/managed/engine.key"),
+        ("SSL_CERT_FILE", "/unapproved/root.pem"),
+        ("NODE_EXTRA_CA_CERTS", "/unapproved/root.pem"),
+        ("NODE_TLS_REJECT_UNAUTHORIZED", "0"),
+    ]));
+    assert_eq!(
+        names(&kept),
+        [
+            "ELLMGATE_ENGINE_TLS_CERT_FILE",
+            "ELLMGATE_ENGINE_TLS_KEY_FILE"
+        ]
+    );
+}
+
+#[test]
 fn only_operating_system_essentials_are_inherited() {
     let kept = inherited_engine_env(vars(&[
         ("PATH", "/usr/bin"),

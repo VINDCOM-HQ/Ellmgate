@@ -327,6 +327,7 @@ function serveSourceHash(repoRoot: string): string {
         .map((name) => join(root, name)),
     ),
     join(import.meta.dir, "serve.ts"),
+    join(import.meta.dir, "launch.ts"),
   ]
   for (const file of files.sort()) hash.update(readFileSync(file))
   hash.update(entitlementGrants(repoRoot))
@@ -555,6 +556,7 @@ export async function useGateway(stack: Stack, cell: Cell, caseEnv: Readonly<Rec
   const envKey = `${cell.id}:${JSON.stringify(Object.entries(env).sort())}`
   const fresh = stack.built.has(cell.id)
   if (fresh && stack.state.gatewayEnvKey === envKey && running(stack.state, "gateway")) return
+  if (stack.state.gatewayEnvKey !== null) forgetGatewayEnv(stack)
   await stopRole(stack, "gateway")
   if (!fresh) {
     buildGateway(cell, stack.repoRoot, stack.dir)

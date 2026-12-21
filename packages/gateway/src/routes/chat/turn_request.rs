@@ -41,6 +41,7 @@ fn tool_definition(tool: TurnToolDefinition) -> ToolDefinition {
 
 fn message(message: TurnMessage) -> ClientMessage {
     ClientMessage {
+        reasoning_content: None,
         role: message.role.as_str().to_string(),
         content: message.content,
         tool_calls: message

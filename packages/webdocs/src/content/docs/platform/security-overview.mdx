@@ -11,7 +11,7 @@ Ellmgate runs on your own infrastructure, as a single-tenant deployment for one 
 
 Provider API keys and other secrets you enter in the Admin Console are encrypted before they are stored and are shown masked afterwards. They are used by the gateway when it calls a provider and are never sent to people's machines.
 
-Secrets are encrypted at rest with a per-tenant data key, which is itself wrapped by a key-encryption key held by the configured key provider: the built-in `ENCRYPTION_KEY`, or an external service such as AWS KMS, Azure Key Vault, HashiCorp Vault, 1Password or Bitwarden Secrets Manager, chosen with `KEY_PROVIDER`. Administrators can rotate the data key on **Operations → Encryption & Keys**. See [Encryption & Keys](/admin-console/encryption-and-keys).
+Secrets are encrypted at rest with a per-tenant data key, which is itself wrapped by a key-encryption key held by the configured key provider: the built-in `ENCRYPTION_KEY`, or an external service such as AWS KMS, Azure Key Vault, HashiCorp Vault, 1Password or Bitwarden Secrets Manager, chosen with `KEY_PROVIDER`. Administrators can rotate the data key in **System → Settings → Encryption & keys**. See [Encryption & Keys](/admin-console/encryption-and-keys).
 
 ---
 

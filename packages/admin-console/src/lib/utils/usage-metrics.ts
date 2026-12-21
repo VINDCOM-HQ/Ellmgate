@@ -51,6 +51,7 @@ const UsageRowSchema = UsageCounts.extend({
   departmentName: Label,
   departmentCode: NullableLabel,
   costCentre: NullableLabel,
+  personaName: NullableLabel,
 })
 
 const UsageDayRowSchema = UsageCounts.extend({ date: z.string() })
@@ -67,7 +68,7 @@ function withoutEmpty<T extends Record<string, unknown>>(row: T): T {
   return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T
 }
 
-export type UsageGroupBy = "day" | "day_model" | "model" | "user" | "agent" | "department"
+export type UsageGroupBy = "day" | "day_model" | "model" | "user" | "agent" | "department" | "persona"
 
 export function usageTableColumnCount(groupBy: UsageGroupBy): number {
   if (groupBy === "day_model") return 10
@@ -129,6 +130,7 @@ export interface UsageBreakdownRow {
   departmentName?: string
   departmentCode?: string | null
   costCentre?: string | null
+  personaName?: string | null
   inputTokens: number
   outputTokens: number
   reasoningTokens: number
@@ -150,8 +152,14 @@ export function parseUsageRows(data: unknown): UsageBreakdownRow[] {
   return data.flatMap((row) => {
     const parsed = UsageRowSchema.safeParse(row)
     if (!parsed.success) return []
-    const { departmentId, ...rest } = parsed.data
-    return [{ ...withoutEmpty(rest), ...(departmentId !== undefined ? { departmentId } : {}) }]
+    const { departmentId, personaName, ...rest } = parsed.data
+    return [
+      {
+        ...withoutEmpty(rest),
+        ...(departmentId !== undefined ? { departmentId } : {}),
+        ...(personaName !== undefined ? { personaName } : {}),
+      },
+    ]
   })
 }
 

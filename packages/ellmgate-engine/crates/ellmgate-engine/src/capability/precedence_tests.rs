@@ -160,7 +160,23 @@ async fn a_built_in_protection_is_fixed_whatever_the_organisation_allows() {
     let _guard = lock().await;
     let allow_every_write = json!({ "permission": "*", "pattern": "*", "intent": "write", "pathPattern": "*", "action": "allow" });
     let rules = stack(vec![allow_every_write]);
-    assert!(run("built-in-env", "echo x > .env", &rules).await.denied());
+    assert!(
+        run("built-in-pypirc", "echo x > .pypirc", &rules)
+            .await
+            .denied()
+    );
+    assert_eq!(
+        run("built-in-env", "echo x > .env", &rules)
+            .await
+            .prompted(),
+        Some("secret_file_write")
+    );
+    assert_eq!(
+        run("built-in-npmrc", "echo x > .npmrc", &rules)
+            .await
+            .prompted(),
+        Some("secret_file_write")
+    );
     assert!(
         run("built-in-git", "echo x > .git/config", &rules)
             .await

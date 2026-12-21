@@ -1,4 +1,5 @@
-import { roleIsPrivileged, roleIsReviewedAccess, type RoleApplicability } from "./role-matching"
+import { roleGroupIds, roleIsPrivileged, roleIsReviewedAccess, type RoleApplicability } from "./role-matching"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export type RoleApplicabilityValidationInput = {
   applicability?: string | null
@@ -68,7 +69,7 @@ export function validateRoleApplicability(
   }
 
   if (raw === "explicit_groups") {
-    const groups = [...nonEmpty(input.idpGroupIds), ...nonEmpty(input.entraGroupIds)]
+    const groups = nonEmpty(roleGroupIds(input))
     if (groups.length === 0) {
       return {
         ok: false,
@@ -106,4 +107,22 @@ export function validateRoleApplicability(
 
 export function roleConfigurationIsComplete(input: RoleApplicabilityValidationInput): boolean {
   return validateRoleApplicability(input).ok
+}
+
+export type RoleGroupScopeChange = {
+  readonly stored: { readonly applicability: string | null; readonly groupIds: readonly string[] } | null
+  readonly applicability: string
+  readonly groupIds: readonly string[]
+  readonly reservedBindingAllowed: boolean
+}
+
+export function roleChangeNeedsIdentityProviderGroups(change: RoleGroupScopeChange): boolean {
+  const reservedBinding = (group: string) => change.reservedBindingAllowed && ReservedGroups.isReserved(group)
+  const storedGroups = new Set(nonEmpty(change.stored?.groupIds))
+  const groups = nonEmpty(change.groupIds)
+  if (groups.some((group) => !storedGroups.has(group) && !reservedBinding(group))) return true
+  const becomesGroupScoped =
+    change.applicability === "explicit_groups" && change.stored?.applicability !== "explicit_groups"
+  if (!becomesGroupScoped) return false
+  return groups.length === 0 || !groups.every(reservedBinding)
 }

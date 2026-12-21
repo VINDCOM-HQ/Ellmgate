@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import type { Sql as PostgresSql } from "postgres"
 import { bootLogger } from "./boot-logger"
 
@@ -85,7 +86,7 @@ export async function ensureDatabase(databaseUrl: string): Promise<void> {
   }
 
   parsed.pathname = "/postgres"
-  const admin = postgres(parsed.toString(), { max: 1 })
+  const admin = postgres(parsed.toString(), { max: 1, ...postgresTlsOptions(parsed.toString()) })
   try {
     const result = await admin`SELECT 1 FROM pg_database WHERE datname = ${dbName}`
     if (result.length === 0) {

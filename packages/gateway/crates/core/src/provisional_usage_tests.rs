@@ -24,6 +24,7 @@ fn template() -> UsageRecord {
         client_id: None,
         client_type: None,
         usage_source: None,
+        persona_name: None,
         occurred_at: Utc::now(),
         measurement_source: UsageMeasurement::Estimated,
         reservation_id: None,

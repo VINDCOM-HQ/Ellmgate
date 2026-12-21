@@ -14,6 +14,8 @@ const INHERITED: &[&str] = &[
     "TZ",
     "TERM",
     "COLORTERM",
+    "ELLMGATE_ENGINE_TLS_CERT_FILE",
+    "ELLMGATE_ENGINE_TLS_KEY_FILE",
 ];
 
 #[cfg(target_os = "windows")]

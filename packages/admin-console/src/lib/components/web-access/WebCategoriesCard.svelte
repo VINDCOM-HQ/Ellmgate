@@ -40,14 +40,12 @@
 
 <div class="card p-6 space-y-4" data-testid="web-categories">
   <div class="flex flex-wrap items-center gap-2">
-    <h2 class="text-lg font-medium text-[var(--ellmgate-text)]">Blocked categories</h2>
+    <h3 class="text-base font-medium text-[var(--ellmgate-text)]">Blocked categories</h3>
     <span class="badge badge-gray">{activeCount} active</span>
   </div>
   <p class="text-sm text-[var(--ellmgate-text-secondary)]">
-    Block whole categories of websites using the Ellmgate category list that ships with this release. Categories marked
-    Limited coverage list only well-known sites, so treat them as a floor rather than complete protection. Business
-    services on the Ellmgate safety net, such as identity providers, cloud consoles and code hosts, are never blocked
-    by a category; add them to Custom blocked domains if you need to block one.
+    Tick a category to block every site in it. Business services such as sign-in, cloud consoles and code hosts are
+    never blocked by a category.
   </p>
   <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
     {#each rows as row (row.id)}

@@ -22,7 +22,6 @@ pub(super) struct TextDone {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct OutputItemEvent {
-    #[serde(default)]
     pub output_index: u64,
     pub item: OutputItem,
 }
@@ -59,7 +58,6 @@ pub(super) enum MessagePart {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ArgumentsDelta {
-    #[serde(default)]
     pub output_index: u64,
     #[serde(default)]
     pub delta: Option<String>,
@@ -67,7 +65,6 @@ pub(super) struct ArgumentsDelta {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ArgumentsDone {
-    #[serde(default)]
     pub output_index: u64,
     #[serde(default)]
     pub arguments: Option<String>,
@@ -99,6 +96,7 @@ pub(super) struct InputTokensDetails {
 
 #[derive(Debug, Default, Deserialize)]
 pub(super) struct ResponseBody {
+    pub status: Option<String>,
     #[serde(default)]
     pub usage: Option<ResponseUsage>,
     #[serde(default)]
@@ -107,7 +105,6 @@ pub(super) struct ResponseBody {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct ResponseEvent {
-    #[serde(default)]
     pub response: ResponseBody,
 }
 

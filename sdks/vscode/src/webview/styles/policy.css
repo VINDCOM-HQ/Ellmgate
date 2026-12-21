@@ -18,9 +18,9 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--foreground);
-  background: color-mix(in srgb, var(--tone-accent) 6%, var(--card));
+  background: var(--tone-wash);
   border-radius: var(--radius-lg);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone-accent) 24%, var(--border));
+  box-shadow: 0 0 0 1px var(--tone-edge);
 }
 
 .eg-policy-notice-row {
@@ -48,10 +48,10 @@
   font-size: 12px;
   line-height: 1.45;
   color: var(--foreground);
-  background: color-mix(in srgb, var(--tone-accent) 8%, var(--card));
+  background: var(--tone-wash);
   border-radius: var(--radius-lg);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--tone-accent) 32%, transparent),
+    0 0 0 1px var(--tone-edge),
     var(--elevation-1);
 }
 
@@ -113,15 +113,6 @@
   color: var(--muted-foreground);
 }
 
-.eg-btn--danger {
-  color: var(--destructive-foreground);
-  background: var(--destructive);
-
-  &:hover:not(:disabled) {
-    filter: brightness(1.08);
-  }
-}
-
 .eg-bg {
   font-size: 12px;
   color: var(--foreground);
@@ -145,7 +136,7 @@
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--eg-focus);
     outline-offset: 0;
   }
 }
@@ -155,18 +146,20 @@
 }
 
 .eg-bg-count {
-  padding: 0 6px;
+  padding: 0 7px;
+  font: 600 11px / 18px var(--type-sans);
   font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
   background: var(--raised);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 .eg-bg-chevron {
   display: inline-flex;
   margin-inline-start: auto;
   color: var(--muted-foreground);
-  transition: rotate 0.12s ease;
+  transition: rotate var(--eg-press) var(--eg-ease-out);
 
   &[data-open] {
     rotate: 180deg;

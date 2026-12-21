@@ -13,7 +13,7 @@ describe("parseGatewayUrl", () => {
     expect(parseGatewayUrl("https://corp.example/gw/", { allowLoopbackHttp: false })).toBe("https://corp.example/gw")
   })
 
-  it.each([["http://127.0.0.1:8080"], ["http://localhost:8080"], ["http://[::1]:8080"]])(
+  it.each([["http://127.0.0.1:8080"], ["http://[::1]:8080"]])(
     "allows the loopback http URL %p in development",
     (raw) => {
       expect(parseGatewayUrl(raw, { allowLoopbackHttp: true })).toBe(raw)
@@ -22,6 +22,9 @@ describe("parseGatewayUrl", () => {
 
   it.each([
     ["http://127.0.0.1:8080", false],
+    ["http://localhost:8080", true],
+    ["http://127.1:8080", true],
+    ["http://0x7f000001:8080", true],
     ["http://gateway.corp.example", false],
     ["http://gateway.corp.example", true],
     ["ws://gateway.corp.example", true],

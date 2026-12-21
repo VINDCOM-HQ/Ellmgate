@@ -13,10 +13,16 @@ export function panelFailureText(code: PanelFailureCode): string {
       return "The session could not be loaded."
     case "agent_start_failed":
       return "The agent could not be started."
+    case "compaction_unavailable":
+      return "Open a conversation with a previous model reply, then send /compact on its own."
     case "request_failed":
       return "The request failed. Try again."
     case "policy_hold_acknowledge_failed":
       return "The chat could not be resumed. Check your connection and try again."
+    case "improvement_unavailable":
+      return "Improvement is not offered for this agent here. Send the prompt instead."
+    case "lessons_failed":
+      return "The lessons could not be updated. Try again."
   }
 }
 

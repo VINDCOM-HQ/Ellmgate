@@ -12,6 +12,7 @@ export const MAX_ATTACHMENT_NAME = 200
 export const TOO_LARGE_MESSAGE =
   "The attachments are larger, or more numerous, than the gateway accepts. Remove some and try again."
 export const TYPE_MESSAGE = "This file type cannot be sent to the model. Attach an image, a PDF or a text file."
+export const MODEL_ATTACHMENT_MESSAGE = "Some attachments are unsupported by this model. Remove them or choose another agent."
 export const UNREADABLE_MESSAGE = "An attachment could not be read, so it was not added. Attach the file again."
 
 const BINARY_TYPES: readonly string[] = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"]

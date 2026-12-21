@@ -8,7 +8,7 @@ pub(super) const MAX_BUNDLE_BYTES: u64 = 4 * 1024 * 1024;
 const CERTIFICATE_LABEL: &str = "CERTIFICATE";
 
 #[derive(Clone, Default)]
-pub(super) struct ExtraRoots {
+pub(crate) struct ExtraRoots {
     certificates: Vec<reqwest::Certificate>,
     pems: Vec<Vec<u8>>,
     ders: Vec<Vec<u8>>,
@@ -25,7 +25,7 @@ impl std::fmt::Debug for ExtraRoots {
 }
 
 impl ExtraRoots {
-    pub(super) fn load(path: &str) -> Result<Self, OutboundError> {
+    pub(crate) fn load(path: &str) -> Result<Self, OutboundError> {
         let unreadable = || OutboundError::CaUnreadable {
             path: path.to_string(),
         };
@@ -94,8 +94,23 @@ impl ExtraRoots {
         })
     }
 
-    pub(super) fn certificates(&self) -> &[reqwest::Certificate] {
+    pub(crate) fn certificates(&self) -> &[reqwest::Certificate] {
         &self.certificates
+    }
+
+    pub(crate) fn only_current_authorities(&self) -> bool {
+        self.expired == 0
+            && self.ders.iter().all(|der| {
+                x509_parser::parse_x509_certificate(der).is_ok_and(|(remaining, certificate)| {
+                    remaining.is_empty()
+                        && certificate
+                            .basic_constraints()
+                            .is_ok_and(|constraint| constraint.is_some_and(|basic| basic.value.ca))
+                        && certificate.key_usage().is_ok_and(|usage| {
+                            usage.is_none_or(|usage| usage.value.key_cert_sign())
+                        })
+                })
+            })
     }
 
     pub(super) fn ders(&self) -> &[Vec<u8>] {

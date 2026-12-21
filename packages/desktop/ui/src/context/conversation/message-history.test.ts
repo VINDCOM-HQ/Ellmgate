@@ -10,7 +10,7 @@ import { MAX_HELD_MESSAGES, PAGE_LIMIT, createMessageHistory, fetchTranscriptPag
 const SESSION = "sn_1"
 const KEY = "/repo\nsn_1"
 
-const message = (order: number): SessionMessage => ({
+const message = (order: number): SessionMessage & { blocks: MessageBlock[] } => ({
   id: `mg_${String(order).padStart(6, "0")}`,
   sessionId: SESSION,
   role: "user",
@@ -78,6 +78,27 @@ describe("createMessageHistory", () => {
     expect(h.store.block[message(PAGE_LIMIT * 3).id]?.[0]?.id).toBe(`bk_${PAGE_LIMIT * 3}`)
   })
 
+  test("an empty initial response keeps the first optimistic message and its text", async () => {
+    const h = harness(0)
+    const optimistic = message(1)
+    h.request.setStore("message", SESSION, [withoutBlocks(optimistic)])
+    h.request.setStore("block", optimistic.id, optimistic.blocks)
+    await h.history.load(h.request)
+    expect(h.history.loaded(KEY)).toBe(true)
+    expect(h.store.message[SESSION]).toEqual([withoutBlocks(optimistic)])
+    expect(h.store.block[optimistic.id]).toEqual(optimistic.blocks)
+  })
+
+  test("keeps live rows in the newest page window while using server rows for matching ids", async () => {
+    const h = harness(PAGE_LIMIT + 1)
+    const alreadyPaged = message(1)
+    const duplicate = { ...message(PAGE_LIMIT + 1), order: PAGE_LIMIT }
+    const arrived = message(PAGE_LIMIT + 2)
+    h.request.setStore("message", SESSION, [alreadyPaged, duplicate, arrived])
+    await h.history.load(h.request)
+    expect(h.orders()).toEqual(Array.from({ length: PAGE_LIMIT + 1 }, (_, index) => index + 2))
+  })
+
   test("prepends older pages in order until the oldest page", async () => {
     const h = harness(PAGE_LIMIT + 2)
     await h.history.load(h.request)
@@ -128,25 +149,22 @@ describe("createMessageHistory", () => {
     expect(h.queries).toHaveLength(asked)
   })
 
-  test("holds MAX_HELD_MESSAGES unless told otherwise", async () => {
-    const reachesCap = async (held: number) => {
-      const h = harness(3 * PAGE_LIMIT)
-      await h.history.load(h.request)
-      const newer = Array.from({ length: held }, (_, index) => withoutBlocks(message(3 * PAGE_LIMIT + index + 1)))
-      h.request.setStore("message", SESSION, newer)
-      await h.history.loadOlder(h.request)
-      return { held: h.orders().length, capped: h.history.capped(KEY), hasOlder: h.history.hasOlder(KEY) }
-    }
-    expect(await reachesCap(MAX_HELD_MESSAGES - PAGE_LIMIT - 1)).toEqual({
-      held: MAX_HELD_MESSAGES - 1,
-      capped: false,
-      hasOlder: true,
+  test.each([
+    { total: MAX_HELD_MESSAGES - 1, capped: false },
+    { total: MAX_HELD_MESSAGES, capped: true },
+  ])("holds $total messages at the default boundary with capped=$capped", async ({ total, capped }) => {
+    const h = harness(3 * PAGE_LIMIT)
+    await h.history.load(h.request)
+    const held = withoutBlocks(message(1))
+    const newer = Array.from({ length: total - PAGE_LIMIT }, (_, index) => {
+      const order = 3 * PAGE_LIMIT + index + 1
+      return { ...held, id: `mg_${order}`, order }
     })
-    expect(await reachesCap(MAX_HELD_MESSAGES - PAGE_LIMIT)).toEqual({
-      held: MAX_HELD_MESSAGES,
-      capped: true,
-      hasOlder: false,
-    })
+    h.request.setStore("message", SESSION, newer)
+    await h.history.loadOlder(h.request)
+    expect(h.request.held()).toHaveLength(total)
+    expect(h.history.capped(KEY)).toBe(capped)
+    expect(h.history.hasOlder(KEY)).toBe(!capped)
   })
 
   test("a reload resets the older cursor and the cap", async () => {

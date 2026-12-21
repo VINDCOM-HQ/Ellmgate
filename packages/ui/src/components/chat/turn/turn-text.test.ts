@@ -39,9 +39,9 @@ describe("statusForBlock", () => {
     expect(statusForBlock(tool("custom_mcp"), t)).toBeUndefined()
   })
 
-  test("uses a bold reasoning lead as the topic", () => {
+  test("keeps reasoning content out of the separate progress label", () => {
     const block = { type: "reasoning", text: "  **Plan the fix** then act" } as MessageBlock
-    expect(statusForBlock(block, t)).toBe('kit.progress.thinkingAbout:{"topic":"Plan the fix"}')
+    expect(statusForBlock(block, t)).toBe("kit.progress.thinking")
   })
 
   test("labels text output", () => {

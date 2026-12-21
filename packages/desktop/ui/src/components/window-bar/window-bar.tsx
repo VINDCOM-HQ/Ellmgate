@@ -87,7 +87,7 @@ function useHistoryCommands(history: ReturnType<typeof useRouteHistory>) {
 export function WindowBar() {
   const host = useHost()
   const { t } = useLocale()
-  const { colorScheme } = useTheme()
+  const theme = useTheme()
   const history = useRouteHistory()
   const shape = useHostShape()
   const gestures = useWindowGestures(shape.desktop)
@@ -96,22 +96,23 @@ export function WindowBar() {
   useHistoryCommands(history)
 
   createEffect(() => {
-    if (shape.desktop()) applyWebviewTheme(colorScheme())
+    if (shape.desktop()) applyWebviewTheme(theme.followsSystem() ? "system" : theme.mode())
   })
 
   return (
     <header
-      class="relative grid h-11 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b border-border/40 bg-background"
+      data-component="window-bar"
+      class="relative grid h-11 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 bg-frame text-frame-foreground"
       style={{ "min-height": shape.mac() ? scaled(MAC_BAR_HEIGHT) : undefined }}
       onMouseDown={gestures.drag}
       onDblClick={gestures.maximize}
     >
-      <div class="flex min-w-0 items-center" classList={{ "pl-2": !shape.mac() }}>
+      <div class="flex min-w-0 items-center" classList={{ "pl-3": !shape.mac() }}>
         <Show when={shape.mac()} fallback={<MobileMenuButton width="w-[48px]" />}>
           <div class="h-full shrink-0" style={{ width: scaled(MAC_TRAFFIC_LIGHTS_WIDTH) }} />
           <MobileMenuButton width="w-10" />
         </Show>
-        <div class="flex shrink-0 items-center gap-3">
+        <div class="flex shrink-0 items-center gap-1.5">
           <SidebarToggleButton offset={shape.web() ? "ml-14" : "ml-2"} />
           <nav class="hidden shrink-0 items-center gap-1 xl:flex">
             <HistoryButton
@@ -137,10 +138,10 @@ export function WindowBar() {
 
       <div
         class="flex min-w-0 items-center justify-end"
-        classList={{ "pr-6": !shape.windows() }}
+        classList={{ "pr-3": !shape.windows() }}
         onMouseDown={gestures.drag}
       >
-        <div id="ellmgate-titlebar-right" class="flex shrink-0 items-center justify-end gap-3" />
+        <div id="ellmgate-titlebar-right" class="flex shrink-0 items-center justify-end gap-1.5" />
         <Show when={shape.windows()}>
           <WindowsCaptionSlot />
         </Show>

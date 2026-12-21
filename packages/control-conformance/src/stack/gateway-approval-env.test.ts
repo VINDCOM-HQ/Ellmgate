@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { GATEWAY_TOOL_APPROVAL_TIMEOUT_SECONDS, gatewayEnv } from "./launch"
+import { GATEWAY_TOOL_APPROVAL_TIMEOUT_SECONDS, consoleEnv, gatewayEnv } from "./launch"
 import { freshState } from "./state"
 
 const cell = {
@@ -11,6 +11,12 @@ const cell = {
   sources: ["packages/gateway/**"],
   engine: { manifest: "packages/ellmgate-engine/Cargo.toml", bin: "ellmgate-engine", features: [] },
 }
+
+it("uses explicit development transport for the isolated local fixtures", () => {
+  const state = freshState({})
+  expect(consoleEnv(state)).toMatchObject({ ELLMGATE_ENV: "development", ELLMGATE_ALLOW_LOCAL_HTTP: "true" })
+  expect(gatewayEnv(state, cell, {}).ELLMGATE_ENV).toBe("development")
+})
 
 describe("the conformance gateway's tool approval timeout", () => {
   it("is short enough for a timeout case to finish inside the WebUI turn wait", () => {

@@ -120,6 +120,8 @@ impl std::fmt::Debug for ClientAttachment {
 
 #[derive(Debug, Deserialize)]
 pub struct ClientMessage {
+    #[serde(default)]
+    pub reasoning_content: Option<gateway_core::providers::ReasoningHistory>,
     pub role: String,
     #[serde(default)]
     pub content: Option<String>,
@@ -151,6 +153,7 @@ pub(crate) fn wire_user_hash(value: Option<&str>) -> Option<String> {
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct CallerMeta {
+    pub include_assistant_message_id: bool,
     pub ip: Option<String>,
     pub user_agent: Option<String>,
     pub trace: Option<crate::trace_context::TraceParent>,
@@ -191,6 +194,24 @@ fn forwarded_caller_hop(value: &str, trusted: &TrustedProxies) -> Option<std::ne
     outermost_trusted
 }
 
+pub(crate) fn wants_assistant_message_id(headers: &HeaderMap) -> bool {
+    headers
+        .get_all(axum::http::header::ACCEPT)
+        .iter()
+        .any(|value| {
+            let Ok(value) = value.to_str() else {
+                return false;
+            };
+            let Some((media, parameter)) = value.split_once(';') else {
+                return false;
+            };
+            media.trim().eq_ignore_ascii_case("text/event-stream")
+                && parameter
+                    .trim()
+                    .eq_ignore_ascii_case("assistant-message-id=1")
+        })
+}
+
 pub(crate) fn extract_caller_meta(
     headers: &HeaderMap,
     peer: std::net::SocketAddr,
@@ -222,6 +243,7 @@ pub(crate) fn extract_caller_meta(
         .map(|s| s.chars().take(512).collect::<String>());
 
     CallerMeta {
+        include_assistant_message_id: wants_assistant_message_id(headers),
         ip: Some(ip),
         user_agent,
         trace: crate::trace_context::TraceParent::from_headers(headers),
@@ -431,7 +453,7 @@ async fn post_chat_completions_inner(
     enforce_active(&admin, &authed).await?;
     enforce_license(&admin, &authed).await?;
 
-    let stream_params = prepare_start_stream_params(PrepareChatInput {
+    let mut stream_params = prepare_start_stream_params(PrepareChatInput {
         authed,
         db,
         kek,
@@ -458,14 +480,14 @@ async fn post_chat_completions_inner(
 
     if wire_mode == WireMode::OpenAi && !wire_opts.stream {
         enforce_mcp_tool_allowlist(
-            &stream_params,
+            &mut stream_params,
             mcp_allowlists::MCP_ALLOWLIST_SURFACE_CHAT_NONSTREAM,
         )
         .await?;
         enforce_ce_guardrail_chat_nonstream(&stream_params)?;
     } else {
         enforce_mcp_tool_allowlist(
-            &stream_params,
+            &mut stream_params,
             mcp_allowlists::MCP_ALLOWLIST_SURFACE_CHAT_STREAM,
         )
         .await?;
@@ -621,13 +643,17 @@ async fn post_chat_completions_inner(
         let json = compat::openai_chat_completion(
             &meta,
             &outcome.text,
+            outcome.reasoning.as_ref().map(|value| value.as_str()),
             &outcome.tool_calls,
             &outcome.wire_usage(),
             finish_reason,
         );
-        return Ok(with_attachment_notice(
-            with_compaction_notice(Json(json).into_response(), ns_compacted),
-            attachments_omitted,
+        return Ok(turn_files::with_tools_notice(
+            with_attachment_notice(
+                with_compaction_notice(Json(json).into_response(), ns_compacted),
+                attachments_omitted,
+            ),
+            tools_unavailable,
         ));
     }
 
@@ -644,6 +670,7 @@ async fn post_chat_completions_inner(
 
 #[derive(Clone)]
 pub(crate) struct StartStreamParams {
+    pub reply_persona_name: Option<String>,
     pub authed: AuthContext,
     pub db: Db,
     pub kek: Arc<RootKek>,
@@ -664,6 +691,7 @@ pub(crate) struct StartStreamParams {
     pub user_message_id: Option<Uuid>,
     pub request_id: Uuid,
     pub caller: CallerMeta,
+    pub usage_persona: Option<String>,
     pub attachment_count: u32,
     pub attachment_bytes: u64,
     pub attachments_omitted: u32,
@@ -703,6 +731,8 @@ pub(crate) struct StartStreamParams {
 
 #[derive(Clone, Debug)]
 pub(crate) struct BufferedChatOutcome {
+    pub assistant_message_id: Option<Uuid>,
+    pub reasoning: Option<gateway_core::providers::ReasoningHistory>,
     pub text: String,
     pub tool_calls: Vec<ToolCall>,
     pub prompt_tokens: u32,
@@ -838,6 +868,11 @@ pub(crate) fn buffered_failure(outcome: &BufferedChatOutcome) -> GatewayError {
         Some(error) => map_provider_err(error),
         None if outcome.error_detail.as_deref() == Some(streaming::ACCOUNTING_FAILURE_MESSAGE) => {
             GatewayError::Refused(ACCOUNTING_UNAVAILABLE)
+        }
+        None if outcome.refusal_class.as_deref()
+            == Some(gateway_core::error::TOOL_NOT_ALLOWED_CODE) =>
+        {
+            GatewayError::Forbidden(ForbiddenReason::ToolNotAllowed)
         }
         None => GatewayError::Internal(anyhow::anyhow!(
             "{}",

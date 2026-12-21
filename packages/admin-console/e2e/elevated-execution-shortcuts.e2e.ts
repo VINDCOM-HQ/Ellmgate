@@ -175,17 +175,19 @@ async function shoot(page: Page, testInfo: TestInfo, name: string): Promise<void
   await page.screenshot({ path })
 }
 
-async function expectPreselectedSheet(page: Page, person: RegExp | null, device: RegExp): Promise<void> {
+async function expectPreselectedEditor(page: Page, person: RegExp | null, device: RegExp): Promise<void> {
   const form = page.getByTestId("elevated-entry-form")
   await expect(form).toBeVisible()
   await expect(page.getByText("New elevated execution entry")).toBeVisible()
-  await expect(form.getByRole("radio", { name: /Allow with approval/ })).toBeChecked()
+  await expect(form.getByRole("combobox", { name: "Behavior", exact: true })).toHaveValue("approve")
+  await page.getByRole("navigation", { name: "Configuration sections" }).getByRole("button", { name: "People", exact: true }).click()
   const people = form.getByTestId("elevated-people-users")
-  if (person) await expect(people.getByLabel(person)).toBeChecked()
-  await expect(people.getByRole("checkbox", { checked: true })).toHaveCount(1)
-  await expect(form.getByTestId("elevated-devices-enrolled").getByLabel(device)).toBeChecked()
-  await expect(form.getByTestId("elevated-devices-enrolled").getByRole("checkbox", { checked: true })).toHaveCount(1)
-  await expect(page).toHaveURL(/\/elevated-execution$/)
+  if (person) await expect(people.getByRole("list")).toContainText(person)
+  await expect(people.getByRole("listitem")).toHaveCount(1)
+  await page.getByRole("navigation", { name: "Configuration sections" }).getByRole("button", { name: "Devices", exact: true }).click()
+  await expect(form.getByTestId("elevated-devices-enrolled").getByRole("list")).toContainText(device)
+  await expect(form.getByTestId("elevated-devices-enrolled").getByRole("listitem")).toHaveCount(1)
+  await expect(page).toHaveURL(/\/elevated-execution\/new\?/)
 }
 
 test.describe("Elevated execution shortcuts", () => {
@@ -208,7 +210,7 @@ test.describe("Elevated execution shortcuts", () => {
       await expect(item).toBeVisible()
       await shoot(page, testInfo, `console-fleet-row-menu-${mode}`)
       await item.click()
-      await expectPreselectedSheet(page, /Avery Operator/, /build-01/)
+      await expectPreselectedEditor(page, /Avery Operator/, /build-01/)
       await shoot(page, testInfo, `console-elevated-preselected-${mode}`)
       await context.close()
     })
@@ -221,6 +223,9 @@ test.describe("Elevated execution shortcuts", () => {
     await mockElevatedApi(page)
     await page.goto(`/elevated-execution?device=${randomUUID()}&person=${MOCK_USER}`, { waitUntil: "domcontentloaded" })
     await expect(page.getByTestId("elevated-entry-row").first()).toContainText("Release servers")
+    await expect(page.getByTestId("elevated-entry-form")).toHaveCount(0)
+    await page.goto(`/elevated-execution/new?device=${randomUUID()}`, { waitUntil: "domcontentloaded" })
+    await expect(page.getByRole("alert")).toHaveText(/This device is unavailable/)
     await expect(page.getByTestId("elevated-entry-form")).toHaveCount(0)
     await context.close()
   })
@@ -236,6 +241,7 @@ test.describe("Elevated execution shortcuts", () => {
       await mockElevatedApi(page)
       await page.goto("/policies", { waitUntil: "domcontentloaded" })
       await page.getByRole("cell", { name: "Engineering guard", exact: true }).click()
+      await page.getByRole("navigation", { name: "Configuration sections" }).getByRole("button", { name: "Rules and controls", exact: true }).click()
       const row = page.locator("[data-effective-row='elevated_execution']")
       await expect(row).toContainText("Choose a person and a device")
       await page.getByLabel("Effective result person").selectOption(MOCK_USER)
@@ -357,7 +363,7 @@ test.describe("Elevated execution shortcut on the agent detail page", () => {
       await expect(shortcut).toHaveText(/Allow elevated execution…/)
       await shoot(page, testInfo, `console-agent-detail-shortcut-${mode}`)
       await shortcut.click()
-      await expectPreselectedSheet(page, null, new RegExp(DEVICE_HOSTNAME))
+      await expectPreselectedEditor(page, null, new RegExp(DEVICE_HOSTNAME))
       await context.close()
     })
   }

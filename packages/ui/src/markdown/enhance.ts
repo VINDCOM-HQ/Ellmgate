@@ -5,6 +5,69 @@ export type CopyLabels = { readonly copy: string; readonly copied: string }
 const COPIED_MS = 2000
 const BLOCK = "prose-code"
 const BUTTON = "prose-copy"
+const RUN = "prose-run"
+const MAX_COMMAND_BYTES = 8192
+const runButtons = new WeakMap<HTMLElement, HTMLButtonElement>()
+
+export type ShellLanguage = "shell" | "sh" | "bash" | "zsh" | "powershell"
+export type TerminalCommand = { language: ShellLanguage; text: string }
+export type TerminalAction = { label: string; run(command: TerminalCommand): void }
+
+export function shellLanguage(language: string): ShellLanguage | undefined {
+  switch (language.trim().toLowerCase().split(/\s+/, 1)[0]) {
+    case "shellscript": case "shell": return "shell"
+    case "sh": return "sh"
+    case "bash": return "bash"
+    case "zsh": return "zsh"
+    case "ps1": case "pwsh": case "powershell": return "powershell"
+  }
+}
+
+function commandFromBlock(frame: HTMLElement): TerminalCommand | undefined {
+  const code = frame.querySelector("pre[data-shell-language] > code")
+  const language = shellLanguage(code?.parentElement?.dataset.shellLanguage ?? "")
+  const text = code?.textContent?.replace(/\r\n/g, "\n")
+  if (!language || !text?.trim() || new TextEncoder().encode(text).length > MAX_COMMAND_BYTES) return
+  for (const character of text) {
+    const value = character.codePointAt(0)!
+    if (value < 32 && value !== 9 && value !== 10 || value >= 127 && value <= 159 ||
+      value >= 0x202a && value <= 0x202e || value >= 0x2066 && value <= 0x2069) return
+  }
+  return { language, text }
+}
+
+export function syncTerminalActions(root: HTMLElement, action: () => TerminalAction | undefined) {
+  const current = action()
+  for (const frame of root.querySelectorAll<HTMLElement>(`[data-component="${BLOCK}"]`)) {
+    let button = runButtons.get(frame)
+    frame.querySelectorAll(`[data-slot="${RUN}"]`).forEach((node) => {
+      if (node !== button) node.remove()
+    })
+    const enabled = !!current && !!commandFromBlock(frame)
+    frame.toggleAttribute("data-terminal-action", enabled)
+    if (!enabled) {
+      button?.remove()
+      runButtons.delete(frame)
+      continue
+    }
+    if (!button || button.parentElement !== frame) {
+      button = document.createElement("button")
+      button.type = "button"
+      button.dataset.component = "btn"
+      button.dataset.look = "outlined"
+      button.dataset.size = "sm"
+      button.dataset.slot = RUN
+      button.addEventListener("click", (event) => {
+        if (!event.isTrusted) return
+        const command = commandFromBlock(frame)
+        if (command) action()?.run(command)
+      })
+      runButtons.set(frame, button)
+      frame.append(button)
+    }
+    button.textContent = current.label
+  }
+}
 
 function glyph(name: "copy" | "check", slot: string): string {
   return `<span data-component="glyph" data-size="sm" data-slot="${slot}"><svg data-slot="glyph-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconSet[name]}</svg></span>`

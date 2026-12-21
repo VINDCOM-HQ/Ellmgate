@@ -6,6 +6,7 @@ import type { StepResult } from "./steps"
 import { gitSafeEnv } from "./tree"
 import { Encryption } from "../../packages/platform-core/src/security/encryption"
 import { License } from "../../packages/platform-core/src/schemas/license"
+import { createScratchDirSync, removeScratchDirSync } from "../../packages/platform-core/src/testing/scratch-dir"
 
 export const LICENSE_REQUIRED = "license_required"
 
@@ -221,17 +222,26 @@ function startProcess(name: string, argv: readonly string[], cwd: string, env: R
   return child
 }
 
-async function waitFor(url: string, timeoutMs: number, accept: (status: number) => boolean): Promise<boolean> {
+async function waitFor(
+  child: ReturnType<typeof startProcess>,
+  url: string,
+  timeoutMs: number,
+  certificate?: string,
+): Promise<boolean> {
   const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
+  while (child.exitCode === null && Date.now() < deadline) {
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
-      if (accept(response.status)) return true
+      const response = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(Math.min(5000, Math.max(1, deadline - Date.now()))),
+        tls: certificate ? { ca: certificate } : undefined,
+      })
+      await response.body?.cancel()
+      if (response.status === 200) return child.exitCode === null
     } catch {
-      await Bun.sleep(1000)
-      continue
+      if (child.exitCode !== null) return false
     }
-    await Bun.sleep(1000)
+    await Bun.sleep(Math.max(0, Math.min(1000, deadline - Date.now())))
   }
   return false
 }
@@ -398,30 +408,55 @@ async function gatewayHealth(
   const started = Date.now()
   const gatewayBinary = binary(config.cargoTargetDir, "ellmgate-gateway")
   if (!isUsableBinary(gatewayBinary)) return result("smoke gateway health", false, "gateway binary not built", started)
-  const child = startProcess(
-    "gateway-smoke",
-    [gatewayBinary],
-    config.root,
-    {
-      GATEWAY_BIND_ADDR: `127.0.0.1:${port}`,
-      GATEWAY_DATABASE_URL: gatewayDb,
-      GATEWAY_REDIS_URL: config.redisUrl,
-      GATEWAY_ADMIN_CONSOLE_URL: adminBase,
-      GATEWAY_TO_CONSOLE_TOKEN: tokens.gateway,
-      CONSOLE_TO_GATEWAY_TOKEN: tokens.console,
-      GATEWAY_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
-      GATEWAY_ALLOW_INSECURE_OIDC: "true",
-      GATEWAY_ALLOW_UNSIGNED_TRUST: "true",
-      GATEWAY_ALLOW_SUPERUSER_DB: "true",
-      GATEWAY_LOG_LEVEL: "info",
-    },
-    config.logDir,
-  )
+  const tls = createScratchDirSync("ecc-gateway-tls-")
+  let child: ReturnType<typeof startProcess> | undefined
   try {
-    const healthy = await waitFor(`http://127.0.0.1:${port}/health`, 120_000, (status) => status === 200)
+    const cert = join(tls.path, "cert.pem")
+    const key = join(tls.path, "key.pem")
+    const generated = Bun.spawnSync({
+      cmd: [
+        "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+        "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1",
+        "-addext", "basicConstraints=critical,CA:FALSE", "-keyout", key, "-out", cert,
+      ],
+      env: gitSafeEnv(),
+      stdout: "ignore",
+      stderr: "pipe",
+      timeout: 10_000,
+    })
+    if (generated.exitCode !== 0) {
+      return result("smoke gateway health", false, `could not generate a test certificate: ${generated.stderr.toString()}`, started)
+    }
+
+    child = startProcess(
+      "gateway-smoke",
+      [gatewayBinary],
+      config.root,
+      {
+        ELLMGATE_ENV: "development",
+        NODE_ENV: "test",
+        GATEWAY_BIND_ADDR: `127.0.0.1:${port}`,
+        GATEWAY_TLS_CERT_FILE: cert,
+        GATEWAY_TLS_KEY_FILE: key,
+        GATEWAY_DATABASE_URL: gatewayDb,
+        GATEWAY_REDIS_URL: config.redisUrl,
+        GATEWAY_ADMIN_CONSOLE_URL: adminBase,
+        GATEWAY_TO_CONSOLE_TOKEN: tokens.gateway,
+        CONSOLE_TO_GATEWAY_TOKEN: tokens.console,
+        GATEWAY_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
+        GATEWAY_ALLOW_INSECURE_OIDC: "true",
+        GATEWAY_ALLOW_UNSIGNED_TRUST: "true",
+        GATEWAY_ALLOW_SUPERUSER_DB: "true",
+        GATEWAY_LOG_LEVEL: "info",
+      },
+      config.logDir,
+    )
+    const healthy = await waitFor(child, `https://127.0.0.1:${port}/health`, 120_000, readFileSync(cert, "utf8"))
     return result("smoke gateway health", healthy, healthy ? "" : "no 200 from /health; see gateway-smoke.log", started)
   } finally {
-    child.kill()
+    child?.kill("SIGKILL")
+    await child?.exited
+    removeScratchDirSync(tls)
   }
 }
 
@@ -464,18 +499,19 @@ export async function runSmoke(config: SmokeConfig): Promise<StepResult[]> {
         HOST: "127.0.0.1",
         ORIGIN: base,
         ADMIN_CONSOLE_URL: base,
-        GATEWAY_URL: `http://127.0.0.1:${gatewayPort}`,
+        GATEWAY_URL: `https://127.0.0.1:${gatewayPort}`,
         ENCRYPTION_KEY: consoleEncryptionKey,
         GATEWAY_TO_CONSOLE_TOKEN: tokens.gateway,
         CONSOLE_TO_GATEWAY_TOKEN: tokens.console,
         SECURE_COOKIES: "false",
         REQUIRE_REDIS_TLS: "false",
         ADMIN_CONSOLE_DOTENV_DISABLED: "1",
-        NODE_ENV: "production",
+        ELLMGATE_ENV: "development",
+        NODE_ENV: "test",
       },
       config.logDir,
     )
-    const up = await waitFor(`${base}/api/v1/sign-in-settings`, 240_000, (status) => status === 200)
+    const up = await waitFor(consoleProcess, `${base}/api/v1/sign-in-settings`, 240_000)
     results.push(
       result(
         "smoke admin console boots",

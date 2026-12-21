@@ -1,81 +1,14 @@
 #![cfg(windows)]
 
+mod common;
+
 use std::io::{ErrorKind, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
-const HELPER: &str = env!("CARGO_BIN_EXE_ellmgate-sandbox");
-
-struct Scratch {
-    root: PathBuf,
-    workspace: PathBuf,
-    state: PathBuf,
-    home: PathBuf,
-}
-
-impl Scratch {
-    fn new(label: &str) -> Self {
-        let root = std::env::temp_dir().join(format!(
-            "ellmgate-sandbox-confine-{label}-{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(&root).unwrap();
-        let root = std::fs::canonicalize(&root)
-            .map(|path| PathBuf::from(path.to_string_lossy().trim_start_matches(r"\\?\")))
-            .unwrap();
-        let workspace = root.join("ws");
-        let state = root.join("state");
-        let home = root.join("home");
-        for dir in [&workspace, &state, &home] {
-            std::fs::create_dir_all(dir).unwrap();
-        }
-        Self {
-            root,
-            workspace,
-            state,
-            home,
-        }
-    }
-
-    fn run(&self, mode: &str, shell: &str, extra: &[&str], command: &str) -> Output {
-        Command::new(HELPER)
-            .args([
-                "--mode",
-                mode,
-                "--workspace",
-                &self.workspace.to_string_lossy(),
-                "--state-dir",
-                &self.state.to_string_lossy(),
-                "--home",
-                &self.home.to_string_lossy(),
-                "--shell",
-                shell,
-            ])
-            .args(extra)
-            .arg("--")
-            .arg(command)
-            .output()
-            .unwrap()
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.root);
-    }
-}
-
-fn describe(output: &Output) -> String {
-    format!(
-        "exit {:?}\nstdout: {}\nstderr: {}",
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    )
-}
+use common::{describe, sandbox_accounts_installed, skip_without_accounts, Scratch, HELPER};
 
 fn icacls(path: &Path) -> String {
     let output = Command::new("icacls").arg(path).output().unwrap();
@@ -83,24 +16,6 @@ fn icacls(path: &Path) -> String {
 }
 
 const NETWORKS: [&[&str]; 2] = [&["--allow-net"], &[]];
-
-fn sandbox_accounts_installed() -> bool {
-    Command::new(HELPER)
-        .arg("account-status")
-        .output()
-        .map(|output| output.status.success())
-        .unwrap_or(false)
-}
-
-fn skip_without_accounts(test: &str) -> bool {
-    if sandbox_accounts_installed() {
-        return false;
-    }
-    eprintln!(
-        "skipping {test}: the sandbox accounts are not installed on this machine (an administrator runs `ellmgate-sandbox.exe install-account`)"
-    );
-    true
-}
 
 fn write_command(shell: &str) -> &'static str {
     if shell == "cmd.exe" {

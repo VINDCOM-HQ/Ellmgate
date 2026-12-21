@@ -20,11 +20,9 @@ fn permission_text(rule: &Value) -> &str {
     rule.get("permission").and_then(Value::as_str).unwrap_or("")
 }
 
-fn names(gate: &CallGate<'_>, capability: Capability) -> bool {
+fn names_in<'a>(rules: impl Iterator<Item = &'a Value>, capability: Capability) -> bool {
     let permission = capability.permission();
-    gate.ruleset
-        .iter()
-        .chain(gate.agent_ruleset.iter())
+    rules
         .map(permission_text)
         .filter(|candidate| is_capability_permission(candidate))
         .any(|candidate| {
@@ -32,15 +30,29 @@ fn names(gate: &CallGate<'_>, capability: Capability) -> bool {
         })
 }
 
+fn ceiling_names(gate: &CallGate<'_>, capability: Capability) -> bool {
+    crate::delegation::with_ceilings(gate.session_id, |ceilings| {
+        names_in(ceilings.iter().flatten(), capability)
+    })
+}
+
+fn names(gate: &CallGate<'_>, capability: Capability) -> bool {
+    names_in(
+        gate.ruleset.iter().chain(gate.agent_ruleset.iter()),
+        capability,
+    ) || ceiling_names(gate, capability)
+}
+
 fn restricts(gate: &CallGate<'_>, capability: Capability) -> Option<&'static str> {
     if !names(gate, capability) && !capability.asks_by_default() {
         return None;
     }
-    match crate::permission::decide(
+    match crate::permission::decide_for_session(
         TargetKind::Text,
         &capability.permission(),
         "*",
         gate.ruleset,
+        gate.session_id,
     )
     .as_str()
     {
@@ -131,7 +143,9 @@ fn asked_patterns<'a>(
 
 async fn authorise_capabilities(gate: &CallGate<'_>, check: &CapabilityCheck<'_>) -> Decision {
     for capability in check.capabilities {
-        if check.precedence.capability_decided_elsewhere(*capability) {
+        if check.precedence.capability_decided_elsewhere(*capability)
+            && !ceiling_names(gate, *capability)
+        {
             continue;
         }
         let governed = (check.shell && capability.asks_by_default()) || names(gate, *capability);
@@ -265,9 +279,20 @@ fn without_literal_intents(
         .filter(|(index, _)| !precedence.intent_decided_elsewhere(parsed_count + index))
         .map(|(_, intent)| intent.clone())
         .collect();
+    let unfiltered = normalised.unfiltered.clone().or_else(|| {
+        Some(
+            normalised
+                .intents
+                .iter()
+                .chain(normalised.scoped.iter())
+                .cloned()
+                .collect(),
+        )
+    });
     NormalisedCommand {
         intents,
         scoped,
+        unfiltered,
         ..normalised
     }
 }
@@ -436,6 +461,19 @@ fn over_background_cap(session_id: &str, analysis: &Analysis) -> Option<Decision
     })
 }
 
+mod forced;
+pub(crate) use forced::read_only_environment;
+use forced::{Forced, forced_ask};
+mod locations;
+mod tool_settle;
+pub(crate) use locations::analysed_safely;
+use locations::{
+    ShellPrelude, guard_locations, policy_asks, protected_refusal, read_only_blocks,
+    read_only_refusal, shell_prelude,
+};
+pub(crate) use locations::{protected_tool_target, tool_location_targets};
+use tool_settle::{settle_tool, tool_controls};
+
 pub(crate) async fn authorise_shell(
     gate: &CallGate<'_>,
     command: &str,
@@ -444,58 +482,186 @@ pub(crate) async fn authorise_shell(
 ) -> Decision {
     super::surroundings::begin_session(gate.session_id, cwd);
     let controls = super::controls::for_session(gate.session_id);
-    let patterns = vec![command.to_string()];
     if let Some(refusal) = controls.shell_off() {
         return control_denial(gate, refusal).await;
     }
-    let (analysis, pin) = super::analyse_and_pin_for(gate.session_id, command, shell, cwd);
-    if let Some(refused) = over_background_cap(gate.session_id, &analysis) {
+    let prelude = match analysed_safely(gate, || shell_prelude(gate, command, shell, cwd)) {
+        Ok(prelude) => prelude,
+        Err(refused) => return refused,
+    };
+    if let Some(refused) = protected_refusal(gate, &prelude.located) {
         return refused;
     }
-    let decision = governed_by_controls(gate, &controls, &analysis, cwd, &patterns).await;
-    if !matches!(decision, Decision::Allowed) {
-        return decision;
+    if read_only_blocks(gate, &prelude) {
+        return read_only_refusal(gate);
+    }
+    if let Some(refused) = policy_asks(gate, &prelude.located).await {
+        return refused;
+    }
+    settle_shell(gate, &controls, (command, shell, cwd), prelude).await
+}
+
+fn forced_of(analysis: &mut Analysis, located: &crate::protected_locations::Screened) -> Forced {
+    let credentials = analysis
+        .capabilities
+        .remove(&Capability::CredentialStoreWrite);
+    Forced::of(located, credentials)
+}
+
+fn shell_called<'a>(
+    patterns: &'a [String],
+    targets: &'a CapabilityTargets,
+    analysis: &'a Analysis,
+) -> Called<'a> {
+    Called {
+        permission: "bash",
+        patterns,
+        capability_targets: targets,
+        capabilities: &analysis.capabilities,
+    }
+}
+
+async fn settle_shell(
+    gate: &CallGate<'_>,
+    controls: &Controls,
+    call: (&str, &str, &str),
+    prelude: ShellPrelude,
+) -> Decision {
+    let (command, shell, cwd) = call;
+    let ShellPrelude {
+        mut analysis,
+        pin,
+        located,
+        found,
+    } = prelude;
+    let scope = crate::delegation::shell_scope(gate.session_id, &found, &analysis);
+    if scope == crate::delegation::ShellScope::Outside {
+        return crate::delegation::scope_denial(gate.directory, gate.session_id);
+    }
+    let forced = forced_of(&mut analysis, &located).with_scope(scope);
+    let patterns = vec![command.to_string()];
+    if let Some(refused) = controlled(gate, controls, &analysis, cwd, &patterns).await {
+        return refused;
     }
     let normalised = shell_normalised(command, shell, &analysis);
+    let forced = forced.with_secret_files(crate::permission::changes_secret_file(&normalised));
     let targets = super::shell_targets::of_analysis(&analysis, cwd);
-    let called = Called {
-        permission: "bash",
-        patterns: &patterns,
-        capability_targets: &targets,
-        capabilities: &analysis.capabilities,
-    };
+    let called = shell_called(&patterns, &targets, &analysis);
     if let Some(capability) = screened(gate, &analysis, cwd, &called) {
         return control_denial(gate, Refusal::Capability(capability)).await;
     }
     let precedence = ordered(gate, &called, &normalised);
-    let ruleset = precedence.filtered(gate.ruleset);
+    let asked = AskedShell {
+        forced: &forced,
+        analysis: &analysis,
+        targets: &targets,
+        precedence: &precedence,
+    };
+    let decision = settled_shell(gate, &asked, &patterns, normalised).await;
+    if matches!(decision, Decision::Allowed) {
+        remember_shell(gate, (command, cwd), pin, &analysis);
+    }
+    decision
+}
+
+async fn settled_shell(
+    gate: &CallGate<'_>,
+    asked: &AskedShell<'_>,
+    patterns: &[String],
+    normalised: NormalisedCommand,
+) -> Decision {
+    let (ruleset, agent_ruleset) = asked
+        .forced
+        .rules(&asked.precedence.filtered(gate.ruleset), gate.agent_ruleset);
     let gate = &CallGate {
         ruleset: &ruleset,
+        agent_ruleset: &agent_ruleset,
         ..*gate
     };
-    let decision = authorise_capabilities(
+    let decision = ask_for_shell(gate, asked, patterns, normalised).await;
+    if !matches!(decision, Decision::Allowed) {
+        return decision;
+    }
+    asked
+        .forced
+        .settle(gate, patterns)
+        .await
+        .unwrap_or(decision)
+}
+
+struct AskedShell<'a> {
+    forced: &'a Forced,
+    analysis: &'a Analysis,
+    targets: &'a CapabilityTargets,
+    precedence: &'a Precedence,
+}
+
+async fn ask_for_shell(
+    gate: &CallGate<'_>,
+    asked: &AskedShell<'_>,
+    patterns: &[String],
+    normalised: NormalisedCommand,
+) -> Decision {
+    let decision = shell_capabilities(
         gate,
-        &CapabilityCheck {
-            capabilities: &analysis.capabilities,
-            opaque: analysis.indeterminate,
-            patterns: &patterns,
-            targets: &targets,
-            shell: true,
-            precedence: &precedence,
-        },
+        asked.analysis,
+        patterns,
+        asked.targets,
+        asked.precedence,
     )
     .await;
     if !matches!(decision, Decision::Allowed) {
         return decision;
     }
-    let normalised = without_literal_intents(normalised, &precedence);
-    let request = (String::from("bash"), patterns.clone(), patterns);
-    let decision = ask_permission(gate, &request, Some(&normalised)).await;
-    if matches!(decision, Decision::Allowed) {
-        super::script_pins::remember(gate.session_id, command, pin);
-        record_shell_writes(gate.session_id, cwd, &analysis);
+    let normalised = without_literal_intents(normalised, asked.precedence);
+    let request = (String::from("bash"), patterns.to_vec(), patterns.to_vec());
+    if asked.forced.pending() {
+        forced::bash_denial(gate, &request, &normalised).await
+    } else {
+        ask_permission(gate, &request, Some(&normalised)).await
     }
-    decision
+}
+
+fn remember_shell(
+    gate: &CallGate<'_>,
+    call: (&str, &str),
+    pin: super::script_pins::Pin,
+    analysis: &Analysis,
+) {
+    super::script_pins::remember(gate.session_id, call.0, pin);
+    record_shell_writes(gate.session_id, call.1, analysis);
+}
+
+async fn shell_capabilities(
+    gate: &CallGate<'_>,
+    analysis: &Analysis,
+    patterns: &[String],
+    targets: &CapabilityTargets,
+    precedence: &Precedence,
+) -> Decision {
+    let check = CapabilityCheck {
+        capabilities: &analysis.capabilities,
+        opaque: analysis.indeterminate,
+        patterns,
+        targets,
+        shell: true,
+        precedence,
+    };
+    authorise_capabilities(gate, &check).await
+}
+
+async fn controlled(
+    gate: &CallGate<'_>,
+    controls: &Controls,
+    analysis: &Analysis,
+    cwd: &str,
+    patterns: &[String],
+) -> Option<Decision> {
+    if let Some(refused) = over_background_cap(gate.session_id, analysis) {
+        return Some(refused);
+    }
+    let decision = governed_by_controls(gate, controls, analysis, cwd, patterns).await;
+    (!matches!(decision, Decision::Allowed)).then_some(decision)
 }
 
 async fn governed_by_controls(
@@ -522,68 +688,31 @@ pub(crate) async fn authorise_call(
     ctx: &ToolContext,
     shell: &str,
 ) -> Option<Decision> {
-    if name == "bash" {
-        let command = input.get("command").and_then(Value::as_str)?;
+    if name == "bash"
+        && let Some(command) = input.get("command").and_then(Value::as_str)
+    {
         let cwd = crate::tools::bash::run_folder(input, ctx).unwrap_or_else(|_| ctx.cwd.clone());
         return Some(authorise_shell(gate, command, shell, &cwd).await);
     }
     super::surroundings::begin_session(gate.session_id, &ctx.cwd);
-    let effects = tool_effects(name, input, ctx);
-    let controls = super::controls::for_session(gate.session_id);
-    if !controls.is_empty() {
-        let targets = effects
-            .as_ref()
-            .map(|effects| effects.targets.clone())
-            .filter(|targets| !targets.is_empty())
-            .unwrap_or_else(|| vec![String::from("*")]);
-        let verdict = controls.tool(name, effects.as_ref(), false);
-        let decision = settle_verdict(gate, verdict, &targets).await;
-        if !matches!(decision, Decision::Allowed) {
-            return Some(decision);
-        }
+    let env = crate::protected_locations::for_session(gate.session_id, gate.directory);
+    let located = tool_location_targets(&env, name, input, ctx);
+    if let Some(refused) = guard_locations(gate, &env, &located).await {
+        return Some(refused);
     }
-    let request = crate::tools::permission_request(name, input, ctx)?;
+    let effects = tool_effects(name, input, ctx);
+    if let Some(refused) = tool_controls(gate, name, effects.as_ref()).await {
+        return Some(refused);
+    }
+    let request = match crate::tools::permission_request(name, input, ctx) {
+        Some(request) => request,
+        None if crate::tools::is_inert(name) => return None,
+        None => crate::tools::fallback_request(name),
+    };
     let Some(effects) = effects else {
         return Some(ask_permission(gate, &request, None).await);
     };
-    let normalised = tool_normalised(&effects);
-    let targets = super::shell_targets::uniform(&effects.capabilities, &effects.targets);
-    let precedence = ordered(
-        gate,
-        &Called {
-            permission: &request.0,
-            patterns: &request.1,
-            capability_targets: &targets,
-            capabilities: &effects.capabilities,
-        },
-        &normalised,
-    );
-    let ruleset = precedence.filtered(gate.ruleset);
-    let gate = &CallGate {
-        ruleset: &ruleset,
-        ..*gate
-    };
-    let decision = authorise_capabilities(
-        gate,
-        &CapabilityCheck {
-            capabilities: &effects.capabilities,
-            opaque: false,
-            patterns: &effects.targets,
-            targets: &targets,
-            shell: false,
-            precedence: &precedence,
-        },
-    )
-    .await;
-    if !matches!(decision, Decision::Allowed) {
-        return Some(decision);
-    }
-    let normalised = without_literal_intents(normalised, &precedence);
-    let decision = ask_permission(gate, &request, Some(&normalised)).await;
-    if matches!(decision, Decision::Allowed) {
-        record_tool_writes(gate.session_id, &ctx.worktree, &effects);
-    }
-    Some(decision)
+    Some(settle_tool(gate, &request, &effects, ctx).await)
 }
 
 pub(crate) fn external_tool_verdict(session_id: &str, name: &str) -> Option<Refusal> {

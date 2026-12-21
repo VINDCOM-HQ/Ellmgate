@@ -1,13 +1,18 @@
 import type { z } from "zod"
+import { modelFileInput } from "@ellmgate-ai/sdk/model-file-input"
 import {
   zCreateSessionResponse,
   zListAgentProfilesResponse,
+  zListProvidersResponse,
+  zEffectiveSettings,
+  type zAgentProfile,
+  type zModelRef,
   zListMessagesResponse,
   zListSessionChangesResponse,
   zListSessionsResponse,
   zListSlashCommandsResponse,
 } from "@ellmgate-ai/sdk/engine-zod"
-import type { AgentSummary, ContextRef, SessionSummary } from "./protocol"
+import { agentColorOf, type AgentSummary, type ContextRef, type SessionSummary } from "./protocol"
 
 export type FileDiff = z.infer<typeof zListSessionChangesResponse>["data"][number]
 
@@ -31,15 +36,58 @@ export function sessionSummariesFrom(raw: unknown): SessionSummary[] {
     .map((entry) => ({ id: entry.id, title: entry.title || "Untitled session", updated: entry.updatedAt }))
 }
 
-export function mainAgentsFrom(raw: unknown): AgentSummary[] {
+type ModelRef = z.infer<typeof zModelRef>
+type AgentProfile = z.infer<typeof zAgentProfile>
+type Providers = z.infer<typeof zListProvidersResponse>["data"]
+
+function defaultCandidates(providers: Providers, configured: ModelRef | null | undefined): ModelRef[] {
+  if (configured) return [configured]
+  const provider = providers.find((entry) => entry.models.length > 0)
+  if (!provider) return []
+  if (provider.defaultModelId) return [{ providerId: provider.id, modelId: provider.defaultModelId }]
+  return provider.models.map((model) => ({ providerId: provider.id, modelId: model.id }))
+}
+
+function agentFileInput(agent: AgentProfile, providers: Providers, defaultModels: ModelRef[]) {
+  const targets = agent.modelStrategy === "routed"
+    ? [...(agent.routingRules ?? []).map((rule) => rule.model), ...(agent.model ? [agent.model] : []), ...defaultModels]
+    : agent.model ? [agent.model] : defaultModels
+  const capabilities = targets.map((target) => {
+    const hits = providers
+      .filter((provider) => !target?.providerId || provider.id === target.providerId)
+      .flatMap((provider) => provider.models.filter((model) => model.id === target?.modelId))
+    return modelFileInput(hits.length === 1 ? hits[0]?.capabilities : undefined)
+  })
+  return {
+    image: capabilities.length > 0 && capabilities.every((input) => input.image),
+    pdf: capabilities.length > 0 && capabilities.every((input) => input.pdf),
+  }
+}
+
+function colorOf(value: unknown): Pick<AgentSummary, "color"> {
+  const color = agentColorOf(value)
+  return color ? { color } : {}
+}
+
+export function mainAgentsFrom(raw: unknown, modelData?: { providers: unknown; settings: unknown }): AgentSummary[] {
   const parsed = zListAgentProfilesResponse.safeParse(raw)
   if (!parsed.success) return []
+  const providers = zListProvidersResponse.safeParse(modelData?.providers)
+  const settings = zEffectiveSettings.pick({ defaultModel: true }).safeParse(
+    modelData?.settings && typeof modelData.settings === "object" && "data" in modelData.settings
+      ? modelData.settings.data
+      : undefined,
+  )
+  const defaults = defaultCandidates(providers.data?.data ?? [], settings.data?.defaultModel)
   const visible = parsed.data.data.filter((entry) => entry.mode !== "subagent" && entry.hidden !== true)
   const ordered = [...visible.filter((entry) => entry.isDefault), ...visible.filter((entry) => !entry.isDefault)]
   return ordered.map((entry) => ({
     name: entry.name,
     description: entry.description,
+    ...colorOf(entry.color),
     ...(entry.isDefault ? { isDefault: true } : {}),
+    ...(entry.improvementOffered === true ? { improvementOffered: true as const } : {}),
+    ...(providers.success ? { fileInput: agentFileInput(entry, providers.data.data, defaults) } : {}),
   }))
 }
 

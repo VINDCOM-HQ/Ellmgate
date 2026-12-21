@@ -649,8 +649,44 @@ async fn auto_off_leaves_the_stored_path_alone_but_manual_summarise_still_runs()
     assert_eq!(logs[0].source_surface, "gateway_session_summarize");
     assert_eq!(logs[0].outcome, "ok");
 
-    let tail: Vec<String> = stored_path(&db, &kek, &authed, session_id)
-        .await
+    let retained = stored_path(&db, &kek, &authed, session_id).await;
+    assert_eq!(
+        manual.prompt_tokens_after,
+        Some(summary::estimate_text_tokens(
+            retained.iter().map(|(_, content)| content.as_str())
+        ))
+    );
+    let next = crate::routes::compat::parse_native_turn(
+        session_id,
+        serde_json::json!({
+            "model":"big", "messages":[{"role":"user","content":"next fixture turn"}]
+        }),
+    )
+    .expect("next request");
+    let next_context = crate::routes::chat::turn_history::turn_messages(
+        &db,
+        &kek,
+        &authed,
+        crate::routes::chat::turn_history::HistoryOwner::Server,
+        &next,
+    )
+    .await
+    .expect("server-held history");
+    let expected: Vec<&str> = retained
+        .iter()
+        .map(|(_, content)| content.as_str())
+        .chain(["next fixture turn"])
+        .collect();
+    assert_eq!(
+        next_context
+            .messages
+            .iter()
+            .map(|m| m.content.as_str())
+            .collect::<Vec<_>>(),
+        expected
+    );
+    assert!(expected.contains(&SUMMARY));
+    let tail: Vec<String> = retained
         .into_iter()
         .skip(2)
         .map(|(_, content)| content)

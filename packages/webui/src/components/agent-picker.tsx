@@ -4,6 +4,7 @@ import type { ChatAgentOption } from "@/types/agent-persona"
 import { ComposerAgentIcon, ComposerPill, ComposerPillStatic } from "@/components/composer-pill"
 import { ComposerDropdownHost } from "@/components/composer-dropdown-host"
 import { ComposerThemedSelect, type ComposerThemedGroup } from "@/components/composer-themed-select"
+import { AgentDot, agentHexColor } from "@ellmgate-ai/ui/display/agent-dot"
 
 function AgentPickerInner(props: { agents: ChatAgentsBinding; variant: "default" | "composer" }) {
   const { resource, selection, updateSelection, labelForAgent } = props.agents
@@ -15,6 +16,7 @@ function AgentPickerInner(props: { agents: ChatAgentsBinding; variant: "default"
   }
 
   const selectValue = createMemo(() => selection() ?? "")
+  const selectedColor = createMemo(() => agentHexColor(list()?.find((a) => a.name === selection())?.color))
 
   const composerGroups = createMemo((): ComposerThemedGroup[] => {
     const L = list()
@@ -22,7 +24,7 @@ function AgentPickerInner(props: { agents: ChatAgentsBinding; variant: "default"
     return [
       {
         label: "",
-        options: L.map((a) => ({ value: a.name, label: a.name })),
+        options: L.map((a) => ({ value: a.name, label: a.name, leading: () => <AgentDot color={a.color} /> })),
       },
     ]
   })
@@ -77,6 +79,7 @@ function AgentPickerInner(props: { agents: ChatAgentsBinding; variant: "default"
           fallback={
             <label class="flex min-w-0 max-w-[min(260px,45vw)] items-center gap-2">
               <span class="sr-only">Agent</span>
+              <Show when={selectedColor()}>{(color) => <AgentDot color={color()} />}</Show>
               <select
                 class={selectClassDefault}
                 value={selectValue()}
@@ -97,7 +100,11 @@ function AgentPickerInner(props: { agents: ChatAgentsBinding; variant: "default"
           }
         >
           <ComposerDropdownHost>
-            <ComposerPill icon={<ComposerAgentIcon />} label="Agent" title={labelForAgent(selection(), list())}>
+            <ComposerPill
+              icon={<ComposerAgentIcon color={selectedColor()} />}
+              label="Agent"
+              title={labelForAgent(selection(), list())}
+            >
               <ComposerThemedSelect
                 value={selectValue()}
                 onChange={(v) => updateSelection(v || null)}

@@ -1,3 +1,4 @@
+import { WebuiSettings } from "@/config/runtime-settings"
 import { z } from "zod"
 import type { TokenSet } from "@/utils/oidc"
 import { AuthMode } from "@vindcom/platform-core/auth/auth-mode"
@@ -18,17 +19,19 @@ export function isCommunityMode(signal: AuthMode.Signal): boolean {
 }
 
 export function allowsLoopbackHttp(): boolean {
-  return import.meta.env.DEV === true
+  return WebuiSettings.allowsLoopbackHttp()
 }
 
 export async function fetchAuthMode(adminConsoleUrl: string): Promise<AuthMode.Signal | null> {
   const base = adminConsoleUrl.replace(/\/$/, "")
+  if (!AuthMode.isSecureUrl(base, allowsLoopbackHttp())) return null
   try {
     const response = await fetch(`${base}/api/v1/sign-in-settings`, {
       method: "GET",
       headers: { Accept: "application/json", ...gatewayIdentityHeaders() },
       cache: "no-store",
       credentials: "omit",
+      redirect: "error",
       signal: AbortSignal.timeout(15_000),
     })
     if (!response.ok) return null

@@ -45,7 +45,7 @@ fn run(
 ) -> Result<EngineReply, IpcError> {
     tauri::async_runtime::block_on(respond(request, || async {
         contacted.store(true, Ordering::SeqCst);
-        engine_endpoint(base, Some("secret"))
+        engine_endpoint_for(base, Some("secret"), true)
     }))
 }
 
@@ -66,29 +66,39 @@ fn retired_requests() -> [serde_json::Value; 6] {
 
 #[test]
 fn refuses_an_engine_without_the_per_launch_password() {
-    assert_eq!(
-        engine_endpoint("http://127.0.0.1:4096", None).err(),
-        Some(IpcError::new(IpcErrorCode::EngineNotLocal))
-    );
-    assert_eq!(
-        engine_endpoint("http://127.0.0.1:4096", Some("")).err(),
-        Some(IpcError::new(IpcErrorCode::EngineNotLocal))
-    );
-    assert!(engine_endpoint("http://127.0.0.1:4096", Some("pw")).is_ok());
+    for password in [None, Some("")] {
+        assert_eq!(
+            engine_endpoint("https://127.0.0.1:4096", password).err(),
+            Some(IpcError::new(IpcErrorCode::EngineNotLocal))
+        );
+    }
+    assert!(engine_endpoint("https://127.0.0.1:4096", Some("pw")).is_ok());
 }
 
 #[test]
-fn only_talks_to_a_loopback_engine_over_plain_http() {
-    assert!(engine_endpoint("http://localhost:4096", Some("pw")).is_ok());
-    assert!(engine_endpoint("http://[::1]:4096", Some("pw")).is_ok());
-    assert_eq!(
-        engine_endpoint("http://engine.example.com:4096", Some("pw")).err(),
-        Some(IpcError::new(IpcErrorCode::EngineNotLocal))
-    );
-    assert_eq!(
-        engine_endpoint("https://127.0.0.1:4096", Some("pw")).err(),
-        Some(IpcError::new(IpcErrorCode::EngineNotLocal))
-    );
+fn privileged_engine_calls_require_loopback_tls_except_in_explicit_development() {
+    for development in [true, false] {
+        for host in ["127.0.0.1", "localhost", "[::1]"] {
+            for (scheme, permitted) in [("https", true), ("http", development)] {
+                let url = format!("{scheme}://{host}:4096");
+                assert_eq!(
+                    engine_endpoint_for(&url, Some("pw"), development).is_ok(),
+                    permitted
+                );
+            }
+        }
+        for url in [
+            "https://engine.example:4096",
+            "https://user:pass@127.0.0.1:4096",
+            "http://engine.example:4096",
+            "ftp://127.0.0.1",
+        ] {
+            assert_eq!(
+                engine_endpoint_for(url, Some("pw"), development).err(),
+                Some(IpcError::new(IpcErrorCode::EngineNotLocal))
+            );
+        }
+    }
 }
 
 #[test]

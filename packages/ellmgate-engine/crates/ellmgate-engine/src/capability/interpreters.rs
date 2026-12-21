@@ -33,7 +33,13 @@ pub(super) fn run(
         "powershell" | "pwsh" => powershell(args, call.stdin, scope, analysis),
         "cmd" => cmd(args, call.stdin, scope, analysis),
         "wsl" => wsl(args, call.stdin, scope, analysis),
-        "bun" | "deno" => modes::javascript_runtime(name, args, call.stdin, scope, analysis),
+        "bun" | "deno" => {
+            let words: Vec<&str> = args.iter().map(|word| word.text.as_str()).collect();
+            if inline_used(name, &words) {
+                analysis.run_code(&payload_text(args));
+            }
+            modes::javascript_runtime(name, args, call.stdin, scope, analysis)
+        }
         _ if programs::is_code_interpreter(name) => {
             code(name, args, call.stdin, analysis);
             modes::script_or_inline(name, args, call.stdin, scope, analysis);
@@ -48,16 +54,20 @@ fn payload_text(words: &[Word]) -> String {
 }
 
 fn nested_payload(words: &[Word], dialect: Dialect, scope: &Scope<'_>, analysis: &mut Analysis) {
+    analysis.run_code(&payload_text(words));
     let mut inner = scope.nested(&payload_text(words), dialect);
     if words.iter().any(|word| word.dynamic) {
         inner.cannot_understand();
     }
-    analysis.absorb(inner);
+    analysis.absorb_process(inner);
 }
 
 fn from_stdin(stdin: &Stdin, dialect: Dialect, scope: &Scope<'_>, analysis: &mut Analysis) {
     match stdin {
-        Stdin::Document(body) => analysis.absorb(scope.nested(body, dialect)),
+        Stdin::Document(body) => {
+            analysis.run_code(body);
+            analysis.absorb_process(scope.nested(body, dialect));
+        }
         Stdin::Piped => analysis.cannot_understand(),
         Stdin::Terminal => {}
     }
@@ -96,7 +106,7 @@ fn posix_shell(args: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut A
             );
         }
         Some(script) if script.dynamic => analysis.cannot_understand(),
-        Some(script) => analysis.absorb(scope.script(&script.text, Some(Dialect::Posix))),
+        Some(script) => analysis.absorb_process(scope.script(&script.text, Some(Dialect::Posix))),
         None => from_stdin(stdin, Dialect::Posix, scope, analysis),
     }
 }
@@ -182,7 +192,9 @@ fn powershell(args: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut An
                 analysis.add(ArbitraryCode);
                 match args.get(index + 1) {
                     Some(encoded) if !encoded.dynamic => match decode_powershell(&encoded.text) {
-                        Some(script) => analysis.absorb(scope.nested(&script, Dialect::PowerShell)),
+                        Some(script) => {
+                            analysis.absorb_process(scope.nested(&script, Dialect::PowerShell))
+                        }
                         None => analysis.cannot_understand(),
                     },
                     _ => analysis.cannot_understand(),
@@ -196,7 +208,7 @@ fn powershell(args: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut An
                         from_stdin(stdin, Dialect::PowerShell, scope, analysis)
                     }
                     Some(path) => {
-                        analysis.absorb(scope.script(&path.text, Some(Dialect::PowerShell)))
+                        analysis.absorb_process(scope.script(&path.text, Some(Dialect::PowerShell)))
                     }
                     None => {}
                 }
@@ -211,7 +223,7 @@ fn powershell(args: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut An
     match rest.first() {
         None => from_stdin(stdin, Dialect::PowerShell, scope, analysis),
         Some(first) if Dialect::of_script(&first.text) == Some(Dialect::PowerShell) => {
-            analysis.absorb(scope.script(&first.text, Some(Dialect::PowerShell)));
+            analysis.absorb_process(scope.script(&first.text, Some(Dialect::PowerShell)));
         }
         Some(_) => {
             analysis.add(ArbitraryCode);
@@ -298,7 +310,7 @@ fn wsl(args: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut Analysis)
     if rest.iter().any(|word| word.dynamic) {
         inner.cannot_understand();
     }
-    analysis.absorb(inner);
+    analysis.absorb_process(inner);
 }
 
 fn uses_flag(word: &str, flag: &str) -> bool {
@@ -330,10 +342,14 @@ pub(super) fn code(name: &str, args: &[Word], stdin: &Stdin, analysis: &mut Anal
     let inline = inline_used(name, &words);
     if inline {
         analysis.add(ArbitraryCode);
+        analysis.run_code(&payload_text(args));
     }
     let reads_stdin = !inline && words.iter().all(|word| word.starts_with('-'));
     match stdin {
-        Stdin::Document(_) if reads_stdin => analysis.add(ArbitraryCode),
+        Stdin::Document(body) if reads_stdin => {
+            analysis.add(ArbitraryCode);
+            analysis.run_code(body);
+        }
         Stdin::Piped if reads_stdin => {
             analysis.add(ArbitraryCode);
             analysis.cannot_understand();

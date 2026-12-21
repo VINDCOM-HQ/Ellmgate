@@ -146,6 +146,7 @@ pub(super) fn usage_record() -> Value {
         client_id: Some("ellmgate-tui".into()),
         client_type: Some("tui".into()),
         usage_source: None,
+        persona_name: Some("build".into()),
         occurred_at: at(),
         measurement_source: UsageMeasurement::Reported,
         reservation_id: None,
@@ -478,6 +479,7 @@ pub(super) fn device_heartbeat() -> Value {
 
 pub(super) fn console_session_messages() -> Value {
     let view = MessageView {
+        persona_name: None,
         id: id(FOURTH),
         parent_id: None,
         role: MessageRole::User,

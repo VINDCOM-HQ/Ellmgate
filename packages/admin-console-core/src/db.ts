@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 import { getActiveRlsTransaction } from "./rls-scope-storage"
+import { postgresTlsOptions } from "./postgres-tls"
 import { ProcessSingleton } from "./process-singleton"
 
 let _client: ReturnType<typeof postgres> | undefined
@@ -33,6 +34,7 @@ function getClient() {
     const url = resolveDatabaseUrl()
     _client = ProcessSingleton.get(`postgres:${url}`, () =>
       postgres(url, {
+        ...postgresTlsOptions(url),
         max: 10,
         idle_timeout: 20,
         connect_timeout: 10,

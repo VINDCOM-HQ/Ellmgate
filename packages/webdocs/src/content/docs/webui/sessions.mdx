@@ -19,7 +19,7 @@ Your chats are in the sidebar under **Sessions**, the most recently active first
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Start a chat  | Select **New chat**, or press **Ctrl+Shift+O** (**⌘+Shift+O** on macOS). Sending a message from an empty screen also starts one. |
 | Open a chat   | Select its title                                                                                                                 |
-| Find a chat   | Type in **Search chats…** at the top of the list. The search matches chat titles.                                                |
+| Find a chat   | Type in **Search chats and folders**. The search matches chat titles and folder names.                                                |
 | Rename a chat | Double-click its title, or choose **Rename** from its menu. Press **Enter** to save or **Esc** to cancel.                        |
 
 Each chat is titled after its first message until you rename it. When you have the WebUI open in more than one tab, the chat list stays the same in all of them.
@@ -28,7 +28,7 @@ Each chat is titled after its first message until you rename it. When you have t
 
 ## The Chat Menu
 
-Hover over a chat and select **⋯** (**Chat actions**) to open its menu.
+Open **Chat actions** (⋯) beside the chat title. You can also reach the button with the keyboard.
 
 <Screenshot
   light={webuiSessionMenuLight}
@@ -40,9 +40,9 @@ Hover over a chat and select **⋯** (**Chat actions**) to open its menu.
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | **Rename**         | Change the title. Press **Enter** or click away to save, or **Esc** to cancel.                                                    |
 | **Export**         | Download the chat as a Markdown file, when your administrator allows it. See [Exporting a chat](#exporting-a-chat).               |
-| **Share…**         | Share a read-only copy with colleagues, or stop sharing it. See [Sharing a chat](#sharing-a-chat).                                |
+| **Share…**         | Share a read-only copy with selected recipients. A shared chat shows **Manage access…**. See [Sharing a chat](#sharing-a-chat).   |
 | **Archive**        | Move the chat to **Archived** at the bottom of the list                                                                           |
-| **Move to folder** | Put the chat in a folder, take it out with **Remove from folder**, or create one with **+ New folder…**. See [Folders](#folders). |
+| **Move to folder** | Choose an existing folder, **No folder**, or **New folder…**. See [Folders](#folders). |
 | **Delete**         | Delete the chat and its history. The WebUI asks you to confirm. This cannot be undone.                                            |
 
 ---
@@ -51,9 +51,11 @@ Hover over a chat and select **⋯** (**Chat actions**) to open its menu.
 
 Folders are kept with your chats, so they follow you to any browser.
 
-Under **Move to folder**, the chat menu lists your folders by name. Past eight folders the list scrolls. Choose **+ New folder…** to open the **New folder** dialog, type a name and press **Enter** or select **Create**; the chat moves into the new folder. Press **Esc** or select **Cancel** to close it without creating a folder. A name cannot be blank.
+Choose **New folder** beside **Sessions** to create a folder. It appears in the list straight away, even when empty.
 
-Once you have a folder, a row of folder buttons appears above the list. Select one to show only the chats in it, or **Ungrouped** for chats in no folder. With a folder selected, **Rename** and **Delete** change or remove it. Deleting a folder keeps its chats; they become ungrouped.
+To organise a chat, open its **Chat actions** menu and choose **Move to folder**. Choose a destination and select **Move**. Choose **No folder** to take a chat out, or **New folder…** to create its destination. Folder names can have up to 100 characters.
+
+Select a folder name in the sidebar to expand or collapse the group. You can filter to a folder, then rename or delete it. Deleting a folder keeps its chats under **No folder**.
 
 ---
 
@@ -88,12 +90,12 @@ If a download is refused, the WebUI shows why:
 You can share a read-only copy of a chat with named colleagues, roles or departments, when your administrator allows it. See [Session Sharing](/platform/session-sharing) for what a share includes and how long it lasts.
 
 1. Choose **Share…** from the chat's menu.
-2. Choose a **Purpose**: **Colleagues**, **Support team** or **Archive**. A support share goes to your organisation's support roles, which you tick in the list.
+2. Choose one of the purposes your administrator allows. **Support team** lets you pick support roles. The **Archive** sharing purpose requires Enterprise Edition. You can archive a chat in your own sidebar independently of sharing.
 3. Choose when the link **Expires after**. Your organisation sets the longest time allowed.
 4. Under **Share with**, search for people, roles or departments and select them. For a department, tick **sub-departments** to include them too. Remove a choice with its cross.
 5. Select **Create link**, then **Copy** to copy the link.
 
-Only the people you chose can open the link, and only until it expires. Messages you add after sharing are not included. Sharing the chat again replaces the link. To stop sharing, choose **Share…** from the chat's menu and select **Stop sharing** in the dialog.
+Recipients sign in to read the snapshot. Later messages stay private. Choose **Manage access…** to review recipients or copy the link. To revoke the link, select **Stop sharing** and confirm. Your organisation's legal hold policy can restrict changes.
 
 ### Opening a shared chat
 

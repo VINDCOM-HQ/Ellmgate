@@ -81,7 +81,7 @@ impl Outcome {
 }
 
 pub(super) fn context(session: &str) -> crate::tools::ToolContext {
-    let root = std::env::temp_dir()
+    let root = crate::test_workspace_guard::physical_temp_dir()
         .join("ellmgate-capability-gate")
         .to_string_lossy()
         .replace('\\', "/");
@@ -243,12 +243,21 @@ pub(super) fn allow_list_json() -> serde_json::Value {
     serde_json::from_str(super::controls_contract::ALLOW_LIST_TEXT).expect("the allow-list is JSON")
 }
 
+fn with_subcommands(entry: &serde_json::Value) -> Vec<&serde_json::Value> {
+    let nested: Vec<&serde_json::Value> = entry["subcommands"]
+        .as_array()
+        .map(|items| items.iter().flat_map(with_subcommands).collect())
+        .unwrap_or_default();
+    std::iter::once(entry).chain(nested).collect()
+}
+
 pub(super) fn fixtures(pointer: &str) -> Vec<Fixture> {
-    allow_list_json()
-        .pointer(pointer)
+    let list = allow_list_json();
+    list.pointer(pointer)
         .and_then(serde_json::Value::as_array)
         .expect("allow-list entries")
         .iter()
+        .flat_map(with_subcommands)
         .map(|entry| Fixture {
             name: entry["name"].as_str().unwrap_or_default().to_string(),
             allowed: texts(&entry["examples"]["allowed"]),

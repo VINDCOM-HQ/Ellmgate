@@ -74,7 +74,7 @@
           <LoadingSkeleton rows={skeletonRows} {columns} colspan={columns} />
         {:else if empty}
           <tr>
-            <td colspan={columns} class="px-5 py-12 text-center text-sm text-slate-400">
+            <td colspan={columns} class="px-5 py-12 text-center text-sm text-[var(--ellmgate-text-secondary)]">
               {emptyMessage}
             </td>
           </tr>
@@ -121,7 +121,7 @@
 
         {#each visiblePages as page}
           {#if page === "ellipsis"}
-            <span class="px-1 text-slate-400">...</span>
+            <span class="px-1 text-[var(--ellmgate-text-secondary)]">...</span>
           {:else}
             <button
               class="min-w-[32px] h-8 px-2 text-xs font-medium rounded-md transition-colors

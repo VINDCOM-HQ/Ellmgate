@@ -265,7 +265,8 @@ impl HttpAdminClient {
         &self,
         auth: &AuthContext,
         integration_access_key_id: uuid::Uuid,
-    ) -> Result<Vec<String>> {
+        client_tools: bool,
+    ) -> Result<Option<Vec<String>>> {
         let url = self.console_url(
             auth.tenant(),
             &format!(
@@ -273,14 +274,16 @@ impl HttpAdminClient {
                 integration_access_key_id
             ),
         )?;
-        let response = self
-            .apply_scope_headers(self.http.get(&url), auth)
-            .send()
-            .await
-            .map_err(|e| {
-                warn!(error = %e, "admin-console mcp-allowlist fetch failed");
-                GatewayError::AdminConsoleUnavailable
-            })?;
+        let request = self.apply_scope_headers(self.http.get(&url), auth);
+        let request = if client_tools {
+            request.query(&[("capabilityKind", "client_function")])
+        } else {
+            request
+        };
+        let response = request.send().await.map_err(|e| {
+            warn!(error = %e, "admin-console mcp-allowlist fetch failed");
+            GatewayError::AdminConsoleUnavailable
+        })?;
         if !response.status().is_success() {
             warn!(status = %response.status(), "admin-console mcp-allowlist non-success");
             return Err(GatewayError::AdminConsoleUnavailable);
@@ -289,12 +292,16 @@ impl HttpAdminClient {
             warn!(error = %e, "admin-console mcp-allowlist parse failed");
             GatewayError::AdminConsoleUnavailable
         })?;
-        Ok(body
-            .data
-            .allowlist_entries
-            .into_iter()
-            .filter(|entry| !entry.trim().is_empty())
-            .collect())
+        if client_tools {
+            return client_tool_blocks(body.data).map(Some);
+        }
+        Ok(Some(
+            body.data
+                .allowlist_entries
+                .into_iter()
+                .filter(|entry| !entry.trim().is_empty())
+                .collect(),
+        ))
     }
 
     pub(super) async fn reserve_integration_budget_http(
@@ -507,4 +514,71 @@ pub(crate) fn reply_status_and_code(response: &reqwest::Response) -> (u16, Optio
         .and_then(|value| value.to_str().ok())
         .map(str::to_owned);
     (response.status().as_u16(), code)
+}
+
+fn client_tool_blocks(data: McpToolAllowlist) -> Result<Vec<String>> {
+    if data.policy_version != "client-tool-blocklist-v1" || !data.allowlist_entries.is_empty() {
+        return Err(GatewayError::AdminConsoleUnavailable);
+    }
+    let blocked = data
+        .blocklist_entries
+        .ok_or(GatewayError::AdminConsoleUnavailable)?;
+    if blocked.iter().any(|name| {
+        name.is_empty()
+            || name.len() > 64
+            || !name
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+    }) {
+        return Err(GatewayError::AdminConsoleUnavailable);
+    }
+    Ok(blocked)
+}
+
+#[cfg(test)]
+mod client_tool_blocklist_contract_tests {
+    use super::*;
+
+    fn policy(version: &str, blocked: Option<Vec<&str>>) -> McpToolAllowlist {
+        McpToolAllowlist {
+            empty: false,
+            policy_version: version.to_owned(),
+            allowlist_entries: vec![],
+            blocklist_entries: blocked.map(|names| names.into_iter().map(str::to_owned).collect()),
+        }
+    }
+
+    #[test]
+    fn exact_blocks_are_read_without_confusing_them_with_grants() {
+        assert_eq!(
+            client_tool_blocks(policy(
+                "client-tool-blocklist-v1",
+                Some(vec!["write", "Write"])
+            ))
+            .unwrap(),
+            vec!["write", "Write"]
+        );
+        assert!(
+            client_tool_blocks(policy("client-tool-blocklist-v1", Some(vec![])))
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn incompatible_or_incomplete_policy_is_unavailable() {
+        for value in [
+            policy("client-tool-allowlist-v1", Some(vec![])),
+            policy("client-tool-blocklist-v1", None),
+            policy("client-tool-blocklist-v1", Some(vec!["../write"])),
+        ] {
+            assert!(matches!(
+                client_tool_blocks(value),
+                Err(GatewayError::AdminConsoleUnavailable)
+            ));
+        }
+        let mut mixed = policy("client-tool-blocklist-v1", Some(vec![]));
+        mixed.allowlist_entries.push("read".into());
+        assert!(client_tool_blocks(mixed).is_err());
+    }
 }

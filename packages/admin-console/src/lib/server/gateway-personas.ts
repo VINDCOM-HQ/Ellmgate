@@ -6,6 +6,7 @@ import { RoutingRule } from "@vindcom/platform-core/schemas/routing-rule"
 import { db } from "#db"
 import { agentPersonaTable } from "#schema"
 import { getConsoleAssistantExcludeNames } from "#lib/server/assistant-persona.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export const GATEWAY_PERSONA_COLUMNS = {
   id: agentPersonaTable.id,
@@ -72,11 +73,13 @@ export async function listGatewayPersonas(
   const scope = query.name
     ? and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.name, query.name))
     : eq(agentPersonaTable.tenantId, tenantId)
-  const [assistantNames, rows] = await Promise.all([
+  const [assistantNames, rows, paused] = await Promise.all([
     getConsoleAssistantExcludeNames(tenantId),
     db().select(GATEWAY_PERSONA_COLUMNS).from(agentPersonaTable).where(scope),
+    EditionLimitState.pausedPersonaIds(tenantId),
   ])
-  const visible = withoutNames(rows, assistantNames).sort((a, b) => a.name.localeCompare(b.name))
+  const effective = EditionLimitState.withEffectiveEnabled(rows, paused)
+  const visible = withoutNames(effective, assistantNames).sort((a, b) => a.name.localeCompare(b.name))
   const listed = query.selectable
     ? filterSelectableAgentPersonas(visible.map((row) => ({ ...row, hidden: row.hidden ?? false })))
     : visible

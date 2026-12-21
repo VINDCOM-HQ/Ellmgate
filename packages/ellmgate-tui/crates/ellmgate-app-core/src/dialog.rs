@@ -1,4 +1,5 @@
 use ratatui::crossterm::event::KeyCode;
+use ratatui::style::Color;
 
 pub enum Overlay {
     Sessions(PickerState),
@@ -9,6 +10,7 @@ pub enum Overlay {
     Checkpoints(PickerState),
     Tasks(PickerState),
     Timeline(PickerState),
+    Todos(PickerState),
     List {
         kind: crate::state::ListKind,
         picker: PickerState,
@@ -30,6 +32,24 @@ pub enum Overlay {
     Export(ExportState),
     Share(Box<crate::session_export::ShareDialog>),
     Exports(Box<crate::session_export::ExportsPanel>),
+    Lesson(LessonPrompt),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LessonPrompt {
+    pub lesson_id: String,
+    pub note: String,
+    pub origin: String,
+}
+
+impl LessonPrompt {
+    pub fn of(lesson: &ellmgate_engine_api::improvement::HarnessLesson) -> Self {
+        Self {
+            lesson_id: lesson.id.clone(),
+            note: crate::harness::improvement::lesson_note(lesson),
+            origin: crate::harness::improvement::lesson_origin(lesson),
+        }
+    }
 }
 
 pub struct ExportState {
@@ -114,6 +134,10 @@ pub enum ConfirmAction {
         session_id: String,
         process_id: String,
     },
+    DeleteLesson {
+        lesson_id: String,
+    },
+    ClearLessons,
 }
 
 pub struct LoginState {
@@ -164,16 +188,32 @@ pub struct PickerItem {
     pub label: String,
     pub detail: String,
     pub selectable: bool,
+    pub accent: Option<Color>,
 }
 
 impl PickerItem {
+    pub fn new(id: impl Into<String>, label: impl Into<String>, detail: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            detail: detail.into(),
+            selectable: true,
+            accent: None,
+        }
+    }
+
     pub fn header(label: impl Into<String>) -> Self {
         Self {
             id: String::new(),
             label: label.into(),
             detail: String::new(),
             selectable: false,
+            accent: None,
         }
+    }
+
+    pub fn with_accent(self, accent: Option<Color>) -> Self {
+        Self { accent, ..self }
     }
 }
 
@@ -448,12 +488,7 @@ mod tests {
     use super::*;
 
     fn item(id: &str, label: &str) -> PickerItem {
-        PickerItem {
-            id: id.into(),
-            label: label.into(),
-            detail: String::new(),
-            selectable: true,
-        }
+        PickerItem::new(id, label, "")
     }
 
     fn picker() -> PickerState {

@@ -376,12 +376,23 @@ async fn stream_summary(
     request: Value,
 ) -> model_stream::StreamOutcome {
     let (abort_token, owns_token) = crate::abort::join_or_register(session_id);
+    if let Some(refusal) = crate::repository_index::index_failure(directory, &abort_token).await {
+        if owns_token {
+            crate::abort::clear(session_id);
+        }
+        return refusal;
+    }
     let (tx, rx) = mpsc::channel(256);
     let client = state.client.clone();
     let stream_base = endpoint.0.clone();
     let stream_token = endpoint.1.clone();
+    let stop = abort_token.clone();
     tokio::spawn(async move {
-        let _ = gateway::stream_turn(&client, &stream_base, &stream_token, &request, tx).await;
+        tokio::select! {
+            biased;
+            () = stop.cancelled() => {}
+            _ = gateway::stream_turn(&client, &stream_base, &stream_token, &request, tx) => {}
+        }
     });
     let outcome =
         model_stream::consume_stream(state, directory, session_id, assistant_id, rx, abort_token)
@@ -411,7 +422,10 @@ fn attempt_failed(outcome: &model_stream::StreamOutcome, parts: &[Value]) -> boo
 }
 
 fn retry_on_fallback(outcome: &model_stream::StreamOutcome, parts: &[Value]) -> bool {
-    attempt_failed(outcome, parts) && outcome.unauthorized.is_none() && !denied_by_policy(outcome)
+    outcome.finish_reason != "repository_index_failed"
+        && attempt_failed(outcome, parts)
+        && outcome.unauthorized.is_none()
+        && !denied_by_policy(outcome)
 }
 
 fn denied_by_policy(outcome: &model_stream::StreamOutcome) -> bool {

@@ -14,8 +14,12 @@ fn rejects_non_loopback() {
 }
 
 #[test]
-fn rejects_https() {
-    assert!(parse_loopback("https://localhost:8080/cb").is_err());
+fn parses_tls_loopback_and_refuses_other_hosts() {
+    assert_eq!(
+        parse_loopback("https://localhost:8080/cb"),
+        Ok((8080, String::from("/cb")))
+    );
+    assert!(parse_loopback("https://example.com:8080/cb").is_err());
 }
 
 #[test]

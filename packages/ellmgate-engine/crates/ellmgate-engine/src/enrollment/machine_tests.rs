@@ -7,6 +7,12 @@ use crate::enrollment::mak_keys::fake::FakeMakProvider;
 use crate::enrollment::record::parse_record;
 use crate::enrollment::test_console::{self, DEPLOYMENT, ENROLLMENT, Mode, TOKEN};
 
+#[test]
+fn an_isolated_engine_cannot_modify_the_host_machine() {
+    assert!(!SystemEnv.elevated());
+    assert!(machine_path(MACHINE_RECORD_FILE).is_err());
+}
+
 pub(in crate::enrollment) fn pinned_console_key() -> crate::config_signature::PublicKey {
     let (kid, public_key) = test_console::signing_public_key();
     crate::config_signature::PublicKey { kid, public_key }
@@ -710,4 +716,32 @@ async fn a_version_2_refusal_that_is_not_invalid_request_does_not_fall_back_to_v
         .map(|body| body["v"].clone())
         .collect();
     assert_eq!(versions, vec![Value::from(2)]);
+}
+
+#[tokio::test]
+async fn a_replaced_machine_enrolment_is_told_to_its_console_and_its_key_forgotten() {
+    use crate::enrollment::machine_enroll::{previous_machine_enrolment, retire_previous};
+    let mock = test_console::start(Mode::Accept).await;
+    let env = without_mak(&mock.url);
+    assert!(previous_machine_enrolment(&env).is_none());
+    enroll_machine(&env, token_path(), EnrollOptions::default())
+        .await
+        .expect("enrolled");
+    let previous = previous_machine_enrolment(&env).expect("previous enrolment");
+    let http = crate::enrollment::client::http_client().expect("client");
+    let other = AdminConsole::parse("https://replacement.example.com").expect("console");
+    retire_previous(&env, &http, previous, &other).await;
+    assert_eq!(
+        mock.seen.lock().expect("seen").unenroll_proofs,
+        vec![(String::from(ENROLLMENT), true)]
+    );
+    assert!(
+        env.load_device_key(&AdminConsole::parse(&mock.url).expect("console"))
+            .is_none(),
+        "the old console's device key is forgotten"
+    );
+    assert!(
+        env.stored_record().is_some(),
+        "retiring the old key leaves the machine record in place"
+    );
 }

@@ -110,7 +110,7 @@ async fn an_identity_provider_token_naming_the_bot_client_is_refused_on_every_ro
             &ordinary_claims(
                 IDP_ISSUER,
                 "agent-client",
-                json!({ "azp": "ellmgate-bot-host" }),
+                json!({ "azp": "ellmgate-bot-host", "client_id": "ellmgate-bot-host", "jti": "test-token" }),
             ),
         );
         assert!(matches!(
@@ -119,7 +119,11 @@ async fn an_identity_provider_token_naming_the_bot_client_is_refused_on_every_ro
         ));
         let person = mint(
             &key,
-            &ordinary_claims(IDP_ISSUER, "agent-client", json!({ "azp": "agent-client" })),
+            &ordinary_claims(
+                IDP_ISSUER,
+                "agent-client",
+                json!({ "azp": "agent-client", "client_id": "agent-client", "jti": "test-token" }),
+            ),
         );
         let user = authenticate(&verifier, &person)
             .await

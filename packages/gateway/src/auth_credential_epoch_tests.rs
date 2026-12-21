@@ -207,7 +207,9 @@ async fn an_identity_provider_token_issued_after_the_epoch_is_accepted() {
 async fn an_identity_provider_token_without_iat_is_judged_by_its_nbf() {
     let key = test_key("idp-1");
     let server = jwks_server(json!({ "keys": [key.jwk.clone()] })).await;
-    let verifier = managed(vec![idp_entry(&server.url)]);
+    let verifier = managed(vec![idp_entry(&server.url).with_access_token_profile(
+        crate::trusted_issuers::registry::AccessTokenProfile::Entra,
+    )]);
     let epoch = now() - 30;
     let store = store_with(&[changed(ALICE, 1, Some(epoch))]);
     let nbf_only = |not_before: i64| {
@@ -216,14 +218,24 @@ async fn an_identity_provider_token_without_iat_is_judged_by_its_nbf() {
             object.remove("iat");
         }
         claims["nbf"] = json!(not_before);
+        claims["scp"] = json!("gateway.invoke");
         claims
     };
-    let before = authenticate(&verifier, &store, &mint(&key, &nbf_only(epoch - 1))).await;
+    let before = authenticate(
+        &verifier,
+        &store,
+        &mint_typed(&key, &nbf_only(epoch - 1), Some("JWT")),
+    )
+    .await;
     assert!(reauthentication_required(&before));
     assert!(
-        authenticate(&verifier, &store, &mint(&key, &nbf_only(epoch)))
-            .await
-            .is_ok()
+        authenticate(
+            &verifier,
+            &store,
+            &mint_typed(&key, &nbf_only(epoch), Some("JWT"))
+        )
+        .await
+        .is_ok()
     );
 }
 

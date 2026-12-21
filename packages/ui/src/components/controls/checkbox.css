@@ -65,12 +65,12 @@
   }
 
   &:hover:not([data-disabled]) [data-slot="tickbox-box"] {
-    border-color: var(--primary);
+    border-color: var(--primary-strong);
   }
 
   &[data-checked] [data-slot="tickbox-box"],
   &[data-indeterminate] [data-slot="tickbox-box"] {
-    border-color: var(--primary);
+    border-color: var(--primary-strong);
     background: var(--primary);
   }
 

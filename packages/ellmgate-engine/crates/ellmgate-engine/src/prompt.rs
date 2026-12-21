@@ -24,17 +24,8 @@ pub(crate) struct GatewayConfig {
 pub(crate) fn gateway_config() -> anyhow::Result<GatewayConfig> {
     let configured = crate::bot_seam::hooks()
         .gateway_url()
-        .or_else(crate::config_get::gateway_url);
-    let base_url = configured
-        .or_else(|| {
-            crate::config::development_env("ELLMGATE_GATEWAY_URL")
-                .filter(|url| !url.trim().is_empty())
-        })
-        .ok_or_else(|| {
-            anyhow::anyhow!(
-                "No gateway is configured. The admin console must provision a gateway URL."
-            )
-        })?;
+        .or_else(gateway::configured_base_url);
+    let base_url = gateway::resolve_base_url(configured)?;
     let token = crate::provision::read_bearer()
         .filter(|token| !token.trim().is_empty())
         .or_else(|| {
@@ -44,10 +35,7 @@ pub(crate) fn gateway_config() -> anyhow::Result<GatewayConfig> {
         .ok_or_else(|| {
             anyhow::anyhow!("No session token available for the gateway. Sign in again.")
         })?;
-    Ok(GatewayConfig {
-        base_url: base_url.trim().trim_end_matches('/').to_string(),
-        token,
-    })
+    Ok(GatewayConfig { base_url, token })
 }
 
 pub(crate) async fn with_resolved_agent(
@@ -343,7 +331,7 @@ async fn pace_for_rate_limit(
     tokio::time::sleep(std::time::Duration::from_millis(wait_ms)).await;
 }
 
-fn usage_tokens(usage: &TurnUsage) -> Value {
+pub(crate) fn usage_tokens(usage: &TurnUsage) -> Value {
     json!({
         "input": usage.prompt_tokens,
         "output": usage.completion_tokens,
@@ -359,7 +347,7 @@ fn zero_tokens() -> Value {
     json!({ "input": 0, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } })
 }
 
-fn compute_cost(cost: &Value, tokens: &Value) -> f64 {
+pub(crate) fn compute_cost(cost: &Value, tokens: &Value) -> f64 {
     let rate = |key: &str| cost.get(key).and_then(Value::as_f64).unwrap_or(0.0);
     let count = |key: &str| tokens.get(key).and_then(Value::as_f64).unwrap_or(0.0);
     let cache = |key: &str| {
@@ -422,7 +410,15 @@ pub(crate) use agent_cycle::*;
 
 mod gate_step;
 
+pub(crate) mod harness_actions;
+
+mod harness_step;
+
 mod step_snapshot;
+
+mod step_usage;
+
+pub(crate) mod unoffered_tools;
 
 mod turn;
 use turn::*;
@@ -479,7 +475,8 @@ pub async fn session_prompt(
         return Json(last).into_response();
     }
 
-    match drive_session(&state, &directory, &session_id, &worktree, &cwd).await {
+    let client = crate::agent_controls::request_client(&headers);
+    match drive_session_for_client(&state, &directory, &session_id, &worktree, &cwd, client).await {
         Ok(result) => Json(result).into_response(),
         Err(error) => CommandFailure::from(error).into_response(),
     }
@@ -562,5 +559,13 @@ mod tool_default_dispatch_tests;
 mod bash_dispatch_tests;
 
 #[cfg(test)]
+#[path = "prompt/heavy_shell_order_tests.rs"]
+mod heavy_shell_order_tests;
+
+#[cfg(test)]
 #[path = "prompt/overflow_on_first_step_tests.rs"]
 mod overflow_on_first_step_tests;
+
+#[cfg(test)]
+#[path = "prompt/seam_defaults_tests.rs"]
+mod seam_defaults_tests;

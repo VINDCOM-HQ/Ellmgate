@@ -146,7 +146,7 @@ const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(async (input, ini
   return respond ? respond() : Response.json({ error: "Not found" }, { status: 404 })
 })
 
-const { actions } = await import("./+page.server")
+const { actions, load } = await import("./+page.server")
 
 const event = (fields: Record<string, string> = {}, headers: Record<string, string> = {}) => {
   const body = new FormData()
@@ -426,5 +426,25 @@ describe("licence page activation server URL refusals", () => {
     expect(result.status).toBe(400)
     expect(result.data.error).toBe(text)
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe("licence page load", () => {
+  const loadEvent = () =>
+    ({ request: new Request("http://localhost/license"), url: new URL("http://localhost/license") }) as never
+
+  async function licensedTo(): Promise<unknown> {
+    const data = (await load(loadEvent())) as { license: { licensedTo: unknown } }
+    return data.license.licensedTo
+  }
+
+  it("names the organisation a stored licence was issued to", async () => {
+    licenceStates.push(active)
+    expect(await licensedTo()).toBe("Corp")
+  })
+
+  it("names nobody while no licence is stored", async () => {
+    licenceStates.push(unlicensed)
+    expect(await licensedTo()).toBeNull()
   })
 })

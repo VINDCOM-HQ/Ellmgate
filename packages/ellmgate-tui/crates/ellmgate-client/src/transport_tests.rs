@@ -105,3 +105,42 @@ async fn a_reply_within_the_cap_is_read_whole() {
     assert_eq!(&body[..], br#"{"status":"ok"}"#);
     let _ = server.await;
 }
+
+#[test]
+fn engine_base_requires_https_or_an_allowed_numeric_loopback() {
+    let remote = "https://engine.example.test:9443/engine";
+    assert_eq!(
+        engine_base_url(remote, false, false).unwrap().as_str(),
+        remote
+    );
+    for target in [
+        "http://engine.example.test",
+        "http://localhost:4096",
+        "http://127.1:4096",
+        "http://0x7f000001:4096",
+        "http://127.0.0.1@engine.example.test",
+        "https://engine.example.test?x=y",
+        "https://engine.example.test#fragment",
+        "ftp://engine.example.test",
+    ] {
+        assert!(engine_base_url(target, true, false).is_none(), "{target}");
+    }
+    for target in ["http://127.0.0.1:4096", "http://[::1]:4096"] {
+        assert!(engine_base_url(target, false, false).is_none(), "{target}");
+        assert!(engine_base_url(target, true, false).is_some(), "{target}");
+    }
+    assert_eq!(
+        engine_base_url("http://localhost:4096", true, true)
+            .unwrap()
+            .as_str(),
+        "http://127.0.0.1:4096/"
+    );
+}
+
+#[tokio::test]
+async fn engine_requests_do_not_follow_redirects() {
+    let (url, server) = one_shot(307, "Location: http://127.0.0.1:1/elsewhere\r\n", "").await;
+    let response = within(builder(&url).send()).await.expect("response");
+    assert_eq!(response.status(), StatusCode::TEMPORARY_REDIRECT);
+    server.await.expect("fixture finished");
+}

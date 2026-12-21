@@ -87,7 +87,7 @@ describe("Public release workflow", () => {
       "github.repository == 'VINDCOM-HQ/ellmgate' && vars.PUBLIC_RELEASE_ENABLED == 'true' && github.ref == 'refs/heads/main'",
     )
     for (const [id, found] of Object.entries(parsed.jobs).filter(([id]) => id !== "resolve")) {
-      expect({ id, if: found.if }).toEqual({ id, if: "needs.resolve.outputs.publish == 'true'" })
+      expect({ id, allowed: found.if?.includes("needs.resolve.outputs.publish == 'true'") }).toEqual({ id, allowed: true })
       expect([found.needs ?? []].flat()).toContain("resolve")
     }
   })
@@ -225,15 +225,31 @@ describe("Public release workflow", () => {
     }
   })
 
-  it("pushes images only through community-images.yml and its community-images environment", async () => {
+  it("publishes immutable images before the release and moves aliases only after release publication", async () => {
     const { text, parsed } = await load(WORKFLOW)
     const images = job(parsed, "images")
     expect(images.uses).toBe("./.github/workflows/community-images.yml")
-    expect(images.with).toEqual({ image: "all", push: true, tag: "${{ needs.resolve.outputs.version }}", latest: true })
-    expect(images.needs).toEqual(["resolve", "desktop", "vscode"])
-    expect(images.secrets).toBeUndefined()
-    expect(text.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.RELEASE_APP_PRIVATE_KEY"])
-    expect(text).not.toContain("docker/login-action")
+    expect(images.with).toEqual({ image: "all", push: true, tag: "${{ needs.resolve.outputs.version }}", latest: false })
+    expect(images.needs).toEqual(["resolve", "desktop", "vscode", "catalogue-key"])
+    expect(images.secrets).toEqual({
+      DOCKERHUB_COMMUNITY_USERNAME: "${{ secrets.DOCKERHUB_COMMUNITY_USERNAME }}",
+      DOCKERHUB_COMMUNITY_TOKEN: "${{ secrets.DOCKERHUB_COMMUNITY_TOKEN }}",
+    })
+    expect(text.match(/secrets\.[A-Z_]+/g)).toEqual([
+      "secrets.RELEASE_CATALOG_PRIVATE_KEY",
+      "secrets.DOCKERHUB_COMMUNITY_USERNAME",
+      "secrets.DOCKERHUB_COMMUNITY_TOKEN",
+      "secrets.RELEASE_CATALOG_PRIVATE_KEY",
+      "secrets.RELEASE_APP_PRIVATE_KEY",
+      "secrets.DOCKERHUB_COMMUNITY_USERNAME",
+      "secrets.DOCKERHUB_COMMUNITY_TOKEN",
+    ])
+    const promotion = job(parsed, "promote-images")
+    expect(promotion.needs).toEqual(["resolve", "images", "release"])
+    expect(promotion.environment).toBe("community-images")
+    expect(promotion.permissions).toEqual({ contents: "read" })
+    expect(runText(promotion)).toContain("/releases/latest")
+    expect(runText(promotion)).toContain("latest points to")
     const called = await load(IMAGES)
     const loginJobs = Object.entries(called.parsed.jobs).filter(([, found]) =>
       (found.steps ?? []).some((step) => step.uses?.startsWith("docker/login-action@")),
@@ -301,6 +317,27 @@ describe("Public release workflow", () => {
       expect(inputs.release).toEqual(expect.objectContaining({ type: "boolean", default: false }))
       expect(Object.keys(called.on)).toContain("workflow_dispatch")
     }
+  })
+
+  it("signs catalogue metadata in the protected release job before hashing and publishing", async () => {
+    const { parsed } = await load(WORKFLOW)
+    const release = job(parsed, "release")
+    const preflight = job(parsed, "catalogue-key")
+    expect(preflight.environment).toBe("release-publish")
+    expect(runText(preflight)).toContain("--check-key")
+    expect(job(parsed, "images").needs).toContain("catalogue-key")
+    expect(job(parsed, "images").if).not.toMatch(/always|cancelled/)
+    const step = release.steps?.find((entry) => entry.name === "Sign the Community release catalogue")
+    expect(release.environment).toBe("release-publish")
+    expect(step?.if).toBeUndefined()
+    expect(job(parsed, "catalogue-key").if).toBe("needs.resolve.outputs.publish == 'true'")
+    expect(step?.env?.RELEASE_CATALOG_PRIVATE_KEY).toBe("${{ secrets.RELEASE_CATALOG_PRIVATE_KEY }}")
+    const script = runText(release)
+    const sign = script.indexOf("community-release-catalog.ts")
+    expect(sign).toBeGreaterThanOrEqual(0)
+    expect(sign).toBeLessThan(script.indexOf("sha256sum -- * > SHA256SUMS"))
+    expect((await load(DESKTOP)).text).not.toContain("RELEASE_CATALOG_PRIVATE_KEY")
+    expect((await load(DESKTOP)).text).not.toContain("community-updater")
   })
 
   it("keeps each called workflow in its own concurrency group so it never cancels the caller", async () => {

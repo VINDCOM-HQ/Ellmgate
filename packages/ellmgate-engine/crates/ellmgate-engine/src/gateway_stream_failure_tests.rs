@@ -28,7 +28,7 @@ where
             respond(stream).await;
         }
     });
-    format!("http://{addr}")
+    crate::gateway_device::fixture_url(addr)
 }
 
 async fn reply(response: &'static str) -> String {
@@ -162,7 +162,7 @@ async fn an_unreachable_gateway_is_reported_rather_than_silently_dropped() {
         idle: Duration::from_secs(20),
     };
     assert_eq!(
-        first_event_within(&format!("http://{addr}"), patient).await,
+        first_event_within(&crate::gateway_device::fixture_url(addr), patient).await,
         Some(GatewayEvent::Error(crate::gateway::GatewayFailure::new(
             ellmgate_engine_api::turn_error::TurnErrorCode::GatewayUnreachable,
             GATEWAY_CONNECTION_LOST_MESSAGE

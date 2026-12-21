@@ -2,6 +2,7 @@ import "@/app-styles.css"
 import { ErrorBoundary, Show, Suspense, lazy, type Component, type JSX, type ParentProps } from "solid-js"
 import { Navigate, Route, Router, type RouteSectionProps } from "@solidjs/router"
 import { MetaProvider } from "@solidjs/meta"
+import { Toast } from "@ellmgate-ai/ui/feedback/toast"
 import { Font } from "@ellmgate-ai/ui/brand/font"
 import { MarkdownParserProvider } from "@ellmgate-ai/ui/providers/markdown-parser"
 import { CodeViewProvider, DiffViewProvider } from "@ellmgate-ai/ui/providers/renderers"
@@ -25,9 +26,9 @@ import { ModelCatalogProvider } from "@/context/models/model-catalog"
 import { ActionsProvider } from "@/context/actions/actions"
 import { LocaleProvider, useLocale } from "@/context/locale/locale"
 import { useHost } from "@/context/host/host-bridge"
-import { ReleaseHighlightsProvider } from "@/context/release/release-highlights"
 import { EnterpriseBrandingProvider } from "@/context/enterprise-branding"
 import Layout from "@/pages/shell"
+import { useUpdatePoller } from "@/pages/shell/update-poller"
 import DirectoryLayout from "@/pages/project-scope"
 import { ErrorPage } from "@/pages/crash-screen"
 import { pickServerUrl, readServerUrlEnv } from "@/app-server-url"
@@ -74,6 +75,11 @@ function RenderingProviders(props: ParentProps) {
   )
 }
 
+function UpdateCheck() {
+  useUpdatePoller({ hostBridge: useHost(), i18n: useLocale() })
+  return null
+}
+
 export const AppBaseProviders = (props: ParentProps) => {
   return (
     <MetaProvider>
@@ -81,9 +87,13 @@ export const AppBaseProviders = (props: ParentProps) => {
       <ThemeProvider>
         <LocaleProvider>
           <LocaleBridge>
+            <Toast.Region />
+            <UpdateCheck />
             <ErrorBoundary fallback={showError}>
               <ModalStackProvider>
-                <RenderingProviders>{props.children}</RenderingProviders>
+                <PreferencesProvider>
+                  <RenderingProviders>{props.children}</RenderingProviders>
+                </PreferencesProvider>
               </ModalStackProvider>
             </ErrorBoundary>
           </LocaleBridge>
@@ -118,25 +128,15 @@ function EnterpriseLayer(props: ParentProps) {
   return <EnterpriseBrandingProvider>{props.children}</EnterpriseBrandingProvider>
 }
 
-function PreferenceLayer(props: ParentProps) {
-  return (
-    <PreferencesProvider>
-      <ActionsProvider>
-        <ReleaseHighlightsProvider>{props.children}</ReleaseHighlightsProvider>
-      </ActionsProvider>
-    </PreferencesProvider>
-  )
-}
-
 function WorkbenchLayer(props: ParentProps) {
   return (
-    <PreferenceLayer>
+    <ActionsProvider>
       <WorkbenchProvider>
         <ModelCatalogProvider>
           <AlertsProvider>{props.children}</AlertsProvider>
         </ModelCatalogProvider>
       </WorkbenchProvider>
-    </PreferenceLayer>
+    </ActionsProvider>
   )
 }
 

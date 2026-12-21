@@ -112,8 +112,12 @@ mod platform {
 
     use super::bounded;
 
+    #[cfg(target_os = "linux")]
+    const DIR_ACCESS: libc::c_int = libc::O_PATH;
+    #[cfg(not(target_os = "linux"))]
+    const DIR_ACCESS: libc::c_int = libc::O_RDONLY;
     pub(super) const DIR_FLAGS: libc::c_int =
-        libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
+        DIR_ACCESS | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC;
     const FILE_FLAGS: libc::c_int =
         libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
 

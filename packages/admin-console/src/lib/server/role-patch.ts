@@ -6,6 +6,9 @@ import type { AuthContext } from "#lib/server/auth.ts"
 import { RoleChangeAuthority } from "#lib/server/role-change-authority.ts"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { validateRoleApplicability } from "#lib/server/role-applicability-validation.ts"
+import { roleGroupIds } from "#lib/server/role-matching.ts"
+import { requireLicenceForRoleGroups } from "#lib/server/role-group-licence.ts"
+import { isGlobalAdministratorRole } from "#lib/built-in-roles.ts"
 import { ConsoleAccessHolders } from "#lib/server/console-access-holders.ts"
 import {
   activeSubjectIds,
@@ -32,7 +35,6 @@ import {
 export const updateRoleSchema = z
   .object({
     name: roleWriteFields.name,
-    entraGroupIds: roleWriteFields.entraGroupIds,
     idpGroupIds: roleWriteFields.idpGroupIds,
     permissions: roleWriteFields.permissions,
     effortPolicy: roleWriteFields.effortPolicy,
@@ -59,12 +61,13 @@ export type Patched = {
 }
 
 function groupFieldsFor(body: RoleUpdate): GroupFields {
-  if (body.idpGroupIds && !body.entraGroupIds) return { idpGroupIds: body.idpGroupIds, entraGroupIds: body.idpGroupIds }
-  if (body.entraGroupIds && !body.idpGroupIds)
-    return { idpGroupIds: body.entraGroupIds, entraGroupIds: body.entraGroupIds }
+  return body.idpGroupIds === undefined ? {} : { idpGroupIds: body.idpGroupIds, entraGroupIds: [] }
+}
+
+function groupsAfter(current: RoleRow, groups: GroupFields): Required<GroupFields> {
   return {
-    ...(body.idpGroupIds ? { idpGroupIds: body.idpGroupIds } : {}),
-    ...(body.entraGroupIds ? { entraGroupIds: body.entraGroupIds } : {}),
+    idpGroupIds: groups.idpGroupIds ?? current.idpGroupIds ?? [],
+    entraGroupIds: groups.entraGroupIds ?? current.entraGroupIds ?? [],
   }
 }
 
@@ -75,10 +78,9 @@ function sameMembers(left: readonly string[] | null | undefined, right: readonly
 
 function membershipChanged(current: RoleRow, body: RoleUpdate, groups: GroupFields, plan: AssignmentPlan | null) {
   const applicability = body.applicability !== undefined && body.applicability !== current.applicability
-  const idpGroups = groups.idpGroupIds !== undefined && !sameMembers(groups.idpGroupIds, current.idpGroupIds)
-  const entraGroups = groups.entraGroupIds !== undefined && !sameMembers(groups.entraGroupIds, current.entraGroupIds)
+  const groupsChanged = !sameMembers(roleGroupIds(groupsAfter(current, groups)), roleGroupIds(current))
   const assignments = plan !== null && plan.insert.length + plan.reactivate.length + plan.revoke.length > 0
-  return applicability || idpGroups || entraGroups || assignments
+  return applicability || groupsChanged || assignments
 }
 
 export async function loadRole(executor: Pick<Tx, "select">, tenantId: string, roleId: string): Promise<RoleRow | undefined> {
@@ -121,6 +123,7 @@ export async function patchRole(
   assertAssigneesMatchApplicability(applicability, body.assignedUserIds)
   const { subjects, plan, activeAfter } = await planAssignments(tx, auth.tenantId, current, body)
   const groupFields = groupFieldsFor(body)
+  const groups = groupsAfter(current, groupFields)
   const permissions = updatedRolePermissions(body, current.permissions)
   const scopeChanged =
     body.departmentScopeId !== undefined && body.departmentScopeId !== storedDepartmentScopeId(current.permissions)
@@ -148,8 +151,7 @@ export async function patchRole(
 
   const validation = validateRoleApplicability({
     applicability,
-    entraGroupIds: groupFields.entraGroupIds ?? current.entraGroupIds,
-    idpGroupIds: groupFields.idpGroupIds ?? current.idpGroupIds,
+    ...groups,
     assignedSubjectIds: activeAfter,
     permissions: body.permissions ?? roleFlags(current.permissions),
     isSystem: current.isSystem,
@@ -158,6 +160,12 @@ export async function patchRole(
   if (!validation.ok) {
     throw new ApiError(400, friendlyRoleError(validation.reasonCode), validation.reasonCode)
   }
+  await requireLicenceForRoleGroups({
+    stored: { applicability: current.applicability, groupIds: roleGroupIds(current) },
+    applicability,
+    groupIds: roleGroupIds(groups),
+    reservedBindingAllowed: isGlobalAdministratorRole(current),
+  })
 
   assertScopeFitsFlags(permissions)
   if (scopeChanged) await assertDepartmentScopeInTenant(auth.tenantId, body.departmentScopeId)
@@ -167,8 +175,7 @@ export async function patchRole(
       id: current.id,
       permissions: (permissions ?? current.permissions ?? {}) as Record<string, unknown>,
       applicability: validation.applicability,
-      idpGroupIds: groupFields.idpGroupIds ?? current.idpGroupIds ?? [],
-      entraGroupIds: groupFields.entraGroupIds ?? current.entraGroupIds ?? [],
+      ...groups,
       assignedSubjectIds: activeAfter,
     }),
   )

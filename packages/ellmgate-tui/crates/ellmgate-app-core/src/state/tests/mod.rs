@@ -217,6 +217,9 @@ fn user_tokens() -> UserTokens {
     }
 }
 
+mod attention_bell;
+mod improve_offered;
+mod improvement_loop;
 mod part_1;
 mod part_2;
 mod part_3;
@@ -224,3 +227,7 @@ mod part_4;
 mod part_5;
 mod part_6;
 mod part_7;
+mod session_cost;
+mod sub_agent_questions;
+mod sub_agent_tree;
+mod trigger_results;

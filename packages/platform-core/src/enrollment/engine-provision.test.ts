@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import z from "zod"
+import { EngineRequestRefused } from "@ellmgate-ai/sdk/engine-http"
 import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 
 const CONTRACT = join(import.meta.dir, "..", "..", "..", "sdk")
@@ -28,6 +29,10 @@ const ok = (body: unknown): EngineProvision.Answer => ({ status: 200, body: { da
 const refusal = (status: number, code: string): EngineProvision.Answer => ({
   status,
   body: { error: { code, message: "engine text", status } },
+})
+const hostRefusal = (status: number, code: string, consoleHost: string): EngineProvision.Answer => ({
+  status,
+  body: { error: { code, message: "engine text", status, details: { consoleHost } } },
 })
 
 function recordingFetcher(answer: { status: number; body: unknown }) {
@@ -64,7 +69,14 @@ describe("EngineProvision.verdict", () => {
     [refusal(503, "console_unavailable"), { kind: "blocked", reason: "unreachable" }],
     [refusal(403, "enrollment_revoked"), { kind: "blocked", reason: "revoked" }],
     [refusal(403, "enrolled_device_required"), { kind: "blocked", reason: "enrolled_device_required" }],
-    [refusal(502, "config_unverified"), { kind: "blocked", reason: "generic" }],
+    [refusal(502, "config_unverified"), { kind: "blocked", reason: "config_unverified" }],
+    [refusal(409, "deployment_mismatch"), { kind: "blocked", reason: "other_deployment" }],
+    [refusal(409, "device_not_recognised"), { kind: "blocked", reason: "device_not_recognised" }],
+    [
+      hostRefusal(409, "deployment_mismatch", "console.example.com"),
+      { kind: "blocked", reason: "other_deployment", consoleHost: "console.example.com" },
+    ],
+    [hostRefusal(409, "device_not_recognised", "evil host/../x"), { kind: "blocked", reason: "device_not_recognised" }],
     [refusal(401, "unauthorized"), { kind: "blocked", reason: "unauthenticated" }],
     [refusal(401, "session_expired"), { kind: "blocked", reason: "unauthenticated" }],
     [refusal(409, "client_api_unsupported"), { kind: "blocked", reason: "update_required" }],
@@ -85,6 +97,22 @@ describe("EngineProvision.verdict", () => {
     expect(EngineProvision.messageFor("enrolled_device_required")).toBe(
       "This organisation requires an enrolled device. Ask IT to enrol this device.",
     )
+  })
+
+  it("names the console a device is enrolled with when it belongs to another deployment", () => {
+    expect(EngineProvision.messageFor("other_deployment", "localhost:5000")).toBe(
+      "This device is enrolled with a different Ellmgate deployment (localhost:5000). Ask your IT administrator to re-enrol it for this organisation.",
+    )
+    expect(EngineProvision.messageFor("device_not_recognised", "localhost:5000")).toContain(
+      "The admin console at localhost:5000 does not recognise this device's enrolment.",
+    )
+    expect(EngineProvision.messageFor("config_unverified", "localhost:5000")).toContain("from localhost:5000")
+    expect(EngineProvision.messageFor("revoked", "localhost:5000")).toContain("with localhost:5000")
+  })
+
+  it("keeps a fixed message without a console and for reasons that never name one", () => {
+    expect(EngineProvision.messageFor("other_deployment")).toBe(EngineProvision.MESSAGES.other_deployment)
+    expect(EngineProvision.messageFor("generic", "localhost:5000")).toBe(EngineProvision.MESSAGES.generic)
   })
 
   it("has a fixed message for every blocked reason", () => {
@@ -184,3 +212,102 @@ describe("EngineProvision.request", () => {
     expect(calls).toEqual([])
   })
 })
+
+describe("EngineProvision.attempt failure kinds", () => {
+  const endpoint = { baseUrl: "http://127.0.0.1:4096", clientHeader: "desktop/0.1.0; api=1; rev=1" }
+
+  const throwing =
+    (thrown: unknown): EngineProvision.Fetcher =>
+    async () => {
+      throw thrown
+    }
+
+  const answering =
+    (status: number, text: () => Promise<string>): EngineProvision.Fetcher =>
+    async () => ({ status, text })
+
+  const named = (name: string, message: string) => Object.assign(new Error(message), { name })
+
+  it.each([
+    [
+      "guard_refused",
+      throwing(new EngineRequestRefused("Desktop Engine requests cannot follow redirects.")),
+      "EngineRequestRefused",
+    ],
+    ["transport_refused", throwing("using dangerous settings requires the dangerous-settings feature flag"), "string"],
+    ["transport_refused", throwing(new TypeError("Load failed")), "TypeError"],
+    ["timeout", throwing(new DOMException("The operation timed out.", "TimeoutError")), "TimeoutError"],
+    ["aborted", throwing(named("AbortError", "aborted")), "AbortError"],
+    ["unreadable_reply", answering(200, async () => Promise.reject(new TypeError("body"))), "TypeError"],
+  ] as const)("records %s without the thrown text", async (kind, fetcher, errorName) => {
+    const outcome = await EngineProvision.attempt(fetcher, endpoint)
+    expect(outcome.answer).toBeNull()
+    expect(outcome.failure).toEqual({ kind, errorName, status: null, code: null })
+    expect(EngineProvision.verdict(outcome.answer)).toEqual({ kind: "blocked", reason: "generic" })
+    expect(EngineProvision.describeFailure(outcome.failure ?? fail())).toBe(`${kind} (${errorName})`)
+  })
+
+  it("records a sync throw from the transport as a transport refusal", async () => {
+    const fetcher = (() => {
+      throw new RangeError("sync")
+    }) as unknown as EngineProvision.Fetcher
+    const outcome = await EngineProvision.attempt(fetcher, endpoint)
+    expect(outcome.failure).toEqual({ kind: "transport_refused", errorName: "RangeError", status: null, code: null })
+  })
+
+  it("never copies an unsafe error name", async () => {
+    const outcome = await EngineProvision.attempt(throwing(named("Bearer abc.def", "x")), endpoint)
+    expect(outcome.failure?.errorName).toBe("Error")
+  })
+
+  it("records an invalid client header as a bad request without calling the engine", async () => {
+    const { fetcher, calls } = recordingFetcher({ status: 200, body: { data: result({ approvedModelCount: 1 }) } })
+    const outcome = await EngineProvision.attempt(fetcher, { ...endpoint, clientHeader: "desktop" })
+    expect(outcome.failure?.kind).toBe("bad_request")
+    expect(calls).toEqual([])
+  })
+
+  it("records a 200 reply that is not the v1 result as a bad reply", async () => {
+    const outcome = await EngineProvision.attempt(
+      answering(200, async () => "<html>secret page</html>"),
+      endpoint,
+    )
+    expect(outcome.answer).toEqual({ status: 200, body: undefined })
+    expect(outcome.failure).toEqual({ kind: "bad_reply", errorName: null, status: 200, code: null })
+    expect(EngineProvision.failureCode(outcome.failure ?? fail())).toBe("bad_reply")
+  })
+
+  it("records an unmapped refusal with its status and engine code only", async () => {
+    const body = { error: { code: "engine_state_unexpected", message: "token abc", status: 502 } }
+    const outcome = await EngineProvision.attempt(
+      answering(502, async () => JSON.stringify(body)),
+      endpoint,
+    )
+    expect(outcome.failure).toEqual({
+      kind: "unexpected_status",
+      errorName: null,
+      status: 502,
+      code: "engine_state_unexpected",
+    })
+    expect(EngineProvision.describeFailure(outcome.failure ?? fail())).toBe("unexpected_status:502:engine_state_unexpected")
+  })
+
+  it("records a status without a house error as its status only", async () => {
+    const outcome = await EngineProvision.attempt(
+      answering(404, async () => "Not Found"),
+      endpoint,
+    )
+    expect(EngineProvision.failureCode(outcome.failure ?? fail())).toBe("unexpected_status:404")
+  })
+
+  it("records nothing for a ready reply or a mapped refusal", async () => {
+    const ready = recordingFetcher({ status: 200, body: { data: result({ approvedModelCount: 1 }) } })
+    expect((await EngineProvision.attempt(ready.fetcher, endpoint)).failure).toBeNull()
+    const refused = recordingFetcher(refusal(401, "not_signed_in"))
+    expect((await EngineProvision.attempt(refused.fetcher, endpoint)).failure).toBeNull()
+  })
+})
+
+function fail(): never {
+  throw new Error("expected a failure")
+}

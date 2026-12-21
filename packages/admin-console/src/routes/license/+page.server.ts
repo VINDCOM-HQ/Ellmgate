@@ -19,6 +19,7 @@ import { resolveUserId } from "#lib/server/chat-utils.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { mapActivationServerStatus } from "#lib/server/license-status-map.ts"
 import { logger } from "#lib/server/server-logger.ts"
+import { hasStoredLicence, licenseHolderName } from "#lib/license-summary.ts"
 
 async function resolveDbUserId(auth: Awaited<ReturnType<typeof requireRole>>): Promise<string | undefined> {
   try {
@@ -194,12 +195,27 @@ function activationFailure(error: unknown, fallback = { status: 502, error: "Act
   return fail(reply.status, { error: reply.error })
 }
 
+async function readLicenceHolder(tenantId: string): Promise<string | null> {
+  try {
+    const [tenant] = await db()
+      .select({ name: tenantTable.name, activationContext: tenantTable.licenseActivationContext })
+      .from(tenantTable)
+      .where(eq(tenantTable.id, tenantId))
+      .limit(1)
+    return licenseHolderName(tenant?.activationContext, tenant?.name)
+  } catch (error) {
+    logger.warn("licence holder name unavailable", { tenantId, error: error instanceof Error ? error.name : "unknown" })
+    return null
+  }
+}
+
 export const load: PageServerLoad = async ({ request, url }) => {
   const auth = await guardPageLoad(url, () => requireRole(request, ["manage_platform", "view_configuration"]))
 
   const licenseCtx = await getEffectiveLicenseContext(auth.tenantId)
   const activationServerUrl = resolveActivationServerUrl()
   const softwareLicenceDocuments = await loadEllmgateLicenceDocuments()
+  const licensedTo = hasStoredLicence(licenseCtx) ? await readLicenceHolder(auth.tenantId) : null
 
   return {
     softwareLicence: {
@@ -219,6 +235,7 @@ export const load: PageServerLoad = async ({ request, url }) => {
       licensed: licenseCtx.licensed,
       status: licenseCtx.status,
       expiresAt: licenseCtx.expiresAt?.toISOString() ?? null,
+      licensedTo,
       features: licenseCtx.features,
       featureAccess: licenseCtx.featureAccess,
       featureCatalog: License.FEATURE_CATALOG,

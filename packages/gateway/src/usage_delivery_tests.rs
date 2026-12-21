@@ -76,6 +76,7 @@ fn record(request_id: Option<&str>) -> UsageRecord {
         client_id: Some("ellmgate-agent".into()),
         client_type: Some("vscode".into()),
         usage_source: None,
+        persona_name: None,
         occurred_at: chrono::Utc::now(),
         measurement_source: crate::admin::UsageMeasurement::Reported,
         reservation_id: None,
@@ -223,11 +224,40 @@ async fn a_record_leaves_out_optional_fields_it_has_no_value_for() {
         "durationMs",
         "reservationId",
         "agentId",
+        "personaName",
     ] {
         assert!(
             !body.contains_key(absent),
             "{absent} must be omitted: {body:?}"
         );
+    }
+}
+
+async fn delivered_persona(persona_name: Option<&str>) -> Option<serde_json::Value> {
+    let (url, recorder) = serve(Vec::new()).await;
+    let sent = UsageRecord {
+        persona_name: persona_name.map(str::to_string),
+        ..record(Some("r"))
+    };
+    deliver_usage_record(&reqwest::Client::new(), &url, "Bearer t", sent, &FAST)
+        .await
+        .expect("delivered");
+    let seen = recorder.seen.lock().unwrap();
+    seen[0].1.get("personaName").cloned()
+}
+
+#[tokio::test]
+async fn a_record_carries_the_persona_name_it_was_made_with() {
+    assert_eq!(
+        delivered_persona(Some("code-review")).await,
+        Some(serde_json::json!("code-review"))
+    );
+}
+
+#[tokio::test]
+async fn a_persona_name_outside_the_rules_is_left_out_and_the_record_still_delivers() {
+    for invalid in ["Code Review", "", "-x", &"p".repeat(129)] {
+        assert_eq!(delivered_persona(Some(invalid)).await, None, "{invalid:?}");
     }
 }
 

@@ -41,6 +41,7 @@ export function createOlderHistory(deps: {
   }
 
   return {
+    loadFor: fetchFor,
     request: () => attempt(0),
     onScroll: (scrollTop: number) => attempt(scrollTop),
   }

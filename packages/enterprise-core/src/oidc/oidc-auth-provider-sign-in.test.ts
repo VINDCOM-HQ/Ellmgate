@@ -19,7 +19,7 @@ const discovery = (issuer: string): DiscoveryDocument => ({
 const config = (overrides: Partial<OidcAuthProvider.Config> = {}): OidcAuthProvider.Config => ({
   discoveryUrl: "https://idp.example.com/.well-known/openid-configuration",
   clientId: "agent",
-  redirectUri: "http://127.0.0.1:19284/auth/callback",
+  redirectUri: "https://127.0.0.1:19284/auth/callback",
   scopes: ["openid"],
   adminConsoleUrl: "https://admin.example.com",
   ...overrides,
@@ -128,6 +128,28 @@ describe("OidcAuthProvider.Config", () => {
       clientId: "agent",
       adminConsoleUrl: "https://admin.example.com",
     })
-    expect(parsed.redirectUri).toBe("http://127.0.0.1:19284/auth/callback")
+    expect(parsed.redirectUri).toBe("https://127.0.0.1:19284/auth/callback")
   })
+})
+
+test("native callbacks require HTTPS unless development is explicit", () => {
+  const previous = process.env.ELLMGATE_ENV
+  const node = process.env.NODE_ENV
+  try {
+    delete process.env.ELLMGATE_ENV
+    for (const port of [19284, 19285, 19286]) {
+      expect(() => OidcAuthProvider.requireRedirectTransport(`https://127.0.0.1:${port}/auth/callback`)).not.toThrow()
+      expect(() => OidcAuthProvider.requireRedirectTransport(`http://127.0.0.1:${port}/auth/callback`)).toThrow("HTTPS")
+    }
+    process.env.ELLMGATE_ENV = "development"
+    process.env.NODE_ENV = "development"
+    expect(() => OidcAuthProvider.requireRedirectTransport("http://127.0.0.1:19284/auth/callback")).not.toThrow()
+    process.env.NODE_ENV = "production"
+    expect(() => OidcAuthProvider.requireRedirectTransport("http://127.0.0.1:19284/auth/callback")).toThrow("HTTPS")
+  } finally {
+    if (previous === undefined) delete process.env.ELLMGATE_ENV
+    else process.env.ELLMGATE_ENV = previous
+    if (node === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = node
+  }
 })

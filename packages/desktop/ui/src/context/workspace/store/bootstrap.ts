@@ -76,7 +76,14 @@ function blockingTasks(input: DirectoryBootstrapInput): Task[] {
   return [
     () =>
       sdk.listProviders().then((r) => r.data && setStore("provider", reconcile(withoutDeprecatedModels(r.data.data)))),
-    () => sdk.getCurrentWorkspace().then((r) => setStore("project", r.data?.data.id ?? "")),
+    async () => {
+      const result = await sdk.getCurrentWorkspace({ throwOnError: false })
+      if (result.data || result.response?.status === 404) {
+        setStore("project", result.data?.data.id ?? "")
+        return
+      }
+      throw result.error ?? new Error("Workspace metadata could not be loaded")
+    },
     () => sdk.listAgentProfiles().then((r) => setStore("agent", reconcile(r.data?.data ?? []))),
     () => sdk.getEffectiveSettings().then((r) => setStore("config", reconcile(r.data?.data))),
   ]

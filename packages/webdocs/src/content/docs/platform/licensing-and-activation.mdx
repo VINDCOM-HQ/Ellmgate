@@ -4,8 +4,7 @@ description: "Activate a Community or Enterprise licence on the License page, se
 ---
 
 import Screenshot from "../../../components/Screenshot.astro"
-import adminConsoleLicenseLight from "../../../assets/screenshots/admin-console/license-light.webp"
-import adminConsoleLicenseDark from "../../../assets/screenshots/admin-console/license-dark.webp"
+import ScreenshotPlaceholder from "../../../components/ScreenshotPlaceholder.astro"
 import adminConsolePricingLight from "../../../assets/screenshots/admin-console/pricing-light.webp"
 import adminConsolePricingDark from "../../../assets/screenshots/admin-console/pricing-dark.webp"
 
@@ -17,18 +16,33 @@ import adminConsolePricingDark from "../../../assets/screenshots/admin-console/p
 
 ## Editions
 
-Ellmgate has two editions. Licensing is feature-based: neither edition caps the number of agents or enabled models.
+Ellmgate has two editions. Neither edition caps the number of agents or seats. Community includes up to 3 models, the built-in personas plus 2 custom personas, and up to 5 policies; Enterprise has no limit on any of them (see [Community limits](#community-limits)).
 
 | Edition        | Availability                                   | What it includes                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | -------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Community**  | Free under the Ellmgate Fair-Code License      | Admin Console, gateway, all clients, local sign-in, roles, departments, policies, sandbox policies, models, personas, instructions, AGENTS.md templates, commands, skills, MCP servers, plugins, web search policy, integration keys, device enrolment, quotas and budgets, session exports, config packs, the console assistant, audit recording into the hash-chained audit trail with the read-only Audit Log, and local diagnostic logs on each device                                                                                   |
 | **Enterprise** | Launching soon; pricing will be announced then | Everything in Community, plus external SSO, the Security page (secret scanning, prompt injection detection, PCI and PII protection), advanced data protection, audit trail verification and gap reports, audit export (audit events in the operating system log and in the SIEM export), session activity, Explore, centralised operational logs and alerts, SIEM and log export, the gateway request log, Advisor, Shadow AI, evaluations, the HiveMind Wiki (coming soon), Ellmgate bots for Slack, Teams and Discord, web threat feeds and priority support |
 
-In the console, the **Pricing** page shows the same comparison. While no licence is active, **Compare editions** on the License page links to it.
+The full comparison is on the [editions page](https://ellmgate.ai/pricing); **Compare editions** on the License page opens it. In the console, the **Pricing** page shows the same comparison.
 
 Until a licence is activated the deployment is **not activated**: every feature flag is off and the gateway refuses model traffic. This is not a third edition; activate Community to start.
 
 Activating Enterprise adds capabilities. It never switches off or weakens the controls Community already enforces, such as authentication, authorisation, device enrolment, quota and budget enforcement, and audit recording.
+
+### Community limits
+
+| What                 | Community                                  | Enterprise |
+| -------------------- | ------------------------------------------ | ---------- |
+| Models               | Up to 3 configured models                  | Unlimited  |
+| Personas             | The built-in personas plus 2 custom personas | Unlimited  |
+| Policies (Policies page) | Up to 5 policies, each with any number of rules | Unlimited  |
+
+- **Built-in personas never count.** These are the agents every deployment starts with: `build`, `plan`, `general` and `explore`, and the default set `orchestrator`, `security-review`, `code-review`, `documentation` and `test-writer`.
+- **Every configured model counts**, enabled or not.
+- **Sandbox policies, the web search policy and the other policy pages are not limited.**
+- **At the limit**, the console disables **Add** on the Models, Personas and Policies pages and says why, and the server refuses a new item with a licence refusal (HTTP 403, code `license_required`). Config pack imports and restores are held to the same limits: a pack section that would go past a limit is not imported.
+- **Over the limit**, for example after an Enterprise licence ends: nothing is deleted and no stored setting changes. The oldest models and custom personas (by when they were created) stay in use and the newer ones are paused: agents, the WebUI, integration keys and the gateway stop offering them. The organisation default persona and the console assistant persona are always kept. Paused items are marked on their page and stay editable and deletable. **Every policy stays enforced**; only creating new ones is refused until you are back under the limit.
+- **Activating Enterprise** lifts every limit at once and brings paused models and personas back, with no data change.
 
 ---
 
@@ -36,17 +50,15 @@ Activating Enterprise adds capabilities. It never switches off or weakens the co
 
 Open **System → License**. The page shows:
 
-<Screenshot
-  light={adminConsoleLicenseLight}
-  dark={adminConsoleLicenseDark}
-  alt="The License page before activation, with the Community and Enterprise licence cards."
-/>
+<ScreenshotPlaceholder shows="The License page for an active Community licence: the summary card, then the Enterprise card and Deactivate under Activate." />
 
-- **Details**: edition, status, expiry and the last licence check.
-- **Community license**: free self-activation.
-- **Enterprise license**: a request form, and **Already have a license key?** for direct activation.
-- **Deactivate license**: returns the deployment to the not-activated state.
-- **Feature matrix**: every capability, and whether it is included, needs Community or needs Enterprise.
+- **Summary** at the top: the edition (or **Not activated**), its status, who it is licensed to, when it expires, when the activation service last confirmed it, and the features that are enabled for this deployment now.
+- **Activate**: the activation service address, then the cards for what you can do next.
+  - **Community**: free self-activation, shown while no licence is active or after one has expired or been suspended.
+  - **Enterprise**: a short list of what Enterprise adds, grouped, with **Compare editions**; a request form; and **Already have a license key?** for direct activation. Hidden once Enterprise is active.
+  - **Deactivate**: returns the deployment to the not-activated state. With Enterprise active, this is how you replace the key: deactivate, then activate the new one.
+
+The **?** button opens a short guide to editions and statuses, and the scales button opens the Ellmgate software licence.
 
 Enterprise pages stay visible in the sidebar on Community Edition (administrator-only pages to administrators) and show the standard Enterprise licence card in place of the page until you activate Enterprise.
 
@@ -55,7 +67,7 @@ Enterprise pages stay visible in the sidebar on Community Edition (administrator
 ## Activate Community
 
 1. Make sure the admin console can reach `activation.ellmgate.ai` over HTTPS (TCP 443). There is nothing to configure: the License page shows `https://activation.ellmgate.ai` as the VINDCOM activation service.
-2. On **System → License**, choose **Community license** and complete the form.
+2. On **System → License**, select **Activate Community license** on the **Community** card.
 3. The console registers the deployment and stores the licence automatically. The page reports "Community licence activated."
 
 ---
@@ -64,15 +76,15 @@ Enterprise pages stay visible in the sidebar on Community Edition (administrator
 
 Enterprise Edition is launching soon, and its pricing has not been published.
 
-- **To register interest:** fill in the **Enterprise license** request form, adding your team size or timeline under **Additional details** if it helps, or email contact@vindcom.com.au. The request is sent encrypted.
+- **To register interest:** fill in the **Enterprise** request form, adding your team size or timeline under **Details for your request** if it helps, or email contact@vindcom.com.au. The request is sent encrypted.
 - **If you have been given a key:** open **Already have a license key?**, paste the key and activate. The page reports "Enterprise license activated successfully."
 
 ---
 
 ## Expiry and Grace Period
 
-- Shortly before expiry the page warns how many days are left.
-- After expiry the licence enters a **grace period**. The page shows when it ends; activate a renewed licence before then.
+- In the last 14 days before expiry the summary says how many days are left.
+- After expiry the licence enters a **grace period**. Features stay on, and the summary shows when it ends; renew before then.
 - When the grace period ends, agent sessions are blocked until a valid licence is activated.
 
 ---
@@ -109,7 +121,7 @@ Activating a licence or registering interest sends VINDCOM:
 - the organisation name set in the console;
 - the web address the administrator opened the console at, and the console version;
 - the IP address of the administrator's browser, and the public IP address of the console server; and
-- for an interest request only, anything typed under **Additional details**.
+- for an interest request only, anything typed under **Details for your request**.
 
 Each form on the License page says this next to its button and links to the [Ellmgate privacy policy](https://ellmgate.ai/privacy), which explains how VINDCOM uses, keeps and protects these details. Heartbeats carry no names or email addresses of the people using your deployment.
 

@@ -27,7 +27,6 @@ export const RoleApplicabilitySchema = z.enum(["explicit_groups", "explicit_subj
 
 export const roleWriteFields = {
   name: z.string().trim().min(1).max(255),
-  entraGroupIds: z.array(z.string().uuid()).max(200),
   idpGroupIds: z.array(z.string().trim().min(1).max(512)).max(200),
   permissions: RoleFlagsSchema,
   effortPolicy: EffortPolicy.Managed.nullable(),

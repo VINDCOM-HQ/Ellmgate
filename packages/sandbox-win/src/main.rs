@@ -36,6 +36,8 @@ mod marker_store;
 #[cfg(any(windows, test))]
 mod protected_roots;
 #[cfg(windows)]
+mod read_grant;
+#[cfg(windows)]
 mod registry;
 #[cfg(any(windows, test))]
 mod sandbox_account;

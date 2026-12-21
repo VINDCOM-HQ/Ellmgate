@@ -23,15 +23,16 @@ import {
   compactionTokenTotal,
   hasToolSteps,
   isAttachment,
-  isText,
+  latestResponse,
   latestUserMessageId,
-  newestBlock,
+  turnThinking,
   repliesAfter,
   shellCommandBlock,
   userMessageIndex,
 } from "./turn/turn-model"
 import { createCountdown, createSteadyText, createTicker, elapsedLabel } from "./turn/turn-timing"
 import { TurnProgress } from "./turn/turn-progress"
+import { TurnThinking } from "./turn-thinking"
 import { TurnResponse } from "./turn/turn-response"
 import { formatTokens, readableError, statusForBlock } from "./turn/turn-text"
 
@@ -40,6 +41,9 @@ const NO_BLOCKS: MessageBlock[] = []
 const NO_APPROVALS: ApprovalRequest[] = []
 const NO_QUESTIONS: QuestionPrompt[] = []
 const NO_REPLIES: ReplyMessage[] = []
+
+export type { TerminalAction, TerminalCommand } from "../../markdown/enhance"
+import type { TerminalAction } from "../../markdown/enhance"
 
 type TurnSlotClasses = Partial<Record<"frame" | "body" | "message", string>>
 
@@ -50,6 +54,7 @@ export type ChatTurnProps = ParentProps<{
   showSteps?: boolean
   onToggleSteps?(): void
   onUserScroll?(): void
+  terminalAction?: TerminalAction
   slotClasses?: TurnSlotClasses
 }>
 
@@ -88,7 +93,8 @@ export function ChatTurn(props: ChatTurnProps) {
     const raw = failure()?.message
     return raw ? readableError(raw) : ""
   })
-  const response = createMemo(() => newestBlock(replies(), blocksOf, isText))
+  const response = createMemo(() => latestResponse(replies(), blocksOf))
+  const thinking = createMemo(() => turnThinking(replies(), blocksOf))
   const steps = createMemo(() => hasToolSteps(replies(), blocksOf))
 
   const approvals = createMemo(() => data.store.permission?.[props.sessionId] ?? NO_APPROVALS)
@@ -112,6 +118,7 @@ export function ChatTurn(props: ChatTurnProps) {
   })
   const compacted = createMemo(() => promptBlocks().some((block) => block.type === "context_compaction"))
   const compacting = () => working() && compacted()
+  const hasSummary = createMemo(() => replies().some((reply) => reply.isSummary && reply.completedAt && !reply.error))
   const compactionTokens = createMemo(() => {
     if (!compacting()) return undefined
     const total = compactionTokenTotal(messages())
@@ -140,7 +147,7 @@ export function ChatTurn(props: ChatTurnProps) {
   })
 
   const slots = (): TurnSlotClasses => props.slotClasses ?? {}
-  const showResponse = () => !working() && Boolean(response()?.text)
+  const showProgress = () => steps() || retrying() || compacting() || (working() && !thinking() && !response())
 
   return (
     <div ref={root} data-component="turn" class={slots().frame}>
@@ -167,12 +174,12 @@ export function ChatTurn(props: ChatTurnProps) {
                         <div data-slot="turn-message-body" aria-live="off">
                           <MessageBody message={message()} blocks={promptBody()} />
                         </div>
-                        <Show when={working() || steps()}>
+                        <Show when={showProgress()}>
                           <TurnProgress
                             working={working()}
                             compacting={compacting()}
                             expanded={props.showSteps}
-                            expandable={replies().length > 0}
+                            expandable={steps()}
                             status={status()}
                             retry={retrying()}
                             retrySeconds={retrySeconds()}
@@ -182,15 +189,17 @@ export function ChatTurn(props: ChatTurnProps) {
                         </Show>
                         <CompactionBar active={compacting()} tokens={compactionTokens()} />
                       </div>
-                      <CompactionNotice visible={!working() && compacted()} text={i18n.t("kit.reply.compacted")} />
+                      <CompactionNotice visible={!working() && compacted() && hasSummary()} text={i18n.t("kit.reply.compacted")} />
+                      <Show when={Boolean(thinking())}>
+                        <TurnThinking text={thinking()} replying={Boolean(response())} settled={!working()} />
+                      </Show>
                       <Show when={props.showSteps && replies().length > 0}>
                         <div data-slot="turn-fold-inner" aria-hidden={working()}>
                           <For each={replies()}>
                             {(reply) => (
                               <ReplySteps
                                 reply={reply}
-                                liftedTextId={working() ? undefined : response()?.id}
-                                settled={!working()}
+                                liftedTextId={response()?.block.id}
                                 pendingCalls={pendingCalls}
                               />
                             )}
@@ -208,12 +217,14 @@ export function ChatTurn(props: ChatTurnProps) {
                         </div>
                       </Show>
                       <div aria-live="polite" class="sr-only">
-                        {showResponse() ? response()?.text : ""}
+                        {working() ? "" : response()?.block.text}
                       </div>
-                      <Show when={showResponse()}>
+                      <Show when={response()}>
                         <TurnResponse
-                          text={response()?.text ?? ""}
-                          blockId={response()?.id}
+                          agent={response()?.agent}
+                          text={response()?.block.text ?? ""}
+                          blockId={response()?.block.id}
+                          terminalAction={props.terminalAction}
                           hasDiffs={(message().summary?.changes?.length ?? 0) > 0}
                         />
                       </Show>

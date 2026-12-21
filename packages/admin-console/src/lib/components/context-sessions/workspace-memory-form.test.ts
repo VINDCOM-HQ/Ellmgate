@@ -9,6 +9,7 @@ import {
   workspaceMemoryErrors,
   workspaceMemoryFormFromPolicy,
 } from "./workspace-memory-form"
+import { isSingleSentence } from "#lib/components/settings/setting-row.ts"
 
 describe("workspace memory form", () => {
   it("starts with memory off and every limit blank", () => {
@@ -78,7 +79,17 @@ describe("workspace memory form", () => {
       expect(copy.label.length).toBeGreaterThan(0)
       expect(copy.help.length).toBeGreaterThan(0)
       expect(copy.appliesTo).toBe("Desktop, terminal, VS Code")
+      expect(isSingleSentence(copy.help)).toBe(true)
+      expect(copy.details.length).toBeGreaterThan(0)
     }
+  })
+
+  it("keeps the privacy promises in the explanation", () => {
+    const details = WORKSPACE_MEMORY_COPY.enabled.details.join(" ")
+    expect(WORKSPACE_MEMORY_COPY.enabled.help).toContain("on each person's computer")
+    expect(details).toContain("encrypted and tied to their sign-in")
+    expect(details).toContain("never shared with other people or projects")
+    expect(details).toContain("Facts that look like secrets are refused")
   })
 })
 

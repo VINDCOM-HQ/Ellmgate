@@ -2,25 +2,22 @@ use super::*;
 
 pub const ENGINE_ROW_PREFIX: &str = "engine";
 
-fn row(label: &str, detail: impl Into<String>) -> (String, String, String) {
-    (String::new(), label.to_string(), detail.into())
+fn row(label: &str, detail: impl Into<String>) -> ListRow {
+    ListRow::from((String::new(), label.to_string(), detail.into()))
 }
 
 impl AppState {
-    pub(crate) fn status_rows(
-        &self,
-        loaded: Vec<(String, String, String)>,
-    ) -> Vec<(String, String, String)> {
+    pub(crate) fn status_rows(&self, loaded: Vec<ListRow>) -> Vec<ListRow> {
         let (engine, others): (Vec<_>, Vec<_>) = loaded
             .into_iter()
-            .partition(|(_, label, _)| label.starts_with(ENGINE_ROW_PREFIX));
+            .partition(|row| row.label.starts_with(ENGINE_ROW_PREFIX));
         let mut rows = engine;
         rows.extend(self.local_status_rows());
         rows.extend(others);
         rows
     }
 
-    fn local_status_rows(&self) -> Vec<(String, String, String)> {
+    fn local_status_rows(&self) -> Vec<ListRow> {
         let console = self
             .auth_config
             .as_ref()
@@ -57,8 +54,8 @@ impl AppState {
 mod tests {
     use super::*;
 
-    fn labels(rows: &[(String, String, String)]) -> Vec<String> {
-        rows.iter().map(|(_, label, _)| label.clone()).collect()
+    fn labels(rows: &[ListRow]) -> Vec<String> {
+        rows.iter().map(|row| row.label.clone()).collect()
     }
 
     #[test]
@@ -81,8 +78,8 @@ mod tests {
                 "mcp files",
             ]
         );
-        assert_eq!(rows[2].2, "not configured");
-        assert!(rows[3].2.starts_with("not resolved · signed"));
+        assert_eq!(rows[2].detail, "not configured");
+        assert!(rows[3].detail.starts_with("not resolved · signed"));
     }
 
     #[test]

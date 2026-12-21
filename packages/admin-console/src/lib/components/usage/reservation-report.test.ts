@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test"
-import { reservationHealthOf } from "./reservation-report"
+import { reservationHealthOf, reservationSourceLabel } from "./reservation-report"
 
 const summary = {
   heldCount: 2,
@@ -22,5 +22,13 @@ describe("reservationHealthOf", () => {
     expect(reservationHealthOf({ data: [summary] })).toBeNull()
     expect(reservationHealthOf({ data: { ordinary: summary } })).toBeNull()
     expect(reservationHealthOf(null)).toBeNull()
+  })
+})
+
+describe("reservationSourceLabel", () => {
+  it("names each reservation source in plain words", () => {
+    expect(reservationSourceLabel("ordinary")).toBe("Token limits")
+    expect(reservationSourceLabel("integration")).toBe("Gateway budgets")
+    expect(reservationSourceLabel("other")).toBe("other")
   })
 })

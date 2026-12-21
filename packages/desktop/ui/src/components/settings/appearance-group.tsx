@@ -1,43 +1,54 @@
-import { createMemo } from "solid-js"
+import { createMemo, createUniqueId, type Component } from "solid-js"
+import { Button } from "@ellmgate-ai/ui/controls/button"
 import { Select } from "@ellmgate-ai/ui/controls/select"
-import { useTheme } from "@ellmgate-ai/ui/theme"
+import { DEFAULT_APPEARANCE, useTheme } from "@ellmgate-ai/ui/theme"
 import { useLocale } from "@/context/locale/locale"
-import { monoFontFamily, usePreferences } from "@/context/preferences/preferences"
-import { SettingsGroup, SettingsRow } from "./layout"
-import { COLOR_SCHEMES, FONT_SAMPLE, MONO_FONTS, colorSchemeLabelKey, findBy } from "./general-options"
-import { SELECT_LOOK, useRowCopy, type RowCopyKey } from "./setting-rows"
+import { appFontFamily, usePreferences } from "@/context/preferences/preferences"
+import { SettingsGroup, SettingsPanel, SettingsRow } from "./layout"
+import { APP_FONTS, findBy } from "./general-options"
+import { SELECT_LOOK, useRowCopy } from "./setting-rows"
+import { ThemePicker } from "./theme-picker"
 
-const FONTS = [...MONO_FONTS]
+const FONTS = [...APP_FONTS]
 
-type Choice<V extends string> = { value: V; name: string }
-
-function PreviewSelect<V extends string>(props: {
-  copy: RowCopyKey
-  action: string
-  choices: Choice<V>[]
-  selected: V
-  onChoose: (value: V) => void
-  onPreview?: (value: V) => void
-  onEndPreview?: () => void
-}) {
+export function LanguageRow() {
   const copy = useRowCopy()
-  const preview = (choice: Choice<V> | undefined) => {
-    if (!choice || !props.onPreview) return undefined
-    props.onPreview(choice.value)
-    return props.onEndPreview
-  }
+  const lang = useLocale()
+  const labelId = createUniqueId()
+  const descriptionId = labelId + "-description"
+  const locales = createMemo(() => lang.locales.map((value) => ({ value, name: lang.label(value) })))
   return (
-    <SettingsRow {...copy(props.copy)}>
+    <SettingsRow {...copy("preferences.row.language")} labelId={labelId} descriptionId={descriptionId}>
       <Select
         {...SELECT_LOOK}
-        data-action={props.action}
-        options={props.choices}
-        selected={findBy(props.choices, (choice) => choice.value, props.selected)}
+        data-action="settings-language"
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
+        options={locales()}
+        selected={findBy(locales(), (choice) => choice.value, lang.locale())}
         keyOf={(choice) => choice.value}
         textOf={(choice) => choice.name}
-        onChoose={(choice) => choice && props.onChoose(choice.value)}
-        onPreview={preview}
+        onChoose={(choice) => choice && lang.setLocale(choice.value)}
       />
+    </SettingsRow>
+  )
+}
+
+function ThemeRow() {
+  const copy = useRowCopy()
+  const { t } = useLocale()
+  const labelId = createUniqueId()
+  const descriptionId = labelId + "-description"
+  const row = copy("preferences.row.theme")
+  return (
+    <SettingsRow
+      {...row}
+      details={{ label: row.title, body: t("preferences.row.theme.details") }}
+      labelId={labelId}
+      descriptionId={descriptionId}
+      stacked
+    >
+      <ThemePicker labelledBy={labelId} describedBy={descriptionId} />
     </SettingsRow>
   )
 }
@@ -46,67 +57,56 @@ function FontRow() {
   const copy = useRowCopy()
   const { t } = useLocale()
   const { appearance } = usePreferences()
+  const labelId = createUniqueId()
+  const descriptionId = labelId + "-description"
   return (
-    <SettingsRow {...copy("preferences.row.font")}>
+    <SettingsRow {...copy("preferences.row.font")} labelId={labelId} descriptionId={descriptionId}>
       <Select
         {...SELECT_LOOK}
         data-action="settings-font"
+        aria-labelledby={labelId}
+        aria-describedby={descriptionId}
         options={FONTS}
-        selected={findBy(FONTS, (option) => option.value, appearance.font())}
+        selected={findBy(FONTS, (option) => option.value, appearance.appFont())}
         keyOf={(option) => option.value}
         textOf={(option) => t(option.label)}
-        onChoose={(option) => option && appearance.setFont(option.value)}
-        anchorStyle={{ "min-width": "180px", "font-family": monoFontFamily(appearance.font()) }}
+        onChoose={(option) => option && appearance.setAppFont(option.value)}
+        anchorStyle={{ "min-width": "180px", "font-family": appFontFamily(appearance.appFont()) }}
         optionView={(option) => (
-          <span style={{ "font-family": monoFontFamily(option?.value) }}>{option ? t(option.label) : ""}</span>
+          <span style={{ "font-family": appFontFamily(option?.value) }}>{option ? t(option.label) : ""}</span>
         )}
       />
     </SettingsRow>
   )
 }
 
-export function AppearanceGroup() {
+export const AppearanceTab: Component = () => {
   const display = useTheme()
-  const lang = useLocale()
-  const { t } = lang
-  const locales = createMemo(() => lang.locales.map((value) => ({ value, name: lang.label(value) })))
-  const schemes = createMemo(() => COLOR_SCHEMES.map((value) => ({ value, name: t(colorSchemeLabelKey(value)) })))
-  const palettes = createMemo(() => display.palettes.map((value) => ({ value, name: t(`appearance.accent.${value}`) })))
-  const endPreview = () => display.cancelPreview()
+  const { t } = useLocale()
+  const themeChanged = () => {
+    const saved = display.appearance()
+    return (
+      saved.theme !== DEFAULT_APPEARANCE.theme ||
+      saved.light !== DEFAULT_APPEARANCE.light ||
+      saved.dark !== DEFAULT_APPEARANCE.dark
+    )
+  }
 
   return (
-    <SettingsGroup heading={t("preferences.general.lookHeading")}>
-      <PreviewSelect
-        copy="preferences.row.language"
-        action="settings-language"
-        choices={locales()}
-        selected={lang.locale()}
-        onChoose={(value) => lang.setLocale(value)}
-      />
-      <PreviewSelect
-        copy="preferences.row.scheme"
-        action="settings-color-scheme"
-        choices={schemes()}
-        selected={display.colorScheme()}
-        onChoose={(value) => display.setColorScheme(value)}
-        onPreview={(value) => display.previewColorScheme(value)}
-        onEndPreview={endPreview}
-      />
-      <PreviewSelect
-        copy="preferences.row.accent"
-        action="settings-theme"
-        choices={palettes()}
-        selected={display.palette()}
-        onChoose={(value) => display.setPalette(value)}
-        onPreview={(value) => display.previewPalette(value)}
-        onEndPreview={endPreview}
-      />
-      <FontRow />
-      <div class="py-3 border-t border-border">
-        <pre class="overflow-x-auto px-3 py-2 rounded-md bg-inset type-code-sm text-muted-foreground">
-          {FONT_SAMPLE}
-        </pre>
-      </div>
-    </SettingsGroup>
+    <SettingsPanel
+      class="settings-section"
+      heading={t("preferences.general.lookHeading")}
+      actions={
+        <Button look="quiet" size="sm" disabled={!themeChanged()} onClick={display.resetAppearance}>
+          {t("preferences.row.accent.reset")}
+        </Button>
+      }
+      wide
+    >
+      <SettingsGroup>
+        <ThemeRow />
+        <FontRow />
+      </SettingsGroup>
+    </SettingsPanel>
   )
 }

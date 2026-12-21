@@ -22,6 +22,7 @@ fn selected() -> ModelInfo {
 
 fn caller() -> CallerMeta {
     CallerMeta {
+        include_assistant_message_id: false,
         ip: None,
         user_agent: None,
         trace: None,

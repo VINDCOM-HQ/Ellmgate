@@ -63,18 +63,13 @@ const TOOL_STATUS: Readonly<Record<string, KitStringKey>> = {
   bash: "kit.progress.shell",
 }
 
-const BOLD_LEAD = /^\*\*(.+?)\*\*/
-
 export function statusForBlock(block: MessageBlock | undefined, t: Translate): string | undefined {
   if (!block) return undefined
   if (block.type === "tool_call") {
     const key = TOOL_STATUS[block.toolName]
     return key ? t(key) : undefined
   }
-  if (block.type === "reasoning") {
-    const topic = BOLD_LEAD.exec((block.text ?? "").trimStart())?.[1]?.trim()
-    return topic ? t("kit.progress.thinkingAbout", { topic }) : t("kit.progress.thinking")
-  }
+  if (block.type === "reasoning") return t("kit.progress.thinking")
   if (block.type === "text") return t("kit.progress.starting")
   return undefined
 }

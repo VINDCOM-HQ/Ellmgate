@@ -23,6 +23,7 @@ export const EidKindSchema = z.enum([
   "checkpoint",
   "terminal",
   "toolCall",
+  "triggerResult",
 ])
 
 export type EidKind = z.infer<typeof EidKindSchema>
@@ -36,6 +37,7 @@ export const EID_TAGS = {
   checkpoint: "cp",
   terminal: "tm",
   toolCall: "tc",
+  triggerResult: "tr",
 } as const satisfies Record<EidKind, string>
 
 export type EidTag = (typeof EID_TAGS)[EidKind]

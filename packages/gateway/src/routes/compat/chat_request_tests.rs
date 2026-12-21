@@ -263,3 +263,69 @@ fn assistant_tool_call_arguments_must_be_a_json_object() {
     }
     assert!(parse(with(messages("{\"q\":1}"))).is_ok());
 }
+
+#[test]
+fn replayed_assistant_reasoning_is_preserved_separately_from_content_and_tool_authority() {
+    let body = parse(with(json!({"messages": [
+        {"role": "user", "content": "fixture"},
+        {"role": "assistant", "content": "answer", "reasoning_content": "fixture reasoning"},
+        {"role": "user", "content": "continue"}
+    ]})))
+    .expect("assistant reasoning replay");
+    assert_eq!(body.messages.len(), 3);
+    assert_eq!(body.messages[1].content.as_deref(), Some("answer"));
+    assert_eq!(
+        body.messages[1]
+            .reasoning_content
+            .as_ref()
+            .map(|value| value.as_str()),
+        Some("fixture reasoning")
+    );
+    assert!(body.messages[1].tool_calls.is_none());
+    assert!(body.tools.is_none());
+    assert!(
+        body.messages
+            .iter()
+            .all(|message| message.content.as_deref() != Some("fixture reasoning"))
+    );
+}
+
+#[test]
+fn reasoning_replay_rejects_structured_values_and_non_assistant_roles() {
+    for reasoning in [
+        json!({"tool": "write"}),
+        json!(["fixture"]),
+        json!(true),
+        json!(42),
+    ] {
+        assert_eq!(refused_param(with(json!({"messages": [{"role":"assistant", "content":"answer", "reasoning_content":reasoning}]}))).as_deref(), Some("messages[0].reasoning_content"));
+    }
+    for role in ["user", "system", "tool"] {
+        assert_eq!(refused_param(with(json!({"messages": [{"role":role, "content":"fixture", "reasoning_content":"fixture"}]}))).as_deref(), Some("messages[0].reasoning_content"));
+    }
+}
+
+#[test]
+fn reasoning_replay_size_is_bounded_and_opaque_blocks_stay_unsupported() {
+    let oversized = "x".repeat(gateway_core::providers::MAX_REASONING_HISTORY_BYTES + 1);
+    assert_eq!(refused_param(with(json!({"messages":[{"role":"assistant","content":"answer","reasoning_content":oversized}]}))).as_deref(), Some("messages[0].reasoning_content"));
+    assert_eq!(refused_param(with(json!({"messages":[{"role":"assistant","content":"answer","reasoning_details":[{"type":"reasoning.encrypted","data":"fixture"}]}]}))).as_deref(), Some("messages[0].reasoning_details"));
+}
+
+#[test]
+fn reasoning_replay_preserves_empty_accepts_null_and_rejects_competing_protocol_fields() {
+    for value in [json!(null), json!("")] {
+        let body = parse(with(
+            json!({"messages":[{"role":"assistant","content":"answer","reasoning_content":value}]}),
+        ))
+        .unwrap();
+        assert_eq!(
+            body.messages[0]
+                .reasoning_content
+                .as_ref()
+                .map(|value| value.as_str()),
+            value.as_str()
+        );
+    }
+    assert_eq!(refused_param(with(json!({"messages":[{"role":"assistant","content":"answer","reasoning_content":"one","reasoning":"two"}]}))).as_deref(), Some("messages[0].reasoning"));
+}

@@ -32,10 +32,6 @@ fn sign_ins_use_the_same_reason_codes_as_desktop() {
         valid(signed_in(SignInKind::Reauthentication)),
         (ClientAuditKind::LoginSuccess, "reauthentication")
     );
-    assert_eq!(
-        valid(signed_in(SignInKind::Resumed)),
-        (ClientAuditKind::LoginSuccess, "session_resumed")
-    );
     assert_eq!(valid(SIGNED_OUT), (ClientAuditKind::Logout, "signed_out"));
 }
 
@@ -44,10 +40,6 @@ fn failures_carry_a_code_never_the_message() {
     assert_eq!(
         valid(sign_in_failed(CANCELLED)),
         (ClientAuditKind::LoginFailure, "cancelled")
-    );
-    assert_eq!(
-        valid(sign_in_failed(KEYSTORE_UNAVAILABLE)),
-        (ClientAuditKind::LoginFailure, "keystore_unavailable")
     );
     let refused = valid(bearer_refused(&SessionBearerError::DeploymentMismatch {
         console_host: Some(String::from("console.example.com")),

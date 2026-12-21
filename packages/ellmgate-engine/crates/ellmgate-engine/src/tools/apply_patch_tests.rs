@@ -2,9 +2,7 @@ use super::*;
 use serde_json::json;
 
 fn scratch(name: &str) -> (std::path::PathBuf, ToolContext) {
-    let dir = std::env::temp_dir().join(format!("ellmgate-engine-apply-patch-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_workspace_guard::isolated_dir(&format!("apply-patch-{name}"));
     let text = dir.to_string_lossy().to_string();
     let ctx = ToolContext {
         session_id: String::new(),

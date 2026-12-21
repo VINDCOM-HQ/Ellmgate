@@ -117,3 +117,83 @@ fn a_policy_that_needs_a_newer_engine_is_an_update_and_not_a_retryable_failure()
     assert_eq!(outcome, ProvisionOutcome::EngineUpdateRequired);
     assert!(!outcome.needs_sign_in());
 }
+
+fn refusal_with_console(status: u16, code: &str, console_host: Option<&str>) -> anyhow::Error {
+    let details = console_host.map(|host| {
+        let mut details = serde_json::Map::new();
+        details.insert(
+            String::from("consoleHost"),
+            serde_json::Value::String(host.to_string()),
+        );
+        details
+    });
+    anyhow::Error::new(EngineError {
+        status,
+        code: code.to_string(),
+        message: String::from("engine default text"),
+        details,
+        retry_after_seconds: None,
+    })
+}
+
+fn failure_message(outcome: Option<ProvisionOutcome>) -> String {
+    match outcome {
+        Some(ProvisionOutcome::Failed { message, .. }) => message,
+        other => panic!("expected a provisioning failure, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_device_enrolled_with_another_deployment_is_told_so_with_the_console() {
+    let outcome = ProvisionOutcome::from_refusal(&refusal_with_console(
+        409,
+        "deployment_mismatch",
+        Some("localhost:5000"),
+    ));
+    assert_eq!(
+        failure_message(outcome),
+        "This device is enrolled with a different Ellmgate deployment (localhost:5000). Ask your IT administrator to re-enrol it for this organisation."
+    );
+}
+
+#[test]
+fn a_console_that_does_not_know_the_device_never_asks_for_sign_in_again() {
+    let outcome = ProvisionOutcome::from_refusal(&refusal_with_console(
+        409,
+        "device_not_recognised",
+        Some("localhost:5000"),
+    ))
+    .expect("refusal");
+    assert!(!outcome.needs_sign_in());
+    assert!(failure_message(Some(outcome)).starts_with(
+        "The admin console at localhost:5000 does not recognise this device's enrolment"
+    ));
+}
+
+#[test]
+fn an_unverified_configuration_and_a_revocation_have_their_own_text() {
+    assert!(
+        failure_message(ProvisionOutcome::from_refusal(&refusal_with_console(
+            502,
+            "config_unverified",
+            Some("localhost:5000"),
+        )))
+        .contains("from localhost:5000")
+    );
+    assert_eq!(
+        failure_message(ProvisionOutcome::from_refusal(&refusal_with_console(
+            403,
+            "enrollment_revoked",
+            None,
+        ))),
+        "This device's enrolment was revoked by your administrator. Ask IT to re-enrol it."
+    );
+    assert_eq!(
+        failure_message(ProvisionOutcome::from_refusal(&refusal_with_console(
+            500,
+            "internal_error",
+            Some("localhost:5000"),
+        ))),
+        "engine default text"
+    );
+}

@@ -1,9 +1,13 @@
+import { Fragment } from "preact"
+import { useRef, useState } from "preact/hooks"
 import { renderMarkdown } from "./markdown"
 import { logoMark } from "./logo"
 import { ChevronRightIcon } from "./icons"
 import type { ToolInfo, TranscriptMessage, TranscriptPart } from "./store"
 import { policyStops, type TurnPolicyStop } from "./transcript-map"
 import { PolicyBlockNotice, type PolicyChoiceOffer } from "./policy-view"
+import type { TriggerResultView } from "./harness-store"
+import { resultsAfter, TriggerResults } from "./trigger-results"
 import {
   classifyToolDenial,
   denialDetail,
@@ -12,14 +16,24 @@ import {
   type ToolDenial,
 } from "./tool-denial"
 
+function turnAuthor(agent: string | undefined): string {
+  if (agent === "build") return "Build Agent"
+  if (agent === "plan") return "Plan Agent"
+  return agent || "Assistant"
+}
+
 export function Transcript(props: {
   messages: TranscriptMessage[]
   streaming: boolean
+  liveReasoningMessageId?: string
   policyChoice?: PolicyChoiceOffer
+  triggerResults?: readonly TriggerResultView[]
+  openSessionId?: string
 }) {
+  const results = resultsAfter(props.triggerResults ?? [], props.messages)
   if (props.messages.length === 0) {
     return props.streaming ? (
-      <div class="eg-transcript">
+      <div class="eg-transcript eg-view-enter">
         <StreamingCue />
       </div>
     ) : null
@@ -29,15 +43,18 @@ export function Transcript(props: {
   const stops = policyStops(props.messages)
   const offer = props.streaming ? undefined : props.policyChoice
   return (
-    <div class="eg-transcript">
+    <div class="eg-transcript eg-view-enter">
       {props.messages.map((message, index) => (
-        <MessageRow
-          key={message.id}
-          message={message}
-          active={props.streaming && index === lastIndex}
-          stop={stops.get(message.id)}
-          offer={index === lastIndex ? offer : undefined}
-        />
+        <Fragment key={message.id}>
+          <MessageRow
+            message={message}
+            active={props.streaming && index === lastIndex}
+            liveReasoning={props.streaming && props.liveReasoningMessageId === message.id}
+            stop={stops.get(message.id)}
+            offer={index === lastIndex ? offer : undefined}
+          />
+          <TriggerResults results={results.get(message.id) ?? []} openSessionId={props.openSessionId} />
+        </Fragment>
       ))}
       {awaitingAssistant ? <StreamingCue /> : null}
     </div>
@@ -47,6 +64,7 @@ export function Transcript(props: {
 function MessageRow(props: {
   message: TranscriptMessage
   active: boolean
+  liveReasoning: boolean
   stop?: TurnPolicyStop
   offer?: PolicyChoiceOffer
 }) {
@@ -62,12 +80,20 @@ function MessageRow(props: {
       </div>
     )
   }
+  const hasReply = message.parts.some((part) => part.kind === "text" && part.text?.trim())
   const showTyping = props.active && message.parts.length === 0
   return (
     <div class="eg-row eg-row--assistant">
-      <img class="eg-agent-logo" src={logoMark} alt="Ellmgate" draggable={false} />
+      <img class="eg-agent-logo" src={logoMark} alt="" draggable={false} />
       <div class="eg-agent-body">
-        {showTyping ? <TypingDots /> : message.parts.map((part) => <AssistantPart key={part.id} part={part} />)}
+        <span class="eg-turn-author">{turnAuthor(message.agent)}</span>
+        {showTyping ? (
+          <TypingDots />
+        ) : (
+          message.parts.map((part) => (
+            <AssistantPart key={part.id} part={part} liveReasoning={props.liveReasoning} hasReply={hasReply} />
+          ))
+        )}
         {props.stop ? <PolicyBlockNotice stop={props.stop} offer={props.offer} /> : null}
       </div>
     </div>
@@ -79,24 +105,39 @@ function UserPart(props: { part: TranscriptPart }) {
   return <div class="eg-user-text">{props.part.text}</div>
 }
 
-function AssistantPart(props: { part: TranscriptPart }) {
+function AssistantPart(props: { part: TranscriptPart; liveReasoning: boolean; hasReply: boolean }) {
   const { part } = props
   if (part.kind === "text") {
     return <div class="eg-markdown" dangerouslySetInnerHTML={{ __html: renderMarkdown(part.text ?? "") }} />
   }
   if (part.kind === "reasoning") {
-    if (!part.text) return null
-    return (
-      <details class="eg-reasoning">
-        <summary>Thinking</summary>
-        <div class="eg-reasoning-body">{part.text}</div>
-      </details>
-    )
+    if (!part.text?.trim()) return null
+    return <ReasoningDisclosure text={part.text} live={props.liveReasoning} hasReply={props.hasReply} />
   }
   if (part.kind === "tool" && part.tool) {
     return <ToolCard tool={part.tool} />
   }
   return null
+}
+
+function ReasoningDisclosure(props: { text: string; live: boolean; hasReply: boolean }) {
+  const [manualOpen, setManualOpen] = useState<boolean>()
+  const sawReply = useRef(false)
+  if (props.hasReply) sawReply.current = true
+  const open = manualOpen ?? (props.live && !sawReply.current)
+  return (
+    <details class="eg-reasoning" open={open}>
+      <summary
+        onClick={(event) => {
+          event.preventDefault()
+          setManualOpen(!open)
+        }}
+      >
+        Thinking
+      </summary>
+      <div class="eg-reasoning-body">{props.text}</div>
+    </details>
+  )
 }
 
 function toolDenialOf(tool: ToolInfo): ToolDenial | undefined {

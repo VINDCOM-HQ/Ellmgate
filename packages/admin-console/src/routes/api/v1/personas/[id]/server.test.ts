@@ -46,7 +46,7 @@ mock.module("#lib/server/assistant-persona.ts", () => ({
   ...actualAssistantPersona,
   clearConsoleAssistantPersonaIfMatches: async () => undefined,
 }))
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 
 const route = await import("./+server")
 

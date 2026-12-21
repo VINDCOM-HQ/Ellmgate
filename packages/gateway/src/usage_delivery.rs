@@ -54,6 +54,8 @@ pub struct UsageRecordBody<'a> {
     pub client_type: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_source: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub persona_name: Option<&'a str>,
     pub occurred_at: DateTime<Utc>,
     pub measurement_source: UsageMeasurement,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -77,6 +79,9 @@ impl<'a> From<&'a UsageRecord> for UsageRecordBody<'a> {
             client_id: record.client_id.as_deref(),
             client_type: record.client_type.as_deref(),
             usage_source: record.usage_source.as_deref(),
+            persona_name: crate::usage_persona::reportable_persona_name(
+                record.persona_name.as_deref(),
+            ),
             occurred_at: record.occurred_at,
             measurement_source: record.measurement_source,
             reservation_id: record.reservation_id,

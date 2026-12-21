@@ -1,6 +1,6 @@
 use super::Capability::{self, *};
 use super::analysis::{Analysis, Dialect, Scope};
-use super::classes::{ExecClass, RepositoryCode, Resolution};
+use super::classes::{ExecClass, Resolution};
 use super::words::{Stdin, Word, is_path_like, program_name};
 use super::{interpreters, known, programs, targets};
 
@@ -350,16 +350,6 @@ fn special_wrapper(name: &str, args: &[Word], scope: &Scope<'_>, analysis: &mut 
     }
 }
 
-pub(super) fn assignment_loads_code(word: &Word, analysis: &mut Analysis) {
-    let Some((name, _)) = word.text.split_once('=') else {
-        return;
-    };
-    if known::loads_code(name) {
-        analysis.class(ExecClass::CodeLoading);
-        analysis.refuse_read_only(format!("code-loading assignment {name}"));
-    }
-}
-
 fn unwrap<'a>(name: &str, args: &'a [Word], analysis: &mut Analysis) -> Option<&'a [Word]> {
     let wrapper = wrapper_for(name)?;
     analysis.add_all(wrapper.adds);
@@ -368,13 +358,17 @@ fn unwrap<'a>(name: &str, args: &'a [Word], analysis: &mut Analysis) -> Option<&
     }
     let mut index = skip_options(args, wrapper.value_flags);
     if wrapper.assignments {
+        super::code::wrapper_environment(&args[..index], analysis);
+        let start = index;
         while args
             .get(index)
             .is_some_and(|word| word.text.contains('=') && !word.is_flag())
         {
-            assignment_loads_code(&args[index], analysis);
+            super::code::assignment_loads_code(&args[index], analysis);
+            super::code::transport_assignment(&args[index], None, analysis);
             index += 1;
         }
+        super::code::wrapped_assignments(&args[start..index], analysis);
     }
     if name == "nice"
         && args
@@ -426,20 +420,15 @@ fn classify_command(call: &Call<'_>, scope: &Scope<'_>, analysis: &mut Analysis)
         analysis.cannot_understand();
         return;
     }
-    if let Some(dialect) = Dialect::of_script(&first.text) {
-        analysis.absorb(scope.script(&first.text, Some(dialect)));
-        return;
-    }
     let name = known::canonical_name(&program_name(&first.text));
     let args = &call.words[1..];
-    if is_path_like(&first.text) && scope.surroundings.script(&first.text).is_some() {
-        analysis.absorb(scope.optional_script(&first.text));
-        if known::runner_class(&name, &texts(args)).is_some() {
-            analysis.class(ExecClass::ProjectRunner);
-        }
+    if super::code::scripts::script_program(first, &name, args, scope, analysis) {
         return;
     }
     let resolution = resolve_program(first, &name, scope, analysis);
+    if !is_path_like(&first.text) && known::read_query(&name, &texts(args)) {
+        return;
+    }
     if launchers::classify(&name, args, call, scope, analysis) {
         return;
     }
@@ -462,13 +451,15 @@ fn classify_command(call: &Call<'_>, scope: &Scope<'_>, analysis: &mut Analysis)
     if interpreters::run(&name, args, call, scope, analysis) {
         return;
     }
-    let known = classify_program(&name, args, scope, analysis);
-    if !known && is_path_like(&first.text) {
-        analysis.absorb(scope.optional_script(&first.text));
-        return;
-    }
-    if !known {
-        analysis.unchecked_program(&name, resolution.path(), ExecClass::Unknown);
+    super::code::record(&name, args, scope, analysis);
+    if !classify_program(&name, args, scope, analysis) {
+        super::code::scripts::unknown_program(
+            first,
+            (&name, args),
+            resolution.path(),
+            scope,
+            analysis,
+        );
     }
 }
 
@@ -503,7 +494,7 @@ fn classify_program(name: &str, args: &[Word], scope: &Scope<'_>, analysis: &mut
             .iter()
             .any(|word| matches!(*word, "--version" | "-v" | "--help"))
     {
-        analysis.write_unknown();
+        super::destinations::compilers::outputs(name, args, analysis);
     }
     if let Some(subcommand) = words
         .iter()
@@ -542,7 +533,12 @@ fn classify_by_arguments(
             if programs::git_runs_configured_code(words) {
                 analysis.cannot_understand();
             }
-            git_repository(words, scope, analysis);
+            super::git::git_repository(words, scope, analysis);
+            super::git::stored_code(words, scope, analysis);
+            super::git::worktree_changes(args, scope, analysis);
+            if let Some(position) = programs::git_subcommand(words) {
+                super::git::git_alias(args, position, scope, analysis);
+            }
             option_programs::git(args, analysis);
             add(analysis, &programs::git_capabilities(words))
         }
@@ -731,29 +727,6 @@ fn classify_by_arguments(
             true
         }
         _ => false,
-    }
-}
-
-fn git_repository(words: &[&str], scope: &Scope<'_>, analysis: &mut Analysis) {
-    let directory = words
-        .iter()
-        .position(|word| *word == "-C")
-        .and_then(|position| words.get(position + 1))
-        .copied();
-    match scope.surroundings.repository(directory) {
-        RepositoryCode::Config => {
-            analysis.class(ExecClass::CodeLoading);
-            analysis.refuse_read_only("repository git config runs code");
-        }
-        RepositoryCode::Hooks => {
-            let runs_hooks = programs::git_subcommand(words)
-                .and_then(|position| words.get(position))
-                .is_some_and(|subcommand| known::git_runs_hooks(subcommand));
-            if runs_hooks {
-                analysis.class(ExecClass::ProjectRunner);
-            }
-        }
-        RepositoryCode::None => {}
     }
 }
 

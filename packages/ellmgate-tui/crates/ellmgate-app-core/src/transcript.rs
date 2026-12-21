@@ -14,8 +14,12 @@ mod selection;
 mod selection_tests;
 #[cfg(test)]
 mod transcript_tests;
+mod triggers;
+#[cfg(test)]
+mod triggers_tests;
 mod viewport;
 use selection::{Block, Selection};
+use triggers::{PlacedRun, TriggerBook};
 pub use viewport::RenderContext;
 
 fn relative_time(created_ms: u64) -> String {
@@ -73,6 +77,7 @@ pub struct Transcript {
     pub messages: Vec<Entry>,
     pub scroll: usize,
     child_summaries: HashMap<String, String>,
+    triggers: TriggerBook,
     last_height: usize,
     line_offsets: Vec<usize>,
     content_total: usize,
@@ -101,6 +106,7 @@ impl Transcript {
             messages: entries(messages),
             scroll: 0,
             child_summaries: HashMap::new(),
+            triggers: TriggerBook::default(),
             last_height: 0,
             line_offsets: Vec::new(),
             content_total: 0,
@@ -204,6 +210,73 @@ impl Transcript {
 
     pub fn child_summary(&self, child_session: &str) -> Option<&str> {
         self.child_summaries.get(child_session).map(String::as_str)
+    }
+
+    pub fn load_trigger_history(&mut self, results: Vec<ellmgate_client::ListedTriggerResult>) {
+        let history: Vec<PlacedRun> = results
+            .into_iter()
+            .map(|result| PlacedRun {
+                anchor: self.trigger_anchor(&result),
+                ran: result.ran,
+            })
+            .collect();
+        self.triggers.load_history(history, &self.session_id);
+    }
+
+    fn trigger_anchor(&self, result: &ellmgate_client::ListedTriggerResult) -> Option<String> {
+        let named = result
+            .message_id
+            .as_deref()
+            .filter(|id| self.messages.iter().any(|entry| entry.id() == *id));
+        let before = || {
+            let created = result.created_at?.as_millis();
+            self.messages
+                .iter()
+                .filter(|entry| entry.created_at() <= created)
+                .max_by_key(|entry| entry.created_at())
+                .map(Entry::id)
+        };
+        named.or_else(before).map(str::to_string)
+    }
+
+    pub fn add_trigger(
+        &mut self,
+        ran: &ellmgate_engine_api::harness::HarnessTriggerRanEvent,
+    ) -> bool {
+        let Some(anchor) = self.messages.last().map(|entry| entry.id().to_string()) else {
+            return false;
+        };
+        let placed = PlacedRun {
+            anchor: Some(anchor),
+            ran: ran.clone(),
+        };
+        self.triggers.add_live(placed, &self.session_id);
+        true
+    }
+
+    pub fn carry_live_triggers(&mut self, previous: &Transcript) {
+        if previous.session_id != self.session_id {
+            return;
+        }
+        let latest = self.messages.last().map(|entry| entry.id().to_string());
+        let carried: Vec<PlacedRun> = previous
+            .triggers
+            .live()
+            .iter()
+            .map(|live| PlacedRun {
+                anchor: live
+                    .anchor
+                    .clone()
+                    .filter(|anchor| self.messages.iter().any(|entry| entry.id() == anchor))
+                    .or_else(|| latest.clone()),
+                ran: live.ran.clone(),
+            })
+            .collect();
+        self.triggers.carry_live(carried, &self.session_id);
+    }
+
+    pub fn trigger_notes(&self, message_id: &str) -> &[crate::harness::trigger::TriggerNote] {
+        self.triggers.notes(message_id)
     }
 
     pub fn set_child_summary(&mut self, child_session: &str, summary: String) {
@@ -377,7 +450,7 @@ impl Transcript {
         let Some(todos) = self
             .tools()
             .rev()
-            .filter(|tool| tool.tool_name == "todowrite")
+            .filter(|tool| tool.tool_name == "todowrite" && tool.status_name() == "succeeded")
             .find_map(|tool| tool.input().get("todos")?.as_array().cloned())
         else {
             return Vec::new();

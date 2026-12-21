@@ -126,4 +126,6 @@ import { TokenLimit } from "@vindcom/platform-core/schemas/token-limit"
 cd packages/platform-core && bun test
 ```
 
+On macOS, use a checkout under a private folder and the default per-user temporary directory. Helper integrity tests check the entire path, so a shared writable ancestor like `/private/tmp` causes an early rejection. `test/credential-keystore.test.ts` exercises the keystore through a disposable helper. Keep unrelated tests such as `test/agent-modules.test.ts` free of module-wide keystore mocks so they can run in the same Bun process.
+
 Tests are co-located (`*.test.ts`) or under `test/`, and cover provider id normalisation, request-envelope encryption, config signatures, heartbeat integrity, sandbox policy, URL validation and pricing. `test/ts-trust-removed.test.ts` and `test/legacy-cli-removed.test.ts` are repository guards that keep deleted code deleted.

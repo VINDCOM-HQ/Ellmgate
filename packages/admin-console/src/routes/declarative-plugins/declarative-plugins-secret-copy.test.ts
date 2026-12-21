@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { toAgentDeclarativePlugins } from "#lib/server/agent-payload-credentials.ts"
 
-const pageSource = readFileSync(join(import.meta.dir, "+page.svelte"), "utf8")
+const pageSource = readFileSync(join(import.meta.dir, "Configuration.svelte"), "utf8")
 
 describe("Plugins editor secret copy", () => {
   it("matches delivery: clients never receive plugin secrets", () => {

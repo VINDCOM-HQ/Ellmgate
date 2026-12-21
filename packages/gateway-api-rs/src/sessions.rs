@@ -170,6 +170,8 @@ impl SessionListQuery {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct MessageListQuery {
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub include_persona_names: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -262,6 +264,8 @@ pub struct ToolEventView {
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct MessageView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persona_name: Option<String>,
     pub id: Uuid,
     pub parent_id: Option<Uuid>,
     pub role: MessageRole,

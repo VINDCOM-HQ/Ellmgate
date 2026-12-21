@@ -10,6 +10,7 @@ import * as actualAuth from "#lib/server/auth.ts"
 import * as actualAudit from "#lib/server/audit.ts"
 import * as actualPublisher from "#lib/server/config-publisher.ts"
 import * as actualDepartmentAuth from "#lib/server/department-auth.ts"
+import * as actualIdentityProviderLicence from "#lib/server/identity-provider-licence.ts"
 
 const access = createAccessSimulator()
 const ROLE_ID = "11111111-0000-4000-8000-000000000001"
@@ -72,6 +73,10 @@ mock.module("#lib/server/config-publisher.ts", () => ({
   ConfigPublisher: { ...actualPublisher.ConfigPublisher, publishConfigChanged: () => undefined },
 }))
 mock.module("#db", () => ({ db: fake.db }))
+mock.module("#lib/server/identity-provider-licence.ts", () => ({
+  ...actualIdentityProviderLicence,
+  requireIdentityProviderLicence: async () => undefined,
+}))
 
 const { PATCH, DELETE } = await import("./+server")
 

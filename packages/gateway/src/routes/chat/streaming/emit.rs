@@ -424,9 +424,28 @@ pub(super) async fn emit_accounting_failure(ctx: &mut StreamCtx) {
     .await;
 }
 
+pub(super) fn native_finished(
+    finish: &str,
+    include_id: bool,
+    persisted: Option<Uuid>,
+) -> TurnFinished {
+    let reason = turn_finish_reason(finish);
+    let mut finished = TurnFinished::with_reason(reason);
+    if include_id
+        && matches!(
+            reason,
+            TurnFinishReason::Stop | TurnFinishReason::Length | TurnFinishReason::ToolCalls
+        )
+    {
+        finished.assistant_message_id = persisted;
+    }
+    finished
+}
+
 pub(super) async fn emit_success_terminal(
     ctx: &mut StreamCtx,
     finish_reason: &str,
+    assistant_message_id: Option<Uuid>,
     usage: compat::WireUsage,
 ) {
     if let Some(ref sse_tx) = ctx.sse_tx
@@ -436,7 +455,11 @@ pub(super) async fn emit_success_terminal(
             WireMode::Native => {
                 emit_native_sse(
                     sse_tx,
-                    TurnEvent::Done(TurnFinished::with_reason(turn_finish_reason(finish_reason))),
+                    TurnEvent::Done(native_finished(
+                        finish_reason,
+                        ctx.caller.include_assistant_message_id,
+                        assistant_message_id,
+                    )),
                 )
                 .await;
             }
@@ -607,14 +630,22 @@ pub(super) fn post_stream_audit(ctx: &StreamCtx, summary: &StreamSummary<'_>) {
         completion_tokens: summary.completion_tokens,
         outcome: summary.outcome,
         duration_ms: summary.duration_ms,
-        actor_email: ctx.authed.actor_email().map(|s| s.to_string()),
-        ip_address: ctx.caller.ip.clone(),
-        user_agent: ctx.caller.user_agent.clone(),
+        actor_email: (!ctx.authed.is_integration())
+            .then(|| ctx.authed.actor_email().map(str::to_string))
+            .flatten(),
+        ip_address: (!ctx.authed.is_integration())
+            .then(|| ctx.caller.ip.clone())
+            .flatten(),
+        user_agent: (!ctx.authed.is_integration())
+            .then(|| ctx.caller.user_agent.clone())
+            .flatten(),
         attachment_count: ctx.attachment_count,
         attachment_bytes: ctx.attachment_bytes,
         integration_key_id,
         auth_method,
-        wire_user_hash: ctx.wire_user_hash.clone(),
+        wire_user_hash: (!ctx.authed.is_integration())
+            .then(|| ctx.wire_user_hash.clone())
+            .flatten(),
         session_id: Some(ctx.session_id.to_string()),
         llm_tool_call_count,
         record_metrics: ctx.observability_entitled,

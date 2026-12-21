@@ -5,6 +5,7 @@ use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use desktop_oidc::TokenError;
 use desktop_oidc::refresh::RefreshRequest;
+use desktop_oidc::revoke::{Revocation, RevokeRequest};
 use desktop_oidc::token_exchange::{ExchangeRequest, exchange_for_api_token};
 
 use crate::oidc_sign_in::device::{Pacer, SystemPacer, device_login};
@@ -144,6 +145,20 @@ pub(crate) fn discovery_url(config: &AuthConfig) -> Result<&str, String> {
         .as_deref()
         .filter(|url| !url.is_empty())
         .ok_or_else(|| "enterprise sign-in is missing a discovery URL".to_string())
+}
+
+pub async fn revoke(config: &AuthConfig, tokens: &UserTokens) -> Revocation {
+    let (Ok(discovery), Some(refresh_token)) =
+        (discovery_url(config), tokens.refresh_token.as_deref())
+    else {
+        return Revocation::NotOffered;
+    };
+    desktop_oidc::revoke::revoke_refresh_token(&RevokeRequest {
+        discovery_url: discovery,
+        client_id: &config.client_id,
+        refresh_token,
+    })
+    .await
 }
 
 pub(crate) struct LoginEnvironment<'a> {

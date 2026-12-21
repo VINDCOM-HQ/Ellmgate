@@ -1,7 +1,14 @@
 <script lang="ts">
   import { untrack } from "svelte"
   import UserMultiSelect from "#lib/components/form/UserMultiSelect.svelte"
-  import { parseGroupIds, type ApplicabilityChoice, type RoleApplicability } from "#lib/role-form.ts"
+  import {
+    CONSOLE_OWNER_GROUP_ID,
+    CONSOLE_OWNER_GROUP_LABEL,
+    parseGroupIds,
+    type ApplicabilityChoice,
+    type IdentityProviderGroupsAccess,
+    type RoleApplicability,
+  } from "#lib/role-form.ts"
   import type { DirectoryUser } from "#lib/role-form-lookups.ts"
 
   let {
@@ -11,7 +18,7 @@
     usersLoading,
     assignedUserIds,
     groupIds,
-    ssoConfigured,
+    groupsAccess,
     droppedAssigneeCount,
     onApplicabilityChange,
     onUsersChange,
@@ -23,7 +30,7 @@
     usersLoading: boolean
     assignedUserIds: readonly string[]
     groupIds: readonly string[]
-    ssoConfigured: boolean
+    groupsAccess: IdentityProviderGroupsAccess
     droppedAssigneeCount: number
     onApplicabilityChange: (value: RoleApplicability) => void
     onUsersChange: (ids: string[]) => void
@@ -31,7 +38,7 @@
   } = $props()
 
   const BUILT_IN_GROUP_LABELS: Readonly<Record<string, string>> = {
-    local_admin_group: "Console owner account (built in)",
+    [CONSOLE_OWNER_GROUP_ID]: CONSOLE_OWNER_GROUP_LABEL,
   }
 
   let groupText = $state(untrack(() => groupIds.join("\n")))
@@ -42,9 +49,11 @@
   <div class="grid gap-2 {choices.length === 3 ? 'md:grid-cols-3' : 'md:grid-cols-2'}">
     {#each choices as choice (choice.value)}
       <label
-        class="flex cursor-pointer flex-col gap-1 rounded-lg border p-3 text-sm transition-colors {applicability === choice.value
-          ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]'
-          : 'border-[var(--ellmgate-border)] hover:border-[var(--ellmgate-primary)]'}"
+        class="flex flex-col gap-1 rounded-lg border p-3 text-sm transition-colors {choice.disabled
+          ? 'cursor-not-allowed border-[var(--ellmgate-border)] opacity-60'
+          : applicability === choice.value
+            ? 'cursor-pointer border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]'
+            : 'cursor-pointer border-[var(--ellmgate-border)] hover:border-[var(--ellmgate-primary)]'}"
       >
         <span class="flex items-center gap-2 font-medium text-[var(--ellmgate-text)]">
           <input
@@ -52,11 +61,15 @@
             name="role-applicability"
             value={choice.value}
             checked={applicability === choice.value}
+            disabled={choice.disabled === true}
             onchange={() => onApplicabilityChange(choice.value)}
           />
           {choice.label}
         </span>
         <span class="text-xs text-[var(--ellmgate-text-secondary)]">{choice.description}</span>
+        {#if choice.note}
+          <span class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">{choice.note}</span>
+        {/if}
       </label>
     {/each}
   </div>
@@ -68,6 +81,10 @@
         {droppedAssigneeCount} current {droppedAssigneeCount === 1 ? "assignment belongs" : "assignments belong"} to someone who is disabled or hasn't signed in yet. Saving removes {droppedAssigneeCount === 1 ? "it" : "them"}.
       </p>
     {/if}
+  {:else if applicability === "explicit_groups" && groupsAccess === "unavailable"}
+    <p class="text-xs text-[var(--ellmgate-text-secondary)]">
+      Read only. The console owner account keeps this role when you save.
+    </p>
   {:else if applicability === "explicit_groups"}
     <div>
       <label for="role-groups" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">
@@ -89,7 +106,7 @@
         </ul>
       {/if}
       <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">
-        {ssoConfigured
+        {groupsAccess === "available"
           ? "Use the group object IDs your identity provider puts in the sign-in token."
           : "No identity provider is configured, so only built-in groups match. Switch to Specific users to pick people instead."}
       </p>

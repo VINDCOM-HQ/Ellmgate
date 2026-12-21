@@ -244,6 +244,8 @@ async fn enqueue_buffered_responses_excludes_outcome_text_and_tool_args() {
     let admin: Arc<dyn AdminClient> = Arc::new(capture);
     let buffered: Result<crate::routes::chat::BufferedChatOutcome> =
         Ok(crate::routes::chat::BufferedChatOutcome {
+            assistant_message_id: None,
+            reasoning: None,
             text: "SECRET_RESPONSE_TEXT_DO_NOT_LOG".into(),
             tool_calls: vec![crate::providers::ToolCall {
                 id: "call_secret".into(),

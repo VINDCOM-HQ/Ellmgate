@@ -1,11 +1,13 @@
 ---
 title: "Settings"
-description: "Every option in the Ellmgate Desktop Settings dialog: appearance, language, notifications, sounds, start-up, updates, shortcuts, device enrolment, the model list and MCP servers."
+description: "Every option in the Ellmgate Desktop Settings dialog: language, start-up, theme, font, notifications, sounds, shortcuts, device enrolment, the model list and MCP servers."
 ---
 
 import Screenshot from "../../../components/Screenshot.astro"
 import desktopSettingsGeneralLight from "../../../assets/screenshots/desktop/settings-general-light.webp"
 import desktopSettingsGeneralDark from "../../../assets/screenshots/desktop/settings-general-dark.webp"
+import desktopSettingsAppearanceLight from "../../../assets/screenshots/desktop/settings-appearance-light.webp"
+import desktopSettingsAppearanceDark from "../../../assets/screenshots/desktop/settings-appearance-dark.webp"
 import desktopSettingsModelsLight from "../../../assets/screenshots/desktop/settings-models-light.webp"
 import desktopSettingsModelsDark from "../../../assets/screenshots/desktop/settings-models-dark.webp"
 
@@ -17,22 +19,51 @@ Your settings are kept on this device. They never change what the agent is allow
 
 ## General
 
-### Appearance
-
 <Screenshot
   light={desktopSettingsGeneralLight}
   dark={desktopSettingsGeneralDark}
-  alt="Desktop settings on the General tab with appearance and notification options."
+  alt="Desktop settings with the section menu on the left and the General section open."
 />
 
-| Setting        | Choices                                                                                                                                                                                                                                     | Default                               |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **Language**   | English, 简体中文, 繁體中文, 한국어, Deutsch, Español, Français, Dansk, 日本語, Polski, Русский, العربية, Norsk bokmål, Português do Brasil, Bosanski, ภาษาไทย                                                                              | Your system language, where available |
-| **Appearance** | **Match my system**, **Light**, **Dark**                                                                                                                                                                                                    | Match my system                       |
-| **Theme**      | **Dusk**, **Aqua**, **Amber**, **High contrast**. The same accent colours as the Ellmgate terminal app.                                                                                                                                     | Dusk                                  |
-| **Code font**  | The monospace font for code and terminal output (the rest of the app uses Inter): IBM Plex Mono, Cascadia Code, Fira Code, Hack, Inconsolata, Intel One Mono, Iosevka, JetBrains Mono, Meslo LGS, Roboto Mono, Source Code Pro, Ubuntu Mono | IBM Plex Mono                         |
+The **Desktop** pages are **General**, **Appearance**, **Notifications** and **Shortcuts**, plus **Device** on an enrolled device. Each page shows one section; every setting has a one-line explanation, and some have a **Learn more** link that opens the detail underneath.
 
-The command palette also has entries to switch them: **Next theme** (**Ctrl+Shift+T**), **Next colour scheme** (**Ctrl+Shift+H**), **Next language**, and one entry for each theme, scheme and language.
+| Setting      | Choices                                                                                                                                         | Default                               |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Language** | English, 简体中文, 繁體中文, 한국어, Deutsch, Español, Français, Dansk, 日本語, Polski, Русский, العربية, Norsk bokmål, Português do Brasil, Bosanski, ภาษาไทย | Your system language, where available |
+
+### Desktop
+
+| Setting             | What it does                                  | Default |
+| ------------------- | --------------------------------------------- | ------- |
+| **Launch at login** | Start Ellmgate automatically when you sign in | Off     |
+| **Always on top**   | Keep the Ellmgate window above other windows  | Off     |
+
+The Desktop App has no update settings: IT delivers new versions. See [Installation](/desktop/installation#updates).
+
+---
+
+## Appearance
+
+<Screenshot
+  light={desktopSettingsAppearanceLight}
+  dark={desktopSettingsAppearanceDark}
+  alt="Desktop settings on the Appearance section with the theme cards for dark and light themes."
+/>
+
+| Setting      | Choices                                                                                                                                                                                                                                | Default         |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Theme**    | **Match my system**, or one theme: **Dusk**, **Aqua**, **Amber**, **Indigo**, **Rose** or **High contrast**, each as a **Dark** and a **Light** theme. The colours match the Ellmgate terminal app.                                  | Match my system |
+| **App font** | The font for text throughout the app: **Default**, Inter, **System font**, or a monospace font: IBM Plex Mono, Cascadia Code, Fira Code, Hack, Inconsolata, Intel One Mono, Iosevka, JetBrains Mono, Meslo LGS, Roboto Mono, Source Code Pro, Ubuntu Mono | Default         |
+
+Each theme is either light or dark, so there is no separate light or dark setting. Picking a theme applies it at once; each card shows a small preview of that theme. **Match my system** uses the last light theme and the last dark theme you picked, and switches between them when your computer switches between light and dark; its card names the pair. **Reset theme** goes back to **Match my system** with Dusk.
+
+If you set a light or dark mode and a palette in an earlier version, Ellmgate keeps that look: for example **Light** with **Rose** becomes **Rose · Light**, and **Match my system** with **Aqua** becomes **Match my system** with Aqua in both modes.
+
+The command palette has **Next theme** (**Ctrl+Shift+T**), **Switch between light and dark** (**Ctrl+Shift+H**, which keeps the palette and swaps its light and dark theme), **Next language**, and one entry for each theme and language.
+
+---
+
+## Notifications
 
 ### Desktop notifications
 
@@ -49,23 +80,6 @@ The first time, your operating system may ask whether Ellmgate may show notifica
 ### Sounds
 
 Pick the sound for **Agent**, **Approvals** and **Errors** from **Chime**, **Pluck**, **Ripple**, **Glass**, **Knock**, **Beacon**, **Drop** and **Buzz**. Choosing one plays it.
-
-### Desktop
-
-| Setting             | What it does                                  | Default |
-| ------------------- | --------------------------------------------- | ------- |
-| **Launch at login** | Start Ellmgate automatically when you sign in | Off     |
-| **Always on top**   | Keep the Ellmgate window above other windows  | Off     |
-
-### Updates
-
-| Setting              | What it does                                    |
-| -------------------- | ----------------------------------------------- |
-| **Check at launch**  | Look for a new version each time Ellmgate opens |
-| **What's new**       | Show what changed after each update             |
-| **Look for updates** | **Run check** looks now                         |
-
-The Desktop App does not download updates itself; IT delivers new versions. A check therefore reports **No update needed**. See [Installation](/desktop/installation#updates).
 
 ---
 

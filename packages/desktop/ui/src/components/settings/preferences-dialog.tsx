@@ -1,18 +1,19 @@
 import { For, Show, type Component, type JSX } from "solid-js"
 import { Dynamic } from "solid-js/web"
-import { Dialog as Kobalte } from "@kobalte/core/dialog"
+import { createMediaQuery } from "@solid-primitives/media"
 import { Dialog } from "@ellmgate-ai/ui/overlays/dialog"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
-import { GlyphButton } from "@ellmgate-ai/ui/controls/glyph-button"
 import { Tabs } from "@ellmgate-ai/ui/controls/tabs"
 import { useLocale } from "@/context/locale/locale"
 import { useHost } from "@/context/host/host-bridge"
-import { GeneralTab } from "./general-tab"
+import { GeneralTab, NotificationsTab } from "./general-tab"
+import { AppearanceTab } from "./appearance-group"
 import { ShortcutsTab } from "./shortcuts-tab"
 import { ServersTab } from "./servers-tab"
 import { ModelsTab } from "./models-tab"
+import "./preferences-dialog.css"
 
-export type SettingsTab = "general" | "shortcuts" | "device" | "models" | "mcp"
+export type SettingsTab = "general" | "appearance" | "notifications" | "shortcuts" | "device" | "models" | "mcp"
 
 type IconKey = Parameters<typeof Icon>[0]["name"]
 
@@ -20,9 +21,9 @@ type TabSpec = { value: SettingsTab; icon: IconKey; label: () => string; panel: 
 
 function TabGroup(props: { title: string; tabs: readonly TabSpec[]; extra?: JSX.Element }) {
   return (
-    <div class="flex flex-col gap-1.5">
+    <div class="settings-nav-group flex flex-col gap-1.5">
       <Tabs.SectionTitle>{props.title}</Tabs.SectionTitle>
-      <div class="flex flex-col gap-1.5 w-full">
+      <div class="settings-nav-items flex flex-col gap-1.5 w-full">
         <For each={props.tabs}>
           {(tab) => (
             <Tabs.Trigger value={tab.value}>
@@ -40,9 +41,22 @@ function TabGroup(props: { title: string; tabs: readonly TabSpec[]; extra?: JSX.
 export const PreferencesDialog: Component<{ defaultTab?: SettingsTab }> = (props) => {
   const i18n = useLocale()
   const host = useHost()
+  const compact = createMediaQuery("(max-width: 639px)")
 
   const clientTabs: TabSpec[] = [
     { value: "general", icon: "sliders", label: () => i18n.t("preferences.page.general"), panel: GeneralTab },
+    {
+      value: "appearance",
+      icon: "palette",
+      label: () => i18n.t("preferences.general.lookHeading"),
+      panel: AppearanceTab,
+    },
+    {
+      value: "notifications",
+      icon: "bell",
+      label: () => i18n.t("preferences.page.notifications"),
+      panel: NotificationsTab,
+    },
     { value: "shortcuts", icon: "keyboard", label: () => i18n.t("preferences.page.keys"), panel: ShortcutsTab },
   ]
   const serverTabs: TabSpec[] = [
@@ -51,23 +65,16 @@ export const PreferencesDialog: Component<{ defaultTab?: SettingsTab }> = (props
   ]
 
   return (
-    <Dialog size="xl" transition class="h-full">
-      <Kobalte.CloseButton
-        as={GlyphButton}
-        glyph="close"
-        look="quiet"
-        class="absolute top-4 right-4 z-20"
-        aria-label={i18n.t("shared.btn.close")}
-      />
+    <Dialog title={i18n.t("nav.prefs")} size="xl" transition class="h-full settings-modal">
       <Tabs
-        orientation="vertical"
+        orientation={compact() ? "horizontal" : "vertical"}
         look="settings"
         class="h-full settings-dialog"
         defaultValue={props.defaultTab ?? "general"}
       >
-        <Tabs.List>
-          <nav class="flex flex-col justify-between w-full h-full">
-            <div class="flex flex-col gap-3 w-full pt-3">
+        <Tabs.List aria-label={i18n.t("nav.prefs")}>
+          <div class="settings-navigation flex flex-col justify-between w-full h-full">
+            <div class="settings-nav-sections flex flex-col gap-3 w-full pt-3">
               <TabGroup
                 title={i18n.t("preferences.area.app")}
                 tabs={clientTabs}
@@ -88,7 +95,7 @@ export const PreferencesDialog: Component<{ defaultTab?: SettingsTab }> = (props
               <span>{i18n.t("product.desktop")}</span>
               <span class="type-body-sm">v{host.version}</span>
             </footer>
-          </nav>
+          </div>
         </Tabs.List>
         <For each={[...clientTabs, ...serverTabs]}>
           {(tab) => (

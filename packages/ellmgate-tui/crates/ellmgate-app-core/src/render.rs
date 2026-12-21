@@ -50,8 +50,13 @@ pub fn header_line(role: &str, agent: Option<&str>, theme: &Theme) -> Line<'stat
     let (text, style) = match role {
         "user" => (String::from("▎ you"), theme.role_user),
         "assistant" => {
-            let label = titlecase(agent.unwrap_or("build"));
-            (format!("▎ {label} Agent"), theme.role_assistant)
+            let label = match agent {
+                Some("build") => "Build Agent",
+                Some("plan") => "Plan Agent",
+                Some(label) => label,
+                None => "Assistant",
+            };
+            (format!("▎ {label}"), theme.role_assistant)
         }
         other => (format!("▎ {other}"), theme.accent),
     };
@@ -88,7 +93,7 @@ fn reasoning_lines(text: &str, theme: &Theme, width: usize) -> Vec<Line<'static>
 }
 
 fn compaction_lines(theme: &Theme, width: usize) -> Vec<Line<'static>> {
-    let text = "context compacted";
+    let text = "context compaction requested";
     let dashes = width.saturating_sub(text.len() + 4) / 2;
     let bar = "\u{2500}".repeat(dashes.max(2));
     vec![

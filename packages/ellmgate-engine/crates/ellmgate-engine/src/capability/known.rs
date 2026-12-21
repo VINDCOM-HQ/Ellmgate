@@ -268,6 +268,32 @@ const VERSIONED_BASES: &[&str] = &[
     "luajit", "node", "nodejs", "tclsh", "guile", "julia", "gawk", "bash", "zsh", "ksh",
 ];
 
+fn version_flags(name: &str) -> &'static [&'static str] {
+    match name {
+        "node" | "nodejs" => &["-v", "--version"],
+        "bun" => &["-v", "--version", "--revision"],
+        "deno" => &["-V", "--version"],
+        "java" => &["--version", "-version"],
+        "rustc" => &["-V", "--version", "-vV"],
+        name if name.starts_with("python") || name == "py" => &["-V", "-VV", "--version"],
+        _ => &[],
+    }
+}
+
+pub(super) fn read_query(name: &str, args: &[&str]) -> bool {
+    let flags = version_flags(name);
+    let version = !args.is_empty() && args.iter().all(|arg| flags.contains(arg));
+    let listing = match (name, args) {
+        ("bun", ["pm", "ls", rest @ ..]) => rest.iter().all(|arg| *arg == "--all"),
+        ("openssl", ["version", rest @ ..]) => rest.iter().all(|arg| arg.starts_with('-')),
+        ("openssl", ["rand", rest @ ..]) => rest
+            .iter()
+            .all(|arg| matches!(*arg, "-hex" | "-base64") || arg.parse::<u64>().is_ok()),
+        _ => false,
+    };
+    version || listing
+}
+
 pub(super) fn canonical_name(name: &str) -> String {
     let lower = name.to_lowercase();
     for base in VERSIONED_BASES {
@@ -575,6 +601,22 @@ const CODE_LOADING_NAMES: &[&str] = &[
     "GNUPGHOME",
     "COMPOSER_HOME",
     "POWERSHELL_TELEMETRY_OPTOUT",
+    "RIPGREP_CONFIG_PATH",
+    "BAT_CONFIG_PATH",
+    "BAT_PAGER",
+    "DELTA_PAGER",
+    "FZF_DEFAULT_COMMAND",
+    "GREP_OPTIONS",
+    "WGETRC",
+    "CURL_HOME",
+    "EXINIT",
+    "VIMINIT",
+    "MYVIMRC",
+    "INPUTRC",
+    "TERMINFO_DIRS",
+    "PSQLRC",
+    "MYSQL_HOME",
+    "SHELL",
 ];
 
 const CODE_LOADING_PREFIXES: &[&str] = &[
@@ -606,6 +648,64 @@ const CODE_LOADING_PREFIXES: &[&str] = &[
     "DOTNET_",
     "MSBUILD",
 ];
+
+const RUNS_PROGRAMS: &[&str] = &[
+    "RIPGREP_CONFIG_PATH",
+    "BAT_CONFIG_PATH",
+    "BAT_PAGER",
+    "DELTA_PAGER",
+    "FZF_DEFAULT_COMMAND",
+    "LESSOPEN",
+    "LESSCLOSE",
+    "PAGER",
+    "GIT_PAGER",
+    "GIT_EXTERNAL_DIFF",
+    "GIT_SSH_COMMAND",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_SYSTEM",
+    "BASH_ENV",
+    "ENV",
+    "PYTHONSTARTUP",
+    "NODE_OPTIONS",
+    "LD_PRELOAD",
+    "PERL5OPT",
+    "RUBYOPT",
+    "EXINIT",
+    "VIMINIT",
+];
+
+const SAFE_PAGERS: [&str; 4] = ["", "cat", "less", "more"];
+const SAFE_NODE_FLAGS: [&str; 8] = [
+    "--max-old-space-size",
+    "--max-semi-space-size",
+    "--enable-source-maps",
+    "--no-warnings",
+    "--no-deprecation",
+    "--trace-warnings",
+    "--stack-size",
+    "--unhandled-rejections",
+];
+
+pub(super) fn benign_value(variable: &str, value: &str) -> bool {
+    let upper = variable.to_uppercase();
+    let value = value.trim_matches(|c| c == '"' || c == '\'');
+    match upper.as_str() {
+        "PAGER" | "GIT_PAGER" | "MANPAGER" => SAFE_PAGERS.contains(&value),
+        "NODE_OPTIONS" => value.split_whitespace().all(|flag| {
+            let name = flag.split('=').next().unwrap_or_default();
+            SAFE_NODE_FLAGS.contains(&name)
+        }),
+        _ => false,
+    }
+}
+
+pub(super) fn runs_programs(variable: &str) -> bool {
+    let upper = variable.to_uppercase();
+    RUNS_PROGRAMS.contains(&upper.as_str())
+        || upper.starts_with("DYLD_")
+        || (upper.starts_with("GIT_CONFIG_KEY_") || upper.starts_with("GIT_CONFIG_VALUE_"))
+}
 
 pub(super) fn loads_code(variable: &str) -> bool {
     let upper = variable.to_uppercase();

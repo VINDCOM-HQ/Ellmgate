@@ -6,6 +6,7 @@ import { readTenantField } from "#lib/server/secret-fields.ts"
 import { findModelInfo, getModelsDevData } from "#lib/server/models-dev.ts"
 import type { ConsoleAssistantModelOption } from "#lib/server/assistant-models.ts"
 import { providerCanCallModel } from "#lib/provider-auth.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export const DEFAULT_ASSISTANT_CONTEXT_LIMIT = 128_000
 export const DEFAULT_ASSISTANT_OUTPUT_LIMIT = 8192
@@ -54,6 +55,7 @@ async function enabledProviderConfig(
         eq(llmConfigTable.providerId, model.providerId),
         eq(llmConfigTable.modelId, model.modelId),
         eq(llmConfigTable.enabled, true),
+        EditionLimitState.excludingModels(await EditionLimitState.pausedModelIds(tenantId)),
       ),
     )
     .limit(1)

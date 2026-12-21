@@ -5,6 +5,7 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
     let reply_masker = ctx.reply_masker.take();
     let mut tool_calls_buf: Vec<ToolCall> = Vec::new();
     let mut stream_finish_reason = "stop".to_string();
+    let mut provider_finished = false;
     let mut prompt_tokens = 0u32;
     let mut completion_tokens = 0u32;
     let mut reasoning_tokens = 0u32;
@@ -12,6 +13,10 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
     let mut cache_write_tokens = 0u32;
     let mut usage_reported = false;
     let mut reasoning_chars = 0usize;
+    let mut withheld_tool_chars = 0usize;
+    let mut withheld_client_calls = 0usize;
+    let mut refused_client_tool = false;
+    let mut pending = client_batch::Pending::new(&ctx);
     let mut tool_hold = super::tool_call_hold::ToolCallHold::default();
     let mut tool_indexes: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
     let mut high_risk: Option<crate::advisor::HighRiskTools> = None;
@@ -49,6 +54,20 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
         None => None,
     };
 
+    let mut buffered_reasoning_egress = if ctx.sse_tx.is_none() && ctx.buffered_tx.is_some() {
+        Some(
+            ReplyEgress::open(
+                ctx.content_scanner.clone(),
+                &ctx.authed,
+                reply_scan_context(ctx.request_id, ctx.session_id),
+                reply_masker.as_ref(),
+            )
+            .await,
+        )
+    } else {
+        None
+    };
+
     let heartbeat = stream_accounting::ProvisionalHeartbeat::start(
         &ctx.lifecycle,
         &ctx.admin,
@@ -57,7 +76,11 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
     let mut pump = stream_accounting::UpstreamPump::new(&ctx.lifecycle, ctx.request_id);
     let mut cut_by_shutdown = false;
     loop {
-        let result = match pump.next(&mut ctx.upstream).await {
+        let Some(step) = pending.next(&mut pump, &mut ctx).await else {
+            pending.invalid = true;
+            break;
+        };
+        let result = match step {
             stream_accounting::UpstreamStep::Item(result) => result,
             stream_accounting::UpstreamStep::Ended => break,
             stream_accounting::UpstreamStep::CutOff => {
@@ -70,7 +93,8 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                     &assistant_buf,
                     &tool_calls_buf,
                     reasoning_chars,
-                );
+                )
+                .saturating_add(withheld_tool_chars);
                 heartbeat.record(received);
                 continue;
             }
@@ -116,6 +140,17 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                 name,
                 arguments_delta,
             }) => {
+                if ctx.client_tool_policy.is_some() {
+                    if !pending.fragment(
+                        id.as_ref().map_or(0, String::len)
+                            + name.as_ref().map_or(0, String::len)
+                            + arguments_delta.as_ref().map_or(0, String::len),
+                    ) {
+                        pending.invalid = true;
+                        break;
+                    }
+                    continue;
+                }
                 if !send_openai_role_if_needed(&mut ctx).await {
                     outcome = AuditOutcome::Cancelled;
                     debug!(request_id = %ctx.request_id, "client disconnected");
@@ -157,6 +192,25 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                     outcome = AuditOutcome::Cancelled;
                     debug!(request_id = %ctx.request_id, "client disconnected");
                     break;
+                }
+                if ctx.client_tool_policy.is_some()
+                    && !pending.observe(&ctx, &id, &name, &arguments)
+                {
+                    pending.invalid = true;
+                    break;
+                }
+                if ctx.client_tool_policy.as_ref().is_some_and(|policy| {
+                    !policy.permits(&name)
+                        || ctx
+                            .authed
+                            .client_execution_rules()
+                            .blocks(&name, &arguments)
+                }) {
+                    withheld_client_calls = withheld_client_calls.saturating_add(1);
+                    withheld_tool_chars = withheld_tool_chars
+                        .saturating_add(name.chars().count())
+                        .saturating_add(arguments.chars().count());
+                    continue;
                 }
                 let sse_name = name.clone();
                 let reviewed = ctx.advisor_entitled
@@ -203,65 +257,23 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                             break;
                         }
                     };
-                tool_calls_buf.push(ToolCall {
+                if ctx.client_tool_policy.is_some() {
+                    pending.remember(arguments);
+                }
+                let call = ToolCall {
                     id: id.clone(),
                     r#type: "function".to_string(),
                     function: ToolCallFunction {
                         name,
                         arguments: sse_arguments.clone(),
                     },
-                });
-                if ctx.wire_mode == WireMode::OpenAi && !ctx.openai_tool_deltas_sent {
-                    let tool_index = ctx.tool_call_count;
-                    ctx.tool_call_count += 1;
-                    if let Some(ref sse_tx) = ctx.sse_tx {
-                        let ev = compat::openai_sse_tool_call(
-                            &ctx.chunk_meta,
-                            tool_index,
-                            &id,
-                            &sse_name,
-                            &sse_arguments,
-                        );
-                        if sse_tx.send(Ok(ev)).await.is_err() {
-                            outcome = AuditOutcome::Cancelled;
-                            debug!(request_id = %ctx.request_id, "client disconnected");
-                            break;
-                        }
-                    }
-                } else if ctx.wire_mode == WireMode::OpenAi {
-                    ctx.tool_call_count += 1;
-                } else if ctx.wire_mode == WireMode::Responses {
-                    ctx.tool_call_count += 1;
-                    let events = ctx
-                        .responses_sse
-                        .as_mut()
-                        .map(|state| state.function_done_events(&id, &sse_name, &sse_arguments))
-                        .unwrap_or_default();
-                    if let Some(ref sse_tx) = ctx.sse_tx {
-                        for event in events {
-                            if sse_tx.send(Ok(event)).await.is_err() {
-                                outcome = AuditOutcome::Cancelled;
-                                debug!(request_id = %ctx.request_id, "client disconnected");
-                                break;
-                            }
-                        }
-                        if matches!(outcome, AuditOutcome::Cancelled) {
-                            break;
-                        }
-                    }
-                } else if ctx.wire_mode == WireMode::Native {
-                    let ev = turn_sse(&TurnEvent::ToolCall(ToolCallRequested {
-                        id: id.clone(),
-                        name: sse_name.clone(),
-                        arguments: sse_arguments.clone(),
-                    }));
-                    if let (Some(sse_tx), Some(ev)) = (&ctx.sse_tx, ev)
-                        && sse_tx.send(Ok(ev)).await.is_err()
-                    {
-                        outcome = AuditOutcome::Cancelled;
-                        debug!(request_id = %ctx.request_id, "client disconnected");
-                        break;
-                    }
+                };
+                let sent = ctx.client_tool_policy.is_some()
+                    || client_batch::emit_call(&mut ctx, &call).await;
+                tool_calls_buf.push(call);
+                if !sent {
+                    outcome = AuditOutcome::Cancelled;
+                    break;
                 }
             }
             Ok(ChatEvent::RateLimit {
@@ -290,7 +302,7 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                     debug!(request_id = %ctx.request_id, "client disconnected");
                     break;
                 }
-                if let Some(egress) = egress.as_mut()
+                if let Some(egress) = egress.as_mut().or(buffered_reasoning_egress.as_mut())
                     && let Some(stop) = egress_reasoning(&mut ctx, egress, &thinking).await.stop()
                 {
                     outcome = stop;
@@ -298,11 +310,26 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                 }
             }
             Ok(ChatEvent::Done { finish_reason: fr }) => {
+                provider_finished = true;
                 stream_finish_reason = fr.clone();
                 break;
             }
             Err(e) => {
-                if ctx.budget_reservation.is_none()
+                if ctx.client_tool_policy.is_some()
+                    && (pending.started()
+                        || (ctx.retry_chat_req.tools.is_some()
+                            && matches!(
+                                e,
+                                ProviderError::Upstream(
+                                    crate::providers::UpstreamFault::UnreadableReply
+                                )
+                            )))
+                {
+                    pending.invalid = true;
+                    break;
+                }
+                if !pending.started()
+                    && ctx.budget_reservation.is_none()
                     && !usage_reported
                     && reasoning_chars == 0
                     && safe_to_retry_transient_error(
@@ -390,7 +417,8 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                         }
                     }
                 }
-                if ctx.budget_reservation.is_none()
+                if !pending.started()
+                    && ctx.budget_reservation.is_none()
                     && !usage_reported
                     && reasoning_chars == 0
                     && safe_to_retry_rate_limit(
@@ -527,6 +555,17 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
         }
     }
 
+    if !errored
+        && matches!(outcome, AuditOutcome::Success)
+        && let Some(egress) = buffered_reasoning_egress.as_mut()
+        && let Some(stop) = end_reasoning(&mut ctx, egress).await.stop()
+    {
+        outcome = stop;
+    }
+    if errored || !matches!(outcome, AuditOutcome::Success) {
+        ctx.screened_reasoning = None;
+    }
+
     if let Some(egress) = egress.as_mut() {
         let delivered = !errored && matches!(outcome, AuditOutcome::Success);
         if delivered && let Some(stop) = end_reasoning(&mut ctx, egress).await.stop() {
@@ -565,7 +604,8 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
     }
 
     let received_completion_chars =
-        stream_accounting::received_chars(&assistant_buf, &tool_calls_buf, reasoning_chars);
+        stream_accounting::received_chars(&assistant_buf, &tool_calls_buf, reasoning_chars)
+            .saturating_add(withheld_tool_chars);
     if let Some(estimate) = super::usage_estimate::estimate_unreported_usage(
         usage_reported,
         &ctx.retry_chat_req,
@@ -590,11 +630,32 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
             screen_buffered_reply(&mut ctx, masked, &mut tool_calls_buf).await
         }
     };
+    if let Some(policy) = ctx.client_tool_policy.as_ref() {
+        let tool_finish = matches!(stream_finish_reason.as_str(), "tool_calls" | "tool_use");
+        let unusable = pending.invalid
+            || (pending.started() && !tool_finish)
+            || (tool_finish && tool_calls_buf.is_empty() && withheld_client_calls == 0)
+            || !pending.intact(&tool_calls_buf);
+        if errored || !matches!(outcome, AuditOutcome::Success) {
+            tool_calls_buf.clear();
+        } else if unusable
+            || (tool_calls_buf.is_empty()
+                && (policy.requires_call
+                    || (withheld_client_calls > 0 && assistant_buf.trim().is_empty())))
+        {
+            tool_calls_buf.clear();
+            refused_client_tool = true;
+            errored = true;
+            outcome = AuditOutcome::PolicyDenied;
+        } else if tool_calls_buf.is_empty() && tool_finish {
+            stream_finish_reason = "stop".to_string();
+        }
+    }
     for report in egress.map(ReplyEgress::into_reports).unwrap_or_default() {
         ctx.lifecycle.spawn(report);
     }
 
-    let mut assistant_persisted = false;
+    let mut assistant_message_id = None;
     if !assistant_buf.is_empty() && !errored {
         let persist_start = chrono::Utc::now();
         match persist_message(
@@ -609,19 +670,23 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
                 parent_id: ctx.user_message_id,
                 tokens_prompt: prompt_tokens as i32,
                 tokens_completion: completion_tokens as i32,
-                turn_parameters: None,
+                turn_parameters: ctx
+                    .reply_persona_name
+                    .as_deref()
+                    .map(crate::routes::chat::turn_replay::MessageTurnMetadata::ReplyPersona),
             },
         )
         .await
         {
-            Ok(_) => {
-                assistant_persisted = true;
+            Ok(message_id) => {
+                assistant_message_id = Some(message_id);
                 assistant_persist_span = Some((persist_start, chrono::Utc::now()));
             }
             Err(e) => error!(error = %e, "persist assistant failed"),
         }
     }
 
+    let assistant_persisted = assistant_message_id.is_some();
     let tally = stream_accounting::UsageTally {
         prompt_tokens,
         completion_tokens,
@@ -669,10 +734,45 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
         title_generate_span = Some((title_start, chrono::Utc::now()));
     }
 
+    if ctx.client_tool_policy.is_some() {
+        let mut failed_audit = false;
+        if withheld_client_calls > 0 || refused_client_tool {
+            failed_audit = client_batch::audit_denial(&mut ctx).await.is_err();
+        }
+        if !errored
+            && !failed_audit
+            && matches!(outcome, AuditOutcome::Success)
+            && !tool_calls_buf.is_empty()
+        {
+            outcome = client_batch::release(&mut ctx, &mut tool_calls_buf).await;
+            failed_audit = matches!(outcome, AuditOutcome::Error);
+            if matches!(outcome, AuditOutcome::PolicyDenied) {
+                refused_client_tool = true;
+                errored = true;
+                failed_audit = client_batch::audit_denial(&mut ctx).await.is_err();
+            }
+        }
+        if failed_audit {
+            errored = true;
+            outcome = AuditOutcome::Error;
+            client_batch::refuse(&mut ctx, &GatewayError::AdminConsoleUnavailable).await;
+        } else if refused_client_tool {
+            client_batch::refuse(
+                &mut ctx,
+                &GatewayError::Forbidden(ForbiddenReason::ToolNotAllowed),
+            )
+            .await;
+        }
+        if errored || !matches!(outcome, AuditOutcome::Success) {
+            tool_calls_buf.clear();
+        }
+    }
+    let assistant_message_id = assistant_message_id.filter(|_| provider_finished);
     if !errored && matches!(outcome, AuditOutcome::Success) {
         emit_success_terminal(
             &mut ctx,
             &stream_finish_reason,
+            assistant_message_id,
             compat::WireUsage {
                 prompt_tokens,
                 completion_tokens,
@@ -699,6 +799,12 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
 
     if let Some(tx) = ctx.buffered_tx.take() {
         let _ = tx.send(BufferedChatOutcome {
+            assistant_message_id,
+            reasoning: if !errored && matches!(outcome, AuditOutcome::Success) {
+                ctx.screened_reasoning.take()
+            } else {
+                None
+            },
             text: assistant_buf,
             tool_calls: tool_calls_buf,
             prompt_tokens,
@@ -713,7 +819,8 @@ pub(super) async fn stream_and_persist(mut ctx: StreamCtx) {
             wire_model: ctx.wire_model,
             finish_reason: stream_finish_reason,
             text_already_streamed: ctx.content_sse_emitted,
-            refusal_class: None,
+            refusal_class: refused_client_tool
+                .then(|| gateway_core::error::TOOL_NOT_ALLOWED_CODE.to_string()),
             policy_hold: None,
         });
     }

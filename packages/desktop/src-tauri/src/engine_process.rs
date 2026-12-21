@@ -166,7 +166,7 @@ pub(crate) fn spawn_on_port(
     app: &AppHandle,
     port: u32,
     password: &str,
-) -> Result<(CommandChild, tokio::sync::oneshot::Receiver<u16>), String> {
+) -> Result<(CommandChild, tokio::sync::oneshot::Receiver<String>), String> {
     use ellmgate_engine_api::launch::{
         LOOPBACK_HOST, SERVER_PASSWORD_ENV, SERVER_USERNAME, SERVER_USERNAME_ENV,
     };

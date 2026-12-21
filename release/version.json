@@ -1,5 +1,5 @@
 {
-  "product": "1.1.0",
+  "product": "1.2.0",
   "channel": "stable",
   "api": { "version": 1, "revision": 1 },
   "clientApi": { "min": 1, "max": 1 },

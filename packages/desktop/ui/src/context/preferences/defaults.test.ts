@@ -1,10 +1,25 @@
 import { describe, expect, test } from "bun:test"
-import { DEFAULT_PREFERENCES, fontVariables, monoFontFamily } from "./defaults"
+import { DEFAULT_PREFERENCES, appFontFamily, fontVariables, monoFontFamily } from "./defaults"
 
 describe("fontVariables", () => {
-  test("applies the chosen font to code only, so the interface keeps the brand sans", () => {
-    expect(fontVariables("jetbrains-mono")).toEqual({ "--type-mono": monoFontFamily("jetbrains-mono") })
-    expect(Object.keys(fontVariables(undefined))).toEqual(["--type-mono"])
+  test("preserves an existing code font with default app typography", () => {
+    expect(fontVariables("default", "jetbrains-mono")).toEqual({
+      "--type-sans": "",
+      "--type-display": "",
+      "--type-mono": monoFontFamily("jetbrains-mono"),
+    })
+    expect(fontVariables(undefined, undefined)).toEqual(fontVariables("unknown", undefined))
+  })
+
+  test("applies the selected app font to every typography role", () => {
+    for (const id of ["inter", "system", "jetbrains-mono"]) {
+      const family = appFontFamily(id)
+      expect(fontVariables(id, "fira-code")).toEqual({
+        "--type-sans": family,
+        "--type-display": family,
+        "--type-mono": family,
+      })
+    }
   })
 })
 
@@ -14,6 +29,7 @@ describe("monoFontFamily", () => {
     expect(fallback.startsWith('"IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace')).toBe(true)
     expect(fallback.endsWith('"Liberation Mono", "Courier New", monospace')).toBe(true)
     expect(monoFontFamily("nope")).toBe(fallback)
+    expect(monoFontFamily("constructor")).toBe(fallback)
   })
 
   test("puts the bundled face of the chosen font first, then local installs", () => {

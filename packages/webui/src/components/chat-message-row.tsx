@@ -1,5 +1,8 @@
 import type { Accessor, Setter } from "solid-js"
 import { For, Show } from "solid-js"
+import { turnPersonaLabel } from "@ellmgate-ai/ui/primitives/turn-persona"
+import { TurnThinking } from "@ellmgate-ai/ui/chat/turn-thinking"
+import { STREAMING_ASSISTANT_ID } from "@/hooks/gateway-chat-rows"
 import { Markdown } from "@ellmgate-ai/ui/files/markdown"
 import type { useGatewayChat } from "@/hooks/use-gateway-chat"
 import type { useAdminChatModels } from "@/hooks/use-admin-chat-models"
@@ -45,6 +48,11 @@ export function ChatMessageRow(props: {
     return base ? `${base}\n\n${extraBlock}` : extraBlock
   }
   const isUser = () => role() === "user"
+  const thinking = () => props.chat.thinkingForMessage(props.row.info.id)
+  const author = () => {
+    const info = props.row.info
+    return turnPersonaLabel(info.role === "assistant" ? info.personaName : undefined)
+  }
   const canResendUser = () => {
     const list = props.messageListSafe() ?? []
     const next = list[props.index() + 1]
@@ -84,7 +92,7 @@ export function ChatMessageRow(props: {
   )
   return (
     <article
-      class="flex w-full min-w-0"
+      class="webui-thread-row flex w-full min-w-0"
       classList={{
         "justify-end": isUser(),
         "justify-start": !isUser(),
@@ -92,13 +100,27 @@ export function ChatMessageRow(props: {
       data-testid="chat-message"
       data-message-id={props.row.info.id}
       data-message-role={role()}
-      aria-label={isUser() ? "User message" : "Assistant message"}
+      aria-label={isUser() ? "User message" : `${author()} message`}
     >
       <Show
         when={isUser()}
         fallback={
           <div class="webui-assistant-message-width flex w-full min-w-0 flex-col items-start gap-1.5">
-            <div class="min-w-0 break-words px-0 py-0.5 type-body text-foreground">
+            <span class="webui-thread-author" aria-hidden="true">
+              {author()}
+            </span>
+            <Show when={thinking()}>
+              {(preview) => (
+                <TurnThinking
+                  text={preview().text}
+                  replying={Boolean(md().trim())}
+                  settled={props.row.info.id !== STREAMING_ASSISTANT_ID}
+                  manualOpen={preview().manualOpen}
+                  onManualChange={(open) => props.chat.setThinkingOpen(props.row.info.id, open)}
+                />
+              )}
+            </Show>
+            <div class="webui-thread-answer type-body text-foreground">
               <Show when={props.chat.messageSealedUnavailable(props.row.info.id)} fallback={<MessageBody />}>
                 <p class="type-body-sm italic text-muted-foreground">
                   This message could not be decrypted (gateway encryption key may have changed). Retry and edit are
@@ -115,48 +137,47 @@ export function ChatMessageRow(props: {
                 props.chat.typingRevealMessageId() !== props.row.info.id
               }
             >
-              <BranchSwitcher
-                nav={() => props.chat.branchNavFor(props.row.info.id)}
-                onSelect={(dir) => void props.chat.selectBranch(props.row.info.id, dir)}
-                disabled={() => props.chat.sending()}
-              />
-              <AssistantMessageActions
-                plainText={plainCopyText()}
-                feedback={() => props.assistantFeedback()[props.row.info.id] as AssistantFeedback}
-                onFeedback={(next) => {
-                  const id = props.row.info.id
-                  props.setAssistantFeedback((prev) => {
-                    const n = { ...prev }
-                    if (next === undefined) {
-                      delete n[id]
-                    } else {
-                      n[id] = next
-                    }
-                    return n
-                  })
-                }}
-                onTryAgain={() =>
-                  props.chat.retryAssistantMessage(props.row.info.id, props.models.selection()?.modelId)
-                }
-                onDelete={
-                  props.row.info.id.startsWith("gw-") ? undefined : () => props.chat.deleteMessage(props.row.info.id)
-                }
-                disabled={props.chat.sending()}
-              />
-              {(() => {
-                const info = props.row.info
-                const t = info.role === "assistant" ? info.tokens : undefined
-                const inTok = t?.input ?? 0
-                const outTok = t?.output ?? 0
-                return inTok + outTok > 0 ? (
-                  <span
-                    class="px-2 text-11-regular text-subtle-foreground"
-                    title={`${inTok} prompt tokens + ${outTok} completion tokens`}
-                  >
-                    {inTok.toLocaleString()} ↑ · {outTok.toLocaleString()} ↓ tokens
-                  </span>
-                ) : null
-              })()}
+              <div class="webui-thread-footer">
+                <BranchSwitcher
+                  nav={() => props.chat.branchNavFor(props.row.info.id)}
+                  onSelect={(dir) => void props.chat.selectBranch(props.row.info.id, dir)}
+                  disabled={() => props.chat.sending()}
+                />
+                <AssistantMessageActions
+                  plainText={plainCopyText()}
+                  feedback={() => props.assistantFeedback()[props.row.info.id] as AssistantFeedback}
+                  onFeedback={(next) => {
+                    const id = props.row.info.id
+                    props.setAssistantFeedback((prev) => {
+                      const n = { ...prev }
+                      if (next === undefined) {
+                        delete n[id]
+                      } else {
+                        n[id] = next
+                      }
+                      return n
+                    })
+                  }}
+                  onTryAgain={() =>
+                    props.chat.retryAssistantMessage(props.row.info.id, props.models.selection()?.modelId)
+                  }
+                  onDelete={
+                    props.row.info.id.startsWith("gw-") ? undefined : () => props.chat.deleteMessage(props.row.info.id)
+                  }
+                  disabled={props.chat.sending()}
+                />
+                {(() => {
+                  const info = props.row.info
+                  const t = info.role === "assistant" ? info.tokens : undefined
+                  const inTok = t?.input ?? 0
+                  const outTok = t?.output ?? 0
+                  return inTok + outTok > 0 ? (
+                    <span class="webui-thread-usage" title={`${inTok} prompt tokens + ${outTok} completion tokens`}>
+                      {inTok.toLocaleString()} ↑ · {outTok.toLocaleString()} ↓ tokens
+                    </span>
+                  ) : null
+                })()}
+              </div>
             </Show>
           </div>
         }
@@ -164,19 +185,33 @@ export function ChatMessageRow(props: {
         <Show
           when={props.editingMessageId() === props.row.info.id}
           fallback={
-            <div class="webui-user-message-width group relative flex w-fit min-w-0 flex-col items-end">
-              <CollapsibleUserMessageBubble contentKey={`${props.row.info.id}-${plainCopyText()}`}>
-                <Show when={props.chat.messageSealedUnavailable(props.row.info.id)} fallback={<MessageBody />}>
-                  <p class="type-body-sm italic text-muted-foreground">
-                    This message could not be decrypted (gateway encryption key may have changed).
-                  </p>
-                </Show>
-              </CollapsibleUserMessageBubble>
-              <Show when={props.row.attachments && props.row.attachments.length > 0}>
+            <div class="webui-user-message-width flex w-fit min-w-0 flex-col items-end gap-1.5">
+              <span class="webui-thread-author" aria-hidden="true">
+                You
+              </span>
+              <Show when={md().trim() || (!props.row.attachments?.length && !props.row.pendingAttachmentNames?.length)}>
+                <CollapsibleUserMessageBubble contentKey={`${props.row.info.id}-${plainCopyText()}`}>
+                  <Show when={props.chat.messageSealedUnavailable(props.row.info.id)} fallback={<MessageBody />}>
+                    <p class="type-body-sm italic text-muted-foreground">
+                      This message could not be decrypted (gateway encryption key may have changed).
+                    </p>
+                  </Show>
+                </CollapsibleUserMessageBubble>
+              </Show>
+              <Show when={props.row.pendingAttachmentNames?.length}>
+                <ul aria-label="Sending attachments" class="flex flex-wrap justify-end gap-2">
+                  <For each={props.row.pendingAttachmentNames}>
+                    {(name) => (
+                      <li class="max-w-full truncate rounded-lg border border-border px-3 py-2 type-body-sm">{name}</li>
+                    )}
+                  </For>
+                </ul>
+              </Show>
+              <Show when={props.row.attachments?.length}>
                 <MessageAttachments
                   attachments={props.row.attachments!}
                   messageId={props.row.info.id}
-                  load={(mid, aid) => props.chat.getAttachmentBlob(mid, aid)}
+                  load={(mid, aid) => props.chat.getAttachmentBlob(props.row.info.sessionId, mid, aid)}
                 />
               </Show>
               <BranchSwitcher
@@ -184,7 +219,7 @@ export function ChatMessageRow(props: {
                 onSelect={(dir) => void props.chat.selectBranch(props.row.info.id, dir)}
                 disabled={() => props.chat.sending()}
               />
-              <div class="pointer-events-none absolute right-0 top-full z-10 flex justify-end pt-1.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+              <div class="webui-thread-user-actions">
                 <UserMessageActions
                   plainText={plainCopyText()}
                   canResend={canResendUser}
@@ -205,7 +240,8 @@ export function ChatMessageRow(props: {
         >
           <div class="webui-chat-content-width flex w-full flex-col items-stretch gap-2">
             <textarea
-              class="w-full resize-none rounded-2xl border border-border bg-[var(--webui-composer-bg)] px-4 py-2.5 type-body text-foreground shadow-sm focus:border-transparent focus:outline-none focus:ring-2 focus:ring-blue-400/50"
+              class="webui-thread-edit type-body"
+              aria-label="Edit message"
               value={props.editDraft()}
               rows={1}
               ref={(el: HTMLTextAreaElement) => {
@@ -223,6 +259,7 @@ export function ChatMessageRow(props: {
               }}
               onInput={(e) => props.setEditDraft(e.currentTarget.value)}
               onKeyDown={(e) => {
+                if (e.isComposing) return
                 if (e.key === "Escape") {
                   e.preventDefault()
                   props.cancelEdit()

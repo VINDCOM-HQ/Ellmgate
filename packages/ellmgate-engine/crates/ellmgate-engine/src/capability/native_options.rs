@@ -164,7 +164,7 @@ pub(super) fn sed(args: &[Word], analysis: &mut Analysis) {
     };
     if !in_place.is_empty() {
         if files.is_empty() {
-            analysis.write_unknown();
+            analysis.write_listed();
         }
         files.iter().for_each(|file| analysis.write(file));
     }
@@ -447,29 +447,18 @@ fn git_runs_whole(subcommand: &str, operands: &[&Word]) -> bool {
         | "upload-pack" | "receive-pack" | "upload-archive" | "credential" | "p4" | "svn"
         | "cvsserver" | "cvsimport" | "shell" => true,
         "bisect" => first == Some("run"),
-        "submodule" => first == Some("foreach"),
         _ => false,
     }
 }
 
 fn config_sets_risky(rest: &[Word]) -> bool {
-    let reads = [
-        "--get",
-        "--get-all",
-        "--get-regexp",
-        "--get-urlmatch",
-        "--list",
-        "-l",
-        "get",
-        "list",
-    ];
-    if rest.iter().any(|word| reads.contains(&word.text.as_str())) {
+    let texts: Vec<String> = rest.iter().map(|word| word.text.clone()).collect();
+    if super::super::credentials::config_reads(&texts) {
         return false;
     }
-    rest.iter()
-        .filter(|word| !word.text.starts_with('-') && !matches!(word.text.as_str(), "set"))
-        .take(1)
-        .any(|key| key.dynamic || super::super::programs::git_setting_is_risky(&key.text))
+    rest.iter().any(|word| word.split)
+        || super::super::credentials::stored_setting(&texts)
+            .is_some_and(|(key, _)| super::super::programs::git_setting_is_risky(&key))
 }
 
 pub(super) fn git(args: &[Word], analysis: &mut Analysis) {
@@ -531,10 +520,7 @@ const SENSITIVE_HOST_PATHS: &[&str] = &[
 fn host_source(source: &str, dynamic: bool) -> bool {
     let trimmed = source.trim_end_matches('/');
     let lower = trimmed.to_lowercase();
-    let cwd = ["$pwd", "${pwd}", "$(pwd)", "`pwd`", "."]
-        .iter()
-        .any(|prefix| lower == *prefix || lower.starts_with(&format!("{prefix}/")));
-    if cwd {
+    if super::super::code::names_cwd(&lower) {
         return false;
     }
     if dynamic {
@@ -548,6 +534,9 @@ fn host_source(source: &str, dynamic: bool) -> bool {
         && lower.get(1..2) == Some(":");
     trimmed.is_empty()
         || lower == "~"
+        || ["~/.", "$home/.", "${home}/.", "%userprofile%\\."]
+            .iter()
+            .any(|prefix| lower.starts_with(prefix))
         || drive_root
         || lower.contains("docker.sock")
         || lower.contains("podman.sock")

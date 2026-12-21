@@ -179,9 +179,9 @@
     padding: 0.75rem 1rem;
     margin-bottom: 1.25rem;
     border-radius: 10px;
-    border: 1px solid color-mix(in srgb, var(--ellmgate-warning, #f59e0b) 42%, transparent);
-    background: color-mix(in srgb, var(--ellmgate-warning, #f59e0b) 12%, transparent);
-    color: color-mix(in srgb, var(--ellmgate-warning, #f59e0b) 74%, var(--ellmgate-text, #f1f5f9));
+    border: 1px solid color-mix(in srgb, var(--ellmgate-warning) 42%, transparent);
+    background: color-mix(in srgb, var(--ellmgate-warning) 12%, transparent);
+    color: color-mix(in srgb, var(--ellmgate-warning) 40%, var(--ellmgate-text));
     font-size: 0.8125rem;
     line-height: 1.45;
   }
@@ -189,7 +189,7 @@
   .change-field-note {
     font-size: 0.75rem;
     line-height: 1.3;
-    color: var(--ellmgate-error, #ef4444);
+    color: var(--ellmgate-error);
   }
 
   .change-signout {
@@ -201,7 +201,7 @@
     margin-top: 1rem;
     background: none;
     border: none;
-    color: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 80%, white);
+    color: color-mix(in srgb, var(--ellmgate-primary) 80%, var(--ellmgate-text));
     font-size: 0.8125rem;
     cursor: pointer;
     text-decoration: underline;

@@ -62,7 +62,15 @@ pub fn request_htu(parts: &Parts, state: &AppState) -> String {
         .get::<ConnectInfo<SocketAddr>>()
         .map(|connect| connect.0);
     let trusted = crate::request_facts::peer_is_trusted(peer, &state.trusted_proxies.0);
-    crate::dpop::reconstruct_htu(&parts.uri, &parts.headers, trusted)
+    crate::dpop::reconstruct_listener_htu(
+        &parts.uri,
+        &parts.headers,
+        trusted,
+        parts
+            .extensions
+            .get::<crate::inbound_tls::DirectTls>()
+            .is_some(),
+    )
 }
 
 pub(crate) async fn authenticate_presented(
@@ -149,7 +157,8 @@ where
 {
     let validated = validate_integration_token_with(token, validate).await?;
     let user = authed_from_integration(&validated)?;
-    Ok(AuthContext::integration(user, validated))
+    Ok(AuthContext::integration(user, validated)
+        .with_integration_digest(hash_integration_token(token)))
 }
 
 fn authed_from_integration(
@@ -261,6 +270,7 @@ mod tests {
             ip_allowlist: Vec::new().into(),
             mcp_server_names: Vec::new().into(),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: true,
         }
     }

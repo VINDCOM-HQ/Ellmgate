@@ -44,6 +44,10 @@ export const FLEET_VIEW_PERMISSIONS = ["view_fleet", "view_all_usage", "manage_d
 
 export const AUDIT_TRAIL_VIEW_PERMISSIONS = ["view_audit_trail"] as const
 
+export function canViewAuditTrail(flags: Readonly<Record<string, boolean>>): boolean {
+  return AUDIT_TRAIL_VIEW_PERMISSIONS.some((permission) => flags[permission] === true)
+}
+
 export const POLICY_VIEW_PERMISSIONS: readonly string[] = [
   ...new Set([...configurationReaders("security"), ...ROLE_DIRECTORY_PERMISSIONS]),
 ]

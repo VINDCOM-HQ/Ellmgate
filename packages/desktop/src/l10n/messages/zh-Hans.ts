@@ -1,12 +1,9 @@
 import type { DesktopMessages } from "./en"
 
 export const messages = {
-  "desktop.menubar.app.checkUpdates": "检查更新…",
   "desktop.menubar.app.reloadInterface": "重新加载界面",
   "desktop.menubar.app.restart": "重新启动 Ellmgate",
 
-  "desktop.notice.updatesManaged": "更新由 IT 部门管理",
-  "desktop.notice.updatesManagedDetail": "Ellmgate 的更新由贵组织的 IT 部门管理。请向管理员获取最新版本。",
 
   "desktop.dialog.chooseFolder": "指定文件夹",
   "desktop.dialog.chooseFile": "指定文件",

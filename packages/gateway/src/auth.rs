@@ -91,7 +91,7 @@ const ACCESS_TOKEN_MEDIA_TYPE: &str = "application/at+jwt";
 
 pub(crate) fn identity_http_client() -> Result<reqwest::Client, reqwest::Error> {
     crate::outbound::client_builder()
-        .https_only(!cfg!(debug_assertions))
+        .https_only(!gateway_core::transport_policy::development())
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(10))
         .connect_timeout(Duration::from_secs(3))
@@ -102,6 +102,16 @@ fn unverified_header_claims(token: &str) -> Option<UnverifiedIssuer> {
     let payload = token.split('.').nth(1)?;
     let bytes = URL_SAFE_NO_PAD.decode(payload).ok()?;
     serde_json::from_slice::<UnverifiedIssuer>(&bytes).ok()
+}
+
+fn omits_token_type(token: &str) -> bool {
+    token
+        .split_once('.')
+        .and_then(|(header, _)| URL_SAFE_NO_PAD.decode(header).ok())
+        .and_then(|header| {
+            serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&header).ok()
+        })
+        .is_some_and(|header| !header.contains_key("typ"))
 }
 
 fn decoding_key(jwk: &Jwk) -> Result<(DecodingKey, Vec<Algorithm>), GatewayError> {
@@ -445,6 +455,12 @@ impl JwtVerifier {
             debug!(error = %e, alg = ?header.alg, %kid, "jwt validation failed");
             rejection_after_decode_failure(token, &key, &validation, e.kind())
         })?;
+        if !entry.is_console_issuer()
+            && ((header.typ.is_none() && !omits_token_type(token))
+                || !entry.admits_external_access_token(header.typ.as_deref(), &data.claims))
+        {
+            return Err(GatewayError::Unauthenticated.into());
+        }
         let delegation = admitted(&entry, &data.claims, bot)?;
         Ok(VerifiedToken {
             claims: data.claims,
@@ -551,7 +567,7 @@ impl JwtVerifier {
     }
 }
 
-fn is_access_token_type(typ: Option<&str>) -> bool {
+pub(crate) fn is_access_token_type(typ: Option<&str>) -> bool {
     typ.is_some_and(|typ| {
         typ.eq_ignore_ascii_case(ACCESS_TOKEN_TYP)
             || typ.eq_ignore_ascii_case(ACCESS_TOKEN_MEDIA_TYPE)

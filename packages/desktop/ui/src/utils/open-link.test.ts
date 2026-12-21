@@ -172,6 +172,7 @@ describe("no call site of the seam can leave a promise floating", () => {
       .map(({ file }) => file)
 
     expect(reaching.sort()).toEqual([
+      "app/components/chat-view/interactive-terminal.tsx",
       "app/components/settings/servers-tab.tsx",
       "app/hooks/use-link-opener.ts",
       "app/pages/crash-screen.tsx",

@@ -24,12 +24,13 @@ ellmgate-local-storage = { path = "../../local-storage-rs", features = ["test-su
 [dependencies]
 base64 = "0.22"
 desktop-oidc = { path = "../../desktop-oidc" }
-ellmgate-engine-api = { path = "../../engine-api-rs", features = ["specta"] }
+ellmgate-engine-api = { path = "../../engine-api-rs", features = ["specta", "transport-tls"] }
 ellmgate-local-storage = { path = "../../local-storage-rs" }
 ellmgate-platform-log = { path = "../../platform-log-rs" }
 ellmgate-product-version = { path = "../../product-version-rs" }
 ellmgate-safe-remove = { path = "../../safe-remove-rs" }
 futures = "0.3.31"
+tempfile = "3.23"
 getrandom = "0.3"
 libc = "0.2"
 serde_json = "1.0"
@@ -40,7 +41,7 @@ tauri-plugin-clipboard-manager = "2.3"
 tauri-plugin-deep-link = "2.4"
 tauri-plugin-dialog = "2.4"
 tauri-plugin-global-shortcut = "2.3"
-tauri-plugin-http = "2.5"
+tauri-plugin-http = { version = "2.5", default-features = false, features = ["rustls-tls-native-roots", "http2", "charset", "macos-system-configuration", "cookies"] }
 tauri-plugin-notification = "2.3"
 tauri-plugin-opener = "2.5"
 tauri-plugin-os = "2.3"
@@ -49,15 +50,26 @@ tauri-plugin-store = "2.4"
 tauri-plugin-updater = "2.9"
 tauri-plugin-window-state = "2.4"
 tracing = "0.1"
+url = "2.5"
 
 [dependencies.comrak]
 version = "0.50"
 default-features = false
 
+[target.'cfg(unix)'.dependencies.tokio-tungstenite]
+version = "0.29"
+default-features = false
+features = ["handshake"]
+
+[target.'cfg(not(unix))'.dependencies.tokio-tungstenite]
+version = "0.29"
+default-features = false
+features = ["handshake", "rustls-tls-native-roots"]
+
 [dependencies.reqwest]
 version = "0.12"
 default-features = false
-features = ["json", "rustls-tls"]
+features = ["json", "rustls-tls-native-roots"]
 
 [dependencies.serde]
 version = "1.0"
@@ -65,7 +77,7 @@ features = ["derive"]
 
 [dependencies.tauri]
 version = "2.11"
-features = ["devtools", "image-png", "macos-private-api", "tray-icon"]
+features = ["devtools", "image-png", "macos-private-api", "tray-icon", "unstable"]
 
 [dependencies.tauri-plugin-single-instance]
 version = "2.3"
@@ -81,7 +93,7 @@ features = ["formatting"]
 
 [dependencies.tokio]
 version = "1.48"
-features = ["io-util", "macros", "net", "rt", "sync", "time"]
+features = ["io-util", "macros", "net", "process", "rt", "sync", "time"]
 
 [dependencies.uuid]
 version = "1.19"
@@ -101,13 +113,30 @@ features = [
 [target.'cfg(windows)'.dependencies.raw-window-handle]
 version = "0.6"
 
+[target.'cfg(windows)'.dependencies.webview2-com]
+version = "0.39"
+
+[target.'cfg(windows)'.dependencies.windows-core]
+version = "0.62"
+
+[target.'cfg(windows)'.dependencies.windows-062]
+package = "windows"
+version = "0.62"
+features = ["Win32_System_Com_StructuredStorage"]
+
 [target.'cfg(unix)'.dependencies]
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
 
-[target.'cfg(target_os = "macos")']
-dependencies = { objc2 = "0.6", objc2-web-kit = "0.3" }
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSBitmapImageRep", "NSImage", "NSImageRep"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["alloc", "NSData", "NSDictionary", "NSError"] }
+objc2-web-kit = "0.3"
 
-[target.'cfg(target_os = "linux")']
-dependencies = { gtk = "0.18.2", webkit2gtk = { version = "=2.0.2", features = ["v2_34"] } }
+[target.'cfg(target_os = "linux")'.dependencies]
+cairo-rs = { version = "0.18", features = ["png"] }
+gtk = "0.18.2"
+webkit2gtk = { version = "=2.0.2", features = ["v2_34"] }

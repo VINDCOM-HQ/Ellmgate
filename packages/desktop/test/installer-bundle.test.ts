@@ -1,10 +1,44 @@
 import { describe, expect, it } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import path from "node:path"
+import { z } from "zod"
 
 const ROOT = path.join(import.meta.dir, "..")
 const read = (relative: string) => readFileSync(path.join(ROOT, relative), "utf8")
 const json = (relative: string) => JSON.parse(read(relative))
+
+const StepSchema = z.object({
+  name: z.string().optional(),
+  run: z.string().optional(),
+  "working-directory": z.string().optional(),
+  with: z.record(z.string(), z.unknown()).optional(),
+})
+const JobSchema = z.object({
+  "runs-on": z.string().optional(),
+  needs: z.union([z.string(), z.array(z.string())]).optional(),
+  env: z.record(z.string(), z.unknown()).optional(),
+  strategy: z
+    .object({
+      matrix: z.object({ include: z.array(z.record(z.string(), z.unknown())) }),
+    })
+    .optional(),
+  steps: z.array(StepSchema).optional(),
+})
+const WorkflowSchema = z.object({ jobs: z.record(z.string(), JobSchema) })
+
+type Step = z.infer<typeof StepSchema>
+
+const releaseWorkflow = () =>
+  WorkflowSchema.parse(Bun.YAML.parse(readFileSync(path.join(ROOT, "../../.github/workflows/desktop.yml"), "utf8")))
+
+const buildsReleaseTui = (step: Step) =>
+  step["working-directory"] === "packages/ellmgate-tui" &&
+  (step.run?.includes('sh scripts/tui-edition.sh build --release --locked --target "$RUST_TARGET"') ?? false) &&
+  !step.run?.includes("ELLMGATE_SKIP_ENGINE_BUNDLE")
+
+const stagesTuiFromSidecarJob = (step: Step) =>
+  /for name in [^;\n]*\bellmgate-tui\b/.test(step.run ?? "") &&
+  (step.run?.includes('"$RUNNER_TEMP/windows-sidecars/$name-$RUST_TARGET.exe" "$SIDECAR_DIR/"') ?? false)
 
 describe("Desktop installers carry the terminal client beside the engine", () => {
   it("bundles the TUI with the engine and proxy on Linux", () => {
@@ -130,20 +164,33 @@ describe("Desktop installers carry the terminal client beside the engine", () =>
   })
 
   it("builds the TUI in the release workflow for the Windows MSI and the Linux ellmgate package", () => {
-    const workflow = readFileSync(path.join(ROOT, "../../.github/workflows/desktop.yml"), "utf8")
-    const installers = workflow.slice(workflow.indexOf("\n  installers:"), workflow.indexOf("\n  macos-pkg:"))
-    expect(installers).not.toContain("platform: ubuntu")
-    expect(installers).toContain("platform: windows-2022")
-    const linuxCli = workflow.slice(workflow.indexOf("\n  linux-cli:"), workflow.indexOf("\n  linux-desktop:"))
-    expect(linuxCli).toContain("sh packaging/linux/build-cli.sh")
+    const { jobs } = releaseWorkflow()
+    const windowsTuiJobs = Object.entries(jobs).filter(
+      ([, job]) => job["runs-on"]?.startsWith("windows-") && (job.steps ?? []).some(buildsReleaseTui),
+    )
+    expect(windowsTuiJobs).toHaveLength(1)
+    const sidecarJobName = windowsTuiJobs[0]?.[0] ?? "windows TUI sidecar job"
+    const sidecarJob = windowsTuiJobs[0]?.[1]
+    const sidecarSteps = sidecarJob?.steps ?? []
+    expect(sidecarSteps.some((step) => step.with?.sidecar === "ellmgate-tui-${{ env.RUST_TARGET }}")).toBe(true)
+
+    const installers = jobs.installers
+    expect(installers).toBeDefined()
+    const needs = [installers?.needs ?? []].flat()
+    expect(needs).toContain(sidecarJobName)
+    const matrix = installers?.strategy?.matrix.include ?? []
+    expect(matrix.map((entry) => entry.platform)).toEqual(["windows-2022"])
+    expect(matrix.map((entry) => entry.rust_target)).toEqual([sidecarJob?.env?.RUST_TARGET])
+    const installerSteps = installers?.steps ?? []
+    expect(installerSteps.some(stagesTuiFromSidecarJob)).toBe(true)
+    expect(installerSteps.some((step) => step.run?.includes("bun packaging/tools/build-msi.ts"))).toBe(true)
+    const buildMsi = readFileSync(path.join(ROOT, "../../packaging/tools/build-msi.ts"), "utf8")
+    expect(buildMsi).toMatch(/MSI_SIDECARS = \[[^\]]*"ellmgate-tui"/)
+
+    const linuxCli = jobs["linux-cli"]?.steps ?? []
+    expect(linuxCli.some((step) => step.run?.includes("sh packaging/linux/build-cli.sh"))).toBe(true)
     const buildCli = readFileSync(path.join(ROOT, "../../packaging/linux/build-cli.sh"), "utf8")
     expect(buildCli).not.toContain("ELLMGATE_SKIP_ENGINE_BUNDLE")
     expect(buildCli).toContain("sh scripts/tui-edition.sh build --release")
-    expect(installers).not.toContain("platform: macos")
-    const step = installers.slice(installers.indexOf("- name: Build terminal client sidecar"))
-    expect(installers).toContain("- name: Build terminal client sidecar")
-    expect(step).not.toContain("ELLMGATE_SKIP_ENGINE_BUNDLE")
-    expect(step).toContain("sh scripts/tui-edition.sh build --release")
-    expect(step).toContain("ellmgate-tui-${{ matrix.rust_target }}")
   })
 })

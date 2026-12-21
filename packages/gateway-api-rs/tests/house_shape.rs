@@ -129,6 +129,7 @@ fn page_limits_apply_their_defaults_and_refuse_values_outside_the_range() {
         assert!(query.page_size().is_err(), "{bad}");
     }
     let messages = MessageListQuery {
+        include_persona_names: false,
         limit: Some(MESSAGE_PAGE.max + 1),
         cursor: None,
     };

@@ -1,4 +1,7 @@
 import { describe, expect, it, mock } from "bun:test"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 const personaRows: { prompt: string }[] = [{ prompt: "You are the pirate persona." }]
 

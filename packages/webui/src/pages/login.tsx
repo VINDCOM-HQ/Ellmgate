@@ -1,4 +1,4 @@
-import { Match, Show, Switch, createSignal, onMount } from "solid-js"
+import { Match, Show, Switch, createSignal, onCleanup, onMount } from "solid-js"
 import { buildAuthUrl } from "@/utils/oidc"
 import { useNavigate } from "@solidjs/router"
 import { loadTokens, isExpired, storeTokens } from "@/utils/enterprise-tokens"
@@ -142,6 +142,9 @@ export default function LoginPage() {
   onMount(() => {
     applyForcedLoginDark()
     document.title = `Sign in · ${APP_TITLE}`
+    onCleanup(() => {
+      document.title = APP_TITLE
+    })
 
     const tokens = loadTokens()
     if (tokens && !isExpired(tokens)) {

@@ -2,15 +2,17 @@
   import { allPages } from "#lib/console-pages.ts"
   import { readData } from "#lib/console-read.ts"
   import ChargebackOnlyCard from "#lib/components/usage/ChargebackOnlyCard.svelte"
-  import TokenLimitSheet from "#lib/components/usage/TokenLimitSheet.svelte"
   import TokenLimitsTab from "#lib/components/usage/TokenLimitsTab.svelte"
   import GatewayBudgetsTab from "#lib/components/usage/GatewayBudgetsTab.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { fetchReservationHealth } from "#lib/components/usage/reservation-report.ts"
   import UsageHelpSheet from "#lib/components/usage/UsageHelpSheet.svelte"
+  import ReservationHealthCard from "#lib/components/usage/ReservationHealthCard.svelte"
+  import UsagePersonaNote from "#lib/components/usage/UsagePersonaNote.svelte"
+  import PageHeader from "#lib/components/PageHeader.svelte"
+  import { z } from "zod"
   import type {
     DepartmentRow,
-    GatewayBudgetForm,
     GatewayBudgetPolicyRow,
     GovernanceData,
     IntegrationKeyOption,
@@ -19,31 +21,31 @@
     TokenLimitRow,
     UserRow,
   } from "#lib/components/usage/usage-types.ts"
-  import { UserRowSchema } from "#lib/components/usage/usage-types.ts"
-  import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
+  import {
+    DepartmentRowSchema,
+    GatewayBudgetPolicyRowSchema,
+    RoleRowSchema,
+    TokenLimitRowSchema,
+    UserRowSchema,
+  } from "#lib/components/usage/usage-types.ts"
   import { createLatestRequest } from "#lib/utils/latest-request.ts"
-  import { budgetPolicyBody } from "#lib/gateway-budget-form.ts"
+  import type { BudgetScopeNames } from "#lib/gateway-budget-form.ts"
   import {
     canViewUsageAnalytics,
     GATEWAY_BUDGET_READ_PERMISSIONS,
     holdsAny,
     RESERVATION_HEALTH_PERMISSIONS,
   } from "#lib/access-permissions.ts"
-  import {
-    buildTokenLimitPayload,
-    emptyTokenLimitForm,
-    readApiError,
-    tokenLimitFormFromRecord,
-    type TokenLimitFormValues,
-  } from "#lib/token-limit-form.ts"
-  import { onMount } from "svelte"
+  import { onMount, untrack } from "svelte"
   import { page } from "$app/state"
+  import { goto } from "$app/navigation"
   import { BarChart3, Gauge, DollarSign, Zap, CircleHelp, Timer, AlertTriangle } from "@lucide/svelte"
   import EmptyState from "#lib/components/EmptyState.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
   import Tabs from "#lib/components/Tabs.svelte"
   import UsageBarChart from "#lib/components/UsageBarChart.svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
-  import { confirmDialog } from "#lib/dialogs.svelte.ts"
   import {
     formatCost,
     formatTokens,
@@ -73,24 +75,12 @@
   } from "#lib/utils/usage-health-metrics.ts"
 
 
-  let activeTab = $state<"analytics" | "limits" | "gateway-budgets">("analytics")
+  type UsageTab = "analytics" | "limits" | "gateway-budgets"
+  let activeTab = $state<UsageTab>("analytics")
   let gatewayBudgetPolicies = $state<GatewayBudgetPolicyRow[]>([])
+  let budgetsLoading = $state(true)
   let integrationKeyOptions = $state<IntegrationKeyOption[]>([])
-  let gatewayBudgetForm = $state<GatewayBudgetForm>({
-    scopeType: "tenant",
-    integrationAccessKeyId: "",
-    userId: "",
-    roleId: "",
-    departmentId: "",
-    periodType: "daily",
-    requestLimit: "1000",
-    tokenLimit: "",
-    costUsd: "",
-    provider: "",
-    model: "",
-    hardLimitEnabled: true,
-    enabled: true,
-  })
+  let budgetKeyFilter = $state<string | null>(null)
   let usageData = $state<UsageBreakdownRow[]>([])
   let activeModelCount = $state(0)
   let usageTotals = $state<UsageBreakdownRow>({
@@ -108,6 +98,15 @@
   let governance = $state<GovernanceData | null>(null)
   let reservationHealth = $state<ReservationHealth[] | null>(null)
   let usersById = $state<Map<string, UserRow>>(new Map())
+  const GROUP_BY_OPTIONS: ReadonlyArray<{ value: UsageGroupBy; label: string }> = [
+    { value: "day", label: "Day" },
+    { value: "model", label: "Model" },
+    { value: "user", label: "User" },
+    { value: "agent", label: "Agent" },
+    { value: "department", label: "Department" },
+    { value: "persona", label: "Persona" },
+  ]
+
   let groupBy = $state<UsageGroupBy>("day")
   let usageGroupBy = $state<UsageGroupBy>("day")
   let loading = $state(true)
@@ -130,10 +129,6 @@
   const defaultRange = defaultUsageDateRange()
   let fromDate = $state(defaultRange.from)
   let toDate = $state(defaultRange.to)
-
-  let sheetOpen = $state(false)
-  let editingLimitId = $state<string | null>(null)
-  let limitForm = $state<TokenLimitFormValues>(emptyTokenLimitForm())
 
   async function fetchGovernance(from: string, to: string, signal: AbortSignal) {
     try {
@@ -220,83 +215,37 @@
     } catch { }
   }
 
+  async function readRows<T>(response: Response, schema: z.ZodType<T>): Promise<T[]> {
+    return response.ok ? ((await readData(response, schema.array())) ?? []) : []
+  }
+
   async function fetchLimits() {
     try {
-      const res = await consoleFetch("/api/v1/token-limits")
-      if (res.ok) {
-        const json = await res.json()
-        limits = json.data ?? []
-      }
+      limits = await readRows(await consoleFetch("/api/v1/token-limits"), TokenLimitRowSchema)
     } catch { }
   }
 
   async function fetchRoles() {
     try {
-      const res = await consoleFetch("/api/v1/roles")
-      if (res.ok) {
-        const json = await res.json()
-        roles = json.data ?? []
-      }
+      roles = await readRows(await consoleFetch("/api/v1/roles"), RoleRowSchema)
     } catch { }
   }
 
   async function fetchGatewayBudgetPolicies() {
+    budgetsLoading = true
     try {
-      const res = await consoleFetch("/api/v1/gateway-budget-policies")
-      if (res.ok) {
-        const json = await res.json()
-        gatewayBudgetPolicies = json.data ?? []
-      }
-    } catch { }
+      gatewayBudgetPolicies = await readRows(await consoleFetch("/api/v1/gateway-budget-policies"), GatewayBudgetPolicyRowSchema)
+    } catch {
+    } finally {
+      budgetsLoading = false
+    }
   }
 
   async function fetchIntegrationKeyOptions() {
     try {
-      const res = await allPages("/api/v1/integration-access-keys")
-      if (res.ok) {
-        const json = await res.json()
-        const rows = Array.isArray(json.data) ? json.data : []
-        integrationKeyOptions = rows.map((row: { id: string; label?: string }) => ({
-          id: row.id,
-          label: row.label ?? row.id,
-        }))
-      }
+      const rows = await readRows(await allPages("/api/v1/integration-access-keys"), z.object({ id: z.string(), label: z.string().nullish() }))
+      integrationKeyOptions = rows.map((row) => ({ id: row.id, label: row.label ?? row.id }))
     } catch { }
-  }
-
-  async function saveGatewayBudgetPolicy() {
-    let body: Record<string, unknown>
-    try {
-      body = budgetPolicyBody(gatewayBudgetForm)
-    } catch (error) {
-      addToast(error instanceof Error ? error.message : "Invalid budget limits", "error")
-      return
-    }
-    const res = await consoleFetch("/api/v1/gateway-budget-policies", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}))
-      addToast(errorMessageOf(body, "Failed to save Gateway budget."), "error")
-      return
-    }
-    addToast("Gateway budget saved.", "success")
-    await fetchGatewayBudgetPolicies()
-  }
-
-  async function deleteGatewayBudgetPolicy(id: string) {
-    if (!(await confirmDialog({ title: "Delete budget policy?", message: "Remove this budget policy?" }))) {
-      return
-    }
-    const res = await consoleFetch(`/api/v1/gateway-budget-policies/${id}`, { method: "DELETE" })
-    if (!res.ok) {
-      addToast("Failed to delete budget policy.", "error")
-      return
-    }
-    addToast("Budget policy deleted.", "success")
-    await fetchGatewayBudgetPolicies()
   }
 
   async function loadStaticData() {
@@ -310,11 +259,7 @@
 
   async function fetchDepartments() {
     try {
-      const res = await consoleFetch("/api/v1/departments")
-      if (res.ok) {
-        const json = await res.json()
-        departments = json.data ?? []
-      }
+      departments = await readRows(await consoleFetch("/api/v1/departments"), DepartmentRowSchema)
     } catch { }
   }
 
@@ -324,13 +269,48 @@
   const canViewGatewayBudgets = $derived(holdsAny(permissionFlags, GATEWAY_BUDGET_READ_PERMISSIONS))
   const canViewReservationHealth = $derived(holdsAny(permissionFlags, RESERVATION_HEALTH_PERMISSIONS))
 
+  const canManageLimits = $derived(permissionFlags.manage_usage === true)
+  const usageTabs = $derived<Array<{ id: UsageTab; label: string }>>([
+    { id: "analytics", label: "Analytics" },
+    { id: "limits", label: "Token limits" },
+    ...(canViewGatewayBudgets ? [{ id: "gateway-budgets" as const, label: "Gateway budgets" }] : []),
+  ])
+  const limitNames = $derived({
+    roles: new Map(roles.map((role) => [role.id, role.name])),
+    departments: new Map(departments.map((department) => [department.id, department.name])),
+  })
+  const budgetNames = $derived<BudgetScopeNames>({
+    users: new Map([...usersById.values()].map((user) => [user.id, user.displayName || user.email])),
+    roles: limitNames.roles,
+    departments: limitNames.departments,
+    keys: new Map(integrationKeyOptions.map((key) => [key.id, key.label])),
+  })
+
+  function requestedTab(value: string | null): UsageTab {
+    if (value === "limits") return "limits"
+    if (value === "gateway-budgets" && canViewGatewayBudgets) return "gateway-budgets"
+    return "analytics"
+  }
+
+  let tabSynced = $state(false)
+  function showTabInAddress(tab: UsageTab) {
+    const url = new URL(window.location.href)
+    if (tab === "analytics") url.searchParams.delete("tab")
+    else url.searchParams.set("tab", tab)
+    if (tab !== "gateway-budgets") url.searchParams.delete("integrationKeyId")
+    if (url.search !== window.location.search) void goto(url, { replace: true, shallow: true, state: page.state })
+  }
+
+  $effect(() => {
+    const tab = activeTab
+    if (!tabSynced) return
+    untrack(() => showTabInAddress(tab))
+  })
+
   onMount(async () => {
-    if (canViewGatewayBudgets && page.url.searchParams.get("tab") === "gateway-budgets") activeTab = "gateway-budgets"
-    const requestedKey = page.url.searchParams.get("integrationKeyId")
-    if (requestedKey) {
-      gatewayBudgetForm.scopeType = "integration_key"
-      gatewayBudgetForm.integrationAccessKeyId = requestedKey
-    }
+    activeTab = requestedTab(page.url.searchParams.get("tab"))
+    budgetKeyFilter = page.url.searchParams.get("integrationKeyId")
+    tabSynced = true
     if (!canViewUsage) return
     await loadStaticData()
     analyticsReady = true
@@ -419,54 +399,6 @@
     return totalTokensFromRow(row)
   }
 
-  async function saveLimit() {
-    const result = buildTokenLimitPayload(limitForm)
-    if (!result.ok) {
-      addToast(result.error, "error")
-      return
-    }
-
-    const url = editingLimitId ? `/api/v1/token-limits/${editingLimitId}` : "/api/v1/token-limits"
-    const method = editingLimitId ? "PATCH" : "POST"
-
-    try {
-      const res = await consoleFetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(result.payload) })
-      if (!res.ok) {
-        addToast(await readApiError(res, editingLimitId ? "Failed to update limit." : "Failed to create limit."), "error")
-        return
-      }
-    } catch {
-      addToast("Could not reach the server. Try again.", "error")
-      return
-    }
-
-    addToast(editingLimitId ? "Limit updated." : "Limit created.")
-    sheetOpen = false
-    editingLimitId = null
-    resetLimitForm()
-    await fetchLimits()
-  }
-
-  async function deleteLimit(id: string) {
-    if (!(await confirmDialog({ title: "Delete limit", message: "Delete this token limit? This cannot be undone.", confirmLabel: "Delete" }))) return
-    const res = await consoleFetch(`/api/v1/token-limits/${id}`, { method: "DELETE" })
-    if (res.ok) {
-      addToast("Limit deleted.")
-      await fetchLimits()
-    } else {
-      addToast("Failed to delete limit.", "error")
-    }
-  }
-
-  function editLimit(l: TokenLimitRow) {
-    editingLimitId = l.id
-    limitForm = tokenLimitFormFromRecord(l)
-    sheetOpen = true
-  }
-
-  function resetLimitForm() {
-    limitForm = emptyTokenLimitForm()
-  }
 </script>
 
 <svelte:head>
@@ -474,54 +406,39 @@
 </svelte:head>
 
 <div class="space-y-6">
-  <div class="flex items-center justify-between">
-    <div>
-      <h1 class="text-2xl font-semibold text-[var(--ellmgate-text)]">Usage & Limits</h1>
-      <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]" data-testid="usage-gateway-ops-companion">
-        Companion to
-        <a href="/gateway-ops" class="underline underline-offset-2 hover:text-[var(--ellmgate-text)]">Gateway Ops</a>
-        for request-log aggregates and governance status. Use the Gateway budgets tab to manage integration-key request-count, token and estimated-cost budget limits, which the Gateway enforces before provider dispatch. This page is not billing, durable metrics, SIEM, or raw log explorer.
-      </p>
-    </div>
-    <button class="icon-btn order-last" onclick={() => { showHelp = true }} aria-label="Help" title="How to monitor usage and limits">
-      <CircleHelp class="h-4 w-4" />
-    </button>
-  </div>
+  <PageHeader title="Usage & Limits" description="Token use and cost, and the limits the gateway enforces.">
+    {#snippet actions()}
+      <button class="icon-btn" onclick={() => { showHelp = true }} aria-label="Help" title="About usage and limits">
+        <CircleHelp class="h-4 w-4" />
+      </button>
+    {/snippet}
+  </PageHeader>
 
   {#if !canViewUsage}
     <ChargebackOnlyCard bind:fromDate bind:toDate {exportChargeback} />
   {:else}
-  <Tabs bind:value={activeTab} tabs={[
-    { id: "analytics", label: "Usage Analytics" },
-    { id: "limits", label: "Token Limits" },
-    ...(canViewGatewayBudgets ? [{ id: "gateway-budgets", label: "Gateway budgets" }] : []),
-  ]}>
+  <Tabs bind:value={activeTab} tabs={usageTabs}>
     {#snippet children(tab)}
       {#if tab === "analytics"}
-        <div class="flex flex-wrap items-end gap-4">
-          <div>
-            <label for="usage-from" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">From (UTC)</label>
-            <input id="usage-from" type="date" bind:value={fromDate} class="input-field" />
-          </div>
-          <div>
-            <label for="usage-to" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">To (UTC)</label>
-            <input id="usage-to" type="date" bind:value={toDate} class="input-field" />
-          </div>
-          <div>
-            <label for="usage-group-by" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">Group By</label>
-            <select id="usage-group-by" bind:value={groupBy} class="select-field">
-              <option value="day">Day</option>
-              <option value="model">Model</option>
-              <option value="user">User</option>
-              <option value="agent">Agent</option>
-              <option value="department">Department</option>
-            </select>
-          </div>
-          <button onclick={fetchUsage} class="btn-primary">Apply</button>
-          {#if permissionFlags.export_chargeback || permissionFlags.manage_departments}
-            <button onclick={exportChargeback} class="btn-ghost">Export Chargeback CSV</button>
-          {/if}
-        </div>
+        <FilterBar>
+          {#snippet filters()}
+            <div class="flex items-center gap-1.5">
+              <label for="usage-from" class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">From (UTC)</label>
+              <input id="usage-from" type="date" bind:value={fromDate} class="input-field h-9 w-auto py-0" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label for="usage-to" class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">To (UTC)</label>
+              <input id="usage-to" type="date" bind:value={toDate} class="input-field h-9 w-auto py-0" />
+            </div>
+            <FilterMenu label="Group by" bind:value={groupBy} options={GROUP_BY_OPTIONS} defaultValue="day" clearable={false} prefix={false} />
+          {/snippet}
+          {#snippet sort()}
+            {#if permissionFlags.export_chargeback || permissionFlags.manage_departments}
+              <button type="button" onclick={exportChargeback} class="btn-ghost h-9 py-0">Export chargeback CSV</button>
+            {/if}
+            <button type="button" onclick={fetchUsage} class="btn-primary h-9 py-0">Apply</button>
+          {/snippet}
+        </FilterBar>
 
         {#if loading}
           <p role="status" class="mt-4 text-sm text-[var(--ellmgate-text-secondary)]">Loading the selected range…</p>
@@ -532,67 +449,68 @@
         {#if governance}
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-6">
             <div class="card p-4">
-              <p class="text-xs font-medium text-slate-500 mb-1">Unassigned Known Cost</p>
-              <p class="text-xl font-bold">{formatCost(governance.unassignedCostMicroCents)}</p>
+              <p class="mb-1 text-xs font-medium text-[var(--ellmgate-text-secondary)]" title="Known cost of usage with no department">Cost with no department</p>
+              <p class="text-xl font-bold text-[var(--ellmgate-text)]">{formatCost(governance.unassignedCostMicroCents)}</p>
             </div>
             <div class="card p-4">
-              <p class="text-xs font-medium text-slate-500 mb-2">Top Departments by Known Cost</p>
-              {#each governance.topDepartments as dept}
-                <p class="text-sm flex justify-between"><span>{dept.departmentName}</span><span>{formatCost(dept.costMicroCents)}</span></p>
+              <p class="mb-2 text-xs font-medium text-[var(--ellmgate-text-secondary)]">Top departments by cost</p>
+              {#each governance.topDepartments as dept (dept.departmentId)}
+                <p class="flex justify-between text-sm"><span>{dept.departmentName}</span><span class="font-mono tabular-nums">{formatCost(dept.costMicroCents)}</span></p>
               {:else}
                 <p class="text-sm text-[var(--ellmgate-text-secondary)]">No department usage</p>
               {/each}
             </div>
             <div class="card p-4">
-              <p class="text-xs font-medium text-slate-500 mb-2">Near / Over Limit</p>
-              {#each governance.departmentsNearLimit as item}
-                <p class="text-sm {item.exceeded ? 'text-red-600' : 'text-amber-600'}">{item.limitName}: {item.percentUsed}%</p>
+              <p class="mb-2 text-xs font-medium text-[var(--ellmgate-text-secondary)]" title="Active department limits at 80% or more of their cap">Department limits near or over</p>
+              {#each governance.departmentsNearLimit as item (item.departmentId + item.limitName)}
+                <p class="flex items-center gap-2 text-sm">
+                  <span class="status-dot" data-tone={item.exceeded ? "red" : "amber"} aria-hidden="true"></span>
+                  <span class="flex-1">{item.limitName}</span>
+                  <span class="font-mono tabular-nums">{item.percentUsed}%</span>
+                  <span class="sr-only">{item.exceeded ? "over" : "near"}</span>
+                </p>
               {:else}
-                <p class="text-sm text-[var(--ellmgate-text-secondary)]">No departments near limits</p>
+                <p class="text-sm text-[var(--ellmgate-text-secondary)]">None near a limit</p>
               {/each}
             </div>
           </div>
         {/if}
 
         {#if reservationHealth}
-          <div class="card mt-4 p-4 space-y-2">
-            <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Outstanding reservations · last 30 days</h2>
-            <p class="text-xs text-[var(--ellmgate-text-secondary)]">Unknown usage keeps its reservation until reconciled. These are reserved amounts, separate from recorded usage in the selected range.</p>
-            {#each reservationHealth as item}
-              <p class="text-sm text-[var(--ellmgate-text-secondary)]">{item.kind}: {item.heldCount} held · {formatTokens(item.heldTokens)} tokens · {formatCost(item.heldCostMicroCents)} known reserved cost · {item.unpricedHeldCount} unpriced{item.oldestHeldAt ? ` · oldest ${new Date(item.oldestHeldAt).toLocaleString()}` : ""}</p>
-            {/each}
-          </div>
+          <ReservationHealthCard reservations={reservationHealth} />
         {/if}
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
           <div class="card p-4">
             <div class="flex items-center gap-2 mb-1">
-              <Zap class="h-4 w-4 text-slate-400" />
-              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Total Tokens</p>
+              <Zap class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
+              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Total tokens</p>
             </div>
             <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{loading || usageError ? "—" : formatTokens(totalTokensFromUsageTotal(usageTotals))}</p>
           </div>
           <div class="card p-4">
             <div class="flex items-center gap-2 mb-1">
-              <DollarSign class="h-4 w-4 text-slate-400" />
+              <DollarSign class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
               <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Known cost (USD)</p>
             </div>
             <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{loading || usageError ? "—" : formatCost(usageTotals.costMicroCents)}</p>
             {#if !loading && !usageError}
-              <p class="text-xs text-[var(--ellmgate-text-secondary)]">{usageTotals.unpricedRequestCount ?? 0} unpriced requests excluded; {usageTotals.estimatedRequestCount ?? 0} requests use estimated tokens.</p>
+              <p class="text-xs text-[var(--ellmgate-text-secondary)]" title="Unpriced requests are left out of the cost. Estimated requests use estimated token counts.">
+                {usageTotals.unpricedRequestCount ?? 0} unpriced · {usageTotals.estimatedRequestCount ?? 0} estimated
+              </p>
             {/if}
           </div>
           <div class="card p-4">
             <div class="flex items-center gap-2 mb-1">
-              <BarChart3 class="h-4 w-4 text-slate-400" />
+              <BarChart3 class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
               <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Requests</p>
             </div>
             <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{loading || usageError ? "—" : usageTotals.requestCount.toLocaleString()}</p>
           </div>
           <div class="card p-4">
             <div class="flex items-center gap-2 mb-1">
-              <Gauge class="h-4 w-4 text-slate-400" />
-              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Active Models</p>
+              <Gauge class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
+              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Active models</p>
             </div>
             <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{loading || usageError ? "—" : activeModelCount.toLocaleString()}</p>
           </div>
@@ -602,26 +520,24 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
             <div class="card p-4">
               <div class="flex items-center gap-2 mb-1">
-                <Timer class="h-4 w-4 text-slate-400" />
-                <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Avg Latency</p>
+                <Timer class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
+                <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Avg latency</p>
               </div>
               <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{formatLatencyMs(usageHealth.avgLatencyMs)}</p>
-              <p class="text-xs text-slate-500 mt-1">Per usage event with recorded duration</p>
+              <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">Events with a recorded duration</p>
             </div>
             <div class="card p-4">
               <div class="flex items-center gap-2 mb-1">
-                <AlertTriangle class="h-4 w-4 text-slate-400" />
-                <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Gateway Error Rate</p>
+                <AlertTriangle class="h-4 w-4 text-[var(--ellmgate-text-secondary)]" />
+                <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">Gateway error rate</p>
               </div>
               <p class="text-2xl font-bold text-[var(--ellmgate-text)]">{formatErrorRatePercent(usageHealth.errorRatePercent)}</p>
-              <p class="text-xs text-slate-500 mt-1">
-                {usageHealth.gatewayChat.errors} errors of {usageHealth.gatewayChat.total} observed gateway chats;
-                {usageHealth.gatewayChat.cancelled} cancelled, {usageHealth.gatewayChat.policyDenied ?? 0} policy denied,
-                {usageHealth.gatewayChat.quotaExceeded ?? 0} quota denied.
+              <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">
+                {usageHealth.gatewayChat.errors} of {usageHealth.gatewayChat.total} chats failed · {usageHealth.gatewayChat.cancelled} cancelled · {usageHealth.gatewayChat.policyDenied ?? 0} policy denied · {usageHealth.gatewayChat.quotaExceeded ?? 0} quota denied
               </p>
-              {#if usageHealth.complete === false}<p role="status" class="text-xs text-[var(--ellmgate-text-secondary)]">Outcome coverage is incomplete; error rate is unavailable.</p>{/if}
-              {#if usageHealth.export?.configured}<p class="text-xs text-[var(--ellmgate-text-secondary)]">Collector export: {usageHealth.export.failures ?? 0} failed attempts, {usageHealth.export.dropped ?? 0} dropped spans, {usageHealth.export.configurationFailures ?? 0} configuration failures.</p>{/if}
-              {#if usageHealth.siem && (usageHealth.siem.pending > 0 || usageHealth.siem.retentionLost > 0)}<p class="text-xs text-[var(--ellmgate-text-secondary)]">SIEM export: {usageHealth.siem.pending} pending deliveries; {usageHealth.siem.retentionLost} expired before delivery. Pending exports remain subject to source retention.</p>{/if}
+              {#if usageHealth.complete === false}<p role="status" class="text-xs text-[var(--ellmgate-text-secondary)]">Error rate unavailable: outcome coverage is incomplete.</p>{/if}
+              {#if usageHealth.export?.configured}<p class="text-xs text-[var(--ellmgate-text-secondary)]">Collector export: {usageHealth.export.failures ?? 0} failed · {usageHealth.export.dropped ?? 0} spans dropped · {usageHealth.export.configurationFailures ?? 0} config failures</p>{/if}
+              {#if usageHealth.siem && (usageHealth.siem.pending > 0 || usageHealth.siem.retentionLost > 0)}<p class="text-xs text-[var(--ellmgate-text-secondary)]" title="Pending exports remain subject to source retention.">SIEM export: {usageHealth.siem.pending} pending · {usageHealth.siem.retentionLost} expired before delivery</p>{/if}
             </div>
           </div>
         {/if}
@@ -629,7 +545,7 @@
         <div class="card mt-6 overflow-hidden">
           <div class="flex flex-wrap items-center justify-between gap-4 p-4 pb-0">
             <div>
-              <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Token Usage</h2>
+              <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Token usage</h2>
               <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">
                 {dashboardUsageViewLabel(usageChartView)}
                 {#if chartPeriodTokens !== null && !chartLoading}
@@ -642,21 +558,24 @@
               <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'bar' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'bar' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartType === "bar"}
                   onclick={() => { usageChartType = "bar" }}
                 >
                   Bar
                 </button>
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'line' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'line' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartType === "line"}
                   onclick={() => { usageChartType = "line" }}
                 >
                   Line
                 </button>
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'pie' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartType === 'pie' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartType === "pie"}
                   onclick={() => { usageChartType = "pie" }}
                 >
                   Pie
@@ -665,21 +584,24 @@
               <div class="inline-flex rounded-lg border border-[var(--ellmgate-border)] p-0.5 bg-[var(--ellmgate-background)]">
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'day' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'day' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartView === "day"}
                   onclick={() => setUsageChartView("day")}
                 >
                   Day
                 </button>
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'month' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'month' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartView === "month"}
                   onclick={() => setUsageChartView("month")}
                 >
                   Month
                 </button>
                 <button
                   type="button"
-                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'year' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-slate-700 dark:hover:text-slate-200'}"
+                  class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors {usageChartView === 'year' ? 'bg-[var(--ellmgate-surface)] text-[var(--ellmgate-text)] shadow-sm' : 'text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]'}"
+                  aria-pressed={usageChartView === "year"}
                   onclick={() => setUsageChartView("year")}
                 >
                   Year
@@ -713,12 +635,13 @@
                   {/if}
                   {#if usageGroupBy === "user"}<th class="px-4 py-3">User</th>{/if}
                   {#if usageGroupBy === "agent"}<th class="px-4 py-3">Agent</th>{/if}
-                  {#if usageGroupBy === "department"}<th class="px-4 py-3">Department</th><th class="px-4 py-3">Cost Centre</th>{/if}
+                  {#if usageGroupBy === "department"}<th class="px-4 py-3">Department</th><th class="px-4 py-3">Cost centre</th>{/if}
+                  {#if usageGroupBy === "persona"}<th class="px-4 py-3">Persona</th>{/if}
                   <th class="px-4 py-3">Input</th>
                   <th class="px-4 py-3">Output</th>
                   <th class="px-4 py-3">Reasoning</th>
-                  <th class="px-4 py-3">Cache Read</th>
-                  <th class="px-4 py-3">Cache Write</th>
+                  <th class="px-4 py-3">Cache read</th>
+                  <th class="px-4 py-3">Cache write</th>
                   <th class="px-4 py-3">Cost</th>
                   <th class="px-4 py-3">Requests</th>
                 </tr>
@@ -730,7 +653,7 @@
                       <td class="px-4 py-2">
                         <span class="font-medium">{row.date ? formatUsageDate(row.date) : "—"}</span>
                         {#if row.date}
-                          <span class="block font-mono text-xs text-slate-400">{row.date}</span>
+                          <span class="block font-mono text-xs text-[var(--ellmgate-text-secondary)]">{row.date}</span>
                         {/if}
                       </td>
                     {/if}
@@ -742,7 +665,7 @@
                       <td class="px-4 py-2">
                         <span class="font-medium">{userLabel(row.userId)}</span>
                         {#if row.userId}
-                          <span class="block font-mono text-xs text-slate-400">{row.userId}</span>
+                          <span class="block font-mono text-xs text-[var(--ellmgate-text-secondary)]">{row.userId}</span>
                         {/if}
                       </td>
                     {/if}
@@ -752,6 +675,16 @@
                     {#if usageGroupBy === "department"}
                       <td class="px-4 py-2 font-medium">{row.departmentName ?? "Unassigned"}</td>
                       <td class="px-4 py-2 font-mono text-xs">{dimensionLabel(row.costCentre ?? undefined)}</td>
+                    {/if}
+                    {#if usageGroupBy === "persona"}
+                      <td class="px-4 py-2">
+                        {#if row.personaName}
+                          <span class="font-mono text-xs font-medium">{row.personaName}</span>
+                        {:else}
+                          <span class="font-medium">Not attributed</span>
+                          <span class="block text-xs text-[var(--ellmgate-text-secondary)]">Older usage and clients that send no persona</span>
+                        {/if}
+                      </td>
                     {/if}
                     <td class="px-4 py-2">{formatTokens(row.inputTokens)}</td>
                     <td class="px-4 py-2">{formatTokens(row.outputTokens)}</td>
@@ -765,7 +698,7 @@
                   <EmptyState icon={BarChart3} colspan={tableColumnCount} title={loading ? "Loading usage" : usageError ? "Usage unavailable" : "No usage data"} message={loading ? "Waiting for the selected range." : usageError ? "Retry with Apply." : "No usage was recorded for the selected range."} />
                 {/each}
                 {#if usageData.length > 0}
-                  <tr class="border-t border-[var(--ellmgate-border)] font-semibold text-[var(--ellmgate-text)] bg-slate-50 dark:bg-slate-800/40">
+                  <tr class="border-t border-[var(--ellmgate-border)] font-semibold text-[var(--ellmgate-text)] bg-[var(--ellmgate-background)]">
                     <td class="px-4 py-3" colspan={usageGroupBy === "day_model" ? 3 : usageGroupBy === "model" || usageGroupBy === "department" ? 2 : 1}>Total</td>
                     <td class="px-4 py-3">{formatTokens(usageTotals.inputTokens)}</td>
                     <td class="px-4 py-3">{formatTokens(usageTotals.outputTokens)}</td>
@@ -780,17 +713,18 @@
             </table>
           </div>
         </div>
+        {#if usageGroupBy === "persona"}
+          <UsagePersonaNote />
+        {/if}
 
       {:else if tab === "limits"}
-        <TokenLimitsTab {permissionFlags} {limits} {roles} {departments} bind:sheetOpen bind:editingLimitId {resetLimitForm} {editLimit} {deleteLimit} />
+        <TokenLimitsTab canManage={canManageLimits} {limits} names={limitNames} />
       {:else if tab === "gateway-budgets"}
-        <GatewayBudgetsTab {permissionFlags} bind:gatewayBudgetForm {gatewayBudgetPolicies} {integrationKeyOptions} {roles} {departments} users={[...usersById.values()]} {saveGatewayBudgetPolicy} {deleteGatewayBudgetPolicy} />
+        <GatewayBudgetsTab canManage={canManageLimits} policies={gatewayBudgetPolicies} names={budgetNames} loading={budgetsLoading} integrationKeyId={budgetKeyFilter} />
       {/if}
     {/snippet}
   </Tabs>
   {/if}
 </div>
-
-<TokenLimitSheet bind:sheetOpen bind:editingLimitId bind:limitForm {roles} {departments} {saveLimit} />
 
 <UsageHelpSheet bind:open={showHelp} />

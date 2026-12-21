@@ -1,4 +1,6 @@
 import type { ToolFailureCode, ToolRefusalSource } from "./tool-denial"
+import { zToolCallBlock } from "@ellmgate-ai/sdk/engine-zod"
+import { modelChangesForBlock, type ModelChangeSummary } from "../panel/model-changes"
 
 export type ToolStatus = "pending" | "running" | "completed" | "error"
 
@@ -22,6 +24,7 @@ export interface TranscriptPart {
   kind: "text" | "reasoning" | "tool"
   text?: string
   tool?: ToolInfo
+  changes?: ModelChangeSummary[]
 }
 
 export type PolicyStopReason = "policy_blocked" | "policy_block_limit"
@@ -32,6 +35,8 @@ export interface TranscriptMessage {
   role: "user" | "assistant"
   parts: TranscriptPart[]
   policyStop?: PolicyStopReason
+  createdAt?: number
+  agent?: string
 }
 
 export interface WireBlock {
@@ -59,13 +64,20 @@ export interface WireMessage {
   id?: unknown
   sessionId?: unknown
   role?: unknown
+  agent?: unknown
   order?: unknown
   blocks?: unknown
   finishReason?: unknown
+  createdAt?: unknown
 }
 
 export function str(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined
+}
+
+function timeOf(value: unknown): Pick<TranscriptMessage, "createdAt"> {
+  const time = typeof value === "string" ? Date.parse(value) : Number.NaN
+  return Number.isFinite(time) ? { createdAt: time } : {}
 }
 
 function orderOf(value: unknown): number {
@@ -113,10 +125,13 @@ export function blockToPart(block: WireBlock): TranscriptPart | undefined {
   if (type === "text") return { id, order, kind: "text", text: str(block.text) ?? "" }
   if (type === "reasoning") return { id, order, kind: "reasoning", text: str(block.text) ?? "" }
   if (type !== "tool_call") return undefined
+  const completed = block.progress?.status === "succeeded" ? zToolCallBlock.safeParse(block) : undefined
+  const changes = completed?.success ? modelChangesForBlock(completed.data).map((change) => change.summary) : []
   return {
     id,
     order,
     kind: "tool",
+    ...(changes.length > 0 ? { changes } : {}),
     tool: {
       name: str(block.toolName) ?? "tool",
       status: toolStatusOf(block.progress?.status),
@@ -148,7 +163,9 @@ export function wireToMessage(raw: WireMessage): TranscriptMessage | undefined {
     order: orderOf(raw.order),
     role: raw.role === "user" ? "user" : "assistant",
     parts,
+    agent: str(raw.agent)?.trim() || undefined,
     policyStop: policyStopOf(raw.finishReason),
+    ...timeOf(raw.createdAt),
   }
 }
 
@@ -167,14 +184,19 @@ export function upsertMessage(messages: TranscriptMessage[], raw: WireMessage): 
   if (!id) return messages
   const role: TranscriptMessage["role"] = raw.role === "user" ? "user" : "assistant"
   const order = orderOf(raw.order)
+  const agent = str(raw.agent)?.trim() || undefined
   const policyStop = policyStopOf(raw.finishReason)
   const existing = messages.find((message) => message.id === id)
   if (existing) {
     return messages
-      .map((message) => (message.id === id ? { ...message, role, order, policyStop } : message))
+      .map((message) =>
+        message.id === id
+          ? { ...message, role, order, agent: agent ?? message.agent, policyStop, ...timeOf(raw.createdAt) }
+          : message,
+      )
       .sort(byOrder)
   }
-  return [...messages, { id, order, role, parts: [], policyStop }].sort(byOrder)
+  return [...messages, { id, order, role, agent, parts: [], policyStop, ...timeOf(raw.createdAt) }].sort(byOrder)
 }
 
 export function upsertBlock(messages: TranscriptMessage[], block: WireBlock): TranscriptMessage[] {

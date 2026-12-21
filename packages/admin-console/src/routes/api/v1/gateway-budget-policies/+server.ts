@@ -10,6 +10,7 @@ import { upsertGatewayBudgetPolicy, type GatewayBudgetPolicyScope } from "#lib/s
 import { gatewayBudgetPolicyPeriodTypes, gatewayBudgetPolicyScopeTypes } from "#schema"
 import { listCurrentBudgetWarnings } from "#lib/server/gateway-budget-warning.ts"
 import { budgetPeriodStart } from "#lib/server/gateway-budget-scope.ts"
+import { readGatewayBudgetUsage } from "#lib/server/gateway-budget-usage.ts"
 import { gatewayStoreRefusal } from "#lib/server/gateway-store-refusal.ts"
 import type { RequestHandler } from "./$types"
 import { createdOnce } from "#lib/server/created-once.ts"
@@ -86,11 +87,14 @@ export const GET: RequestHandler = async ({ request, url }) => {
       throw gatewayStoreRefusal(result.reasonCode)
     }
     const now = new Date(nowMs())
-    const warnings = await listCurrentBudgetWarnings(auth.tenantId, budgetPeriodStart("monthly", now))
+    const [warnings, usage] = await Promise.all([
+      listCurrentBudgetWarnings(auth.tenantId, budgetPeriodStart("monthly", now)),
+      readGatewayBudgetUsage(auth.tenantId, result.policies, now),
+    ])
     const data = result.policies.map((policy) => {
       const periodStart = budgetPeriodStart(policy.periodType, now).toISOString()
       const warning = warnings.find((entry) => entry.policyId === policy.id && entry.periodStart === periodStart)
-      return { ...policy, softLimitReachedAt: warning?.reachedAt ?? null }
+      return { ...policy, softLimitReachedAt: warning?.reachedAt ?? null, usage: usage.get(policy.id) ?? null }
     })
     return Response.json({ data })
   } catch (e) {

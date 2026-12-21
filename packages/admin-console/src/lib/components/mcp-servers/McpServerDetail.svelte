@@ -1,10 +1,14 @@
 <script lang="ts">
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
-  import Sheet from "#lib/components/Sheet.svelte"
+  import { onMount } from "svelte"
+  import { confirmDialog } from "#lib/dialogs.svelte.ts"
+  import { beforeNavigate, goto } from "$app/navigation"
+  import { page } from "$app/state"
+  import { allPages } from "#lib/console-pages.ts"
   import IntegrationLogo from "#lib/components/IntegrationLogo.svelte"
   import McpPerUserOauthSection from "./McpPerUserOauthSection.svelte"
-  import { ExternalLink, Loader2, CircleCheck, Circle } from "@lucide/svelte"
+  import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, CircleCheck, XCircle } from "@lucide/svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { notifyGettingStartedChanged } from "#lib/getting-started/events.ts"
   import { parseMcpHeadersText } from "#lib/mcp-headers.ts"
@@ -23,7 +27,6 @@
     type McpServerPreset,
     type McpServerPresetId,
   } from "#lib/mcp-server-presets.ts"
-  import { categoryAccent } from "./mcp-category-accent"
   import {
     namesOfServersUsingMcpOauthClient,
     type McpOauthClientServerLink,
@@ -48,19 +51,54 @@
   import { readConsoleData } from "#lib/console-fetch.ts"
   import { z } from "zod"
 
-  let {
-    configuredServerNames,
-    serverLinks = [],
-    onSaved,
-  }: {
-    configuredServerNames: readonly string[]
-    serverLinks?: readonly McpOauthClientServerLink[]
-    onSaved: () => void | Promise<void>
-  } = $props()
+  let { serverId = null }: { serverId?: string | null } = $props()
+  let configuredServerNames = $state<string[]>([])
+  let serverLinks = $state<McpOauthClientServerLink[]>([])
+  let loading = $state(true)
+  let loadError = $state("")
+  let baseline = $state("")
+  beforeNavigate((navigation) => {
+    if (navigation.to?.url.pathname === page.url.pathname && navigation.to.url.search === page.url.search && !navigation.willUnload) return
+    if (!dirty) return
+    navigation.cancel()
+    if (navigation.type === "leave") return
+    void confirmDialog({ title: "Discard unsaved MCP server settings?", message: "Your server changes have not been saved.", confirmLabel: "Discard changes", variant: "danger" }).then((confirmed) => {
+      if (!confirmed || !navigation.to) return
+      baseline = snapshot
+      void goto(navigation.to.url.href)
+    })
+  })
+  async function loadData() {
+    loading = true
+    loadError = ""
+    try {
+      const response = await allPages("/api/v1/mcp-servers")
+      if (!response.ok) throw new Error("load")
+      const servers: McpServer[] = (await response.json()).data ?? []
+      configuredServerNames = servers.map((server) => server.name)
+      serverLinks = servers.map((server) => ({ name: server.name, oauthClientId: server.oauthClientId }))
+      if (serverId) {
+        const existing = servers.find((server) => server.id === serverId)
+        if (!existing) throw new Error("missing")
+        openExisting(existing)
+      } else {
+        const presetId = page.url.searchParams.get("preset")
+        if (presetId) openPreset(getMcpServerPresetById(presetId as McpServerPresetId))
+        else openCustom()
+      }
+      baseline = snapshot
+    } catch {
+      loadError = "MCP server settings could not be loaded. Retry before making changes."
+    } finally {
+      loading = false
+    }
+  }
+  onMount(loadData)
+  let section = $state("connection")
+  const sections = [{ id: "connection", label: "Connection" }, { id: "authentication", label: "Authentication" }, { id: "settings", label: "Headers & call settings" }, { id: "integrations", label: "Configured integrations" }]
 
   const WARNING_TOAST_MS = 12000
 
-  let sheetOpen = $state(false)
   let editingId: string | null = $state(null)
   let secretsDirty = $state(false)
   let headersDirty = $state(false)
@@ -83,6 +121,9 @@
   let oauthClientsLoaded = $state(false)
   let oauthClientsLoading = $state(false)
   let deferredRegistrationMessage = $state<string | null>(null)
+
+  const snapshot = $derived(JSON.stringify({ form, callSettings, credentialMode, credentialIntent, credentialValue, credentialHeader, credentialScheme, oauthClientId, secretsDirty, headersDirty }))
+  const dirty = $derived(!loading && !loadError && baseline !== snapshot)
 
   const oauthLinkedServerNames = $derived(namesOfServersUsingMcpOauthClient(serverLinks, oauthClientId))
 
@@ -124,15 +165,6 @@
     const parsed = new Date(value)
     return Number.isNaN(parsed.getTime()) ? "" : parsed.toLocaleString()
   }
-
-  let trackerOpen = $state(false)
-  $effect(() => {
-    if (sheetOpen) {
-      const timer = setTimeout(() => { trackerOpen = true }, 350)
-      return () => clearTimeout(timer)
-    }
-    trackerOpen = false
-  })
 
   $effect(() => {
     if (!perUserOauthVisible || oauthClientsLoaded || oauthClientsLoading) return
@@ -190,7 +222,6 @@
     resetCredentialState()
     form = emptyMcpServerForm()
     callSettings = defaultMcpCallSettingsForm()
-    sheetOpen = true
   }
 
   export function openPreset(preset: McpServerPreset) {
@@ -203,7 +234,6 @@
     resetCredentialState()
     form = presetToMcpServerForm(preset)
     callSettings = defaultMcpCallSettingsForm()
-    sheetOpen = true
   }
 
   export function openExisting(server: McpServer) {
@@ -211,7 +241,6 @@
     selectedPresetId = null
     deferredRegistrationMessage = null
     clearConnectionTestResult()
-    sheetOpen = true
     secretsDirty = false
     headersDirty = false
     credentialMode = toSelectableMcpCredentialMode(server.credentialMode)
@@ -241,26 +270,13 @@
     selectedPresetId ? getMcpServerPresetById(selectedPresetId) : null,
   )
 
-  const drawerTitle = $derived(
+  const pageTitle = $derived(
     editingId
       ? "Edit MCP Server"
       : activePreset
         ? `Add ${activePreset.label} MCP Server`
         : "Add MCP Server",
   )
-
-  function resetForm() {
-    form = emptyMcpServerForm()
-    callSettings = defaultMcpCallSettingsForm()
-    resetCredentialState()
-    deferredRegistrationMessage = null
-    sheetOpen = false
-    editingId = null
-    selectedPresetId = null
-    secretsDirty = false
-    headersDirty = false
-    clearConnectionTestResult()
-  }
 
   function envToText(env: Record<string, string>): string {
     return Object.entries(env).map(([k, v]) => `${k}=${v}`).join("\n")
@@ -271,6 +287,7 @@
   }
 
   async function handleSave() {
+    if (saving || testingConnection) return
     const built = buildMcpServerPayload({
       form,
       credential: credentialSelection,
@@ -310,15 +327,15 @@
         secretsDirty = false
         headersDirty = false
         if (outcome.linkedOauthClientId) oauthClientId = outcome.linkedOauthClientId
-        await onSaved()
+        baseline = snapshot
         await reloadOauthClients()
         notifyGettingStartedChanged({ source: "task" })
         addToast(outcome.toast.message, outcome.toast.type, WARNING_TOAST_MS)
         return
       }
 
-      resetForm()
-      await onSaved()
+      baseline = snapshot
+      await goto("/mcp-servers")
       notifyGettingStartedChanged({ source: "task" })
       addToast(
         outcome.toast.message,
@@ -399,9 +416,25 @@
   }
 </script>
 
-<Sheet bind:open={sheetOpen} title={drawerTitle} width="xl">
-  {#snippet content()}
-    <div class="px-6 py-5 space-y-4">
+<svelte:head><title>{pageTitle} - {page.data.branding?.appName ?? "Admin Console"}</title></svelte:head>
+<div class="mx-auto w-full max-w-6xl space-y-8 pb-6">
+  <header class="space-y-3">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-sm text-[var(--muted-foreground)]"><a href="/mcp-servers" class="underline underline-offset-4">Back</a><span aria-hidden="true">/</span><span aria-current="page">{pageTitle}</span></nav>
+    <h1 class="text-2xl font-semibold">{pageTitle}</h1>
+    <p class="text-sm text-[var(--muted-foreground)]">Configure the remote connection, authentication and call settings.</p>
+    {#if dirty}<p role="status" class="text-sm text-[var(--muted-foreground)]">Unsaved changes</p>{/if}
+    {#if editingId}<a href={`/mcp-servers/${encodeURIComponent(editingId)}/access`} class="btn-secondary">Tools and access</a>{/if}
+  </header>
+  {#if loading}<p role="status">Loading MCP server settings…</p>
+  {:else if loadError}<div role="alert" class="card space-y-4 p-6"><p>{loadError}</p><button class="btn-secondary" onclick={loadData}>Retry</button><a href="/mcp-servers" class="btn-ghost">Back</a></div>
+  {:else}
+  <div class="grid items-start gap-8 lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <nav aria-label="MCP server configuration sections" class="flex flex-wrap gap-2 lg:sticky lg:top-0 lg:flex-col">
+      {#each sections as item}<button type="button" class="rounded-lg border px-4 py-3 text-left text-sm font-medium {section === item.id ? 'border-[var(--primary)] bg-[var(--muted)] text-[var(--primary)]' : 'border-transparent hover:bg-[var(--muted)]'}" aria-pressed={section === item.id} onclick={() => { section = item.id }}>{item.label}</button>{/each}
+    </nav>
+    <fieldset disabled={saving || testingConnection} class="min-w-0 space-y-6">
+      <h2 class="text-xl font-semibold">{sections.find((item) => item.id === section)?.label}</h2>
+    <div class="space-y-5" hidden={section !== "connection"}>
       {#if activePreset && !editingId}
         <div class="rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-background)] p-4 space-y-3">
           <div class="flex items-center gap-3">
@@ -422,7 +455,7 @@
             href={activePreset.docsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--ellmgate-info)] hover:underline"
           >
             Official setup documentation
             <ExternalLink class="h-3.5 w-3.5" />
@@ -465,6 +498,17 @@
         />
       </div>
 
+      <div class="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={form.enabled}
+          id="mcp-enabled"
+          onchange={() => { form = { ...form, enabled: !form.enabled } }}
+        />
+        <label for="mcp-enabled" class="text-sm text-[var(--ellmgate-text)]">Enabled</label>
+      </div>
+    </div>
+    <div class="space-y-5" hidden={section !== "authentication"}>
       <div class="rounded-lg border border-[var(--ellmgate-border)] p-4 space-y-3">
         <div>
           <label for="mcp-credential-mode" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">
@@ -492,7 +536,7 @@
             {#if storedCredentialPresent && !credentialEditorOpen}
               <div class="flex flex-wrap items-center gap-3">
                 <span class="inline-flex items-center gap-1.5 text-sm text-[var(--ellmgate-text)]">
-                  <CircleCheck class="h-4 w-4 text-emerald-500" />
+                  <CircleCheck class="h-4 w-4 text-[var(--ellmgate-success)]" aria-hidden="true" />
                   {credentialCleared ? "Key will be removed on save" : "Key set"}
                 </span>
                 {#if storedCredentialUpdatedAt && !credentialCleared}
@@ -565,6 +609,8 @@
         {/if}
       </div>
 
+    </div>
+    <div class="space-y-5" hidden={section !== "settings"}>
       <div>
         <label for="mcp-headers" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">
           Additional HTTP headers
@@ -581,55 +627,69 @@
         <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">Routing and versioning headers the server needs. Put the credential in the Authentication section above, not here.</p>
       </div>
       <McpCallSettingsFields bind:settings={callSettings} />
+    </div>
       {#if connectionTestResult}
         <div
-          class="rounded-lg border px-4 py-3 text-sm {connectionTestResult.success
-            ? 'border-green-200 bg-green-50 text-green-800 dark:border-green-900/50 dark:bg-green-950/30 dark:text-green-300'
+          class="alert {connectionTestResult.success
+            ? 'alert-success'
             : connectionTestResult.status === 'auth_required'
-              ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300'
-              : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300'}"
+              ? 'alert-warning'
+              : 'alert-error'}"
           role="status"
         >
-          <div class="font-medium">{connectionTestHeadline(connectionTestResult)}</div>
-          <p class="mt-1 text-xs opacity-90">{connectionTestResult.message}</p>
-          {#if connectionTestResult.httpStatus}
-            <p class="mt-1 text-xs opacity-75">HTTP {connectionTestResult.httpStatus}</p>
+          {#if connectionTestResult.success}
+            <CheckCircle2 class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          {:else if connectionTestResult.status === "auth_required"}
+            <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          {:else}
+            <XCircle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
           {/if}
-          {#if recommendsPerUserOauth}
-            <button
-              type="button"
-              class="btn-ghost mt-2 text-xs"
-              onclick={() => selectCredentialMode("per_user_oauth")}
-            >
-              Switch this server to per-user OAuth
-            </button>
-          {/if}
+          <div class="min-w-0 flex-1 text-[var(--ellmgate-text)]">
+            <div class="font-medium">{connectionTestHeadline(connectionTestResult)}</div>
+            <p class="mt-1 text-xs">{connectionTestResult.message}</p>
+            {#if connectionTestResult.httpStatus}
+              <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">HTTP {connectionTestResult.httpStatus}</p>
+            {/if}
+            {#if recommendsPerUserOauth}
+              <button
+                type="button"
+                class="btn-ghost mt-2 text-xs"
+                onclick={() => selectCredentialMode("per_user_oauth")}
+              >
+                Switch this server to per-user OAuth
+              </button>
+            {/if}
+          </div>
         </div>
       {/if}
       {#if deferredRegistrationMessage}
         <div class="alert alert-warning" role="alert">
-          <div>
+          <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div class="min-w-0 flex-1">
             <div class="font-medium">The OAuth application is not registered with the provider yet</div>
             <p class="mt-1 text-xs">{deferredRegistrationMessage}</p>
           </div>
         </div>
       {/if}
       {#if credentialBlocker}
-        <p class="text-xs text-amber-700 dark:text-amber-400">Paste a shared API key before saving this server.</p>
+        <p class="alert alert-warning py-2 text-xs" role="status">
+          <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
+          Paste a shared API key before saving this server.
+        </p>
       {/if}
-      <div class="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={form.enabled}
-          id="mcp-enabled"
-          onchange={() => { form = { ...form, enabled: !form.enabled } }}
-        />
-        <label for="mcp-enabled" class="text-sm text-[var(--ellmgate-text)]">Enabled</label>
+      <div class="space-y-4" hidden={section !== "integrations"} aria-label="Integration configuration status">
+        {#each presetGroups as group (group.category.id)}
+          <h3 class="text-sm font-semibold">{group.category.label}</h3>
+          <div class="grid gap-2 sm:grid-cols-2">
+            {#each group.presets as preset (preset.id)}
+              <div class="flex items-center gap-2 rounded-lg border border-[var(--border)] p-3"><span class="min-w-0 flex-1 text-sm">{preset.label}</span><span class="text-xs text-[var(--muted-foreground)]">{isPresetConfigured(preset) ? "Configured" : "Not configured"}</span></div>
+            {/each}
+          </div>
+        {/each}
       </div>
-    </div>
-  {/snippet}
-  {#snippet footer()}
-    <div class="flex flex-wrap items-center gap-3 px-6 py-4">
+    </fieldset>
+  </div>
+    <div class="mt-6 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4">
       <button
         class="btn-primary"
         onclick={handleSave}
@@ -649,71 +709,7 @@
           Test connection
         {/if}
       </button>
-      <button class="btn-ghost" onclick={resetForm} disabled={testingConnection || saving}>Cancel</button>
+      <button class="btn-ghost" onclick={() => goto("/mcp-servers")} disabled={testingConnection || saving}>Cancel</button>
     </div>
-  {/snippet}
-</Sheet>
-
-{#if sheetOpen}
-  <div
-    class="key-tracker fixed top-[var(--app-inset)] z-[45] hidden max-h-[calc(100dvh-2*var(--app-inset))] w-60 flex-col overflow-hidden rounded-l-[var(--app-panel-radius)] border border-r-0 border-[var(--ellmgate-border)] bg-[var(--ellmgate-surface)] shadow-2xl lg:flex"
-    class:tracker-open={trackerOpen}
-    style="right: calc(var(--app-inset) + min(36rem, 100vw - 2 * var(--app-inset)) - 0.5rem)"
-    aria-label="Integration configuration status"
-    aria-hidden={!trackerOpen}
-  >
-    <div class="border-b border-[var(--ellmgate-border)] px-4 py-3">
-      <h3 class="text-sm font-semibold text-[var(--ellmgate-text)]">Integrations</h3>
-      <p class="text-[11px] text-[var(--ellmgate-text-secondary)]">Green when configured</p>
-    </div>
-    <div class="min-h-0 flex-1 overflow-y-auto p-2">
-      {#each presetGroups as group (group.category.id)}
-        <div class="px-2 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">{group.category.label}</div>
-        {#each group.presets as preset (preset.id)}
-          <div class="flex items-center gap-2 rounded-md px-2 py-1.5 {preset.id === selectedPresetId ? 'bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]' : ''}">
-            <span class="provider-chip h-5 w-5 shrink-0" style="--accent: {categoryAccent(group.category.id)}">
-              {#if preset.logoSrc}
-                <IntegrationLogo src={preset.logoSrc} color="var(--accent)" class="h-3 w-3" />
-              {:else}
-                <span class="text-[9px] font-semibold" style="color: var(--accent)">{preset.label.charAt(0)}</span>
-              {/if}
-            </span>
-            <span class="min-w-0 flex-1 truncate text-xs text-[var(--ellmgate-text)]">{preset.label}</span>
-            {#if isPresetConfigured(preset)}
-              <CircleCheck class="h-4 w-4 shrink-0 text-emerald-500" />
-            {:else}
-              <Circle class="h-4 w-4 shrink-0 text-[var(--ellmgate-text-secondary)]" />
-            {/if}
-          </div>
-        {/each}
-      {/each}
-    </div>
-  </div>
-  <button
-    type="button"
-    class="sidebar-toggle-tab hidden lg:block"
-    style="right: calc(var(--app-inset) + min(36rem, 100vw - 2 * var(--app-inset)) - 0.5rem); z-index: 51;"
-    onclick={() => { trackerOpen = !trackerOpen }}
-    aria-label={trackerOpen ? "Hide integration tracker" : "Show integration tracker"}
-    title={trackerOpen ? "Hide integration tracker" : "Show integration tracker"}
-  ></button>
-{/if}
-
-<style>
-  .key-tracker {
-    transform: translateX(105%);
-    transition: transform 0.3s ease-out;
-  }
-  .key-tracker.tracker-open {
-    transform: translateX(0);
-  }
-  .provider-chip {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--accent) 12%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-</style>
+  {/if}
+</div>

@@ -6,7 +6,7 @@ import { sessionSnapshot, withSessions } from "../../support/sessions"
 
 const ENGINE_WAIT = { timeout: 30_000 }
 
-test("hovering a sidebar session offers Delete, which removes it after confirmation", async ({
+test("the sidebar session menu offers Delete, which removes it after confirmation", async ({
   page,
   engine,
   openSession,
@@ -20,10 +20,8 @@ test("hovering a sidebar session offers Delete, which removes it after confirmat
 
     const row = page.locator(sessionRow(deleted.id)).first()
     await expect(row).toBeVisible()
-    await row.hover()
-    const remove = row.locator('[data-action="delete-session"]').first()
-    await expect(remove).toBeVisible()
-    await remove.click()
+    await row.getByRole("button", { name: "More actions" }).click()
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click()
     await confirmInDialog(page, /delete/i)
 
     await expect.poll(async () => (await sessionSnapshot(engine, deleted.id))?.id, ENGINE_WAIT).toBeUndefined()

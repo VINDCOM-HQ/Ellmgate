@@ -401,6 +401,20 @@ pub(crate) fn proof_rejected_with(
     true
 }
 
+const TRANSIENT_PROOF_REASON: &str = "retry";
+const ENROLLMENT_REVOKED: &str = "enrollment_revoked";
+
+pub(crate) fn device_not_recognised(status: u16, body: &str) -> bool {
+    match status {
+        401 => {
+            body_code(body).as_deref() == Some(DEVICE_PROOF_FAILED)
+                && body_detail(body, "reason").as_deref() != Some(TRANSIENT_PROOF_REASON)
+        }
+        403 => body_code(body).as_deref() == Some(ENROLLMENT_REVOKED),
+        _ => false,
+    }
+}
+
 pub(crate) fn enrolled_device_required(status: u16, body: &str) -> bool {
     status == 403 && body_code(body).as_deref() == Some(ENROLLED_DEVICE_REQUIRED)
 }

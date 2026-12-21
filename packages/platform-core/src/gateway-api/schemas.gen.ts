@@ -409,6 +409,7 @@ export const MessageView = z.strictObject({
   id: z.uuid(),
   modelId: z.string().nullable(),
   parentId: z.uuid().nullable(),
+  personaName: z.string().nullable().optional(),
   providerId: z.string().nullable(),
   role: MessageRole,
   sealedContentUnavailable: z.boolean().optional(),
@@ -837,6 +838,7 @@ export const TurnFinishReason = z.enum([
 export type TurnFinishReason = z.infer<typeof TurnFinishReason>
 
 export const TurnFinished = z.strictObject({
+  assistantMessageId: z.uuid().nullable().optional(),
   finishReason: TurnFinishReason,
   policyHold: z.union([PolicyHold, z.null()]),
   refusalClass: z.string().nullable(),

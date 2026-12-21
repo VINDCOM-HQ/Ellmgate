@@ -15,9 +15,9 @@ describe("TUI dev start-up order", () => {
   it("builds the engine and sidecars before cargo builds and launches the terminal client", async () => {
     const tui = await scripts(join(TUI, "package.json"))
     expect(tui.predev).toBe("bun run scripts/predev.ts")
-    expect(tui.dev).toBe("sh scripts/tui-edition.sh run --")
-    expect(tui["dev:community"]).toBe("bun run scripts/predev.ts && cargo run -p ellmgate-tui --")
-    expect(tui["dev:signed"]).toBe("bun run scripts/predev.ts && sh scripts/dev-signed.sh")
+    expect(tui.dev).toBe("bun ../../scripts/dev-launch.ts sh scripts/tui-edition.sh run --")
+    expect(tui["dev:community"]).toBe("bun run scripts/predev.ts && bun ../../scripts/dev-launch.ts cargo run -p ellmgate-tui --")
+    expect(tui["dev:signed"]).toBe("bun run scripts/predev.ts && bun ../../scripts/dev-launch.ts sh scripts/dev-signed.sh")
   })
 
   it("places release sidecars before a release build of the terminal client", async () => {
@@ -30,6 +30,15 @@ describe("TUI dev start-up order", () => {
     const root = await scripts(join(ROOT, "package.json"))
     expect(root.dev).toBe("bun run dev:tui-rs")
     expect(root["dev:tui-rs"]).toBe("bun run --cwd packages/ellmgate-tui dev")
+  })
+
+  it("serves the engine on its own with the TUI package's .env, from the root too", async () => {
+    const tui = await scripts(join(TUI, "package.json"))
+    const root = await scripts(join(ROOT, "package.json"))
+    expect(tui["serve:agent"]).toBe(
+      "bun ../../scripts/dev-launch.ts cargo run --manifest-path ../ellmgate-engine/Cargo.toml -p ellmgate-engine -- serve --hostname 127.0.0.1 --port 4096",
+    )
+    expect(root["serve:agent"]).toBe("bun run --cwd packages/ellmgate-tui serve:agent")
   })
 
   it("chooses the profile from the command line", () => {

@@ -5,9 +5,9 @@ import type { AuthContext } from "./auth"
 import { ApiError } from "./api-utils"
 import { auditLog } from "./audit"
 import { getMergedPermissionFlags } from "./department-auth"
-import { LocalAuth } from "./local-auth"
 import { PermissionGate } from "./permission-gate"
 import { loadTenantRolesForSubject } from "./subject-role-resolution"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace AdminTargetAuthority {
   export const CODE = "admin_user_change_forbidden"
@@ -42,7 +42,7 @@ export namespace AdminTargetAuthority {
   }
 
   async function holdsConsoleAccess(tenantId: string, target: Target): Promise<boolean> {
-    const groups = [...(target.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : []), ...(target.idpGroupsSnapshot ?? [])]
+    const groups = ReservedGroups.forSubject({ isOwner: target.isOwner, externalGroups: target.idpGroupsSnapshot })
     const roles = await loadTenantRolesForSubject({ tenantId, subjectId: target.idpUserId, groups })
     return PermissionGate.mergedFlags(roles).console_access === true
   }

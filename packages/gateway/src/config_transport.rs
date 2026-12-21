@@ -86,7 +86,19 @@ fn plaintext_console(url: &url::Url, raw: &str, flags: TransportFlags) -> Result
 }
 
 pub fn console_transport_from(raw: &str, flags: TransportFlags) -> Result<ConsoleTransport> {
-    let url = url::Url::parse(raw).with_context(|| format!("invalid URL: {raw}"))?;
+    console_transport_with_policy(raw, flags, gateway_core::transport_policy::development())
+}
+
+fn console_transport_with_policy(
+    raw: &str,
+    flags: TransportFlags,
+    development: bool,
+) -> Result<ConsoleTransport> {
+    let url = url::Url::parse(raw).context("invalid Console URL")?;
+    anyhow::ensure!(
+        development || url.scheme() == "https",
+        "Console connections require https:// outside explicit development; GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL cannot override this policy"
+    );
     match url.scheme() {
         "https" => Ok(ConsoleTransport::Tls),
         "http" => plaintext_console(&url, raw, flags),
@@ -95,7 +107,19 @@ pub fn console_transport_from(raw: &str, flags: TransportFlags) -> Result<Consol
 }
 
 pub fn validate_external_url(raw: &str, allow_insecure_oidc: bool) -> Result<()> {
-    let url = url::Url::parse(raw).with_context(|| format!("invalid URL: {raw}"))?;
+    external_url_with_policy(
+        raw,
+        allow_insecure_oidc,
+        gateway_core::transport_policy::development(),
+    )
+}
+
+fn external_url_with_policy(raw: &str, allow_insecure_oidc: bool, development: bool) -> Result<()> {
+    let url = url::Url::parse(raw).context("invalid identity provider URL")?;
+    anyhow::ensure!(
+        development || url.scheme() == "https",
+        "Identity provider connections require HTTPS outside explicit development; GATEWAY_ALLOW_INSECURE_OIDC cannot override this policy"
+    );
     match url.scheme() {
         "https" => Ok(()),
         "http" if allow_insecure_oidc => Ok(()),

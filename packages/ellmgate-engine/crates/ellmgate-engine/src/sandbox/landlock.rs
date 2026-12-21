@@ -121,11 +121,23 @@ pub(crate) fn plan_for(request: &AdapterRequest, net_denied: bool) -> Result<Pla
     for path in &request.spec.allow_paths {
         write.push(checked_path(path)?);
     }
+    let protected = crate::protected_locations::sandbox_paths("linux", request.home);
+    if let Some(covered) = crate::protected_locations::covered_by(&protected, &write)
+        .into_iter()
+        .next()
+    {
+        return Err(format!(
+            "the Landlock sandbox would let commands write the protected location {covered}; choose a narrower workspace or allowed path"
+        ));
+    }
     Ok(Plan {
         net: if net_denied { Net::Denied } else { Net::Open },
         home: format!("{scratch}/{SCRATCH_HOME}"),
         tmp: format!("{scratch}/{SCRATCH_TMP}"),
-        read: Vec::new(),
+        read: super::harness_checks::landlock_read(
+            &checked_path(request.private_root)?,
+            &super::harness_checks::existing_dir,
+        ),
         write,
         command: vec![
             request.shell.to_string(),

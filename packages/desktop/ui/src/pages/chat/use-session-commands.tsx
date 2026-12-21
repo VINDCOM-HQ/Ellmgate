@@ -244,11 +244,19 @@ export const useSessionCommands = (input: {
           })
           return
         }
-        await input.dirClient.client.compactSession({
-          "Idempotency-Key": idempotencyKey(),
-          sessionId,
-          compactSessionRequest: { modelId: model.id, providerId: model.provider.id },
-        })
+        try {
+          await input.dirClient.client.compactSession({
+            "Idempotency-Key": idempotencyKey(),
+            sessionId,
+            compactSessionRequest: { modelId: model.id, providerId: model.provider.id },
+          })
+        } catch {
+          showToast({
+            tone: "error",
+            title: input.i18n.t("run.chat.compact"),
+            description: input.i18n.t("shared.state.requestFailed"),
+          })
+        }
       },
     },
     {

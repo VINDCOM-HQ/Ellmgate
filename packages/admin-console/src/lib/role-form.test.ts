@@ -3,6 +3,7 @@ import { errorResponse } from "@vindcom/platform-core/http/error-body"
 import {
   appliesToSummary,
   applicabilityChoices,
+  CONSOLE_OWNER_GROUP_ID,
   emptyRoleForm,
   formToPayload,
   friendlyRoleError,
@@ -47,7 +48,7 @@ describe("emptyRoleForm", () => {
 
 describe("roleToForm", () => {
   it("keeps every true boolean flag, including ones the checklist does not show", () => {
-    const form = roleToForm(role({ permissions: { use_agent: true, view_fleet: true, admin: false } }), [])
+    const form = roleToForm(role({ permissions: { use_agent: true, view_fleet: true, admin: false } }), [], "available")
     expect(form.flags).toEqual({ use_agent: true, view_fleet: true })
   })
 
@@ -55,27 +56,62 @@ describe("roleToForm", () => {
     const stored = roleToForm(
       role({ permissions: { effortPolicy: { maxEffort: "medium", defaultEffort: "low", allowAuto: false } } }),
       [],
+      "available",
     )
     expect(stored.effort).toEqual({ maxEffort: "medium", defaultEffort: "low", allowAuto: false })
-    const broken = roleToForm(role({ permissions: { effortPolicy: { maxEffort: "huge" } } }), [])
+    const broken = roleToForm(role({ permissions: { effortPolicy: { maxEffort: "huge" } } }), [], "available")
     expect(broken.effort).toEqual({ maxEffort: "max", defaultEffort: "auto", allowAuto: true })
   })
 
   it("reads a stored department scope and ignores anything that is not a string", () => {
-    expect(roleToForm(role({ permissions: { department_scope_id: UUID_A } }), []).departmentScopeId).toBe(UUID_A)
-    expect(roleToForm(role({ permissions: { department_scope_id: 4 } }), []).departmentScopeId).toBe("")
-    expect(roleToForm(role(), []).departmentScopeId).toBe("")
+    expect(roleToForm(role({ permissions: { department_scope_id: UUID_A } }), [], "available").departmentScopeId).toBe(
+      UUID_A,
+    )
+    expect(roleToForm(role({ permissions: { department_scope_id: 4 } }), [], "available").departmentScopeId).toBe("")
+    expect(roleToForm(role(), [], "available").departmentScopeId).toBe("")
   })
 
   it("prefers idpGroupIds and falls back to entraGroupIds", () => {
-    expect(roleToForm(role({ idpGroupIds: ["g1"], entraGroupIds: [UUID_A] }), []).groupIds).toEqual(["g1"])
-    expect(roleToForm(role({ idpGroupIds: [], entraGroupIds: [UUID_A] }), []).groupIds).toEqual([UUID_A])
+    expect(roleToForm(role({ idpGroupIds: ["g1"], entraGroupIds: [UUID_A] }), [], "available").groupIds).toEqual(["g1"])
+    expect(roleToForm(role({ idpGroupIds: [], entraGroupIds: [UUID_A] }), [], "available").groupIds).toEqual([UUID_A])
   })
 
   it("treats an unknown applicability as group-scoped and carries assigned users", () => {
-    const form = roleToForm(role({ applicability: "bogus" }), [UUID_B])
+    const form = roleToForm(role({ applicability: "bogus" }), [UUID_B], "available")
     expect(form.applicability).toBe("explicit_groups")
     expect(form.assignedUserIds).toEqual([UUID_B])
+  })
+
+  it("keeps a group-scoped role on groups while the identity provider licence is active", () => {
+    for (const groups of ["available", "unconfigured"] as const) {
+      const form = roleToForm(role({ applicability: "explicit_groups", idpGroupIds: ["okta-eng"] }), [], groups)
+      expect(form.applicability).toBe("explicit_groups")
+      expect(form.groupIds).toEqual(["okta-eng"])
+    }
+  })
+
+  it("keeps the console owner mapping without the licence so saving preserves it", () => {
+    const owner = role({ applicability: "explicit_groups", idpGroupIds: [CONSOLE_OWNER_GROUP_ID] })
+    const form = roleToForm(owner, [], "unavailable")
+    expect(form.applicability).toBe("explicit_groups")
+    expect(formToPayload({ ...form, name: "Global Administrator" })).toMatchObject({
+      applicability: "explicit_groups",
+      idpGroupIds: [CONSOLE_OWNER_GROUP_ID],
+    })
+  })
+
+  it("opens any other group-scoped role on specific users without the licence and keeps its stored groups", () => {
+    const form = roleToForm(
+      role({ applicability: "explicit_groups", idpGroupIds: ["okta-eng"] }),
+      [UUID_B],
+      "unavailable",
+    )
+    expect(form.applicability).toBe("explicit_subjects")
+    expect(form.groupIds).toEqual(["okta-eng"])
+    const payload = formToPayload({ ...form, name: "Engineers" })
+    expect(payload.applicability).toBe("explicit_subjects")
+    expect(payload.idpGroupIds).toEqual(["okta-eng"])
+    expect(payload.assignedUserIds).toEqual([UUID_B])
   })
 })
 
@@ -103,7 +139,6 @@ describe("formToPayload", () => {
       permissions: { view_fleet: true },
       effortPolicy: { maxEffort: "max", defaultEffort: "auto", allowAuto: true },
       idpGroupIds: [],
-      entraGroupIds: [],
       assignedUserIds: [UUID_A, UUID_B],
       departmentScopeId: null,
     })
@@ -125,7 +160,7 @@ describe("formToPayload", () => {
     expect(formToPayload(form).departmentScopeId).toBeNull()
   })
 
-  it("omits assigned users for everyone and keeps only UUID group IDs in entraGroupIds", () => {
+  it("omits assigned users for everyone and sends every group ID in idpGroupIds only", () => {
     const form = {
       ...emptyRoleForm(),
       name: "All",
@@ -142,7 +177,7 @@ describe("formToPayload", () => {
     }
     const payload = formToPayload(groups)
     expect(payload.idpGroupIds).toEqual([UUID_A, "okta-eng"])
-    expect(payload.entraGroupIds).toEqual([UUID_A])
+    expect(payload).not.toHaveProperty("entraGroupIds")
     expect(payload.assignedUserIds).toBeUndefined()
   })
 })
@@ -247,28 +282,84 @@ describe("roleRefusalMessage", () => {
 })
 
 describe("appliesToSummary", () => {
-  it("describes everyone, users and groups", () => {
-    expect(appliesToSummary(role({ applicability: "tenant_default" }))).toBe("Everyone")
-    expect(appliesToSummary(role({ applicability: "explicit_subjects", assignedUserCount: 1 }))).toBe("1 user")
-    expect(appliesToSummary(role({ applicability: "explicit_subjects", assignedUserCount: 3 }))).toBe("3 users")
-    expect(appliesToSummary(role({ applicability: "explicit_groups", idpGroupIds: ["a", "b"] }))).toBe("2 IdP groups")
-    expect(appliesToSummary(role({ applicability: "explicit_groups", idpGroupIds: [] }))).toBe("Nobody yet")
-    expect(appliesToSummary(role({ applicability: "explicit_subjects" }))).toBe("Nobody yet")
+  it("describes everyone, users and groups with the identity provider licence", () => {
+    expect(appliesToSummary(role({ applicability: "tenant_default" }), "available")).toBe("Everyone")
+    expect(appliesToSummary(role({ applicability: "explicit_subjects", assignedUserCount: 1 }), "available")).toBe(
+      "1 user",
+    )
+    expect(appliesToSummary(role({ applicability: "explicit_subjects", assignedUserCount: 3 }), "available")).toBe(
+      "3 users",
+    )
+    expect(appliesToSummary(role({ applicability: "explicit_groups", idpGroupIds: ["a", "b"] }), "available")).toBe(
+      "2 IdP groups",
+    )
+    expect(appliesToSummary(role({ applicability: "explicit_groups", idpGroupIds: [] }), "available")).toBe(
+      "Nobody yet",
+    )
+    expect(appliesToSummary(role({ applicability: "explicit_subjects" }), "available")).toBe("Nobody yet")
+    expect(
+      appliesToSummary(
+        role({ applicability: "explicit_groups", idpGroupIds: [CONSOLE_OWNER_GROUP_ID] }),
+        "unconfigured",
+      ),
+    ).toBe("1 IdP group")
+  })
+
+  it("never mentions groups without the licence", () => {
+    expect(
+      appliesToSummary(
+        role({ applicability: "explicit_groups", idpGroupIds: [CONSOLE_OWNER_GROUP_ID] }),
+        "unavailable",
+      ),
+    ).toBe("Console owner")
+    expect(
+      appliesToSummary(
+        role({ applicability: "explicit_groups", idpGroupIds: [], entraGroupIds: [CONSOLE_OWNER_GROUP_ID] }),
+        "unavailable",
+      ),
+    ).toBe("Console owner")
+    expect(appliesToSummary(role({ applicability: "explicit_groups", idpGroupIds: ["a", "b"] }), "unavailable")).toBe(
+      "Nobody yet",
+    )
+    expect(appliesToSummary(role({ applicability: "explicit_subjects", assignedUserCount: 2 }), "unavailable")).toBe(
+      "2 users",
+    )
+    expect(appliesToSummary(role({ applicability: "tenant_default" }), "unavailable")).toBe("Everyone")
   })
 })
 
 describe("applicabilityChoices", () => {
-  it("hides identity provider groups without SSO unless the role already uses them", () => {
-    expect(applicabilityChoices(false, "tenant_default").map((choice) => choice.value)).toEqual([
-      "tenant_default",
-      "explicit_subjects",
-    ])
-    expect(applicabilityChoices(true, "tenant_default").map((choice) => choice.value)).toEqual([
-      "tenant_default",
-      "explicit_subjects",
-      "explicit_groups",
-    ])
-    expect(applicabilityChoices(false, "explicit_groups").map((choice) => choice.value)).toContain("explicit_groups")
+  const values = (choices: ReturnType<typeof applicabilityChoices>) => choices.map((choice) => choice.value)
+  const owner = role({ applicability: "explicit_groups", idpGroupIds: [CONSOLE_OWNER_GROUP_ID] })
+  const grouped = role({ applicability: "explicit_groups", idpGroupIds: ["okta-eng"] })
+
+  it("offers identity provider groups when licensed and configured", () => {
+    const choices = applicabilityChoices("available", null)
+    expect(values(choices)).toEqual(["tenant_default", "explicit_subjects", "explicit_groups"])
+    expect(choices[2]).toMatchObject({ label: "Identity provider groups" })
+    expect(choices[2].disabled).toBeUndefined()
+  })
+
+  it("shows groups disabled with a note when licensed before an identity provider is configured", () => {
+    const choices = applicabilityChoices("unconfigured", null)
+    expect(values(choices)).toEqual(["tenant_default", "explicit_subjects", "explicit_groups"])
+    expect(choices[2]).toMatchObject({ disabled: true, note: "Configure an identity provider first." })
+    expect(applicabilityChoices("unconfigured", owner)[2].disabled).toBeUndefined()
+  })
+
+  it("never offers groups without the licence", () => {
+    expect(values(applicabilityChoices("unavailable", null))).toEqual(["tenant_default", "explicit_subjects"])
+    expect(values(applicabilityChoices("unavailable", grouped))).toEqual(["tenant_default", "explicit_subjects"])
+    expect(
+      applicabilityChoices("unavailable", grouped).some((choice) => /group|identity provider/i.test(choice.label)),
+    ).toBe(false)
+  })
+
+  it("keeps the built-in console owner mapping as a read-only choice without the licence", () => {
+    const choices = applicabilityChoices("unavailable", owner)
+    expect(values(choices)).toEqual(["tenant_default", "explicit_subjects", "explicit_groups"])
+    expect(choices[2].label).toBe("Console owner account (built in)")
+    expect(`${choices[2].label} ${choices[2].description}`).not.toMatch(/group|identity provider/i)
   })
 })
 

@@ -36,9 +36,29 @@ describe("integration key form contract", () => {
     expect(payload.assignedUserId).toBeNull()
     expect(payload.roleIds).toEqual(form.roleIds)
   })
+  test("execution restrictions are opt-in and remain staged until saved", () => {
+    const saved = { ...form, clientExecutionRules: [] }
+    const draft = { ...saved, clientExecutionRules: [{ tool: "run", operation: "command" as const, path: "job.argv", value: "" }], allowClientDeclaredTools: false }
+    expect(integrationKeyFormPayload(form, false, false).clientExecutionRules).toEqual([])
+    expect(integrationKeyFormPayload(draft, true, false)).toMatchObject({
+      clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }],
+      allowClientDeclaredTools: false,
+    })
+    expect(integrationKeyFormPayload(saved, true, false).clientExecutionRules).toEqual([])
+    expect(() => integrationKeyFormPayload({ ...draft, clientExecutionRules: "unknown" as never }, true, false)).toThrow()
+  })
   test("creating with a person still binds the key to them", () => {
     const payload = integrationKeyFormPayload(form, false, false)
     expect(payload.assignedUserId).toBe("33330000-0000-4000-8000-000000000001")
+  })
+  test("selecting a service account uses its identity without assigning a person", () => {
+    const serviceAccountId = "44440000-0000-4000-8000-000000000004"
+    const selected = { ...form, assignedUserId: `service:${serviceAccountId}` }
+    const created = integrationKeyFormPayload(selected, false, false)
+    expect(created).toMatchObject({ serviceAccountId, assignedUserId: null })
+    const edited = integrationKeyFormPayload(selected, true, false)
+    expect(edited).not.toHaveProperty("serviceAccountId")
+    expect(edited).not.toHaveProperty("assignedUserId")
   })
   test("invalid numeric limits cannot silently become unlimited", () => {
     for (const value of [NaN, Infinity, 0, -1, 1.5]) {
@@ -70,10 +90,10 @@ describe("mcp activation in the key form payload", () => {
     expect(payload.allowClientDeclaredTools).toBe(true)
   })
 
-  test("defaults to no servers and no opt-in when the form omits them", () => {
+  test("defaults new integrations to enabled client tools and no Gateway servers", () => {
     const payload = integrationKeyFormPayload(base, false, false)
     expect(payload.mcpServerNames).toEqual([])
-    expect(payload.allowClientDeclaredTools).toBe(false)
+    expect(payload.allowClientDeclaredTools).toBe(true)
   })
 
   test("drops duplicate server selections", () => {
@@ -104,4 +124,19 @@ describe("canary planting in the key form payload", () => {
     expect(integrationKeyFormPayload({ ...base, plantCanaryTokens: false }, true, false).plantCanaryTokens).toBe(false)
     expect(integrationKeyFormPayload({ ...base, plantCanaryTokens: true }, false, false).plantCanaryTokens).toBe(true)
   })
+})
+
+test("nested mappings can be added, discarded, saved and cleared without changing the source key", () => {
+  const saved = [{ tool: "multi", operation: "action" as const, path: "op", value: "run" }]
+  const draft = [...saved, { tool: "worker", operation: "script" as const, path: "input.source", value: "" }]
+  const payload = (clientExecutionRules: IntegrationKeyForm["clientExecutionRules"]) =>
+    integrationKeyFormPayload({ ...form, clientExecutionRules }, true, false).clientExecutionRules
+  expect(payload(draft)).toEqual(draft)
+  expect(payload(saved)).toHaveLength(1)
+  expect(payload([])).toEqual([])
+  for (const change of [{ tool: "*" }, { path: "a..b" }, { path: "a.b.c.d.e.f.g" }, { value: "" }, { value: "full command" }, { unexpected: "x" }]) {
+    expect(() => payload([{ ...saved[0]!, ...change }])).toThrow()
+  }
+  expect(() => payload([...saved, ...saved])).toThrow()
+  expect(() => payload(Array.from({ length: 33 }, (_, i) => ({ ...saved[0]!, tool: "t" + i })))).toThrow()
 })

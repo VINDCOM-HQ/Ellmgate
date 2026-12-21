@@ -11,6 +11,7 @@ import {
   auditIngestReceiptTable,
   auditTrailTable,
   mcpToolCallCaptureTable,
+  integrationObservedClientToolTable,
   tenantTable,
   traceSpanTable,
 } from "#schema"
@@ -21,6 +22,7 @@ import { summariseAuthFailureWindows } from "./audit-auth-failure-sampling"
 import { logger } from "./server-logger"
 import { withTelemetrySystemDb } from "./telemetry-system-db"
 import { signAuditRow } from "#lib/server/audit-signing.ts"
+import { OBSERVED_CLIENT_TOOL_RETENTION_DAYS } from "#lib/server/integration-observed-client-tools.ts"
 
 export const OBSERVABILITY_RETENTION_INTERVAL_MS = 60 * 60 * 1000
 export const OBSERVABILITY_RETENTION_BATCH_SIZE = 5_000
@@ -36,6 +38,7 @@ export type RetentionTable =
   | "audit_trail"
   | "audit_ingest_receipt"
   | "mcp_tool_call_capture"
+  | "integration_observed_client_tool"
 
 export interface RetentionTarget {
   readonly table: RetentionTable
@@ -72,6 +75,7 @@ export function planRetentionTargets(
       { table: "audit_trail", tenantId, before: auditBefore },
       { table: "audit_ingest_receipt", tenantId, before: auditBefore },
       { table: "mcp_tool_call_capture", tenantId, before: now },
+      { table: "integration_observed_client_tool", tenantId, before: cutoff(now, OBSERVED_CLIENT_TOOL_RETENTION_DAYS) },
     ]
   })
   const systemLogDays = rows.reduce(
@@ -87,6 +91,19 @@ function tenantMatch(column: SQL, tenantId: string | null): SQL {
 
 export function purgeBatchSql(target: RetentionTarget, limit: number): SQL {
   const before = target.before.toISOString()
+  if (target.table === "integration_observed_client_tool") {
+    const t = integrationObservedClientToolTable
+    return sql`
+      DELETE FROM ${t} WHERE (${t.tenantId}, ${t.integrationAccessKeyId}, ${t.name}) IN (
+        SELECT ${t.tenantId}, ${t.integrationAccessKeyId}, ${t.name} FROM ${t}
+        WHERE ${tenantMatch(sql`${t.tenantId}`, target.tenantId)} AND ${t.lastSeenAt} < ${before}::timestamptz
+        ORDER BY ${t.lastSeenAt}
+        LIMIT ${limit}
+        FOR UPDATE SKIP LOCKED
+      )
+      RETURNING ${t.integrationAccessKeyId}
+    `
+  }
   if (target.table === "application_log") {
     const t = applicationLogTable
     return sql`
@@ -196,6 +213,9 @@ async function runLockedBatch(target: RetentionTarget, limit: number): Promise<n
         sql`SELECT pg_try_advisory_xact_lock(${OBSERVABILITY_RETENTION_ADVISORY_LOCK_KEY}::bigint) AS locked`,
       )
       if (!readLockAcquired(lock)) return null
+      if (target.table === "integration_observed_client_tool" && target.tenantId) {
+        await tx.execute(sql`SELECT set_config('app.tenant_id', ${target.tenantId}, true)`)
+      }
       if (target.tenantId && siemAccounted(target.table)) {
         await tx.execute(sql`SELECT tenant_id FROM siem_export_state
         WHERE tenant_id = ${target.tenantId}::uuid ORDER BY destination FOR UPDATE`)

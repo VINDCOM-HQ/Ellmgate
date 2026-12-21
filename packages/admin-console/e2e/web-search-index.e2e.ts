@@ -52,9 +52,29 @@ async function mockWebSearchApi(page: Page, initial: PolicyBody): Promise<Policy
   return puts
 }
 
+async function mockSearchHealth(page: Page, data: Record<string, unknown>): Promise<void> {
+  await page.route("**/api/v1/web-search/health", async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Cache-Control": "no-store" },
+      body: JSON.stringify({ data }),
+    })
+  })
+}
+
+const EMPTY_CATEGORY = { enabled: [], recentlyUnresponsive: [] }
+const NOT_CONFIGURED = {
+  status: "not_configured",
+  checkedAt: "2026-12-13T10:00:00.000Z",
+  categories: { general: EMPTY_CATEGORY, news: EMPTY_CATEGORY, it: EMPTY_CATEGORY, science: EMPTY_CATEGORY },
+  reason: "not_configured",
+}
+
 async function openWebAccessPage(page: Page): Promise<void> {
   await page.goto("/web-search", { waitUntil: "domcontentloaded" })
-  await expect(page.getByRole("heading", { name: "Search index", exact: true })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Web Search Policy", exact: true })).toBeVisible()
+  await expect(page.getByRole("navigation", { name: "Web search sections" })).toBeVisible()
 }
 
 test.describe("web access search index", () => {
@@ -74,6 +94,7 @@ test.describe("web access search index", () => {
       page,
     }) => {
       await mockWebSearchApi(page, legacyPolicy)
+      await mockSearchHealth(page, NOT_CONFIGURED)
       await openWebAccessPage(page)
 
       await expect(page.getByTestId("search-index-summary")).toContainText("Ellmgate search index")
@@ -82,6 +103,24 @@ test.describe("web access search index", () => {
       await expect(page.getByRole("button", { name: /Your own SearXNG instance/ })).toHaveCount(0)
       await expect(page.getByRole("button", { name: /Ellmgate search \(bundled\)/ })).toHaveCount(0)
       await expect(page.locator('input[type="url"]')).toHaveCount(0)
+    })
+
+    test("says web search will not work until the search service is deployed, with a link to the steps", async ({
+      page,
+    }) => {
+      await mockWebSearchApi(page, legacyPolicy)
+      await mockSearchHealth(page, NOT_CONFIGURED)
+      await openWebAccessPage(page)
+
+      const status = page.getByTestId("search-service-status")
+      await expect(status).toContainText("Web search will not work until the search service is deployed.")
+      await expect(status.getByRole("link", { name: /How to deploy the search service/ })).toHaveAttribute(
+        "href",
+        "https://docs.ellmgate.ai/deploy/docker-compose/#search-index-searxng",
+      )
+      await status.getByRole("button", { name: "Engine details" }).click()
+      await expect(page).toHaveURL(/#search-service$/)
+      await expect(page.getByRole("heading", { name: "Search service", exact: true })).toBeVisible()
     })
 
     test("saving never sends a search index choice, even when the loaded policy still carries one", async ({

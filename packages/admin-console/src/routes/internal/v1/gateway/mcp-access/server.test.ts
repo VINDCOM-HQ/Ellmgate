@@ -11,6 +11,7 @@ const USER_ID = "11110000-0000-4000-8000-0000000000a1"
 const STRANGER_USER_ID = "11110000-0000-4000-8000-0000000000a9"
 const DISABLED_USER_ID = "11110000-0000-4000-8000-0000000000a8"
 const PERSONA_ID = "11110000-0000-4000-8000-0000000000f1"
+const DEPARTMENT_ID = "11110000-0000-4000-8000-0000000000d1"
 const KEY_ID = "11110000-0000-4000-8000-0000000000f9"
 const ROLE_ID = "11110000-0000-4000-8000-0000000000e1"
 
@@ -53,12 +54,19 @@ mock.module("#runtime-env", () => ({
   env: () => ({ GATEWAY_TO_CONSOLE_TOKEN: serviceToken }),
 }))
 
+mock.module("#lib/server/agent-config/caller-departments.ts", () => ({
+  callerDepartmentIds: async () => [],
+}))
+
+async function configuredDeploymentTenant() {
+  tenantResolveCalls.push("deployment")
+  if (tenantOutcome instanceof Error) throw tenantOutcome
+  return { id: tenantOutcome, idpDirectoryId: null, entraDirectoryId: null }
+}
+
 mock.module("#lib/server/gateway-tenant.ts", () => ({
-  gatewayDeploymentTenantId: async () => {
-    tenantResolveCalls.push("deployment")
-    if (tenantOutcome instanceof Error) throw tenantOutcome
-    return tenantOutcome
-  },
+  configuredDeploymentTenant,
+  gatewayDeploymentTenantId: async () => (await configuredDeploymentTenant()).id,
 }))
 
 const { GET } = await import("./+server")
@@ -361,6 +369,16 @@ describe("GET /internal/v1/gateway/mcp-access — the resolver's decision, unalt
       expected.allowedTools.map((entry) => entry.wireName),
     )
     expect(payload.data.allowedTools).toEqual([])
+  })
+
+  test("a persona restricted to a different department cannot return the user's tools", async () => {
+    setRows("persona_availability", [
+      { tenantId: TENANT, personaName: "Researcher", departmentIds: [DEPARTMENT_ID], userIds: null, roleIds: null },
+    ])
+    const { payload } = (await call({ personaName: "Researcher" })) as { payload: WirePayload }
+    expect(payload.data.principalStatus).toBe("unknown")
+    expect(payload.data.allowedTools).toEqual([])
+    expect(payload.data.servers).toEqual([])
   })
 
   test("a disabled principal is reported, not fabricated into an allow-set", async () => {

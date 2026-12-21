@@ -75,19 +75,6 @@ fn entry(id: &str, description: &str, parameters: Value) -> Value {
     })
 }
 
-fn use_apply_patch(model_id: &str) -> bool {
-    model_id.contains("gpt-") && !model_id.contains("oss") && !model_id.contains("gpt-4")
-}
-
-fn model_keeps(id: &str, use_patch: bool) -> bool {
-    match id {
-        "websearch" => true,
-        "apply_patch" => use_patch,
-        "edit" | "write" => !use_patch,
-        _ => true,
-    }
-}
-
 fn websearch_description() -> String {
     let iso = crate::clock::iso8601_millis(crate::clock::now_ms());
     let date = iso.get(..10).unwrap_or(iso.as_str());
@@ -112,6 +99,7 @@ fn declarative_entries(directory: &str) -> Vec<Value> {
     crate::declarative::plugins::definitions(directory)
         .iter()
         .filter_map(function_entry)
+        .filter(|entry| entry["id"] != crate::repository_index::NAME)
         .collect()
 }
 
@@ -122,22 +110,11 @@ fn dispatch_entries(directory: &str) -> Vec<Value> {
         .collect()
 }
 
-pub fn tool_catalog(config: &Value, model_id: &str, directory: &str) -> Vec<Value> {
-    tool_catalog_with(
-        config,
-        model_id,
-        directory,
-        &crate::tool_seam::definitions(config),
-    )
+pub fn tool_catalog(config: &Value, directory: &str) -> Vec<Value> {
+    tool_catalog_with(config, directory, &crate::tool_seam::definitions(config))
 }
 
-fn tool_catalog_with(
-    config: &Value,
-    model_id: &str,
-    directory: &str,
-    extension_tools: &[crate::tool_seam::ExtensionToolDefinition],
-) -> Vec<Value> {
-    let use_patch = use_apply_patch(model_id);
+fn file_entries(directory: &str) -> Vec<Value> {
     let mut entries: Vec<Value> = vec![
         entry("invalid", DESC_INVALID, schema(SCHEMA_INVALID)),
         entry("question", DESC_QUESTION, schema(SCHEMA_QUESTION)),
@@ -153,8 +130,16 @@ fn tool_catalog_with(
             schema(SCHEMA_OFFICE_WRITE),
         ),
     ];
-    entries.extend(dispatch_entries(directory));
-    entries.extend([
+    if crate::repository_index::available(directory)
+        && let Some(lookup) = function_entry(&crate::repository_index::definition())
+    {
+        entries.push(lookup);
+    }
+    entries
+}
+
+fn web_and_session_entries() -> [Value; 4] {
+    [
         entry("webfetch", DESC_WEBFETCH, schema(SCHEMA_WEBFETCH)),
         entry("todowrite", DESC_TODOWRITE, schema(SCHEMA_TODOWRITE)),
         entry(
@@ -167,45 +152,49 @@ fn tool_catalog_with(
             DESC_SESSION_SEARCH,
             schema(SCHEMA_SESSION_SEARCH),
         ),
-    ]);
-    if crate::memory::is_enabled(config) {
-        entries.push(entry("remember", DESC_REMEMBER, schema(SCHEMA_REMEMBER)));
-        entries.push(entry("recall", DESC_RECALL, schema(SCHEMA_RECALL)));
+    ]
+}
+
+fn memory_entries(config: &Value) -> Vec<Value> {
+    if !crate::memory::is_enabled(config) {
+        return Vec::new();
     }
-    entries.extend(
-        extension_tools
-            .iter()
-            .map(crate::tool_seam::ExtensionToolDefinition::catalog_entry),
-    );
-    entries.push(entry("skill", DESC_SKILL, schema(SCHEMA_SKILL)));
-    entries.push(entry(
-        "apply_patch",
-        DESC_APPLY_PATCH,
-        schema(SCHEMA_APPLY_PATCH),
-    ));
-    entries.push(entry("plan_exit", DESC_PLAN_EXIT, schema(SCHEMA_EMPTY)));
-    entries.push(entry("plan_enter", DESC_PLAN_ENTER, schema(SCHEMA_EMPTY)));
-    entries.push(entry("spec_exit", DESC_SPEC_EXIT, schema(SCHEMA_EMPTY)));
-    entries.push(entry("spec_enter", DESC_SPEC_ENTER, schema(SCHEMA_EMPTY)));
-    entries.push(entry(
-        "harness_enter",
-        DESC_HARNESS_ENTER,
-        schema(SCHEMA_EMPTY),
-    ));
-    entries.push(entry(
-        "harness_exit",
-        DESC_HARNESS_EXIT,
-        schema(SCHEMA_EMPTY),
-    ));
+    vec![
+        entry("remember", DESC_REMEMBER, schema(SCHEMA_REMEMBER)),
+        entry("recall", DESC_RECALL, schema(SCHEMA_RECALL)),
+    ]
+}
 
-    entries.extend(declarative_entries(directory));
+fn mode_entries() -> [Value; 8] {
+    [
+        entry("skill", DESC_SKILL, schema(SCHEMA_SKILL)),
+        entry("apply_patch", DESC_APPLY_PATCH, schema(SCHEMA_APPLY_PATCH)),
+        entry("plan_exit", DESC_PLAN_EXIT, schema(SCHEMA_EMPTY)),
+        entry("plan_enter", DESC_PLAN_ENTER, schema(SCHEMA_EMPTY)),
+        entry("spec_exit", DESC_SPEC_EXIT, schema(SCHEMA_EMPTY)),
+        entry("spec_enter", DESC_SPEC_ENTER, schema(SCHEMA_EMPTY)),
+        entry("harness_enter", DESC_HARNESS_ENTER, schema(SCHEMA_EMPTY)),
+        entry("harness_exit", DESC_HARNESS_EXIT, schema(SCHEMA_EMPTY)),
+    ]
+}
 
-    entries
+fn tool_catalog_with(
+    config: &Value,
+    directory: &str,
+    extension_tools: &[crate::tool_seam::ExtensionToolDefinition],
+) -> Vec<Value> {
+    file_entries(directory)
         .into_iter()
-        .filter(|item| {
-            let id = item.get("id").and_then(Value::as_str).unwrap_or_default();
-            model_keeps(id, use_patch)
-        })
+        .chain(dispatch_entries(directory))
+        .chain(web_and_session_entries())
+        .chain(memory_entries(config))
+        .chain(
+            extension_tools
+                .iter()
+                .map(crate::tool_seam::ExtensionToolDefinition::catalog_entry),
+        )
+        .chain(mode_entries())
+        .chain(declarative_entries(directory))
         .collect()
 }
 
@@ -246,7 +235,6 @@ mod tests {
         let tool = extension_tool();
         let catalog = tool_catalog_with(
             &json!({ "experimental": { "memory": true } }),
-            "claude-sonnet",
             &directory,
             std::slice::from_ref(&tool),
         );
@@ -265,18 +253,14 @@ mod tests {
     #[test]
     fn the_community_catalog_offers_no_extension_tool() {
         let directory = empty_directory();
-        let community = tool_catalog(
-            &json!({ "anyExtension": { "enabled": true } }),
-            "claude-sonnet",
-            &directory,
-        );
-        let without = tool_catalog_with(&json!({}), "claude-sonnet", &directory, &[]);
+        let community = tool_catalog(&json!({ "anyExtension": { "enabled": true } }), &directory);
+        let without = tool_catalog_with(&json!({}), &directory, &[]);
         assert_eq!(ids(&community), ids(&without));
     }
 
     #[test]
     fn the_turn_sends_the_extension_tool_definitions_with_the_other_tools() {
-        let turn = include_str!("prompt/turn.rs");
+        let turn = include_str!("turn_tools.rs");
         assert!(turn.contains("crate::tool_seam::definitions("));
     }
 
@@ -310,12 +294,12 @@ mod tests {
     }
 
     #[test]
-    fn full_config_gpt_orders_apply_patch_over_edit_write() {
+    fn the_catalogue_lists_every_file_tool_the_turn_offers() {
         let config = json!({
             "experimental": { "memory": true, "batch_tool": true },
         });
         let directory = empty_directory();
-        let catalog = tool_catalog(&config, "gpt-5-codex", &directory);
+        let catalog = tool_catalog(&config, &directory);
         let expected = [
             "invalid",
             "question",
@@ -323,6 +307,8 @@ mod tests {
             "read",
             "glob",
             "grep",
+            "edit",
+            "write",
             "office_write",
             "task",
             "teammate",
@@ -346,55 +332,22 @@ mod tests {
             got.starts_with(&expected.map(String::from)),
             "catalog order mismatch: {got:?}"
         );
-        assert!(!got.contains(&String::from("edit")));
-        assert!(!got.contains(&String::from("write")));
         assert!(!got.contains(&String::from("batch")));
     }
 
     #[test]
-    fn minimal_config_non_gpt_keeps_edit_write_and_every_interface_tool() {
-        let config = json!({});
-        let directory = empty_directory();
-        let catalog = tool_catalog(&config, "claude-sonnet", &directory);
-        let expected = [
-            "invalid",
-            "question",
-            "bash",
-            "read",
-            "glob",
-            "grep",
-            "edit",
-            "write",
-            "office_write",
-            "task",
-            "teammate",
-            "webfetch",
-            "todowrite",
-            "websearch",
-            "session_search",
-            "skill",
-            "plan_exit",
-            "plan_enter",
-            "spec_exit",
-            "spec_enter",
-            "harness_enter",
-            "harness_exit",
-        ];
-        let got = ids(&catalog);
-        assert!(
-            got.starts_with(&expected.map(String::from)),
-            "catalog order mismatch: {got:?}"
-        );
-        assert!(!got.contains(&String::from("apply_patch")));
+    fn a_minimal_config_leaves_out_the_memory_tools() {
+        let got = ids(&tool_catalog(&json!({}), &empty_directory()));
         assert!(!got.contains(&String::from("remember")));
-        assert!(!got.contains(&String::from("batch")));
+        assert!(got.contains(&String::from("apply_patch")));
+        assert!(got.contains(&String::from("edit")));
     }
 
     #[test]
     fn entries_carry_description_and_parameters() {
         let config = json!({});
         let directory = empty_directory();
-        let catalog = tool_catalog(&config, "claude-sonnet", &directory);
+        let catalog = tool_catalog(&config, &directory);
         let read_item = catalog
             .iter()
             .find(|item| item.get("id") == Some(&json!("read")))
@@ -427,7 +380,7 @@ mod tests {
     #[test]
     fn task_and_teammate_entries_are_the_turn_definitions() {
         let directory = empty_directory();
-        let catalog = tool_catalog(&json!({}), "claude-sonnet", &directory);
+        let catalog = tool_catalog(&json!({}), &directory);
         for definition in crate::tools::task_teammate::definitions(&directory) {
             let function = &definition["function"];
             let item = catalog

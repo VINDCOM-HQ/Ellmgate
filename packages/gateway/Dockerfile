@@ -48,7 +48,7 @@ RUN touch packages/gateway/src/main.rs packages/gateway/src/lib.rs packages/gate
 
 RUN install -d -m 0755 -o 1001 -g 1001 /rootfs/app /rootfs/app/logs
 
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:3359c6ba6b3bcf3b1d2179849f782365564cb262789e732e2833b25b9a8c00f1 AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 
 COPY --from=build /rootfs/ /
 COPY --from=build /build/packages/gateway/target/release/ellmgate-gateway /usr/local/bin/ellmgate-gateway

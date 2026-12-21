@@ -2,7 +2,9 @@ use anyhow::Result;
 use base64::Engine as _;
 use ellmgate_eid::EidKind;
 use ellmgate_engine_api::ModelRef;
-use ellmgate_engine_api::approval::{ApprovalDecision, ApprovalDecisionKind, QuestionResponse};
+use ellmgate_engine_api::approval::{
+    ApprovalDecision, ApprovalDecisionKind, QuestionPrompt, QuestionResponse,
+};
 use ellmgate_engine_api::message::{
     AttachmentBlockInput, MessageBlockInput, SendMessageRequest, TextBlockInput, TurnAccepted,
 };
@@ -254,6 +256,10 @@ impl Client {
             "decideApproval",
         )
         .await
+    }
+
+    pub async fn list_questions(&self) -> Result<Vec<QuestionPrompt>> {
+        decode(self.get("/questions"), "listQuestions").await
     }
 
     pub async fn answer_question(&self, question_id: &str, answers: &[Vec<String>]) -> Result<()> {

@@ -1,15 +1,16 @@
 import { showToast } from "@ellmgate-ai/ui/feedback/toast"
-import type { useTheme, ColorScheme, Palette } from "@ellmgate-ai/ui/theme"
+import type { useTheme, ThemeChoice } from "@ellmgate-ai/ui/theme"
 import type { useModalStack } from "@ellmgate-ai/ui/providers/modal-stack"
 import type { CommandOption } from "@/context/actions/actions"
 import type { LocalProject, useWorkbench } from "@/context/workbench/workbench"
 import type { useLocale } from "@/context/locale/locale"
 import type { Settings } from "@/context/workspace/store/types"
 import { DialogMemory } from "@/components/dialog-memory"
+import { DialogLessons } from "@/components/lessons/dialog-lessons"
 import { DialogSharedSessions, sessionExportsEnabled } from "@/components/session-export"
 import type { createAppearanceControls } from "./appearance-controls"
 import { DEFAULT_KEYBINDS } from "@/context/actions/default-keybinds"
-import { LOCALE_COMMAND_PREFIX, SCHEME_COMMAND_PREFIX, THEME_COMMAND_PREFIX } from "@/context/actions/action-ids"
+import { LOCALE_COMMAND_PREFIX, THEME_COMMAND_PREFIX } from "@/context/actions/action-ids"
 
 type Translate = ReturnType<typeof useLocale>["t"]
 
@@ -133,10 +134,11 @@ function previewCommand(
   theme: LayoutCommandDeps["theme"],
   base: Pick<CommandOption, "id" | "title" | "category">,
   preview: () => void,
+  apply: () => void,
 ): CommandOption {
   return {
     ...base,
-    onSelect: () => theme.commitPreview(),
+    onSelect: apply,
     onHighlight: () => {
       preview()
       return () => theme.cancelPreview()
@@ -148,26 +150,16 @@ function appearanceCommands(deps: LayoutCommandDeps, t: Translate): CommandOptio
   const { theme, appearance, i18n } = deps
   const themeCategory = t("run.group.look")
   const languageCategory = t("run.group.lang")
-  const palettes = theme.palettes.map((palette: Palette) =>
+  const themes = appearance.choices.map((choice: ThemeChoice) =>
     previewCommand(
       theme,
       {
-        id: `${THEME_COMMAND_PREFIX}${palette}`,
-        title: t("run.look.useAccent", { theme: appearance.paletteLabel(palette) }),
+        id: `${THEME_COMMAND_PREFIX}${choice}`,
+        title: t("run.look.useAccent", { theme: appearance.themeLabel(choice) }),
         category: themeCategory,
       },
-      () => theme.previewPalette(palette),
-    ),
-  )
-  const schemes = appearance.schemeOrder.map((scheme: ColorScheme) =>
-    previewCommand(
-      theme,
-      {
-        id: `${SCHEME_COMMAND_PREFIX}${scheme}`,
-        title: t("run.look.useScheme", { scheme: appearance.schemeLabel(scheme) }),
-        category: themeCategory,
-      },
-      () => theme.previewColorScheme(scheme),
+      () => theme.previewTheme(choice),
+      () => theme.setTheme(choice),
     ),
   )
   const locales = i18n.locales.map((locale) => ({
@@ -177,15 +169,14 @@ function appearanceCommands(deps: LayoutCommandDeps, t: Translate): CommandOptio
     onSelect: () => appearance.setLocale(locale),
   }))
   return [
-    ...palettes,
+    ...themes,
     {
       id: "look:next-mode",
-      title: t("run.look.nextScheme"),
+      title: t("run.look.toggleMode"),
       category: themeCategory,
       keybind: DEFAULT_KEYBINDS["look:next-mode"],
-      onSelect: () => appearance.cycleColorScheme(1),
+      onSelect: appearance.toggleMode,
     },
-    ...schemes,
     {
       id: "locale:next",
       title: t("run.lang.next"),
@@ -228,6 +219,13 @@ export function buildLayoutCommands(deps: LayoutCommandDeps): CommandOption[] {
       keybind: DEFAULT_KEYBINDS["memory:show"],
       slash: "memory",
       onSelect: () => deps.dialog.open(() => <DialogMemory />),
+    },
+    {
+      id: "lessons:show",
+      title: t("run.lessons.show"),
+      category: system,
+      slash: "lessons",
+      onSelect: () => deps.dialog.open(() => <DialogLessons />),
     },
     ...sessionCommands(deps, t),
     ...workspaceCommands(deps, t),

@@ -142,3 +142,35 @@ describe("key provider replies and identification", () => {
     }
   })
 })
+
+describe("key provider transport", () => {
+  it("rejects plaintext before invoking a provider client outside development", async () => {
+    const previous = process.env.ELLMGATE_ENV
+    delete process.env.ELLMGATE_ENV
+    let called = false
+    const client = jsonFetch(() => {
+      called = true
+      return {}
+    })
+    try {
+      const providers = [
+        new VaultKeyProvider("http://localhost:8200", "fixture", "key", client),
+        new AzureKeyVaultProvider("http://localhost:8200/key", "fixture", client),
+        new OnePasswordKeyProvider("http://localhost:8200", "fixture", "vault", client),
+        new BitwardenKeyProvider("http://localhost:8200", "fixture", "project", client),
+      ]
+      for (const provider of providers) await expect(provider.wrapDek(DEK, "fixture")).rejects.toThrow("HTTPS")
+      expect(called).toBe(false)
+    } finally {
+      if (previous === undefined) delete process.env.ELLMGATE_ENV
+      else process.env.ELLMGATE_ENV = previous
+    }
+  })
+  it("rejects redirects before key-provider credentials can follow them", async () => {
+    const client = jsonFetch((_url, init) => {
+      expect(init.redirect).toBe("error")
+      return { data: { ciphertext: "fixture" } }
+    })
+    await new VaultKeyProvider("https://vault.example.com", "fixture", "key", client).wrapDek(DEK, "fixture")
+  })
+})

@@ -1,6 +1,8 @@
 use axum::http::StatusCode;
 
 use super::*;
+use crate::outbound::OutboundSettings;
+use crate::outbound::test_support::{ScratchFile, TestCa, TlsUpstream, UPSTREAM_HOST};
 use crate::web::searxng_wire::SearxngConfig;
 use ellmgate_gateway_api::web::{SearchCategory, TimeRange};
 
@@ -213,4 +215,83 @@ async fn the_live_search_index_answers_every_category() {
         assert!(!hits.is_empty(), "{query} returned no results");
         assert!(hits.iter().all(|hit| hit.url.starts_with("http")));
     }
+}
+
+#[test]
+fn strict_search_transport_requires_https_and_valid_settings() {
+    let http = "http://searxng:8080";
+    let https = "https://searxng:8080";
+    assert!(SearchTransport::from_settings(Some(http), None, None).is_ok());
+    assert!(SearchTransport::from_settings(Some(http), Some("true"), None).is_err());
+    assert!(SearchTransport::from_settings(None, Some("true"), None).is_err());
+    assert!(SearchTransport::from_settings(Some(https), Some("typo"), None).is_err());
+    assert!(SearchTransport::from_settings(Some(https), Some("true"), None).is_ok());
+    assert!(SearchTransport::from_settings(Some(https), None, Some("missing.pem")).is_err());
+    let leaf = rcgen::generate_simple_self_signed(vec![String::from("searxng")]).unwrap();
+    let leaf_file = ScratchFile::with_contents("leaf.pem", leaf.cert.pem().as_bytes());
+    assert!(
+        SearchTransport::from_settings(Some(https), None, Some(&leaf_file.path_str())).is_err()
+    );
+    for url in [
+        "https://secret@searxng:8080",
+        "https://searxng:8080/?token=secret",
+        "https://searxng:8080/#fragment",
+    ] {
+        assert!(SearchTransport::from_settings(Some(url), Some("true"), None).is_err());
+    }
+}
+
+#[tokio::test]
+async fn strict_search_transport_checks_the_ca_and_hostname_before_sending_a_request() {
+    let ca = TestCa::new("Search CA");
+    let other_ca = TestCa::new("Separate CA");
+    let ca_file = ScratchFile::with_contents("search-ca.pem", ca.pem.as_bytes());
+    let global = ScratchFile::with_contents("general-ca.pem", other_ca.pem.as_bytes());
+    let network = OutboundNetwork::from_settings(&OutboundSettings {
+        extra_ca_file: Some(global.path_str()),
+        ..OutboundSettings::default()
+    })
+    .unwrap();
+    let valid = TlsUpstream::start(&ca, UPSTREAM_HOST).await;
+    let wrong_name = TlsUpstream::start(&ca, "wrong-search.test").await;
+    let wrong_ca = TlsUpstream::start(&other_ca, UPSTREAM_HOST).await;
+    for (upstream, should_reach) in [(&valid, true), (&wrong_name, false), (&wrong_ca, false)] {
+        let url = upstream.url("/search");
+        let config =
+            SearchTransport::from_settings(Some(&url), Some("true"), Some(&ca_file.path_str()))
+                .unwrap();
+        let client = config
+            .builder(&network)
+            .resolve(UPSTREAM_HOST, upstream.address())
+            .build()
+            .unwrap();
+        assert_eq!(client.get(&url).send().await.is_ok(), should_reach);
+        let plaintext = format!("http://{UPSTREAM_HOST}:{}/search", upstream.port);
+        assert!(client.get(plaintext).send().await.unwrap_err().is_builder());
+        assert_eq!(upstream.request_lines().len(), usize::from(should_reach));
+    }
+    let url = wrong_ca.url("/search");
+    let config = SearchTransport::from_settings(Some(&url), Some("true"), None).unwrap();
+    let legacy_trust = config
+        .builder(&network)
+        .resolve(UPSTREAM_HOST, wrong_ca.address())
+        .build()
+        .unwrap();
+    assert!(legacy_trust.get(url).send().await.is_ok());
+}
+
+#[test]
+fn production_search_cannot_disable_tls() {
+    for setting in [None, Some("false"), Some("true")] {
+        assert!(
+            SearchTransport::from_policy(Some("http://127.0.0.1:8080"), setting, None, false)
+                .is_err()
+        );
+        assert!(
+            SearchTransport::from_policy(Some("https://search.example"), setting, None, false)
+                .is_ok()
+        );
+    }
+    assert!(SearchTransport::from_policy(None, None, None, false).is_ok());
+    assert!(SearchTransport::from_policy(Some("http://127.0.0.1:8080"), None, None, true).is_ok());
 }

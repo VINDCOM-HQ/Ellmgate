@@ -6,7 +6,7 @@ use crate::remote_url::secure_remote_url_for;
 
 use super::{IdentityProvider, SignInFailure};
 
-pub(crate) const REDIRECT_URI: &str = "http://127.0.0.1:19284/auth/callback";
+pub(crate) const REDIRECT_URI: &str = "https://127.0.0.1:19284/auth/callback";
 const DISCOVERY_SUFFIX: &str = "/.well-known/openid-configuration";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,7 +76,7 @@ pub(crate) fn issuer_of(settings: &SsoSettings) -> String {
 pub(crate) async fn resolve(app: &AppHandle) -> Result<SsoSettings, SignInFailure> {
     settings_from(
         crate::sign_in_settings::fetch(app).await?,
-        cfg!(debug_assertions),
+        ellmgate_engine_api::launch::development_transport(),
     )
 }
 

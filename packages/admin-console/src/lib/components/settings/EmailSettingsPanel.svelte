@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { onMount } from "svelte"
   import PanelSkeleton from "#lib/components/PanelSkeleton.svelte"
@@ -112,7 +113,7 @@
     </div>
 
     {#if errorMessage}
-      <div class="alert-error text-sm" role="alert">{errorMessage}</div>
+      <SettingsNotice tone="error" role="alert">{errorMessage}</SettingsNotice>
     {/if}
 
     <div class="flex items-center justify-between py-1">
@@ -181,9 +182,9 @@
         {/if}
       </div>
       {#if reenter}
-        <div class="alert-warning text-sm" role="status">
+        <SettingsNotice tone="warning" role="status">
           The server, port or user name changed. Enter the password again so the saved one is not sent to a different server.
-        </div>
+        </SettingsNotice>
       {/if}
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="block text-sm">
@@ -255,10 +256,10 @@
         <p class="text-xs text-[var(--ellmgate-text-secondary)]">Save the settings with email switched on to send a test.</p>
       {/if}
       {#if testMessage}
-        <div class={testMessage.ok ? "alert-success text-sm" : "alert-error text-sm"} role="status">{testMessage.message}</div>
+        <SettingsNotice tone={testMessage.ok ? "success" : "error"} role="status">{testMessage.message}</SettingsNotice>
       {/if}
     </div>
   </div>
 {:else}
-  <div class="alert-error text-sm" role="alert">{errorMessage || LOAD_FAILED}</div>
+  <SettingsNotice tone="error" role="alert">{errorMessage || LOAD_FAILED}</SettingsNotice>
 {/if}

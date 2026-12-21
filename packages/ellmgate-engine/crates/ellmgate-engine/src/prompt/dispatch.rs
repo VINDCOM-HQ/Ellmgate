@@ -20,9 +20,84 @@ pub(crate) fn is_interaction_tool(name: &str) -> bool {
     tools::question_tool::is_question(name) || crate::mode_switch::is_mode_switch(name)
 }
 
-pub(crate) fn interaction_denied(name: &str, ruleset: &[Value]) -> Option<anyhow::Error> {
-    (crate::permission::decide(crate::permission::TargetKind::Text, name, "*", ruleset) == "deny")
-        .then(|| anyhow::anyhow!("Agent Permission Denied"))
+pub(crate) async fn interaction_refusal(
+    gate: &GateContext<'_>,
+    name: &str,
+) -> Option<anyhow::Error> {
+    if !crate::mode_switch::is_mode_switch(name) {
+        return None;
+    }
+    let decided = crate::permission::decide_for_session(
+        crate::permission::TargetKind::Text,
+        name,
+        "*",
+        gate.ruleset,
+        gate.session_id,
+    );
+    if decided == "allow" {
+        return None;
+    }
+    let every_use = [String::from("*")];
+    let decision = crate::permission::ask_with_agent_ruleset(crate::permission::AskRequest {
+        directory: gate.directory,
+        session_id: gate.session_id,
+        permission: name,
+        patterns: &every_use,
+        always: &every_use,
+        ruleset: gate.ruleset,
+        is_mcp: false,
+        agent_ruleset: Some(gate.agent_ruleset),
+        normalised: None,
+        severity: crate::permission::AskSeverity::default(),
+    })
+    .await;
+    let refused = crate::tool_refusal::from_decision(decision);
+    if decided == "deny" {
+        return refused.or_else(|| Some(anyhow::anyhow!("Agent Permission Denied")));
+    }
+    refused
+}
+
+pub(crate) struct ToolScreen<'a> {
+    pub(crate) directory: &'a str,
+    pub(crate) session_id: &'a str,
+    pub(crate) name: &'a str,
+    pub(crate) input: &'a Value,
+    pub(crate) mcp_server: Option<&'a str>,
+    pub(crate) gateway_tool: bool,
+}
+
+pub(crate) async fn screen_tool(screen: &ToolScreen<'_>) -> Option<anyhow::Error> {
+    screen_tool_with(crate::bot_seam::hooks(), screen).await
+}
+
+pub(crate) async fn screen_tool_with(
+    hooks: &dyn crate::bot_seam::BotWorkerHooks,
+    screen: &ToolScreen<'_>,
+) -> Option<anyhow::Error> {
+    if let Some(refusal) = hooks.refuse_tool(
+        screen.name,
+        screen.input,
+        screen.mcp_server,
+        screen.directory,
+    ) {
+        return Some(anyhow::anyhow!(refusal));
+    }
+    if let Some(refusal) = crate::harness_triggers::label::background_refusal(
+        screen.directory,
+        screen.session_id,
+        screen.name,
+        screen.input,
+    ) {
+        return Some(refusal);
+    }
+    crate::elevated_execution::screen(
+        screen.directory,
+        screen.session_id,
+        screen.name,
+        screen.gateway_tool,
+    )
+    .await
 }
 
 pub(super) fn derive_arg_shape_key(tool: &str, args: &Value) -> String {
@@ -221,12 +296,17 @@ pub(super) async fn dispatch_declarative_tool(
     }
 }
 
-pub(super) fn session_rulesets(directory: &str, agent: &str) -> (Vec<Value>, Vec<Value>) {
-    (
-        crate::agent::agent_permission(directory, agent),
-        crate::agent::agent_only_permission(directory, agent),
-    )
+pub(super) fn session_rulesets(
+    state: &AppState,
+    directory: &str,
+    session_id: &str,
+    agent: &str,
+) -> (Vec<Value>, Vec<Value>) {
+    let governed = crate::delegation::govern(state, directory, session_id, agent);
+    (governed.ruleset, governed.agent_ruleset)
 }
+
+pub(crate) const BASH_NEEDS_COMMAND: &str = "The bash tool needs a command to run";
 
 pub(crate) type GateRefusal = (anyhow::Error, bool);
 
@@ -274,6 +354,17 @@ pub(crate) async fn authorise_external_directory(
     input: &Value,
     ctx: &ToolContext,
 ) -> Result<Value, GateRefusal> {
+    let call_gate = crate::capability::gate::CallGate {
+        directory: gate.directory,
+        session_id: gate.session_id,
+        ruleset: gate.ruleset,
+        agent_ruleset: gate.agent_ruleset,
+    };
+    if let Some(denial) =
+        crate::capability::gate::protected_tool_target(&call_gate, tool, input, ctx)
+    {
+        return Err((crate::tool_refusal::permission_denied_by(&denial), false));
+    }
     let check = tools::external_directory::external_directory_check(tool, input, ctx)
         .map_err(|reason| (anyhow::anyhow!(reason), false))?;
     let Some((permission, patterns, always)) = check.request else {
@@ -308,7 +399,15 @@ pub(super) async fn dispatch_bash_tool(
         .and_then(Value::as_str)
         .map(str::to_string)
     else {
-        return (run_tool("bash", input, ctx).await, false);
+        return (
+            Err(crate::delegation::refuse(
+                directory,
+                session_id,
+                "bash",
+                String::from(BASH_NEEDS_COMMAND),
+            )),
+            false,
+        );
     };
     let gate = GateContext {
         directory,
@@ -413,13 +512,21 @@ pub(super) async fn run_gateway_step(
     request: &Value,
     abort_token: tokio_util::sync::CancellationToken,
 ) -> model_stream::StreamOutcome {
+    if let Some(refusal) = crate::repository_index::index_failure(directory, &abort_token).await {
+        return refusal;
+    }
     let (tx, rx) = mpsc::channel(256);
     let client = state.client.clone();
     let base_url = config.base_url.clone();
     let token = config.token.clone();
     let body = request.clone();
+    let stop = abort_token.clone();
     tokio::spawn(async move {
-        let _ = gateway::stream_turn(&client, &base_url, &token, &body, tx).await;
+        tokio::select! {
+            biased;
+            () = stop.cancelled() => {}
+            _ = gateway::stream_turn(&client, &base_url, &token, &body, tx) => {}
+        }
     });
     model_stream::consume_stream(state, directory, session_id, assistant_id, rx, abort_token).await
 }

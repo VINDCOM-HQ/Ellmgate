@@ -4,6 +4,8 @@ import { assistantRestoreTargets } from "./console-change-restore/targets/assist
 import { aiPolicyRestoreTargets } from "./console-change-restore/targets/ai-policies"
 import { elevatedExecutionRestoreTargets } from "./console-change-restore/targets/elevated-execution"
 import { modelIdentityRestoreTargets } from "./console-change-restore/targets/models-identity"
+import { personaRestoreTargets } from "./console-change-restore/targets/personas"
+import { personaTargetingRestoreTargets } from "./console-change-restore/targets/persona-targeting"
 import { policyRestoreTargets } from "./console-change-restore/targets/policies"
 import { registryContentRestoreTargets } from "./console-change-restore/targets/registry-content"
 import { settingsRestoreTargets } from "./console-change-restore/targets/settings"
@@ -16,6 +18,8 @@ const FAMILY_TARGETS: readonly RestoreTarget[] = [
   ...modelIdentityRestoreTargets,
   ...accessRestoreTargets,
   ...settingsRestoreTargets,
+  ...personaRestoreTargets,
+  ...personaTargetingRestoreTargets,
   ...registryContentRestoreTargets,
   ...elevatedExecutionRestoreTargets,
   ...assistantRestoreTargets,

@@ -212,6 +212,32 @@ describe("CommunitySignIn.refresh", () => {
   })
 })
 
+describe("CommunitySignIn.revoke", () => {
+  it("revokes the refresh token at the revocation endpoint the local discovery names", async () => {
+    const seen: CommunityToken.Revocation[] = []
+    const revocationEndpoint = `${CONFIG.issuer}/api/oidc/revoke`
+    const revoked = await CommunitySignIn.revoke(CONFIG, "rt", {
+      discover: async () => ({ ...ENDPOINTS, revocationEndpoint }),
+      revoke: async (input) => {
+        seen.push(input)
+        return true
+      },
+    })
+    expect(revoked).toBe(true)
+    expect(seen).toEqual([{ endpoint: revocationEndpoint, clientId: "ellmgate-vscode", refreshToken: "rt" }])
+  })
+
+  it("reports false without throwing when the console cannot be reached", async () => {
+    const revoked = await CommunitySignIn.revoke(CONFIG, "rt", {
+      discover: async () => {
+        throw new AppSignIn.Refused(AppSignIn.MESSAGES.unavailable)
+      },
+      revoke: async () => true,
+    })
+    expect(revoked).toBe(false)
+  })
+})
+
 describe("CommunitySignIn.isCommunity", () => {
   it("is true only for the local issuer", () => {
     expect(CommunitySignIn.isCommunity("local")).toBe(true)

@@ -21,13 +21,14 @@ import { timingSafeEqual } from "node:crypto"
 import { bearerFingerprint, sessionFingerprint } from "./session-fingerprint"
 import { logger } from "./server-logger"
 import { matchRolesForTenantSubject } from "./subject-role-resolution"
-import { resolveIdpSubjectForPrincipal } from "./principal-subject"
+import { resolveCallerPrincipal } from "./principal-subject"
 import { roleSubjectOf } from "./role-subject"
 import { ensureTenant, ensureUser } from "./auto-provision"
 import * as AuditTrail from "./audit"
 import { AuditAttribution } from "./audit-attribution"
 import { recordUnauthenticatedFailure } from "./audit-auth-failure-sampling"
 import { SYSTEM_AUDIT_ACTOR_ID } from "./audit-constants"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import { assertCallerNotSuspended } from "./account-suspension"
 import { CredentialCheck } from "./credential-epoch"
 import { CredentialStateStore } from "./credential-state-store"
@@ -43,6 +44,7 @@ import type { BotHostDelegationContext } from "@vindcom/platform-core/enterprise
 import { signAuditRow } from "#lib/server/audit-signing.ts"
 import { ConsoleAccess } from "./console-access"
 import { PermissionGate } from "./permission-gate"
+import { INTEGRATION_IDP_PREFIX, isReservedHumanIdentity } from "./service-principal"
 
 const AUDIT_ACTOR_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -104,7 +106,7 @@ async function delegatedBotConsole() {
 async function authenticateDelegatedBearer(request: Request, token: string): Promise<AuthContext> {
   const botConsole = await delegatedBotConsole()
   const principal = await botConsole.authenticateDelegated(request, token)
-  return { ...principal, subjectSpace: "idp", session: null }
+  return { ...principal, roles: ReservedGroups.withoutReserved(principal.roles), subjectSpace: "idp", session: null }
 }
 
 export { decodeJwtPayload } from "./jwt-decode"
@@ -134,7 +136,9 @@ async function authenticateCommunityBearer(token: string, source?: string): Prom
     }
     const license = await getEffectiveLicense(claims.tid)
     assertLocalAuthAllowed(license.tier)
-    const roleSubjectId = await resolveIdpSubjectForPrincipal(claims.tid, claims.sub)
+    const principal = await resolveCallerPrincipal(claims.tid, claims.sub)
+    const roleSubjectId = principal.subjectId
+    if (roleSubjectId?.startsWith(INTEGRATION_IDP_PREFIX)) throw new ApiError(401, "Authentication failed")
 
     return {
       tenantId: claims.tid,
@@ -142,7 +146,7 @@ async function authenticateCommunityBearer(token: string, source?: string): Prom
       subjectSpace: CONSOLE_SUBJECT_SPACE,
       ...(roleSubjectId === null ? {} : { roleSubjectId }),
       email: claims.email ?? "",
-      roles: claims.groups,
+      roles: ReservedGroups.forSubject({ isOwner: principal.isOwner, externalGroups: claims.groups }),
       clientId: claims.clientId,
       session: null,
       ...tokenTimes(token),
@@ -177,6 +181,7 @@ async function authenticateBearerToken(token: string, source?: string): Promise<
       clockSkewToleranceSecs: 60,
       nowMs: nowMs(),
     })
+    if (isReservedHumanIdentity(claims.userId)) throw new ApiError(401, "Authentication failed")
 
     if (claims.hasGroupOverage) {
       logger.warn("group overage detected — RBAC may fall back to default roles", {
@@ -194,7 +199,7 @@ async function authenticateBearerToken(token: string, source?: string): Promise<
       userId: claims.userId,
       subjectSpace: idpSubjectSpace(IdentityProviderStore.ssoEnv().SSO_PROVIDER),
       email: claims.email,
-      roles: claims.groups,
+      roles: ReservedGroups.withoutReserved(claims.groups),
       clientId: claims.clientId,
       session: null,
       ...tokenTimes(token),

@@ -245,8 +245,14 @@ fn maps_stop_reasons() {
     assert_eq!(map_stop_reason(&StopReason::StopSequence), "stop");
     assert_eq!(map_stop_reason(&StopReason::ToolUse), "tool_calls");
     assert_eq!(map_stop_reason(&StopReason::MaxTokens), "length");
-    assert_eq!(map_stop_reason(&StopReason::GuardrailIntervened), "stop");
-    assert_eq!(map_stop_reason(&StopReason::ContentFiltered), "stop");
+    assert_eq!(
+        map_stop_reason(&StopReason::GuardrailIntervened),
+        "content_filter"
+    );
+    assert_eq!(
+        map_stop_reason(&StopReason::ContentFiltered),
+        "content_filter"
+    );
 }
 
 #[test]
@@ -511,6 +517,7 @@ fn metadata_omits_cache_fields_when_absent() {
 #[test]
 fn split_messages_assistant_tool_call_to_tool_use_block() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -554,6 +561,7 @@ fn split_messages_assistant_tool_call_to_tool_use_block() {
 #[test]
 fn split_messages_tool_result_to_user_tool_result_block() {
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "18C and sunny".into(),
         tool_calls: None,
@@ -580,6 +588,7 @@ fn split_messages_tool_result_to_user_tool_result_block() {
 #[test]
 fn split_messages_assistant_tool_call_with_text_keeps_text_block() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: "Let me check.".into(),
         tool_calls: Some(vec![ToolCall {
@@ -651,4 +660,15 @@ fn parse_bedrock_auth_rejects_malformed_json() {
 fn parse_bedrock_auth_rejects_empty() {
     assert!(parse_bedrock_auth("").is_err());
     assert!(parse_bedrock_auth("   ").is_err());
+}
+
+#[test]
+fn an_open_tool_block_rejects_message_stop() {
+    let mut state = StreamState::default();
+    state.handle(tool_use_start(0, "call", "read"));
+    assert!(matches!(
+        state.handle(message_stop(StopReason::ToolUse)).as_slice(),
+        [Err(_)]
+    ));
+    assert!(matches!(state.finish_on_stream_end().as_slice(), [Err(_)]));
 }

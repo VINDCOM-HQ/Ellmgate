@@ -2,12 +2,12 @@ import { describe, expect, it } from "bun:test"
 import { ConsoleContract } from "./console-contract"
 
 describe("ConsoleContract", () => {
-  it("starts at contract 1", () => {
-    expect(ConsoleContract.CURRENT).toBe(1)
+  it("is at contract 2, which accepts the harness audit actions", () => {
+    expect(ConsoleContract.CURRENT).toBe(2)
   })
 
   it("advertises the current contract in one response header", () => {
-    expect(ConsoleContract.header()).toEqual({ "x-ellmgate-console-contract": "1" })
+    expect(ConsoleContract.header()).toEqual({ "x-ellmgate-console-contract": "2" })
   })
 
   it("reads an advertised contract and ignores anything else", () => {

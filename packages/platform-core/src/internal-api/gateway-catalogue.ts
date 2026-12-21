@@ -65,6 +65,18 @@ export namespace GatewayCatalogueApi {
   export const SkillsResponse = z.strictObject({ data: z.array(SkillSummary) })
 
   export const NamesRequest = (max: number) => z.strictObject({ names: z.array(name128).max(max) })
+  export const IntegrationClientToolObservation = z.strictObject({
+    toolNames: z
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(64)
+          .refine((name) => !/[^A-Za-z0-9_-]/.test(name)),
+      )
+      .min(1)
+      .max(64),
+  })
   export const SkillsResolveRequest = NamesRequest(64)
   export const SkillsResolveResponse = z.strictObject({
     data: z.strictObject({
@@ -241,6 +253,7 @@ export namespace GatewayCatalogueApi {
       empty: z.boolean(),
       policyVersion: z.string(),
       allowlistEntries: z.array(z.string()),
+      blocklistEntries: z.array(z.string()).optional(),
     }),
   })
 
@@ -444,8 +457,15 @@ export namespace GatewayCatalogueApi {
     gateway("integrationKeys.mcpAllowlist", {
       method: "GET",
       path: "/internal/v1/gateway/integration-access-keys/{keyId}/mcp-allowlist",
+      query: z.strictObject({ capabilityKind: z.literal("client_function").optional() }),
       response: McpAllowlistResponse,
       responseKind: "json",
+    }),
+    gateway("integrationKeys.observedClientTools", {
+      method: "POST",
+      path: "/internal/v1/gateway/integration-access-keys/{keyId}/observed-client-tools",
+      request: IntegrationClientToolObservation,
+      responseKind: "empty",
     }),
     gateway("providers.credential", {
       method: "GET",

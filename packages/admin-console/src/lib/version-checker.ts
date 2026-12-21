@@ -1,4 +1,5 @@
 import { eq, sql } from "drizzle-orm"
+import { DEFAULT_COMMUNITY_RELEASE_REPO } from "#lib/server/community-release-catalog.ts"
 import { db } from "#db"
 import { systemVersionTable } from "#schema"
 import { z } from "zod"
@@ -6,6 +7,7 @@ import { resolveAdminConsoleVersion } from "#lib/server/activation-console-versi
 import { consoleUserAgent } from "#lib/server/console-user-agent.ts"
 import { readCappedResponseText } from "#lib/server/capped-response-text.ts"
 import { logger } from "#lib/server/server-logger.ts"
+import { allowsLegacyCommunityReleaseDiscovery, refreshPublicReleaseVersions, refreshReleaseCatalog } from "#lib/server/release-catalog-service.ts"
 
 interface SchedulerState {
   intervalId: ReturnType<typeof setInterval> | null
@@ -21,7 +23,6 @@ const DEFAULT_INTERVAL_MS = 12 * 60 * 60 * 1000
 
 const FETCH_TIMEOUT_MS = 10_000
 
-const DEFAULT_GITHUB_REPO = "VINDCOM-HQ/ellmgate"
 
 export const GITHUB_API_VERSION = "2022-11-28"
 export const MAX_RELEASE_BYTES = 256 * 1024
@@ -156,12 +157,12 @@ export function filterUpdates(params: {
   return updates
 }
 
-async function checkForUpdates(): Promise<void> {
+async function checkLegacyRelease(repo: string, userAgent: string): Promise<void> {
   try {
     const parsed = await fetchLatestRelease({
-      repo: process.env.GITHUB_REPO || DEFAULT_GITHUB_REPO,
+      repo,
       token: process.env.GITHUB_TOKEN || "",
-      userAgent: consoleUserAgent("Admin-Console"),
+      userAgent,
     })
     if (!parsed) return
 
@@ -187,6 +188,16 @@ async function checkForUpdates(): Promise<void> {
   } catch (err) {
     logger.warn("version check failed (air-gapped?)", { error: err })
   }
+}
+
+async function checkForUpdates(): Promise<void> {
+  const repo = process.env.GITHUB_REPO || DEFAULT_COMMUNITY_RELEASE_REPO
+  const userAgent = consoleUserAgent("Admin-Console")
+  await Promise.all([
+    allowsLegacyCommunityReleaseDiscovery().then((allowed) => allowed ? checkLegacyRelease(repo, userAgent) : undefined),
+    refreshReleaseCatalog({ repo, userAgent, apiVersion: GITHUB_API_VERSION }),
+    refreshPublicReleaseVersions(),
+  ])
 }
 
 export function startVersionChecker(intervalMs: number = DEFAULT_INTERVAL_MS): void {

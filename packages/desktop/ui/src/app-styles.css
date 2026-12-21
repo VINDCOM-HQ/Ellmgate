@@ -24,3 +24,71 @@
   border-color: var(--primary-hover);
   background-color: var(--primary-hover);
 }
+
+.app-panel {
+  margin: 0 6px 6px 0;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-lg);
+  background: var(--background);
+  box-shadow: var(--elevation-1);
+}
+
+.session-row:has(.active)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 0;
+  width: 2px;
+  height: 16px;
+  margin-block-start: -8px;
+  border-radius: var(--radius-pill);
+  background: var(--light-trace);
+  box-shadow: var(--light-trace-glow);
+  animation: shell-trace-in 0.4s var(--ease-out-quint);
+}
+
+.view-enter {
+  animation: shell-view-enter 240ms var(--ease-out-quint);
+}
+
+@keyframes shell-trace-in {
+  from {
+    opacity: 0;
+    scale: 1 0;
+  }
+
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+
+@keyframes shell-view-enter {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-row:has(.active)::before,
+  .view-enter {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .app-panel {
+    border-color: CanvasText;
+  }
+
+  .session-row:has(.active)::before {
+    background: Highlight;
+    box-shadow: none;
+  }
+}

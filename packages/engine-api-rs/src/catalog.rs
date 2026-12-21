@@ -250,6 +250,8 @@ pub struct AgentProfile {
     pub max_steps: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_default: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub improvement_offered: Option<bool>,
 }
 
 pub type AgentProfileList = List<AgentProfile>;

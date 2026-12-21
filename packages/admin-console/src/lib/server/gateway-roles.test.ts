@@ -71,6 +71,18 @@ describe("gateway-roles", () => {
     expect(parseActingRoleIdsHeader(null)).toEqual([])
   })
 
+  it("rejects an oversized acting-role list instead of dropping its last role", () => {
+    const roles = Array.from({ length: 51 }, () => crypto.randomUUID())
+    expect(parseActingRoleIdsHeader(roles.slice(0, 50).join(","))).toEqual(roles.slice(0, 50))
+    expect(() => parseActingRoleIdsHeader(roles.join(","))).toThrow(
+      expect.objectContaining({
+        status: 400,
+        code: "invalid_request",
+        details: { issues: [{ path: "roleIds", message: "Invalid acting roles" }] },
+      }),
+    )
+  })
+
   it("parseGroupsHeader caps group count", () => {
     const groups = Array.from({ length: 300 }, (_, i) => `group-${i}`)
     const parsed = parseGroupsHeader(groups.join(","))

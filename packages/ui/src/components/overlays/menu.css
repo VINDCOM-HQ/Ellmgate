@@ -16,7 +16,7 @@
   color: var(--popover-foreground);
   box-shadow: var(--overlay-highlight), var(--elevation-3);
   transform-origin: var(--kb-menu-content-transform-origin, var(--kb-select-content-transform-origin));
-  animation: ellm-pop-in 120ms ease-out;
+  animation: ellm-drop-in 160ms var(--ease-out-quint);
 
   &[data-closed] {
     animation: ellm-pop-out 100ms ease-in forwards;
@@ -39,9 +39,17 @@
     cursor: pointer;
     user-select: none;
     outline: none;
+    transition:
+      background-color 120ms ease,
+      transform var(--press-duration) var(--ease-out-quint);
 
     &[data-highlighted] {
       background: var(--hover);
+    }
+
+    &:active:not([data-disabled]) {
+      transform: scale(0.985);
+      transition-duration: 120ms, 80ms;
     }
 
     &[data-disabled] {
@@ -67,7 +75,7 @@
   [data-slot="menu-item-indicator"] {
     display: inline-flex;
     margin-inline-start: auto;
-    color: var(--primary);
+    color: var(--primary-strong);
   }
 
   [data-slot="menu-separator"] {
@@ -87,5 +95,35 @@
 
   [data-slot="menu-arrow"] {
     fill: var(--popover);
+  }
+}
+
+@keyframes ellm-drop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.97;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-component="drop-menu-panel"],
+    [data-component="drop-menu-subpanel"],
+    [data-component="ctx-menu-panel"],
+    [data-component="ctx-menu-subpanel"],
+    [data-component="chooser-panel"]
+  ) {
+    animation-duration: 1ms;
+
+    :is([data-slot="menu-item"], [data-slot="menu-sub-trigger"], [data-slot="chooser-item"]):active {
+      transform: none;
+    }
   }
 }

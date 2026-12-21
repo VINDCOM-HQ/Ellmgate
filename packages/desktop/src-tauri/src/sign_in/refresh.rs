@@ -38,14 +38,16 @@ pub(crate) async fn refresh_now(app: &AppHandle) -> Result<OidcTokens, Failure> 
         .method()
         .await
         .ok_or(Failure::End(SessionEndCode::SessionExpired))?;
-    let current = tokens::load()
-        .ok()
-        .flatten()
+    let current = tokens::vault()
+        .current()
         .ok_or(Failure::End(SessionEndCode::SessionExpired))?;
     let renewed = sso::refresh(&settings, &current)
         .await
         .map_err(|error| failure_of(error.as_ref(), settings.source))?;
-    tokens::store(&renewed).map_err(|_| Failure::End(SessionEndCode::SessionExpired))?;
+    if !tokens::vault().replace(&current, &renewed) {
+        let _ = sso::revoke(&settings, &renewed).await;
+        return Err(Failure::Retry);
+    }
     match engine::hand_off(
         app,
         tokens::bearer_for(&renewed),
@@ -70,9 +72,8 @@ fn wait_until(due_secs: u64) -> Duration {
 pub(crate) async fn run(app: AppHandle) {
     let mut failures = 0u32;
     loop {
-        let due = tokens::load()
-            .ok()
-            .flatten()
+        let due = tokens::vault()
+            .current()
             .map_or(0, |current| tokens::refresh_due_at(&current));
         let wait = if failures == 0 {
             wait_until(due)

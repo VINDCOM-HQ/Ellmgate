@@ -7,6 +7,7 @@ import {
   type ProviderConfigPlain,
   type ResolvedProviderCredential,
 } from "#lib/server/gateway/provider-credential-select.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export type { ResolvedProviderCredential }
 
@@ -19,8 +20,9 @@ export async function resolveTenantProviderCredential(
   tenantId: string,
   providerId: string,
 ): Promise<ProviderCredentialLookup> {
-  const rows = await db()
+  const stored = await db()
     .select({
+      id: llmConfigTable.id,
       providerConfigEnc: llmConfigTable.providerConfigEnc,
     })
     .from(llmConfigTable)
@@ -31,6 +33,7 @@ export async function resolveTenantProviderCredential(
         eq(llmConfigTable.enabled, true),
       ),
     )
+  const rows = await EditionLimitState.effectiveModelRows(tenantId, stored)
 
   const plains = await Promise.all(
     rows.map((row) =>

@@ -71,3 +71,15 @@ async fn the_provider_list_data_is_an_array_of_providers() {
     assert!(sent.body["data"].is_array(), "{}", sent.body);
     assert!(sent.body.get("nextCursor").is_none(), "{}", sent.body);
 }
+
+#[tokio::test]
+async fn every_listed_agent_says_whether_it_offers_the_improvement_loop() {
+    let engine = engine("agent-improvement-offer");
+    let sent = get(&engine, "/api/v1/agent-profiles").await;
+    assert_eq!(sent.status, StatusCode::OK, "{}", sent.body);
+    let agents = sent.body["data"].as_array().cloned().unwrap_or_default();
+    assert!(!agents.is_empty(), "{}", sent.body);
+    for agent in agents {
+        assert_eq!(agent["improvementOffered"], Value::Bool(false), "{agent}");
+    }
+}

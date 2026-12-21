@@ -23,6 +23,7 @@ import {
 import { servedModelOptions, withModelOptions } from "#lib/server/gateway-model-options.ts"
 import { getEffectiveLicenseContext, hasLicenseFeature } from "#lib/server/license-features.ts"
 import { logger } from "#lib/server/server-logger.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 import { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
 import type { RequestHandler } from "./$types"
 
@@ -41,17 +42,23 @@ export const GET: RequestHandler = async ({ request, params, url }) => {
     const { allowedModelIds } = internalQuery("gateway.users.models", GatewayCatalogueApi.UserModelsQuery, url)
     const integrationAllowed = new Set(allowedModelIds ? allowedModelIds.split(",") : [])
 
-    const rows = await db()
-      .select({
-        providerId: llmConfigTable.providerId,
-        modelId: llmConfigTable.modelId,
-        allowedRoleIds: llmConfigTable.allowedRoleIds,
-        modelOptions: llmConfigTable.modelOptions,
-      })
-      .from(llmConfigTable)
-      .where(and(eq(llmConfigTable.tenantId, tenantId), eq(llmConfigTable.enabled, true)))
+    const [rows, paused] = await Promise.all([
+      db()
+        .select({
+          id: llmConfigTable.id,
+          providerId: llmConfigTable.providerId,
+          modelId: llmConfigTable.modelId,
+          allowedRoleIds: llmConfigTable.allowedRoleIds,
+          modelOptions: llmConfigTable.modelOptions,
+        })
+        .from(llmConfigTable)
+        .where(and(eq(llmConfigTable.tenantId, tenantId), eq(llmConfigTable.enabled, true))),
+      EditionLimitState.pausedModelIds(tenantId),
+    ])
 
-    const visible = rows.filter((r) => allowedByEverySet(r.allowedRoleIds, roleSets))
+    const visible = EditionLimitState.withoutPaused(rows, paused).filter((r) =>
+      allowedByEverySet(r.allowedRoleIds, roleSets),
+    )
 
     const scoped =
       integrationAllowed.size === 0

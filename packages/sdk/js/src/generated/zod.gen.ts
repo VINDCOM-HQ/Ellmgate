@@ -245,6 +245,8 @@ export const zEngineEventName = z.enum([
   "workspace.instructions.synced",
   "settings.changed",
   "console.heartbeat.refused",
+  "improvement.progress",
+  "harness.trigger.ran",
 ])
 
 /**
@@ -1376,6 +1378,18 @@ export const zSessionIdle = z.object({
   status: z.literal("idle"),
 })
 
+export const zSessionSearchMatch = z.object({
+  messageId: z.string().regex(/^mg_[0-9a-hjkmnp-tv-z]{26}$/),
+  blockId: z.string().regex(/^bk_[0-9a-hjkmnp-tv-z]{26}$/),
+  excerpt: z.string().max(170),
+})
+
+export const zSessionSearchRequest = z.object({
+  query: z.string().min(1).max(256),
+  archived: z.boolean(),
+  cursor: z.string().optional(),
+})
+
 /**
  * The session plan changed
  */
@@ -2375,45 +2389,6 @@ export const zToolCallRef = z.object({
 })
 
 /**
- * Questions waiting for the user
- */
-export const zQuestionPrompt = z.object({
-  id: z
-    .string()
-    .min(1)
-    .regex(/^qn_[0-9a-hjkmnp-tv-z]{26}$/),
-  sessionId: z
-    .string()
-    .min(1)
-    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
-  items: z.array(zQuestionItem).min(1),
-  toolCall: zToolCallRef.optional(),
-})
-
-/**
- * Pending questions
- */
-export const zQuestionPromptList = z.object({
-  data: z.array(zQuestionPrompt),
-})
-
-/**
- * Questions need answers
- */
-export const zQuestionRequestedEvent = z.object({
-  question: zQuestionPrompt,
-})
-
-/**
- * SSE frame of question.requested
- */
-export const zQuestionRequestedFrame = z.object({
-  event: z.literal("question.requested"),
-  workspace: z.string().nullable(),
-  data: zQuestionRequestedEvent,
-})
-
-/**
  * Tool call running
  */
 export const zToolCallRunning = z.object({
@@ -2481,6 +2456,7 @@ export const zAgentProfile = z.object({
   prompt: z.string().optional(),
   maxSteps: z.int().gte(1).optional(),
   isDefault: z.boolean().optional(),
+  improvementOffered: z.boolean().optional(),
 })
 
 /**
@@ -2488,33 +2464,6 @@ export const zAgentProfile = z.object({
  */
 export const zAgentProfileList = z.object({
   data: z.array(zAgentProfile),
-})
-
-/**
- * An agent session
- */
-export const zAgentSession = z.object({
-  id: z
-    .string()
-    .min(1)
-    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
-  workspaceId: z.string().min(1),
-  workspacePath: z.string(),
-  parentId: z
-    .string()
-    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
-    .optional(),
-  slug: z.string(),
-  title: z.string(),
-  engineVersion: z.string(),
-  createdAt: zTimestamp,
-  updatedAt: zTimestamp,
-  archivedAt: zTimestamp.optional(),
-  compactingSince: zTimestamp.optional(),
-  changeSummary: zChangeSummary.optional(),
-  toolRules: zToolRuleSet.optional(),
-  rewind: zSessionRewind.optional(),
-  policyHold: zPolicyHold.optional(),
 })
 
 /**
@@ -2527,62 +2476,6 @@ export const zCreateSessionRequest = z.object({
     .optional(),
   title: z.string().optional(),
   toolRules: zToolRuleSet.optional(),
-})
-
-/**
- * A session changed
- */
-export const zSessionChangedEvent = z.object({
-  session: zAgentSession,
-})
-
-/**
- * SSE frame of session.changed
- */
-export const zSessionChangedFrame = z.object({
-  event: z.literal("session.changed"),
-  workspace: z.string().nullable(),
-  data: zSessionChangedEvent,
-})
-
-/**
- * Sessions, newest first
- */
-export const zSessionList = z.object({
-  data: z.array(zAgentSession),
-  nextCursor: z.string().nullable(),
-})
-
-/**
- * A session was created
- */
-export const zSessionOpenedEvent = z.object({
-  session: zAgentSession,
-})
-
-/**
- * SSE frame of session.opened
- */
-export const zSessionOpenedFrame = z.object({
-  event: z.literal("session.opened"),
-  workspace: z.string().nullable(),
-  data: zSessionOpenedEvent,
-})
-
-/**
- * A session was deleted
- */
-export const zSessionRemovedEvent = z.object({
-  session: zAgentSession,
-})
-
-/**
- * SSE frame of session.removed
- */
-export const zSessionRemovedFrame = z.object({
-  event: z.literal("session.removed"),
-  workspace: z.string().nullable(),
-  data: zSessionRemovedEvent,
 })
 
 /**
@@ -3052,14 +2945,6 @@ export const zSignInSettings = z.object({
       subjectTokenType: z.string().min(1).max(256),
     })
     .nullable(),
-})
-
-/**
- * Child sessions of a session
- */
-export const zChildSessionList = z.object({
-  data: z.array(zAgentSession),
-  nextCursor: z.string().nullable(),
 })
 
 /**
@@ -3596,50 +3481,6 @@ export const zApprovalMetadata = z.object({
 })
 
 /**
- * A tool call waiting for the user's decision
- */
-export const zApprovalRequest = z.object({
-  id: z
-    .string()
-    .min(1)
-    .regex(/^ap_[0-9a-hjkmnp-tv-z]{26}$/),
-  sessionId: z
-    .string()
-    .min(1)
-    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
-  permission: z.string().min(1),
-  patterns: z.array(z.string()),
-  metadata: zApprovalMetadata,
-  alwaysPatterns: z.array(z.string()),
-  allowForSession: z.boolean().optional(),
-  forced: z.boolean().optional(),
-  toolCall: zToolCallRef.optional(),
-})
-
-/**
- * A tool call needs a decision
- */
-export const zApprovalRequestedEvent = z.object({
-  approval: zApprovalRequest,
-})
-
-/**
- * SSE frame of approval.requested
- */
-export const zApprovalRequestedFrame = z.object({
-  event: z.literal("approval.requested"),
-  workspace: z.string().nullable(),
-  data: zApprovalRequestedEvent,
-})
-
-/**
- * Pending approvals
- */
-export const zApprovalRequestList = z.object({
-  data: z.array(zApprovalRequest),
-})
-
-/**
  * The deployment licence as the console last reported it
  */
 export const zLicenseSummary = z.object({
@@ -3671,54 +3512,6 @@ export const zUsageStatusChangedFrame = z.object({
   workspace: z.string().nullable(),
   data: zUsageStatusChangedEvent,
 })
-
-/**
- * One SSE frame. Clients ignore an event name they do not know
- */
-export const zEventFrame = z.discriminatedUnion("event", [
-  zStreamOpenedFrame.extend({ event: z.literal("stream.opened") }),
-  zStreamResyncRequiredFrame.extend({ event: z.literal("stream.resync_required") }),
-  zWorkspaceChangedFrame.extend({ event: z.literal("workspace.changed") }),
-  zMessageChangedFrame.extend({ event: z.literal("message.changed") }),
-  zMessageDeletedFrame.extend({ event: z.literal("message.deleted") }),
-  zMessageBlockChangedFrame.extend({ event: z.literal("message.block.changed") }),
-  zMessageBlockDeletedFrame.extend({ event: z.literal("message.block.deleted") }),
-  zApprovalRequestedFrame.extend({ event: z.literal("approval.requested") }),
-  zApprovalResolvedFrame.extend({ event: z.literal("approval.resolved") }),
-  zSessionActivityChangedFrame.extend({ event: z.literal("session.activity.changed") }),
-  zSessionTurnFinishedFrame.extend({ event: z.literal("session.turn.finished") }),
-  zQuestionRequestedFrame.extend({ event: z.literal("question.requested") }),
-  zQuestionAnsweredFrame.extend({ event: z.literal("question.answered") }),
-  zQuestionDismissedFrame.extend({ event: z.literal("question.dismissed") }),
-  zSessionContextCompactedFrame.extend({ event: z.literal("session.context.compacted") }),
-  zWorkspaceFileChangedFrame.extend({ event: z.literal("workspace.file.changed") }),
-  zSessionPlanChangedFrame.extend({ event: z.literal("session.plan.changed") }),
-  zMcpAuthorizationRequiredFrame.extend({ event: z.literal("mcp_server.authorization.required") }),
-  zSessionOpenedFrame.extend({ event: z.literal("session.opened") }),
-  zSessionChangedFrame.extend({ event: z.literal("session.changed") }),
-  zSessionRemovedFrame.extend({ event: z.literal("session.removed") }),
-  zSessionTurnFailedFrame.extend({ event: z.literal("session.turn.failed") }),
-  zBackgroundTaskFinishedFrame.extend({ event: z.literal("session.background_task.finished") }),
-  zBackgroundTaskFailedFrame.extend({ event: z.literal("session.background_task.failed") }),
-  zSessionSecretDetectedFrame.extend({ event: z.literal("session.secret.detected") }),
-  zSessionDlpRedactedFrame.extend({ event: z.literal("session.dlp.redacted") }),
-  zSessionAttachmentsOmittedFrame.extend({ event: z.literal("session.attachments.omitted") }),
-  zSessionBudgetWarnedFrame.extend({ event: z.literal("session.budget.warned") }),
-  zSessionPolicyBlockedFrame.extend({ event: z.literal("session.policy_blocked") }),
-  zClientCommandRequestedFrame.extend({ event: z.literal("client.command.requested") }),
-  zTerminalCreatedFrame.extend({ event: z.literal("terminal.created") }),
-  zTerminalChangedFrame.extend({ event: z.literal("terminal.changed") }),
-  zTerminalExitedFrame.extend({ event: z.literal("terminal.exited") }),
-  zTerminalDeletedFrame.extend({ event: z.literal("terminal.deleted") }),
-  zWorktreeCreatedFrame.extend({ event: z.literal("worktree.created") }),
-  zWorktreeCreationFailedFrame.extend({ event: z.literal("worktree.creation.failed") }),
-  zProvisioningChangedFrame.extend({ event: z.literal("provisioning.changed") }),
-  zSignInExpiredFrame.extend({ event: z.literal("sign_in.expired") }),
-  zUsageStatusChangedFrame.extend({ event: z.literal("usage.status.changed") }),
-  zWorkspaceInstructionsSyncedFrame.extend({ event: z.literal("workspace.instructions.synced") }),
-  zSettingsChangedFrame.extend({ event: z.literal("settings.changed") }),
-  zConsoleHeartbeatRefusedFrame.extend({ event: z.literal("console.heartbeat.refused") }),
-])
 
 /**
  * One MCP tool the policy snapshot allows
@@ -3820,6 +3613,591 @@ export const zEffectiveSettings = z.object({
 })
 
 /**
+ * The improvement-loop attempt that asked
+ */
+export const zProbeLabel = z.object({
+  loopId: z.string().min(1),
+  index: z.int().gte(0),
+})
+
+/**
+ * The harness trigger event that ran an action
+ */
+export const zHarnessTriggerEvent = z.enum(["file_changed", "subagent_finished", "check_failed", "before_finish"])
+
+/**
+ * The harness check script whose run asked
+ */
+export const zHarnessCheckLabel = z.object({
+  script: z.string().min(1),
+  event: zHarnessTriggerEvent,
+})
+
+/**
+ * The reviewer sub-agent a harness check started (delegate_check) that asked
+ */
+export const zHarnessCheckSubAgentLabel = z.object({
+  persona: z.string().min(1),
+  event: zHarnessTriggerEvent,
+})
+
+/**
+ * A tool call waiting for the user's decision
+ */
+export const zApprovalRequest = z.object({
+  id: z
+    .string()
+    .min(1)
+    .regex(/^ap_[0-9a-hjkmnp-tv-z]{26}$/),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  rootSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  agent: z.string().min(1).optional(),
+  probe: zProbeLabel.optional(),
+  harnessCheck: zHarnessCheckLabel.optional(),
+  harnessCheckSubAgent: zHarnessCheckSubAgentLabel.optional(),
+  permission: z.string().min(1),
+  patterns: z.array(z.string()),
+  metadata: zApprovalMetadata,
+  alwaysPatterns: z.array(z.string()),
+  allowForSession: z.boolean().optional(),
+  forced: z.boolean().optional(),
+  toolCall: zToolCallRef.optional(),
+})
+
+/**
+ * A tool call needs a decision
+ */
+export const zApprovalRequestedEvent = z.object({
+  approval: zApprovalRequest,
+})
+
+/**
+ * SSE frame of approval.requested
+ */
+export const zApprovalRequestedFrame = z.object({
+  event: z.literal("approval.requested"),
+  workspace: z.string().nullable(),
+  data: zApprovalRequestedEvent,
+})
+
+/**
+ * Pending approvals
+ */
+export const zApprovalRequestList = z.object({
+  data: z.array(zApprovalRequest),
+})
+
+/**
+ * Questions waiting for the user
+ */
+export const zQuestionPrompt = z.object({
+  id: z
+    .string()
+    .min(1)
+    .regex(/^qn_[0-9a-hjkmnp-tv-z]{26}$/),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  rootSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  agent: z.string().min(1).optional(),
+  probe: zProbeLabel.optional(),
+  harnessCheck: zHarnessCheckLabel.optional(),
+  harnessCheckSubAgent: zHarnessCheckSubAgentLabel.optional(),
+  items: z.array(zQuestionItem).min(1),
+  toolCall: zToolCallRef.optional(),
+})
+
+/**
+ * Pending questions
+ */
+export const zQuestionPromptList = z.object({
+  data: z.array(zQuestionPrompt),
+})
+
+/**
+ * Questions need answers
+ */
+export const zQuestionRequestedEvent = z.object({
+  question: zQuestionPrompt,
+})
+
+/**
+ * SSE frame of question.requested
+ */
+export const zQuestionRequestedFrame = z.object({
+  event: z.literal("question.requested"),
+  workspace: z.string().nullable(),
+  data: zQuestionRequestedEvent,
+})
+
+/**
+ * What a harness trigger did
+ */
+export const zHarnessTriggerAction = z.enum(["run_script", "delegate_check", "remind"])
+
+/**
+ * How a harness trigger action ended
+ */
+export const zHarnessTriggerOutcome = z.enum([
+  "passed",
+  "failed",
+  "delegated",
+  "reminded",
+  "rejected",
+  "denied",
+  "stopped",
+  "not_run",
+  "limit",
+  "unknown_script",
+  "digest_mismatch",
+  "stage_failed",
+  "unsupported_shell",
+  "delegation_refused",
+])
+
+/**
+ * A harness trigger action finished. Carries no script content or output
+ */
+export const zHarnessTriggerRanEvent = z.object({
+  resultId: z
+    .string()
+    .min(1)
+    .regex(/^tr_[0-9a-hjkmnp-tv-z]{26}$/),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  rootSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  event: zHarnessTriggerEvent,
+  action: zHarnessTriggerAction,
+  name: z.string().min(1),
+  outcome: zHarnessTriggerOutcome,
+  exitCode: z.int().optional(),
+  childSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+})
+
+/**
+ * SSE frame of harness.trigger.ran
+ */
+export const zHarnessTriggerRanFrame = z.object({
+  event: z.literal("harness.trigger.ran"),
+  workspace: z.string().nullable(),
+  data: zHarnessTriggerRanEvent,
+})
+
+/**
+ * A recorded harness trigger result: the harness.trigger.ran fields plus when it was recorded. Carries no script content, output or reminder text
+ */
+export const zTriggerResult = z.object({
+  resultId: z
+    .string()
+    .min(1)
+    .regex(/^tr_[0-9a-hjkmnp-tv-z]{26}$/),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  rootSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  event: zHarnessTriggerEvent,
+  action: zHarnessTriggerAction,
+  name: z.string().min(1),
+  outcome: zHarnessTriggerOutcome,
+  exitCode: z.int().optional(),
+  childSessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  createdAt: zTimestamp,
+  messageId: z
+    .string()
+    .min(1)
+    .regex(/^mg_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+})
+
+/**
+ * Trigger results of a session and every session in its sub-agent tree (the first 256 sessions found), a step still running included, oldest first, at most 200 (the newest)
+ */
+export const zTriggerResultList = z.object({
+  data: z.array(zTriggerResult),
+})
+
+/**
+ * Cost and tokens added up over model calls
+ */
+export const zUsageTotals = z.object({
+  costUsd: z.number().gte(0),
+  tokens: zTokenUsage,
+})
+
+/**
+ * Cost and tokens of one persona within a session tree
+ */
+export const zPersonaUsage = z.object({
+  persona: z.string().min(1),
+  costUsd: z.number().gte(0),
+  tokens: zTokenUsage,
+})
+
+/**
+ * A session's cost: its own model calls, its whole sub-agent tree, and the tree per persona. Updated when a sub-agent run finishes
+ */
+export const zSessionUsage = z.object({
+  own: zUsageTotals,
+  subtree: zUsageTotals,
+  byPersona: z.array(zPersonaUsage),
+})
+
+/**
+ * An agent session
+ */
+export const zAgentSession = z.object({
+  id: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  workspaceId: z.string().min(1),
+  workspacePath: z.string(),
+  parentId: z
+    .string()
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/)
+    .optional(),
+  slug: z.string(),
+  title: z.string(),
+  engineVersion: z.string(),
+  createdAt: zTimestamp,
+  updatedAt: zTimestamp,
+  archivedAt: zTimestamp.optional(),
+  compactingSince: zTimestamp.optional(),
+  changeSummary: zChangeSummary.optional(),
+  toolRules: zToolRuleSet.optional(),
+  rewind: zSessionRewind.optional(),
+  policyHold: zPolicyHold.optional(),
+  usage: zSessionUsage.optional(),
+})
+
+/**
+ * A session changed
+ */
+export const zSessionChangedEvent = z.object({
+  session: zAgentSession,
+})
+
+/**
+ * SSE frame of session.changed
+ */
+export const zSessionChangedFrame = z.object({
+  event: z.literal("session.changed"),
+  workspace: z.string().nullable(),
+  data: zSessionChangedEvent,
+})
+
+export const zSessionSearchHit = z.object({
+  session: zAgentSession,
+  textMatch: zSessionSearchMatch.optional(),
+})
+
+export const zSessionSearchPage = z.object({
+  data: z.array(zSessionSearchHit),
+  nextCursor: z.string().nullable(),
+})
+
+/**
+ * Sessions, newest first
+ */
+export const zSessionList = z.object({
+  data: z.array(zAgentSession),
+  nextCursor: z.string().nullable(),
+})
+
+/**
+ * A session was created
+ */
+export const zSessionOpenedEvent = z.object({
+  session: zAgentSession,
+})
+
+/**
+ * SSE frame of session.opened
+ */
+export const zSessionOpenedFrame = z.object({
+  event: z.literal("session.opened"),
+  workspace: z.string().nullable(),
+  data: zSessionOpenedEvent,
+})
+
+/**
+ * A session was deleted
+ */
+export const zSessionRemovedEvent = z.object({
+  session: zAgentSession,
+})
+
+/**
+ * SSE frame of session.removed
+ */
+export const zSessionRemovedFrame = z.object({
+  event: z.literal("session.removed"),
+  workspace: z.string().nullable(),
+  data: zSessionRemovedEvent,
+})
+
+/**
+ * Child sessions of a session
+ */
+export const zChildSessionList = z.object({
+  data: z.array(zAgentSession),
+  nextCursor: z.string().nullable(),
+})
+
+/**
+ * queued: admitted but not started (waiting for a place or a file scope); running; waiting: running and waiting on the person (an approval or a question); finished; failed: its last reply ended with an error; stopped: cancelled, or stopped before it started
+ */
+export const zSubAgentStatus = z.enum(["queued", "running", "waiting", "finished", "failed", "stopped"])
+
+/**
+ * One sub-agent session in a session's tree
+ */
+export const zSubAgentRun = z.object({
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  parentId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  agent: z.string().min(1).optional(),
+  title: z.string(),
+  status: zSubAgentStatus,
+  scope: z.array(z.string().min(1)).optional(),
+  probe: zProbeLabel.optional(),
+  createdAt: zTimestamp,
+  usage: zSessionUsage.optional(),
+})
+
+/**
+ * Every sub-agent below a session, parents before their children, oldest first, at most 256 (the newest)
+ */
+export const zSubAgentRunList = z.object({
+  data: z.array(zSubAgentRun),
+})
+
+/**
+ * Where a lesson came from
+ */
+export const zLessonEvidence = z.object({
+  loopId: z.string().min(1),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  candidate: z.int().gte(0),
+})
+
+/**
+ * How a lesson was made
+ */
+export const zLessonProvenance = z.object({
+  persona: z.string(),
+  harnessVersion: z.int().gte(0),
+  providerId: z.string(),
+  modelId: z.string(),
+  recordedAt: zTimestamp,
+})
+
+/**
+ * How many lessons were removed
+ */
+export const zLessonsCleared = z.object({
+  removedCount: z.int().gte(0),
+})
+
+/**
+ * Where an improvement loop is
+ */
+export const zImprovementPhase = z.enum([
+  "starting",
+  "base",
+  "proposing",
+  "probing",
+  "composing",
+  "selecting",
+  "applying",
+  "reflecting",
+  "finished",
+])
+
+/**
+ * State of one attempt
+ */
+export const zImprovementProbeStatus = z.enum(["waiting", "running", "finished", "failed", "stopped"])
+
+/**
+ * One attempt of an improvement loop
+ */
+export const zProbeProgress = z.object({
+  index: z.int().gte(0),
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  status: zImprovementProbeStatus,
+  costUsd: z.number().gte(0),
+})
+
+/**
+ * The approach a lesson recommends, from a fixed list
+ */
+export const zLessonKind = z.enum([
+  "read_failing_test_first",
+  "run_targeted_tests_before_full",
+  "check_types_before_tests",
+  "inspect_callers_before_changing_signature",
+  "prefer_existing_helper",
+  "split_change_by_module",
+  "reproduce_before_fixing",
+  "update_docs_with_code",
+  "add_regression_test",
+  "check_config_schema",
+  "narrow_search_scope",
+  "verify_generated_files",
+])
+
+/**
+ * Pending until the person keeps it; only kept lessons are used
+ */
+export const zLessonStatus = z.enum(["pending", "kept"])
+
+/**
+ * A lesson kept for this person, persona and workspace
+ */
+export const zHarnessLesson = z.object({
+  id: z.string().regex(/^lsn_[0-9a-f]{16}$/),
+  workspacePath: z.string(),
+  persona: z.string(),
+  kind: zLessonKind,
+  subject: z.string().max(200).optional(),
+  note: z.string(),
+  status: zLessonStatus,
+  evidence: zLessonEvidence,
+  provenance: zLessonProvenance,
+  createdAt: zTimestamp,
+  expiresAt: zTimestamp,
+  keptAt: zTimestamp.optional(),
+  wins: z.int().gte(0),
+  losses: z.int().gte(0),
+  retired: z.boolean(),
+})
+
+/**
+ * Lessons kept in this workspace
+ */
+export const zHarnessLessonList = z.object({
+  data: z.array(zHarnessLesson),
+})
+
+/**
+ * An improvement loop moved on
+ */
+export const zImprovementProgressEvent = z.object({
+  sessionId: z
+    .string()
+    .min(1)
+    .regex(/^sn_[0-9a-hjkmnp-tv-z]{26}$/),
+  loopId: z.string().min(1),
+  phase: zImprovementPhase,
+  probes: z.array(zProbeProgress),
+  costUsd: z.number().gte(0),
+  ceilingUsd: z.number().gte(0),
+  pendingLesson: zHarnessLesson.optional(),
+})
+
+/**
+ * SSE frame of improvement.progress
+ */
+export const zImprovementProgressFrame = z.object({
+  event: z.literal("improvement.progress"),
+  workspace: z.string().nullable(),
+  data: zImprovementProgressEvent,
+})
+
+/**
+ * One SSE frame. Clients ignore an event name they do not know
+ */
+export const zEventFrame = z.discriminatedUnion("event", [
+  zStreamOpenedFrame.extend({ event: z.literal("stream.opened") }),
+  zStreamResyncRequiredFrame.extend({ event: z.literal("stream.resync_required") }),
+  zWorkspaceChangedFrame.extend({ event: z.literal("workspace.changed") }),
+  zMessageChangedFrame.extend({ event: z.literal("message.changed") }),
+  zMessageDeletedFrame.extend({ event: z.literal("message.deleted") }),
+  zMessageBlockChangedFrame.extend({ event: z.literal("message.block.changed") }),
+  zMessageBlockDeletedFrame.extend({ event: z.literal("message.block.deleted") }),
+  zApprovalRequestedFrame.extend({ event: z.literal("approval.requested") }),
+  zApprovalResolvedFrame.extend({ event: z.literal("approval.resolved") }),
+  zSessionActivityChangedFrame.extend({ event: z.literal("session.activity.changed") }),
+  zSessionTurnFinishedFrame.extend({ event: z.literal("session.turn.finished") }),
+  zQuestionRequestedFrame.extend({ event: z.literal("question.requested") }),
+  zQuestionAnsweredFrame.extend({ event: z.literal("question.answered") }),
+  zQuestionDismissedFrame.extend({ event: z.literal("question.dismissed") }),
+  zSessionContextCompactedFrame.extend({ event: z.literal("session.context.compacted") }),
+  zWorkspaceFileChangedFrame.extend({ event: z.literal("workspace.file.changed") }),
+  zSessionPlanChangedFrame.extend({ event: z.literal("session.plan.changed") }),
+  zMcpAuthorizationRequiredFrame.extend({ event: z.literal("mcp_server.authorization.required") }),
+  zSessionOpenedFrame.extend({ event: z.literal("session.opened") }),
+  zSessionChangedFrame.extend({ event: z.literal("session.changed") }),
+  zSessionRemovedFrame.extend({ event: z.literal("session.removed") }),
+  zSessionTurnFailedFrame.extend({ event: z.literal("session.turn.failed") }),
+  zBackgroundTaskFinishedFrame.extend({ event: z.literal("session.background_task.finished") }),
+  zBackgroundTaskFailedFrame.extend({ event: z.literal("session.background_task.failed") }),
+  zSessionSecretDetectedFrame.extend({ event: z.literal("session.secret.detected") }),
+  zSessionDlpRedactedFrame.extend({ event: z.literal("session.dlp.redacted") }),
+  zSessionAttachmentsOmittedFrame.extend({ event: z.literal("session.attachments.omitted") }),
+  zSessionBudgetWarnedFrame.extend({ event: z.literal("session.budget.warned") }),
+  zSessionPolicyBlockedFrame.extend({ event: z.literal("session.policy_blocked") }),
+  zClientCommandRequestedFrame.extend({ event: z.literal("client.command.requested") }),
+  zTerminalCreatedFrame.extend({ event: z.literal("terminal.created") }),
+  zTerminalChangedFrame.extend({ event: z.literal("terminal.changed") }),
+  zTerminalExitedFrame.extend({ event: z.literal("terminal.exited") }),
+  zTerminalDeletedFrame.extend({ event: z.literal("terminal.deleted") }),
+  zWorktreeCreatedFrame.extend({ event: z.literal("worktree.created") }),
+  zWorktreeCreationFailedFrame.extend({ event: z.literal("worktree.creation.failed") }),
+  zProvisioningChangedFrame.extend({ event: z.literal("provisioning.changed") }),
+  zSignInExpiredFrame.extend({ event: z.literal("sign_in.expired") }),
+  zUsageStatusChangedFrame.extend({ event: z.literal("usage.status.changed") }),
+  zWorkspaceInstructionsSyncedFrame.extend({ event: z.literal("workspace.instructions.synced") }),
+  zSettingsChangedFrame.extend({ event: z.literal("settings.changed") }),
+  zConsoleHeartbeatRefusedFrame.extend({ event: z.literal("console.heartbeat.refused") }),
+  zImprovementProgressFrame.extend({ event: z.literal("improvement.progress") }),
+  zHarnessTriggerRanFrame.extend({ event: z.literal("harness.trigger.ran") }),
+])
+
+/**
  * Session id
  */
 export const zSessionId = z
@@ -3904,6 +4282,11 @@ export const zProcessId = z.string().regex(/^bp_[0-9a-f]{16}$/)
  * 16 to 128 letters, digits, hyphens or underscores, minted once per user action and kept on every retry. A replay with the same request answers 200 with the original reply; the same key with a different request is 409 idempotency_key_reused; a replay while the first request runs is 409 idempotency_key_in_progress
  */
 export const zIdempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{16,128}$/)
+
+/**
+ * Lesson id
+ */
+export const zLessonId = z.string().min(1)
 
 /**
  * SystemHealth
@@ -4065,6 +4448,11 @@ export const zCreateSessionResponse = z.object({
 })
 
 /**
+ * Search hits from one batch of chats. A batch may have no hits and still have a next cursor.
+ */
+export const zSearchSessionsResponse = zSessionSearchPage
+
+/**
  * SessionActivityList
  */
 export const zListSessionActivityResponse = zSessionActivityList
@@ -4092,6 +4480,16 @@ export const zUpdateSessionResponse = z.object({
  * ChildSessionList
  */
 export const zListChildSessionsResponse = zChildSessionList
+
+/**
+ * SubAgentRunList
+ */
+export const zListSubAgentsResponse = zSubAgentRunList
+
+/**
+ * TriggerResultList
+ */
+export const zListTriggerResultsResponse = zTriggerResultList
 
 /**
  * AgentSession
@@ -4488,3 +4886,39 @@ export const zCompleteDeviceEnrollmentResponse = z.object({
 export const zRemoveDeviceEnrollmentResponse = z.object({
   data: zEnrollmentUnenrolled,
 })
+
+/**
+ * LessonsCleared
+ */
+export const zClearLessonsResponse = z.object({
+  data: zLessonsCleared,
+})
+
+/**
+ * HarnessLessonList
+ */
+export const zListLessonsResponse = zHarnessLessonList
+
+/**
+ * No content
+ */
+export const zDeleteLessonResponse = z.void()
+
+/**
+ * TurnAccepted
+ */
+export const zStartImprovementResponse = z.object({
+  data: zTurnAccepted,
+})
+
+/**
+ * HarnessLesson
+ */
+export const zKeepLessonResponse = z.object({
+  data: zHarnessLesson,
+})
+
+/**
+ * No content
+ */
+export const zDiscardLessonResponse = z.void()

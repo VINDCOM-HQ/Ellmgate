@@ -102,7 +102,7 @@ fn current_target<R: Runtime>(app: &AppHandle<R>) -> Option<HWND> {
 }
 
 fn main_window_handle<R: Runtime>(app: &AppHandle<R>) -> Option<HWND> {
-    let window = app.get_webview_window(MAIN_LABEL)?;
+    let window = app.get_window(MAIN_LABEL)?;
     let handle = window.window_handle().ok()?;
     match handle.as_raw() {
         RawWindowHandle::Win32(win32) => Some(HWND(win32.hwnd.get() as *mut c_void)),

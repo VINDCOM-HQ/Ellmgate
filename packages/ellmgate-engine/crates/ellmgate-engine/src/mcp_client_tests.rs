@@ -602,7 +602,7 @@ async fn no_mcp_credential_reaches_the_engine() {
     let guard = tracing::subscriber::set_default(subscriber);
 
     let endpoint = crate::gateway::Endpoint {
-        base_url: format!("http://{address}"),
+        base_url: crate::gateway_device::fixture_url(address),
         token: String::from("test-session-token"),
     };
     let client = reqwest::Client::new();

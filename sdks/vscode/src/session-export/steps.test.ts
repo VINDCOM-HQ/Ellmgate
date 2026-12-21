@@ -9,6 +9,7 @@ import {
   audienceDescription,
   audienceItems,
   buildAudience,
+  chooseAudienceScope,
   checkShareGate,
   confirmDetail,
   errorMessage,
@@ -160,6 +161,19 @@ describe("audience", () => {
     expect(merged.map((item) => item.key)).toEqual([user.key, role.key])
   })
 
+  it("sends an expanded department audience only after explicit consent and current permission", async () => {
+    const items = audienceItems(candidates)
+    const disallowed = await chooseAudienceScope(items, false, async () => {
+      throw new Error("unexpected scope prompt")
+    })
+    expect(disallowed?.departments).toEqual([{ id: DEPT_ID, includeSubDepartments: false }])
+    expect(await chooseAudienceScope(items, true, async () => undefined)).toBeUndefined()
+    for (const choice of [false, true]) {
+      const audience = await chooseAudienceScope(items, true, async () => choice)
+      expect(audience?.departments).toEqual([{ id: DEPT_ID, includeSubDepartments: choice }])
+    }
+  })
+
   it("builds the export audience without duplicates", () => {
     const items = audienceItems(candidates)
     const audience = buildAudience([...items, ...items], true)
@@ -169,7 +183,8 @@ describe("audience", () => {
       departments: [{ id: DEPT_ID, includeSubDepartments: true }],
       access: "view",
     })
-    expect(audienceDescription(audience, "colleague")).toBe("1 user, 1 role, 1 department")
+    expect(audienceDescription(audience, "colleague")).toBe("1 user, 1 role, 1 department (including sub-departments)")
+    expect(audienceDescription(buildAudience(items, false), "colleague")).toBe("1 user, 1 role, 1 department")
     expect(audienceDescription(audience, "support")).toBe("your support team")
   })
 })

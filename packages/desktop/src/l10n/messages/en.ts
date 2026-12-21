@@ -1,11 +1,6 @@
 export const messages = {
-  "desktop.menubar.app.checkUpdates": "Check for Updates…",
   "desktop.menubar.app.reloadInterface": "Reload Interface",
   "desktop.menubar.app.restart": "Restart Ellmgate",
-
-  "desktop.notice.updatesManaged": "Updates Managed by IT",
-  "desktop.notice.updatesManagedDetail":
-    "Your organisation's IT team manages Ellmgate updates. Ask your administrator for the latest version.",
 
   "desktop.dialog.chooseFolder": "Pick a folder",
   "desktop.dialog.chooseFile": "Pick a file",
@@ -121,6 +116,20 @@ export const messages = {
     "This Ellmgate app and the Ellmgate engine on this device do not match. Update Ellmgate.",
   "desktop.provision.error.enrolled_device_required":
     "This organisation requires an enrolled device. Ask IT to enrol this device.",
+  "desktop.provision.error.revoked_at":
+    "Your organisation revoked this device's enrolment with {{host}}. Ask IT for a new enrolment link, then enrol again in Settings.",
+  "desktop.provision.error.other_deployment":
+    "This device is enrolled with a different Ellmgate deployment. Ask your IT administrator to re-enrol it for this organisation.",
+  "desktop.provision.error.other_deployment_at":
+    "This device is enrolled with a different Ellmgate deployment ({{host}}). Ask your IT administrator to re-enrol it for this organisation.",
+  "desktop.provision.error.device_not_recognised":
+    "Your organisation's admin console does not recognise this device's enrolment. The device may have been unenrolled, or the console was replaced by a different deployment. Ask your IT administrator to re-enrol it for this organisation.",
+  "desktop.provision.error.device_not_recognised_at":
+    "The admin console at {{host}} does not recognise this device's enrolment. The device may have been unenrolled, or the console was replaced by a different deployment. Ask your IT administrator to re-enrol it for this organisation.",
+  "desktop.provision.error.config_unverified":
+    "This device could not verify your organisation's configuration. If the admin console was replaced or reinstalled, this device is still enrolled with the old one. Ask your IT administrator to re-enrol it for this organisation.",
+  "desktop.provision.error.config_unverified_at":
+    "This device could not verify your organisation's configuration from {{host}}. If that admin console was replaced or reinstalled, this device is still enrolled with the old one. Ask your IT administrator to re-enrol it for this organisation.",
   "desktop.provision.error.generic":
     "Ellmgate could not apply your organisation's configuration. Restart Ellmgate, and contact IT if it persists.",
   "desktop.provision.warning.cached":

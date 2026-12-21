@@ -22,7 +22,11 @@ mock.module("#lib/server/gateway-auth.ts", () => ({
     }
   },
 }))
-mock.module("#lib/server/gateway-tenant.ts", () => ({ gatewayDeploymentTenantId: async () => HOME_TENANT }))
+import * as actualGatewayTenant from "#lib/server/gateway-tenant.ts"
+mock.module("#lib/server/gateway-tenant.ts", () => ({
+  ...actualGatewayTenant,
+  gatewayDeploymentTenantId: async () => HOME_TENANT,
+}))
 mock.module("#lib/server/gateway-user.ts", () => ({
   resolveGatewayUserId: async (tenantId: string, userId: string) => {
     userLookups.push([tenantId, userId])

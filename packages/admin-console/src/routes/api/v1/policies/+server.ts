@@ -27,6 +27,7 @@ import {
 } from "#lib/server/policy-controls-validation.ts"
 import type { RequestHandler } from "./$types"
 import { createdOnce } from "#lib/server/created-once.ts"
+import { EditionLimitGuard } from "#lib/server/edition-limit-guard.ts"
 import { priorityForCreate, withPriorityConflict } from "#lib/server/policy-priority.ts"
 import { ruleIdAuditDetails, rulesWithIds } from "#lib/server/policy-rule-id-store.ts"
 
@@ -71,6 +72,7 @@ export const POST: RequestHandler = async ({ request }) => {
       const priority = await priorityForCreate(auth.tenantId, body.type, body.priority)
 
       const policy = await withTenantDbTransaction(auth.tenantId, async (tx) => {
+        await EditionLimitGuard.assertCanAdd(tx, auth.tenantId, "policies", [body.name])
         const [inserted] = await withPriorityConflict(priority, () =>
           tx
             .insert(policyTable)

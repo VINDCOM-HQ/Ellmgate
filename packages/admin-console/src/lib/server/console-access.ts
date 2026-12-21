@@ -3,6 +3,7 @@ import { db } from "#db"
 import { roleTable } from "#schema"
 import { matchRolesForTenantSubject } from "./subject-role-resolution"
 import { roleSubjectOf, type RoleSubjectSource } from "./role-subject"
+import { isReservedHumanIdentity } from "./service-principal"
 
 export namespace ConsoleAccess {
   export const PERMISSION = "console_access"
@@ -20,6 +21,7 @@ export namespace ConsoleAccess {
   }
 
   export async function allowed(subject: Subject): Promise<boolean> {
+    if (isReservedHumanIdentity(roleSubjectOf(subject))) return false
     const roles = await db()
       .select({
         id: roleTable.id,

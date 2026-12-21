@@ -11,7 +11,7 @@ WORKDIR /app
 RUN bun build packages/webui/deploy/container-main.ts --compile --outfile /out/ellmgate-webui
 RUN install -d -m 0755 -o 65532 -g 65532 /rootfs/var/lib/ellmgate-webui
 
-FROM cgr.dev/chainguard/nginx@sha256:4d55e189f7a719394e102b83d5037f95461d13b90eddb46a7a9e16653d10b4dc AS runtime
+FROM cgr.dev/chainguard/nginx@sha256:d3a7b97eb956c84b4818456e886afa019629f66b0dee9265ce5fd78c8fbec714 AS runtime
 COPY --from=build /rootfs/ /
 COPY --from=build /app/packages/webui/dist /usr/share/ellmgate-webui/html
 COPY --from=build /out/ellmgate-webui /usr/local/bin/ellmgate-webui

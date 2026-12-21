@@ -2,7 +2,16 @@
 
 All notable changes to Ellmgate are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every artefact of a release carries the same product version and the release is tagged `ellmgate-v<version>` ([the Ellmgate documentation](https://docs.ellmgate.ai)). Operator steps for an upgrade, when a release needs any, are in [MIGRATION.md](MIGRATION.md).
 
-## Unreleased
+## 1.2.0
+
+- Desktop groups chats by project, searches message text, and adds a dedicated Changes view shared with VS Code.
+- Administrators can discover available releases and get packages for managed deployment from the Admin Console.
+- Integration Access Keys have dedicated setup pages, reusable service accounts, and per-key controls for tools declared by client applications.
+- Deployments require trusted TLS certificates and HTTPS service URLs. Review the upgrade requirements before updating.
+
+[Read the full 1.2.0 release notes](release/notes/1.2.0.md).
+
+## Initial release notes
 
 The first public release of Ellmgate, the self-hosted, single-tenant enterprise AI agent platform from VINDCOM. Ellmgate is fair-code, licensed under the Ellmgate Fair-Code License ([licence.md](licence.md)). Community Edition is the baseline; Enterprise Edition capabilities need an activated Enterprise licence.
 

@@ -267,14 +267,25 @@ describe("buildTrustedIssuers — hardening", () => {
   })
 
   it("allows plain http discovery only on loopback for local development", () => {
-    const entry = enterpriseEntry(
-      entra({
-        provider: "keycloak",
-        domain: null,
-        discoveryUrl: "http://localhost:8080/realms/dev/.well-known/openid-configuration",
-      }),
-    )
-    expect(entry?.discoveryUrl).toBe("http://localhost:8080/realms/dev/.well-known/openid-configuration")
+    const previous = process.env.ELLMGATE_ENV
+    const node = process.env.NODE_ENV
+    process.env.ELLMGATE_ENV = "development"
+    process.env.NODE_ENV = "development"
+    try {
+      const entry = enterpriseEntry(
+        entra({
+          provider: "keycloak",
+          domain: null,
+          discoveryUrl: "http://localhost:8080/realms/dev/.well-known/openid-configuration",
+        }),
+      )
+      expect(entry?.discoveryUrl).toBe("http://localhost:8080/realms/dev/.well-known/openid-configuration")
+    } finally {
+      if (previous === undefined) delete process.env.ELLMGATE_ENV
+      else process.env.ELLMGATE_ENV = previous
+      if (node === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = node
+    }
   })
 
   it("drops the admin console's client id even when it is listed as an audience", () => {

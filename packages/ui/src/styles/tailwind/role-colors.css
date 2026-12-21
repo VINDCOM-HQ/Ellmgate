@@ -8,6 +8,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-strong: var(--primary-strong);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -40,6 +41,13 @@
   --color-warning-soft: var(--warning-soft);
   --color-destructive-soft: var(--destructive-soft);
   --color-info-soft: var(--info-soft);
+  --color-frame: var(--frame);
+  --color-frame-foreground: var(--frame-foreground);
+  --color-frame-muted: var(--frame-muted);
+  --color-frame-hover: var(--frame-hover);
+  --color-frame-active: var(--frame-active);
+  --color-frame-accent: var(--frame-accent);
+  --color-frame-border: var(--frame-border);
   --color-diff-add: var(--diff-add);
   --color-diff-add-soft: var(--diff-add-soft);
   --color-diff-delete: var(--diff-delete);

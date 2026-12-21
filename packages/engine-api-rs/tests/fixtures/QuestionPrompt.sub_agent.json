@@ -1,0 +1,18 @@
+{
+  "id": "qn_02",
+  "sessionId": "sn_child",
+  "rootSessionId": "sn_root",
+  "agent": "explore",
+  "items": [
+    {
+      "text": "Which folder holds the fixtures?",
+      "heading": "Fixtures",
+      "choices": [
+        {
+          "label": "tests",
+          "description": "The tests folder"
+        }
+      ]
+    }
+  ]
+}

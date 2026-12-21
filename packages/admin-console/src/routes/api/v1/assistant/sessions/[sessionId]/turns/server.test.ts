@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 import { GLOBAL_ADMINISTRATOR_PERMISSIONS } from "#lib/built-in-roles.ts"
 import { AssistantApi } from "@vindcom/platform-core/assistant/assistant-api"
 import { ApiError } from "#lib/server/api-utils.ts"

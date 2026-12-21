@@ -13,6 +13,12 @@ import {
 import { ApiError, validationError } from "#lib/server/api-utils.ts"
 import type { AssignmentPlan, ExistingAssignment } from "#lib/server/role-subject-assignment-admin.ts"
 import { GLOBAL_ADMINISTRATOR_PERMISSIONS } from "#lib/built-in-roles.ts"
+import * as actualLicenseFeatures from "#lib/server/license-features.ts"
+import * as actualIdentityProviderLicence from "#lib/server/identity-provider-licence.ts"
+import { License } from "@vindcom/platform-core/schemas/license"
+import { featureAccessMessage } from "@vindcom/platform-core/schemas/license-access"
+import { licenseFeatureRequired } from "@vindcom/platform-core/http/license-refusal"
+import { communityLicenceContext } from "#lib/enterprise-nav-gates.test-fixture.ts"
 
 const ROLE_ID = "c1000000-0000-4000-8000-000000000001"
 const ADMIN_ROLE_ID = "c1000000-0000-4000-8000-000000000002"
@@ -52,6 +58,20 @@ const directory: Record<string, { tenantId: string; subjectId: string; assignabl
   [USER_B]: { tenantId: HOME_TENANT_ID, subjectId: "oidc-sub-b", assignable: true },
   [FOREIGN_USER]: { tenantId: FOREIGN_TENANT_ID, subjectId: "foreign-sub", assignable: true },
 }
+
+const licence: { tier: "enterprise" | "community"; checks: string[] } = { tier: "enterprise", checks: [] }
+const community = communityLicenceContext()
+
+mock.module("#lib/server/identity-provider-licence.ts", () => ({
+  ...actualIdentityProviderLicence,
+  requireIdentityProviderLicence: async () => {
+    const feature: License.FeatureFlagKey = "oidcSso"
+    licence.checks.push(feature)
+    if (licence.tier === "enterprise") return
+    const message = featureAccessMessage(actualLicenseFeatures.getFeatureAccess(community, feature))
+    if (message) throw licenseFeatureRequired(message, feature)
+  },
+}))
 
 import * as __actualAuth from "#lib/server/auth.ts"
 mock.module("#lib/server/auth.ts", () => ({
@@ -232,6 +252,8 @@ beforeEach(() => {
   state.audited = 0
   auditDetails.length = 0
   state.insertError = null
+  licence.tier = "enterprise"
+  licence.checks = []
 })
 
 describe("POST /api/v1/roles", () => {
@@ -507,5 +529,246 @@ describe("who may change which roles", () => {
 describe("/api/v1/roles CSRF guard", () => {
   it("requires a CSRF token for POST", () => {
     expect(requiresCsrfCheck("/api/v1/roles", "POST")).toBe(true)
+  })
+})
+
+describe("identity provider groups on roles need the Enterprise identity provider licence", () => {
+  const OWNER_ADMIN_ROLE_ID = "c1000000-0000-4000-8000-000000000004"
+  const GROUP_ROLE_ID = "c1000000-0000-4000-8000-000000000005"
+
+  async function expectLicenceRefusal(response: Response): Promise<void> {
+    expect(response.status).toBe(403)
+    const body = (await response.json()) as { error: { code: string; details?: Record<string, unknown> } }
+    expect(body.error.code).toBe("license_required")
+    expect(body.error.details).toEqual({ requirement: "feature", feature: "oidcSso" })
+  }
+
+  beforeEach(() => {
+    licence.tier = "community"
+    state.roles = [
+      ...state.roles.filter((row) => row.id !== ADMIN_ROLE_ID),
+      {
+        id: OWNER_ADMIN_ROLE_ID,
+        tenantId: HOME_TENANT_ID,
+        name: "Global Administrator",
+        entraGroupIds: ["local_admin_group"],
+        idpGroupIds: ["local_admin_group"],
+        permissions: { ...GLOBAL_ADMINISTRATOR_PERMISSIONS },
+        applicability: "explicit_groups",
+        isSystem: true,
+      },
+      {
+        id: GROUP_ROLE_ID,
+        tenantId: HOME_TENANT_ID,
+        name: "Legacy group role",
+        entraGroupIds: [],
+        idpGroupIds: ["legacy-group"],
+        permissions: { use_agent: true },
+        applicability: "explicit_groups",
+        isSystem: false,
+      },
+    ]
+  })
+
+  it("refuses creating a group-scoped role in Community and writes nothing", async () => {
+    await expectLicenceRefusal(
+      await list.POST(createEvent({ name: "Engineers", applicability: "explicit_groups", idpGroupIds: ["eng"] })),
+    )
+    expect(state.inserted).toEqual([])
+    expect(licence.checks).toEqual(["oidcSso"])
+  })
+
+  it("answers the friendly 400 before the licence refusal when a group role names no groups", async () => {
+    const created = await list.POST(createEvent({ name: "Engineers", applicability: "explicit_groups" }))
+    expect(created.status).toBe(400)
+    expect(await errorOf(created)).toBe("explicit_groups_requires_groups")
+    const edited = await detail.PATCH(updateEvent(ROLE_ID, { applicability: "explicit_groups", idpGroupIds: [] }))
+    expect(edited.status).toBe(400)
+    expect(await errorOf(edited)).toBe("explicit_groups_requires_groups")
+    expect(licence.checks).toEqual([])
+    expect(state.inserted).toEqual([])
+    expect(state.updated).toEqual([])
+  })
+
+  it("refuses group IDs on a new role in Community even when it does not apply to groups", async () => {
+    await expectLicenceRefusal(
+      await list.POST(
+        createEvent({
+          name: "Pickers",
+          applicability: "explicit_subjects",
+          idpGroupIds: ["local_admin_group"],
+          assignedUserIds: [USER_A],
+        }),
+      ),
+    )
+    expect(state.inserted).toEqual([])
+  })
+
+  it("creates a specific-users role in Community without a licence check", async () => {
+    const response = await list.POST(
+      createEvent({ name: "Pickers", applicability: "explicit_subjects", assignedUserIds: [USER_A] }),
+    )
+    expect(response.status).toBe(201)
+    expect(licence.checks).toEqual([])
+  })
+
+  it("creates a group-scoped role with the Enterprise licence", async () => {
+    licence.tier = "enterprise"
+    const response = await list.POST(
+      createEvent({ name: "Engineers", applicability: "explicit_groups", idpGroupIds: ["eng"] }),
+    )
+    expect(response.status).toBe(201)
+    expect(state.inserted[0]).toMatchObject({ applicability: "explicit_groups", idpGroupIds: ["eng"] })
+  })
+
+  it("refuses switching a role to groups or adding a group in Community", async () => {
+    await expectLicenceRefusal(
+      await detail.PATCH(updateEvent(ROLE_ID, { applicability: "explicit_groups", idpGroupIds: ["eng"] })),
+    )
+    await expectLicenceRefusal(
+      await detail.PATCH(updateEvent(GROUP_ROLE_ID, { idpGroupIds: ["legacy-group", "local_admin_group"] })),
+    )
+    await expectLicenceRefusal(
+      await detail.PATCH(updateEvent(OWNER_ADMIN_ROLE_ID, { idpGroupIds: ["local_admin_group", "eng"] })),
+    )
+    expect(state.updated).toEqual([])
+  })
+
+  it("keeps editing a role that already applies to groups when its groups do not grow", async () => {
+    const renamed = await detail.PATCH(
+      updateEvent(GROUP_ROLE_ID, {
+        name: "Renamed group role",
+        applicability: "explicit_groups",
+        idpGroupIds: ["legacy-group"],
+        permissions: { use_agent: true, use_tools: true },
+      }),
+    )
+    expect(renamed.status).toBe(200)
+    expect(licence.checks).toEqual([])
+  })
+
+  it("lets a role move away from groups in Community", async () => {
+    const response = await detail.PATCH(
+      updateEvent(GROUP_ROLE_ID, { applicability: "explicit_subjects", idpGroupIds: [], assignedUserIds: [USER_A] }),
+    )
+    expect(response.status).toBe(200)
+    expect(state.updated[0]).toMatchObject({ applicability: "explicit_subjects", idpGroupIds: [] })
+    expect(licence.checks).toEqual([])
+  })
+
+  it("keeps the built-in Global Administrator's owner group binding editable in Community", async () => {
+    const unchanged = await detail.PATCH(
+      updateEvent(OWNER_ADMIN_ROLE_ID, {
+        name: "Global Administrator",
+        applicability: "explicit_groups",
+        idpGroupIds: ["local_admin_group"],
+        permissions: { ...GLOBAL_ADMINISTRATOR_PERMISSIONS },
+        effortPolicy: POLICY,
+      }),
+    )
+    expect(unchanged.status).toBe(200)
+    state.roles = state.roles.map((row) =>
+      row.id === OWNER_ADMIN_ROLE_ID
+        ? { ...row, applicability: "explicit_subjects", idpGroupIds: [], entraGroupIds: [] }
+        : row,
+    )
+    state.assignments = new Map([
+      [OWNER_ADMIN_ROLE_ID, [{ id: "a3", subjectId: "local:a@corp.example", status: "active" }]],
+    ])
+    const restored = await detail.PATCH(
+      updateEvent(OWNER_ADMIN_ROLE_ID, { applicability: "explicit_groups", idpGroupIds: ["local_admin_group"] }),
+    )
+    expect(restored.status).toBe(200)
+    expect(licence.checks).toEqual([])
+  })
+
+  it("lets an Enterprise deployment add groups to a role", async () => {
+    licence.tier = "enterprise"
+    const response = await detail.PATCH(updateEvent(GROUP_ROLE_ID, { idpGroupIds: ["legacy-group", "eng"] }))
+    expect(response.status).toBe(200)
+    expect(licence.checks).toEqual(["oidcSso"])
+  })
+})
+
+describe("role groups are written only to idpGroupIds", () => {
+  const LEGACY_ROLE_ID = "c1000000-0000-4000-8000-000000000006"
+  const LEGACY_GROUP = "e1000000-0000-4000-8000-000000000001"
+
+  beforeEach(() => {
+    licence.tier = "community"
+    state.roles = [
+      ...state.roles,
+      {
+        id: LEGACY_ROLE_ID,
+        tenantId: HOME_TENANT_ID,
+        name: "Legacy entra role",
+        entraGroupIds: [LEGACY_GROUP],
+        idpGroupIds: [],
+        permissions: { use_agent: true },
+        applicability: "explicit_groups",
+        isSystem: false,
+      },
+    ]
+  })
+
+  it("rejects entraGroupIds on create and on edit", async () => {
+    licence.tier = "enterprise"
+    const created = await list.POST(
+      createEvent({ name: "Engineers", applicability: "explicit_groups", entraGroupIds: [LEGACY_GROUP] }),
+    )
+    expect(created.status).toBe(400)
+    const edited = await detail.PATCH(updateEvent(LEGACY_ROLE_ID, { entraGroupIds: [LEGACY_GROUP] }))
+    expect(edited.status).toBe(400)
+    expect(state.inserted).toEqual([])
+    expect(state.updated).toEqual([])
+  })
+
+  it("stores every group of a new role in idpGroupIds and none in entraGroupIds", async () => {
+    licence.tier = "enterprise"
+    const response = await list.POST(
+      createEvent({ name: "Engineers", applicability: "explicit_groups", idpGroupIds: [LEGACY_GROUP, "okta-eng"] }),
+    )
+    expect(response.status).toBe(201)
+    expect(state.inserted[0]).toMatchObject({ idpGroupIds: [LEGACY_GROUP, "okta-eng"] })
+    expect(state.inserted[0]).not.toHaveProperty("entraGroupIds")
+  })
+
+  it("keeps a legacy role's groups when the edit sends them back as idpGroupIds, and clears the legacy list", async () => {
+    const response = await detail.PATCH(
+      updateEvent(LEGACY_ROLE_ID, { name: "Renamed legacy role", idpGroupIds: [LEGACY_GROUP] }),
+    )
+    expect(response.status).toBe(200)
+    expect(state.updated[0]).toMatchObject({ idpGroupIds: [LEGACY_GROUP], entraGroupIds: [] })
+    expect(licence.checks).toEqual([])
+  })
+
+  it("does not let a legacy group list come back once the role's groups are removed", async () => {
+    const response = await detail.PATCH(
+      updateEvent(LEGACY_ROLE_ID, { applicability: "explicit_subjects", idpGroupIds: [], assignedUserIds: [USER_A] }),
+    )
+    expect(response.status).toBe(200)
+    expect(state.updated[0]).toMatchObject({ applicability: "explicit_subjects", idpGroupIds: [], entraGroupIds: [] })
+  })
+
+  it("leaves both lists alone when an edit does not touch groups", async () => {
+    const response = await detail.PATCH(updateEvent(LEGACY_ROLE_ID, { name: "Renamed legacy role" }))
+    expect(response.status).toBe(200)
+    expect(state.updated[0]).not.toHaveProperty("idpGroupIds")
+    expect(state.updated[0]).not.toHaveProperty("entraGroupIds")
+  })
+})
+
+describe("new role defaults", () => {
+  it("applies a new role to specific users when no applicability is given", async () => {
+    const response = await list.POST(createEvent({ name: "Pickers", assignedUserIds: [USER_A] }))
+    expect(response.status).toBe(201)
+    expect(state.inserted[0]).toMatchObject({ applicability: "explicit_subjects" })
+    expect(licence.checks).toEqual([])
+  })
+
+  it("asks for users, not groups, when a new role names neither", async () => {
+    const response = await list.POST(createEvent({ name: "Nobody" }))
+    expect(response.status).toBe(400)
+    expect(await errorOf(response)).toBe("explicit_subjects_requires_subjects")
   })
 })

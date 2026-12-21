@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm"
-import { db } from "#db"
+import { and, eq, ne } from "drizzle-orm"
+import { db, withTenantDbTransaction } from "#db"
 import {
   GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
   gatewayMcpToolAllowlistCapabilityKinds,
@@ -57,6 +57,7 @@ export type GatewayMcpToolAllowlistStoreResult =
       policyVersion: string
       entries: GatewayMcpToolAllowlistSafeEntry[]
       allowlistEntriesForHelper: string[]
+      blocklistEntriesForHelper?: string[]
     }
   | {
       ok: false
@@ -117,6 +118,16 @@ export function normalizeMcpCapabilityName(raw: string): NormalizeMcpCapabilityR
   return { ok: true, value: lower }
 }
 
+function normalizeCapabilityForKind(
+  kind: GatewayMcpToolAllowlistCapabilityKind,
+  name: string,
+): NormalizeMcpCapabilityResult {
+  if (kind !== "client_function") return normalizeMcpCapabilityName(name)
+  return /^[A-Za-z0-9_-]{1,64}$/.test(name)
+    ? { ok: true, value: name }
+    : { ok: false, reasonCode: "malformed_capability" }
+}
+
 function isCapabilityKind(value: string): value is GatewayMcpToolAllowlistCapabilityKind {
   return (gatewayMcpToolAllowlistCapabilityKinds as readonly string[]).includes(value)
 }
@@ -159,13 +170,16 @@ export async function listGatewayMcpToolAllowlistEntries(
       eq(gatewayMcpToolAllowlistTable.tenantId, query.tenantId),
       eq(gatewayMcpToolAllowlistTable.integrationAccessKeyId, query.integrationAccessKeyId),
       eq(gatewayMcpToolAllowlistTable.enabled, true),
-      eq(gatewayMcpToolAllowlistTable.isAllowed, true),
     ]
+    const clientTools = query.capabilityKind === "client_function"
+    if (!clientTools) conditions.push(eq(gatewayMcpToolAllowlistTable.isAllowed, true))
     if (query.capabilityKind) {
       conditions.push(eq(gatewayMcpToolAllowlistTable.capabilityKind, query.capabilityKind))
+    } else {
+      conditions.push(ne(gatewayMcpToolAllowlistTable.capabilityKind, "client_function"))
     }
 
-    const rows = await database()
+    const readRows = (driver: GatewayMcpToolAllowlistDb) => driver
       .select({
         capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
         capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
@@ -175,12 +189,17 @@ export async function listGatewayMcpToolAllowlistEntries(
       })
       .from(gatewayMcpToolAllowlistTable)
       .where(and(...conditions))
-
+    const rows = deps.db
+      ? await readRows(database())
+      : await withTenantDbTransaction(query.tenantId, async () => readRows(database()))
     const entries: GatewayMcpToolAllowlistSafeEntry[] = []
     for (const row of rows) {
-      if (!row.enabled || !row.isAllowed) continue
+      if (!row.enabled || (clientTools ? row.isAllowed : !row.isAllowed)) continue
       if (!isCapabilityKind(row.capabilityKind)) continue
-      const normalised = normalizeMcpCapabilityName(row.capabilityNameNormalised)
+      if (query.capabilityKind ? row.capabilityKind !== query.capabilityKind : row.capabilityKind === "client_function") {
+        continue
+      }
+      const normalised = normalizeCapabilityForKind(row.capabilityKind, row.capabilityNameNormalised)
       if (!normalised.ok) continue
       entries.push({
         capabilityKind: row.capabilityKind,
@@ -193,9 +212,10 @@ export async function listGatewayMcpToolAllowlistEntries(
     return {
       ok: true,
       empty: allowlistEntriesForHelper.length === 0,
-      policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+      policyVersion: clientTools ? "client-tool-blocklist-v1" : GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
       entries,
-      allowlistEntriesForHelper,
+      allowlistEntriesForHelper: clientTools ? [] : allowlistEntriesForHelper,
+      ...(clientTools ? { blocklistEntriesForHelper: allowlistEntriesForHelper } : {}),
     }
   } catch {
     return { ok: false, reasonCode: "query_failed" }
@@ -270,46 +290,48 @@ export async function listGatewayMcpToolAllowlistEntriesForAdmin(query: {
   }
 
   try {
-    const conditions = [
-      eq(gatewayMcpToolAllowlistTable.tenantId, query.tenantId),
-      eq(gatewayMcpToolAllowlistTable.integrationAccessKeyId, query.integrationAccessKeyId),
-    ]
-    if (query.capabilityKind) {
-      conditions.push(eq(gatewayMcpToolAllowlistTable.capabilityKind, query.capabilityKind))
-    }
-    const rows = await db()
-      .select({
-        id: gatewayMcpToolAllowlistTable.id,
-        capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
-        capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
-        isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
-        enabled: gatewayMcpToolAllowlistTable.enabled,
-        policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
-      })
-      .from(gatewayMcpToolAllowlistTable)
-      .where(and(...conditions))
+    return await withTenantDbTransaction<GatewayMcpToolAllowlistAdminListResult>(query.tenantId, async (tx) => {
+      const conditions = [
+        eq(gatewayMcpToolAllowlistTable.tenantId, query.tenantId),
+        eq(gatewayMcpToolAllowlistTable.integrationAccessKeyId, query.integrationAccessKeyId),
+      ]
+      if (query.capabilityKind) {
+        conditions.push(eq(gatewayMcpToolAllowlistTable.capabilityKind, query.capabilityKind))
+      }
+      const rows = await tx
+        .select({
+          id: gatewayMcpToolAllowlistTable.id,
+          capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
+          capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
+          isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
+          enabled: gatewayMcpToolAllowlistTable.enabled,
+          policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
+        })
+        .from(gatewayMcpToolAllowlistTable)
+        .where(and(...conditions))
 
-    const entries: GatewayMcpToolAllowlistAdminEntry[] = []
-    for (const row of rows) {
-      if (!isCapabilityKind(row.capabilityKind)) continue
-      const normalised = normalizeMcpCapabilityName(row.capabilityNameNormalised)
-      if (!normalised.ok) continue
-      entries.push({
-        id: row.id,
-        capabilityKind: row.capabilityKind,
-        capabilityNameNormalised: normalised.value,
-        isAllowed: row.isAllowed,
-        enabled: row.enabled,
-        policyVersion: row.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
-      })
-    }
+      const entries: GatewayMcpToolAllowlistAdminEntry[] = []
+      for (const row of rows) {
+        if (!isCapabilityKind(row.capabilityKind)) continue
+        const normalised = normalizeCapabilityForKind(row.capabilityKind, row.capabilityNameNormalised)
+        if (!normalised.ok) continue
+        entries.push({
+          id: row.id,
+          capabilityKind: row.capabilityKind,
+          capabilityNameNormalised: normalised.value,
+          isAllowed: row.isAllowed,
+          enabled: row.enabled,
+          policyVersion: row.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+        })
+      }
 
-    return {
-      ok: true,
-      empty: entries.length === 0,
-      policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
-      entries,
-    }
+      return {
+        ok: true,
+        empty: entries.length === 0,
+        policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+        entries,
+      }
+    })
   } catch {
     return { ok: false, reasonCode: "query_failed" }
   }
@@ -326,37 +348,39 @@ export async function getGatewayMcpToolAllowlistEntryForAdmin(input: {
   if (!nonEmpty(input.tenantId)) return { ok: false, reasonCode: "missing_trusted_tenant" }
   if (!UUID_RE.test(input.entryId)) return { ok: false, reasonCode: "invalid_entry_id" }
   try {
-    const [row] = await db()
-      .select({
-        id: gatewayMcpToolAllowlistTable.id,
-        capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
-        capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
-        isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
-        enabled: gatewayMcpToolAllowlistTable.enabled,
-        policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
-      })
-      .from(gatewayMcpToolAllowlistTable)
-      .where(
-        and(
-          eq(gatewayMcpToolAllowlistTable.id, input.entryId),
-          eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
-        ),
-      )
-      .limit(1)
-    if (!row || !isCapabilityKind(row.capabilityKind)) return { ok: false, reasonCode: "not_found" }
-    const normalised = normalizeMcpCapabilityName(row.capabilityNameNormalised)
-    if (!normalised.ok) return { ok: false, reasonCode: "not_found" }
-    return {
-      ok: true,
-      entry: {
-        id: row.id,
-        capabilityKind: row.capabilityKind,
-        capabilityNameNormalised: normalised.value,
-        isAllowed: row.isAllowed,
-        enabled: row.enabled,
-        policyVersion: row.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
-      },
-    }
+    return await withTenantDbTransaction<GetGatewayMcpToolAllowlistEntryResult>(input.tenantId, async (tx) => {
+      const [row] = await tx
+        .select({
+          id: gatewayMcpToolAllowlistTable.id,
+          capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
+          capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
+          isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
+          enabled: gatewayMcpToolAllowlistTable.enabled,
+          policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
+        })
+        .from(gatewayMcpToolAllowlistTable)
+        .where(
+          and(
+            eq(gatewayMcpToolAllowlistTable.id, input.entryId),
+            eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
+          ),
+        )
+        .limit(1)
+      if (!row || !isCapabilityKind(row.capabilityKind)) return { ok: false, reasonCode: "not_found" }
+      const normalised = normalizeCapabilityForKind(row.capabilityKind, row.capabilityNameNormalised)
+      if (!normalised.ok) return { ok: false, reasonCode: "not_found" }
+      return {
+        ok: true,
+        entry: {
+          id: row.id,
+          capabilityKind: row.capabilityKind,
+          capabilityNameNormalised: normalised.value,
+          isAllowed: row.isAllowed,
+          enabled: row.enabled,
+          policyVersion: row.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+        },
+      }
+    })
   } catch {
     return { ok: false, reasonCode: "query_failed" }
   }
@@ -374,7 +398,7 @@ export async function upsertGatewayMcpToolAllowlistEntry(
   if (!isCapabilityKind(input.capabilityKind)) {
     return { ok: false, reasonCode: "invalid_capability_kind" }
   }
-  const normalised = normalizeMcpCapabilityName(input.capabilityName)
+  const normalised = normalizeCapabilityForKind(input.capabilityKind, input.capabilityName)
   if (!normalised.ok) {
     return { ok: false, reasonCode: "malformed_capability" }
   }
@@ -382,33 +406,69 @@ export async function upsertGatewayMcpToolAllowlistEntry(
   const enabled = input.enabled ?? true
 
   try {
-    const existing = await db()
-      .select({ id: gatewayMcpToolAllowlistTable.id })
-      .from(gatewayMcpToolAllowlistTable)
-      .where(
-        and(
-          eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
-          eq(gatewayMcpToolAllowlistTable.integrationAccessKeyId, input.integrationAccessKeyId),
-          eq(gatewayMcpToolAllowlistTable.capabilityKind, input.capabilityKind),
-          eq(gatewayMcpToolAllowlistTable.capabilityNameNormalised, normalised.value),
-        ),
-      )
+    return await withTenantDbTransaction<UpsertGatewayMcpToolAllowlistResult>(input.tenantId, async (tx) => {
+      const existing = await tx
+        .select({ id: gatewayMcpToolAllowlistTable.id })
+        .from(gatewayMcpToolAllowlistTable)
+        .where(
+          and(
+            eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
+            eq(gatewayMcpToolAllowlistTable.integrationAccessKeyId, input.integrationAccessKeyId),
+            eq(gatewayMcpToolAllowlistTable.capabilityKind, input.capabilityKind),
+            eq(gatewayMcpToolAllowlistTable.capabilityNameNormalised, normalised.value),
+          ),
+        )
 
-    const existingId = existing[0]?.id
-    if (existingId) {
-      const [updated] = await db()
-        .update(gatewayMcpToolAllowlistTable)
-        .set({
+      const existingId = existing[0]?.id
+      if (existingId) {
+        const [updated] = await tx
+          .update(gatewayMcpToolAllowlistTable)
+          .set({
+            isAllowed,
+            enabled,
+            policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+          })
+          .where(
+            and(
+              eq(gatewayMcpToolAllowlistTable.id, existingId),
+              eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
+            ),
+          )
+          .returning({
+            id: gatewayMcpToolAllowlistTable.id,
+            capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
+            capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
+            isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
+            enabled: gatewayMcpToolAllowlistTable.enabled,
+            policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
+          })
+        if (!updated || !isCapabilityKind(updated.capabilityKind)) {
+          return { ok: false, reasonCode: "write_failed" }
+        }
+        return {
+          ok: true,
+          entry: {
+            id: updated.id,
+            capabilityKind: updated.capabilityKind,
+            capabilityNameNormalised: updated.capabilityNameNormalised,
+            isAllowed: updated.isAllowed,
+            enabled: updated.enabled,
+            policyVersion: updated.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+          },
+        }
+      }
+
+      const [created] = await tx
+        .insert(gatewayMcpToolAllowlistTable)
+        .values({
+          tenantId: input.tenantId,
+          integrationAccessKeyId: input.integrationAccessKeyId,
+          capabilityKind: input.capabilityKind,
+          capabilityNameNormalised: normalised.value,
           isAllowed,
           enabled,
           policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
         })
-        .where(
-          and(
-            eq(gatewayMcpToolAllowlistTable.id, existingId),
-            eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
-          ),
-        )
         .returning({
           id: gatewayMcpToolAllowlistTable.id,
           capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
@@ -417,56 +477,22 @@ export async function upsertGatewayMcpToolAllowlistEntry(
           enabled: gatewayMcpToolAllowlistTable.enabled,
           policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
         })
-      if (!updated || !isCapabilityKind(updated.capabilityKind)) {
+
+      if (!created || !isCapabilityKind(created.capabilityKind)) {
         return { ok: false, reasonCode: "write_failed" }
       }
       return {
         ok: true,
         entry: {
-          id: updated.id,
-          capabilityKind: updated.capabilityKind,
-          capabilityNameNormalised: updated.capabilityNameNormalised,
-          isAllowed: updated.isAllowed,
-          enabled: updated.enabled,
-          policyVersion: updated.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
+          id: created.id,
+          capabilityKind: created.capabilityKind,
+          capabilityNameNormalised: created.capabilityNameNormalised,
+          isAllowed: created.isAllowed,
+          enabled: created.enabled,
+          policyVersion: created.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
         },
       }
-    }
-
-    const [created] = await db()
-      .insert(gatewayMcpToolAllowlistTable)
-      .values({
-        tenantId: input.tenantId,
-        integrationAccessKeyId: input.integrationAccessKeyId,
-        capabilityKind: input.capabilityKind,
-        capabilityNameNormalised: normalised.value,
-        isAllowed,
-        enabled,
-        policyVersion: GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
-      })
-      .returning({
-        id: gatewayMcpToolAllowlistTable.id,
-        capabilityKind: gatewayMcpToolAllowlistTable.capabilityKind,
-        capabilityNameNormalised: gatewayMcpToolAllowlistTable.capabilityNameNormalised,
-        isAllowed: gatewayMcpToolAllowlistTable.isAllowed,
-        enabled: gatewayMcpToolAllowlistTable.enabled,
-        policyVersion: gatewayMcpToolAllowlistTable.policyVersion,
-      })
-
-    if (!created || !isCapabilityKind(created.capabilityKind)) {
-      return { ok: false, reasonCode: "write_failed" }
-    }
-    return {
-      ok: true,
-      entry: {
-        id: created.id,
-        capabilityKind: created.capabilityKind,
-        capabilityNameNormalised: created.capabilityNameNormalised,
-        isAllowed: created.isAllowed,
-        enabled: created.enabled,
-        policyVersion: created.policyVersion || GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION,
-      },
-    }
+    })
   } catch {
     return { ok: false, reasonCode: "write_failed" }
   }
@@ -483,19 +509,21 @@ export async function deleteGatewayMcpToolAllowlistEntryForAdmin(input: {
     return { ok: false, reasonCode: "invalid_entry_id" }
   }
   try {
-    const deleted = await db()
-      .delete(gatewayMcpToolAllowlistTable)
-      .where(
-        and(
-          eq(gatewayMcpToolAllowlistTable.id, input.entryId),
-          eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
-        ),
-      )
-      .returning({ id: gatewayMcpToolAllowlistTable.id })
-    if (deleted.length === 0) {
-      return { ok: false, reasonCode: "not_found" }
-    }
-    return { ok: true, deleted: true }
+    return await withTenantDbTransaction<DeleteGatewayMcpToolAllowlistResult>(input.tenantId, async (tx) => {
+      const deleted = await tx
+        .delete(gatewayMcpToolAllowlistTable)
+        .where(
+          and(
+            eq(gatewayMcpToolAllowlistTable.id, input.entryId),
+            eq(gatewayMcpToolAllowlistTable.tenantId, input.tenantId),
+          ),
+        )
+        .returning({ id: gatewayMcpToolAllowlistTable.id })
+      if (deleted.length === 0) {
+        return { ok: false, reasonCode: "not_found" }
+      }
+      return { ok: true, deleted: true }
+    })
   } catch {
     return { ok: false, reasonCode: "write_failed" }
   }

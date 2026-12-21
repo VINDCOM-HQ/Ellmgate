@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { MemoryPolicy } from "@vindcom/platform-core/schemas/memory-policy"
+import type { SettingRowCopy } from "#lib/components/settings/setting-row.ts"
 
 export type WorkspaceMemoryKey =
   | "enabled"
@@ -8,37 +9,57 @@ export type WorkspaceMemoryKey =
   | "disallowedHalls"
   | "digestTokens"
 
-export type WorkspaceMemoryCopy = {
-  readonly label: string
-  readonly help: string
+export type WorkspaceMemoryCopy = SettingRowCopy & {
+  readonly details: readonly string[]
   readonly appliesTo: "Desktop, terminal, VS Code"
 }
+
+const APPLIES_TO = "Desktop, terminal, VS Code"
 
 export const WORKSPACE_MEMORY_COPY: Record<WorkspaceMemoryKey, WorkspaceMemoryCopy> = {
   enabled: {
     label: "Workspace memory",
-    help: "Lets the agent save short facts about a project, such as preferences, decisions and who owns what, and recall them in later conversations. Facts stay on each person's computer, encrypted and tied to their sign-in, and are never shared with other people or projects. Facts that look like secrets are refused. Each new category asks the person before anything is saved. Off by default.",
-    appliesTo: "Desktop, terminal, VS Code",
+    help: "Lets the agent save short facts about a project on each person's computer and recall them in later conversations.",
+    details: [
+      "Facts are things like preferences, decisions and who owns what.",
+      "Facts stay on each person's computer, encrypted and tied to their sign-in, and are never shared with other people or projects.",
+      "Facts that look like secrets are refused. Each new category asks the person before anything is saved. Off by default.",
+    ],
+    appliesTo: APPLIES_TO,
   },
   retentionDays: {
     label: "Forget facts after",
-    help: "Facts older than this many days are removed. Leave blank to keep facts until people remove them.",
-    appliesTo: "Desktop, terminal, VS Code",
+    help: "Removes facts older than this many days.",
+    details: [`Leave blank to keep facts until people remove them. Up to ${MemoryPolicy.RETENTION_DAYS_MAX} days.`],
+    appliesTo: APPLIES_TO,
   },
   maxFactsPerWorkspace: {
     label: "Facts per project",
-    help: "The most facts a person can keep for one project. New facts are refused once the limit is reached. Leave blank for no limit.",
-    appliesTo: "Desktop, terminal, VS Code",
+    help: "The most facts a person can keep for one project.",
+    details: [
+      "New facts are refused once the limit is reached.",
+      `Leave blank for no limit. Up to ${MemoryPolicy.MAX_FACTS_MAX.toLocaleString("en-GB")}.`,
+    ],
+    appliesTo: APPLIES_TO,
   },
   disallowedHalls: {
     label: "Blocked categories",
-    help: "Categories the agent may not save to, one per line or separated by commas, for example personal or customers. Facts already saved in a blocked category are no longer recalled or shown to the model.",
-    appliesTo: "Desktop, terminal, VS Code",
+    help: "Categories the agent may not save to, one per line or separated by commas.",
+    details: [
+      "For example personal or customers.",
+      "Facts already saved in a blocked category are no longer recalled or shown to the model.",
+      `Up to ${MemoryPolicy.HALLS_MAX} categories of letters, numbers, spaces, hyphens and underscores, each up to ${MemoryPolicy.HALL_CHARS_MAX} characters.`,
+    ],
+    appliesTo: APPLIES_TO,
   },
   digestTokens: {
     label: "Facts shown at the start of each turn",
-    help: "How much of a project's saved facts is added to the agent's instructions, in tokens (about four characters each). Leave blank for 200. Set 0 to show none; the agent can still search its memory.",
-    appliesTo: "Desktop, terminal, VS Code",
+    help: "How much of a project's saved facts is added to the agent's instructions, in tokens.",
+    details: [
+      "A token is about four characters.",
+      `Leave blank for ${MemoryPolicy.DEFAULTS.digestTokens}. Set 0 to show none; the agent can still search its memory. Up to ${MemoryPolicy.DIGEST_TOKENS_MAX}.`,
+    ],
+    appliesTo: APPLIES_TO,
   },
 }
 

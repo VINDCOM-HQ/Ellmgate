@@ -32,11 +32,8 @@ const GATED: &[(&str, &[&str])] = &[
         "gateway.rs",
         &["ELLMGATE_GATEWAY_URL", "ELLMGATE_GATEWAY_TOKEN"],
     ),
-    (
-        "prompt.rs",
-        &["ELLMGATE_GATEWAY_URL", "ELLMGATE_GATEWAY_TOKEN"],
-    ),
-    ("declarative/plugins.rs", &["ELLMGATE_GATEWAY_URL"]),
+    ("gateway_device.rs", &["ELLMGATE_ALLOW_LOCAL_HTTP"]),
+    ("prompt.rs", &["ELLMGATE_GATEWAY_TOKEN"]),
     (
         "storage.rs",
         &[

@@ -9,7 +9,7 @@ export type Scheme = "light" | "dark"
 export const SCREEN_FOLDER = "e2e/test-results/policy-screens"
 
 export async function useScheme(page: Page, scheme: Scheme): Promise<void> {
-  await seedBeforeLoad(page, STORAGE_KEYS.appearance, { scheme, palette: "dusk" })
+  await seedBeforeLoad(page, STORAGE_KEYS.appearance, { theme: `dusk-${scheme}`, light: "dusk-light", dark: "dusk-dark" })
 }
 
 export function documentRoot(page: Page): Locator {

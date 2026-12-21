@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "sessionId": "sn_child",
+      "parentId": "sn_root",
+      "agent": "general",
+      "title": "Fix the parser (@general subagent)",
+      "status": "waiting",
+      "scope": ["src/parser/**"],
+      "createdAt": "2026-12-18T01:30:00.000Z",
+      "usage": {
+        "own": {
+          "costUsd": 0.012,
+          "tokens": {
+            "inputTokens": 1200,
+            "outputTokens": 300,
+            "reasoningTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "subtree": {
+          "costUsd": 0.02,
+          "tokens": {
+            "inputTokens": 2000,
+            "outputTokens": 500,
+            "reasoningTokens": 0,
+            "cacheReadTokens": 0,
+            "cacheWriteTokens": 0
+          }
+        },
+        "byPersona": [
+          {
+            "persona": "explore",
+            "costUsd": 0.008,
+            "tokens": {
+              "inputTokens": 800,
+              "outputTokens": 200,
+              "reasoningTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            }
+          },
+          {
+            "persona": "general",
+            "costUsd": 0.012,
+            "tokens": {
+              "inputTokens": 1200,
+              "outputTokens": 300,
+              "reasoningTokens": 0,
+              "cacheReadTokens": 0,
+              "cacheWriteTokens": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "sessionId": "sn_grandchild",
+      "parentId": "sn_child",
+      "agent": "explore",
+      "title": "Find the callers (@explore subagent)",
+      "status": "finished",
+      "createdAt": "2026-12-18T01:31:00.000Z"
+    },
+    {
+      "sessionId": "sn_probe",
+      "parentId": "sn_root",
+      "title": "Attempt 1",
+      "status": "queued",
+      "probe": {
+        "loopId": "lp_0123456789abcdefghij",
+        "index": 1
+      },
+      "createdAt": "2026-12-18T01:32:00.000Z"
+    }
+  ]
+}

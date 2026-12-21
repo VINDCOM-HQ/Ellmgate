@@ -59,7 +59,7 @@ const child = Bun.spawn(["bunx", "playwright", "test", "--config", "playwright.c
     PLAYWRIGHT_PORT: port,
     PLAYWRIGHT_BASE_URL: baseUrl,
     ADMIN_CONSOLE_URL: baseUrl,
-    GATEWAY_URL: childEnv.GATEWAY_URL ?? "http://127.0.0.1:8787",
+    GATEWAY_URL: childEnv.GATEWAY_URL ?? "https://127.0.0.1:8787",
     E2E_WIKI_FIXTURE: "1",
   },
 })

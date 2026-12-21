@@ -137,7 +137,7 @@ pub struct McpAuthorizationRequiredEvent {
     pub reason: crate::mcp::McpUnavailableReason,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionEnvelope {
     pub session: AgentSession,

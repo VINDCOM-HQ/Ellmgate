@@ -1,109 +1,96 @@
 <script lang="ts">
-  import SearchInput from "#lib/components/SearchInput.svelte"
-  import { Filter } from "@lucide/svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterSearch from "#lib/components/filters/FilterSearch.svelte"
+  import FilterToggle from "#lib/components/filters/FilterToggle.svelte"
   import type { UserKeysFilter, UserSortFilter, UserStatusFilter } from "#lib/user-management-filters.ts"
   import type { Department, Role, User } from "./user-directory.ts"
 
-  let { users, filteredUsers, roles, departments, activeFilterCount, clearFilters, searchQuery = $bindable(), statusFilter = $bindable(), departmentFilter = $bindable(), roleFilter = $bindable(), keysFilter = $bindable(), neverLoggedInOnly = $bindable(), sortBy = $bindable() }: { users: readonly User[]; filteredUsers: readonly User[]; roles: readonly Role[]; departments: readonly Department[]; activeFilterCount: number; clearFilters: () => void; searchQuery: string; statusFilter: UserStatusFilter; departmentFilter: string; roleFilter: string; keysFilter: UserKeysFilter; neverLoggedInOnly: boolean; sortBy: UserSortFilter } = $props()
+  let {
+    users,
+    filteredUsers,
+    roles,
+    departments,
+    activeFilterCount,
+    clearFilters,
+    searchQuery = $bindable(),
+    statusFilter = $bindable(),
+    departmentFilter = $bindable(),
+    roleFilter = $bindable(),
+    keysFilter = $bindable(),
+    neverLoggedInOnly = $bindable(),
+    sortBy = $bindable(),
+  }: {
+    users: readonly User[]
+    filteredUsers: readonly User[]
+    roles: readonly Role[]
+    departments: readonly Department[]
+    activeFilterCount: number
+    clearFilters: () => void
+    searchQuery: string
+    statusFilter: UserStatusFilter
+    departmentFilter: string
+    roleFilter: string
+    keysFilter: UserKeysFilter
+    neverLoggedInOnly: boolean
+    sortBy: UserSortFilter
+  } = $props()
+
+  const statusOptions: ReadonlyArray<{ value: UserStatusFilter; label: string }> = [
+    { value: "", label: "Any status" },
+    { value: "active", label: "Active" },
+    { value: "disabled", label: "Disabled" },
+  ]
+
+  const departmentOptions = $derived([
+    { value: "", label: "Any department" },
+    { value: "unassigned", label: "Unassigned" },
+    ...departments.map((department) => ({ value: department.id, label: department.name })),
+  ])
+
+  const roleOptions = $derived([
+    { value: "", label: "Any role" },
+    ...roles.map((role) => ({ value: role.id, label: role.name })),
+  ])
+
+  const keyOptions: ReadonlyArray<{ value: UserKeysFilter; label: string }> = [
+    { value: "", label: "Any" },
+    { value: "with", label: "Has keys" },
+    { value: "without", label: "No keys" },
+  ]
+
+  const sortOptions: ReadonlyArray<{ value: UserSortFilter; label: string }> = [
+    { value: "name", label: "Name (A–Z)" },
+    { value: "last_login", label: "Last login" },
+    { value: "created", label: "Recently added" },
+    { value: "status", label: "Status" },
+  ]
 </script>
 
-<div class="card p-4 space-y-4">
-  <div class="flex flex-wrap items-center gap-3">
-    <Filter class="h-4 w-4 text-slate-400 shrink-0" />
-    <SearchInput
-      bind:value={searchQuery}
-      placeholder="Search by name, email, or key label…"
-      maxWidth="min-w-[240px] flex-1 max-w-md"
+<FilterBar
+  shown={filteredUsers.length}
+  total={users.length}
+  noun={{ one: "user", many: "users" }}
+  activeCount={activeFilterCount}
+  onClear={clearFilters}
+>
+  {#snippet search()}
+    <FilterSearch bind:value={searchQuery} placeholder="Search name, email or key label" label="Search users" />
+  {/snippet}
+  {#snippet filters()}
+    <FilterMenu label="Status" bind:value={statusFilter} options={statusOptions} defaultValue="" />
+    <FilterMenu
+      label="Department"
+      bind:value={departmentFilter}
+      options={departmentOptions}
+      defaultValue=""
+      searchable={departments.length > 6}
     />
-    <select
-      value={statusFilter}
-      onchange={(e) => {
-        statusFilter = e.currentTarget.value as UserStatusFilter
-      }}
-      class="select-field text-sm py-1.5 w-auto min-w-[130px]"
-      aria-label="Filter by status"
-    >
-      <option value="">All statuses</option>
-      <option value="active">Active</option>
-      <option value="disabled">Disabled</option>
-    </select>
-    <select
-      value={departmentFilter}
-      onchange={(e) => {
-        departmentFilter = e.currentTarget.value
-      }}
-      class="select-field text-sm py-1.5 w-auto min-w-[160px]"
-      aria-label="Filter by department"
-    >
-      <option value="">All departments</option>
-      <option value="unassigned">Unassigned</option>
-      {#each departments as department}
-        <option value={department.id}>{department.name}</option>
-      {/each}
-    </select>
-    <select
-      value={roleFilter}
-      onchange={(e) => {
-        roleFilter = e.currentTarget.value
-      }}
-      class="select-field text-sm py-1.5 w-auto min-w-[150px]"
-      aria-label="Filter by role"
-    >
-      <option value="">All roles</option>
-      {#each roles as role}
-        <option value={role.id}>{role.name}</option>
-      {/each}
-    </select>
-    <select
-      value={keysFilter}
-      onchange={(e) => {
-        keysFilter = e.currentTarget.value as UserKeysFilter
-      }}
-      class="select-field text-sm py-1.5 w-auto min-w-[140px]"
-      aria-label="Filter by integration keys"
-    >
-      <option value="">All keys</option>
-      <option value="with">Has keys</option>
-      <option value="without">No keys</option>
-    </select>
-    <select
-      value={sortBy}
-      onchange={(e) => {
-        sortBy = e.currentTarget.value as UserSortFilter
-      }}
-      class="select-field text-sm py-1.5 w-auto min-w-[150px]"
-      aria-label="Sort users"
-    >
-      <option value="name">Name (A–Z)</option>
-      <option value="last_login">Last login</option>
-      <option value="created">Recently added</option>
-      <option value="status">Status</option>
-    </select>
-  </div>
-  <div class="flex flex-wrap items-center gap-4">
-    <label class="inline-flex items-center gap-2 text-sm text-[var(--ellmgate-text-secondary)] cursor-pointer">
-      <input
-        type="checkbox"
-        class="rounded border-slate-300"
-        checked={neverLoggedInOnly}
-        onchange={(e) => {
-          neverLoggedInOnly = e.currentTarget.checked
-        }}
-      />
-      Never logged in
-    </label>
-    {#if activeFilterCount > 0}
-      <button type="button" class="btn-ghost" onclick={clearFilters}>
-        Clear filters ({activeFilterCount})
-      </button>
-    {/if}
-    {#if users.length > 0}
-      <span class="text-xs text-[var(--ellmgate-text-secondary)] ml-auto">
-        {filteredUsers.length} of {users.length} user{users.length === 1 ? "" : "s"}
-        {#if activeFilterCount > 0}
-          matching filters
-        {/if}
-      </span>
-    {/if}
-  </div>
-</div>
+    <FilterMenu label="Role" bind:value={roleFilter} options={roleOptions} defaultValue="" searchable={roles.length > 6} />
+    <FilterMenu label="Keys" bind:value={keysFilter} options={keyOptions} defaultValue="" />
+    <FilterToggle label="Never signed in" bind:pressed={neverLoggedInOnly} />
+  {/snippet}
+  {#snippet sort()}
+    <FilterMenu label="Sort" bind:value={sortBy} options={sortOptions} defaultValue="name" clearable={false} prefix={false} align="end" />
+  {/snippet}
+</FilterBar>

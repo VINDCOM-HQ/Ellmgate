@@ -32,9 +32,6 @@ export function userInitials(displayName: string, email: string): string {
   return single.slice(0, 2).toUpperCase() || "U"
 }
 
-export const SIDEBAR_TOGGLE_BTN_CLASS =
-  "touch:h-10 touch:w-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-subtle-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground focus:outline-none focus-visible:bg-[color:var(--webui-hover-subtle)] disabled:opacity-50"
-
 export function readSidebarCollapsed(): boolean {
   try {
     return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true"

@@ -505,6 +505,24 @@
       "idempotencyKey": true
     },
     {
+      "method": "POST",
+      "path": "/api/v1/session-search",
+      "axumPath": "/api/v1/session-search",
+      "operationId": "searchSessions",
+      "tag": "Sessions",
+      "idParams": [],
+      "expiry": "locked",
+      "action": "read",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": 8192,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
       "method": "GET",
       "path": "/api/v1/session-activity",
       "axumPath": "/api/v1/session-activity",
@@ -596,6 +614,52 @@
       "path": "/api/v1/sessions/{sessionId}/children",
       "axumPath": "/api/v1/sessions/:sessionId/children",
       "operationId": "listChildSessions",
+      "tag": "Sessions",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        }
+      ],
+      "expiry": "locked",
+      "action": "read",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sessions/{sessionId}/sub-agents",
+      "axumPath": "/api/v1/sessions/:sessionId/sub-agents",
+      "operationId": "listSubAgents",
+      "tag": "Sessions",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        }
+      ],
+      "expiry": "locked",
+      "action": "read",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/sessions/{sessionId}/trigger-results",
+      "axumPath": "/api/v1/sessions/:sessionId/trigger-results",
+      "operationId": "listTriggerResults",
       "tag": "Sessions",
       "idParams": [
         {
@@ -993,6 +1057,29 @@
       "workspaceScoped": true,
       "botWorker": false,
       "idempotencyKey": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/sessions/{sessionId}/improvements",
+      "axumPath": "/api/v1/sessions/:sessionId/improvements",
+      "operationId": "startImprovement",
+      "tag": "Turns",
+      "idParams": [
+        {
+          "name": "sessionId",
+          "kind": "session"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "guarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": 46137344,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": true
     },
     {
       "method": "POST",
@@ -1612,6 +1699,111 @@
         {
           "name": "memoryId",
           "kind": "memory"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "unguarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/lessons",
+      "axumPath": "/api/v1/lessons",
+      "operationId": "listLessons",
+      "tag": "Memory",
+      "idParams": [],
+      "expiry": "locked",
+      "action": "read",
+      "storage": "unguarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/lessons",
+      "axumPath": "/api/v1/lessons",
+      "operationId": "clearLessons",
+      "tag": "Memory",
+      "idParams": [],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "unguarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/lessons/{lessonId}",
+      "axumPath": "/api/v1/lessons/:lessonId",
+      "operationId": "deleteLesson",
+      "tag": "Memory",
+      "idParams": [
+        {
+          "name": "lessonId",
+          "kind": "lesson"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "unguarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/lessons/{lessonId}/confirmation",
+      "axumPath": "/api/v1/lessons/:lessonId/confirmation",
+      "operationId": "keepLesson",
+      "tag": "Memory",
+      "idParams": [
+        {
+          "name": "lessonId",
+          "kind": "lesson"
+        }
+      ],
+      "expiry": "locked",
+      "action": "user_action",
+      "storage": "unguarded",
+      "needsSignedInSession": false,
+      "bodyLimitBytes": null,
+      "revokeApprovalsAfter": false,
+      "contract": "public",
+      "workspaceScoped": true,
+      "botWorker": false,
+      "idempotencyKey": false
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/lessons/{lessonId}/dismissal",
+      "axumPath": "/api/v1/lessons/:lessonId/dismissal",
+      "operationId": "discardLesson",
+      "tag": "Memory",
+      "idParams": [
+        {
+          "name": "lessonId",
+          "kind": "lesson"
         }
       ],
       "expiry": "locked",

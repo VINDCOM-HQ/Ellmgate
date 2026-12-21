@@ -16,7 +16,7 @@ The console answers two addresses without sign-in, for load balancers and contai
 | `/health` | Always `{"status":"ok"}` with 200 while the console process is running                                                                           | Liveness: restart the container if it fails |
 | `/ready`  | `{"status":"ok"}` with 200 when the database answers; otherwise 503 with `{"status":"unavailable","dependency":"database"}` and `Retry-After: 5` | Readiness: send traffic only when it passes |
 
-`/ready` checks the database only. To check Redis as well, sign in and open **System → Settings → General**: the **Infrastructure** card shows **Database** and **Redis** as **Connected** or **Disconnected**, with the latency. See [Settings](/admin-console/settings#infrastructure-status).
+`/ready` checks the database only. To check Redis as well, sign in and open **System → Settings → System status**: it shows **Database** and **Redis** as **Connected** or **Disconnected**, with the latency. See [Settings](/admin-console/settings#infrastructure-status).
 
 | Card shows                 | What stops working                                                           | Fix                                                 |
 | -------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -66,7 +66,7 @@ Single sign-on needs an Enterprise licence. Set-up, redirect addresses, group ma
 | Deployment fingerprint does not match                                                | Do not continue. Confirm the person is enrolling against your console and compare with the fingerprint on the **This deployment** card |
 | Device is **Revoked**                                                                | A revoked device must be enrolled again with a new token                                                                               |
 | Agent listed under **Agents without device proofs** on **Fleet adoption**            | The engine is too old to send device proofs. Upgrade the Desktop app, VS Code extension or TUI                                         |
-| "This device is enrolled to a different Ellmgate deployment" (`deployment_mismatch`) | The console was rebuilt without the recovery key. See [Disaster Recovery](/admin-console/disaster-recovery#without-the-recovery-key)   |
+| "This device is enrolled with a different Ellmgate deployment" (`deployment_mismatch`) | The console was rebuilt without the recovery key. See [Disaster Recovery](/admin-console/disaster-recovery#without-the-recovery-key)   |
 
 See [Device Enrolment](/admin-console/device-enrollment) for token types and device states, and [MDM Deployment](/admin-console/mdm-deployment#exit-codes) for machine enrolment exit codes.
 
@@ -85,7 +85,7 @@ See [Device Enrolment](/admin-console/device-enrollment) for token types and dev
 
 | Refusal           | Cause                                               | Fix                                                                       |
 | ----------------- | --------------------------------------------------- | ------------------------------------------------------------------------- |
-| `tenant_disabled` | **Tenant Enabled** is off                           | Turn it on in **System → Settings → General** and click **Save Settings** |
+| `tenant_disabled` | **Tenant enabled** is off                           | Turn it on in **System → Settings → Tenant** and click **Save settings** |
 | `quota_exceeded`  | A token limit or gateway budget is used up          | See [Usage limit questions](#usage-limit-questions)                       |
 | Licence refusal   | No activated licence, or the licence is out of date | See [Licence problems](#licence-problems)                                 |
 | Account suspended | The person's account is suspended or disabled       | Check them on [Users and Roles](/admin-console/users-and-roles)           |
@@ -155,11 +155,11 @@ See [Web Search Policy](/admin-console/web-search-policy) for how requests are d
 
 ### Why was a request refused?
 
-The gateway checks token limits and gateway budgets on every request. A token limit applies to everyone, to one role, or to a department and the departments below it; a gateway budget applies to one integration key. When the allowance for the period is used up, the gateway refuses with `quota_exceeded` and a message naming the limit and when it resets. Open **Operations → Usage & fleet → Usage & Limits**: **Usage Analytics** shows consumption, **Token Limits** lists the limits and **Gateway budgets** lists the budgets.
+The gateway checks token limits and gateway budgets on every request. A token limit applies to everyone, to one role, or to a department and the departments below it; a gateway budget applies to everyone, a user, a role, a department or an integration key. When the allowance for the period is used up, the gateway refuses with `quota_exceeded` and a message naming the limit and when it resets. Open **Operations → Usage & fleet → Usage & Limits**: **Analytics** shows consumption, **Token limits** lists the limits and **Gateway budgets** lists the budgets with how much of each is used this period.
 
 ### How do I raise a limit?
 
-On the **Token Limits** tab, click **Edit** on the limit and raise its cap, or clear **Enabled** to pause it. Gateway budgets are saved again with new values on the **Gateway budgets** tab. Both need **Manage usage limits**. See [Usage and Limits](/admin-console/usage-and-limits).
+On the **Token limits** tab, open the limit and raise its cap, or clear **Enabled** to pause it. On the **Gateway budgets** tab, open the budget and raise its limits, clear **Hard limit** or clear **Enabled**. Both need **Manage usage limits**. See [Usage and Limits](/admin-console/usage-and-limits).
 
 ### When do limits reset?
 

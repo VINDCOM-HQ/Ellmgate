@@ -147,19 +147,15 @@ fn openable_launch_url(raw: &str, gateway_base_url: &str) -> Option<String> {
     if candidate.is_empty() || candidate.len() > MAX_LAUNCH_URL_BYTES {
         return None;
     }
-    if candidate
-        .chars()
-        .any(|character| character.is_whitespace() || character.is_control())
-    {
-        return None;
-    }
-    let plaintext_gateway = gateway_base_url
-        .trim()
-        .to_ascii_lowercase()
-        .starts_with("http://");
-    match candidate.split_once("://")?.0.to_ascii_lowercase().as_str() {
+    let launch = crate::gateway_device::allowed_transport_url(candidate)?;
+    match launch.scheme() {
         "https" => Some(candidate.to_string()),
-        "http" if plaintext_gateway => Some(candidate.to_string()),
+        "http"
+            if crate::gateway_device::allowed_transport_url(gateway_base_url)
+                .is_some_and(|gateway| gateway.origin() == launch.origin()) =>
+        {
+            Some(candidate.to_string())
+        }
         _ => None,
     }
 }
@@ -202,13 +198,11 @@ async fn mint_launch(
     };
 
     let url = authorizations_url(&endpoint.base_url, &server);
-    let Ok(response) = crate::house_headers::house(client.post(&url))
+    let request =
+        crate::gateway_device::request(client, reqwest::Method::POST, &url, &endpoint.token)
+            .map_err(|_| AuthorizationFailure::GatewayUnreachable)?;
+    let Ok(response) = request
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers(
-            "POST",
-            &url,
-            &endpoint.token,
-        ))
         .timeout(Duration::from_millis(AUTHORIZATION_TIMEOUT_MS))
         .send()
         .await
@@ -336,9 +330,11 @@ pub async fn fetch_authorization_status(
         return Err(AuthorizationFailure::GatewayUnreachable.into());
     };
     let url = authorization_url(&endpoint.base_url, server_name, &flow_id.to_string());
-    let Ok(response) = crate::house_headers::house(client.get(&url))
+    let request =
+        crate::gateway_device::request(client, reqwest::Method::GET, &url, &endpoint.token)
+            .map_err(|_| AuthorizationFailure::GatewayUnreachable)?;
+    let Ok(response) = request
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers("GET", &url, &endpoint.token))
         .timeout(Duration::from_millis(AUTHORIZATION_TIMEOUT_MS))
         .send()
         .await

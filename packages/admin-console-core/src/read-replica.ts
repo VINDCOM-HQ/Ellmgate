@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js"
 import postgres from "postgres"
 import type { Database } from "./db"
+import { postgresTlsOptions } from "./postgres-tls"
 import { ProcessSingleton } from "./process-singleton"
 
 let _readClient: ReturnType<typeof postgres> | undefined
@@ -28,6 +29,7 @@ function getReadClient() {
   if (!_readClient) {
     _readClient = ProcessSingleton.get(readPoolKey(url), () =>
       postgres(url, {
+        ...postgresTlsOptions(url),
         max: 10,
         idle_timeout: 20,
         connect_timeout: 10,

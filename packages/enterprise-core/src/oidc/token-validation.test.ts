@@ -18,6 +18,29 @@ mock.module("@vindcom/platform-core/security/url-validation", () => ({
 const { OidcToken } = await import("./token-validation")
 import type { ValidationConfig } from "./types"
 
+describe("OIDC token purpose", () => {
+  const typedToken = (typ: string) => `${Buffer.from(JSON.stringify({ typ })).toString("base64url")}..`
+
+  it("accepts only the relying party in the browser ID token audience", () => {
+    const token = typedToken("JWT")
+    expect(OidcToken.isBrowserIdToken(token, { aud: "console" }, "console", "entra")).toBe(true)
+    expect(OidcToken.isBrowserIdToken(token, { aud: "other" }, "console", "entra")).toBe(false)
+    expect(OidcToken.isBrowserIdToken(token, { aud: ["console", "other"] }, "console", "entra")).toBe(false)
+    expect(OidcToken.isBrowserIdToken(token, { aud: "console", azp: "other" }, "console", "entra")).toBe(false)
+  })
+
+  it("requires the configured access token profile and separates it from sign-in", () => {
+    const claims = { aud: "console", iat: 1, client_id: "console", jti: "token-identifier" }
+    expect(OidcToken.isAccessToken(typedToken("at+jwt"), claims, "oidc")).toBe(true)
+    expect(OidcToken.isAccessToken(typedToken("at+jwt"), { aud: "console" }, "oidc")).toBe(false)
+    expect(OidcToken.isAccessToken(typedToken("JWT"), claims, "entra")).toBe(false)
+    expect(OidcToken.isAccessToken(typedToken("JWT"), { scp: "gateway.invoke" }, "entra")).toBe(true)
+    expect(OidcToken.isAccessToken(typedToken("unrelated+jwt"), { scp: "gateway.invoke" }, "entra")).toBe(false)
+    expect(OidcToken.isBrowserIdToken(typedToken("at+jwt"), claims, "console", "oidc")).toBe(false)
+    expect(OidcToken.isBrowserIdToken(typedToken("unrelated+jwt"), claims, "console", "oidc")).toBe(false)
+  })
+})
+
 function mockFetch(handler: (input: Parameters<typeof fetch>[0]) => Promise<Response>): typeof fetch {
   return Object.assign(handler, { preconnect: globalThis.fetch.preconnect })
 }
@@ -219,5 +242,38 @@ describe("OidcToken.extractClaims issuer fallback warning", () => {
     OidcToken.bindWarningLogger({ warn: (message) => warned.push(message) })
     OidcToken.extractClaims({ iss: "https://issuer-configured.example.test", sub: "s" }, mapping, "directory-1")
     expect(warned).toEqual([])
+  })
+})
+
+describe("OidcToken.extractClaims reserved built-in groups", () => {
+  const mapping = { userId: "sub", email: "email", displayName: "name", groups: "groups" }
+
+  it("drops an identity provider group named like the console owner group, whatever its case or padding", () => {
+    const extracted = OidcToken.extractClaims(
+      {
+        iss: "https://idp.example.test",
+        sub: "attacker",
+        groups: ["engineering", "local_admin_group", "LOCAL_ADMIN_GROUP", " local_admin_group ", "local_admin_group​"],
+      },
+      mapping,
+      "directory-1",
+    )
+    expect(extracted.groups).toEqual(["engineering"])
+  })
+
+  it("keeps ordinary string groups and drops non-string entries", () => {
+    const extracted = OidcToken.extractClaims(
+      { iss: "https://idp.example.test", sub: "person", groups: ["ops", 42, null, "auditors"] },
+      mapping,
+      "directory-1",
+    )
+    expect(extracted.groups).toEqual(["ops", "auditors"])
+  })
+
+  it("returns no groups when the claim is missing or not a list", () => {
+    expect(OidcToken.extractClaims({ iss: "i", sub: "s" }, mapping, "d").groups).toEqual([])
+    expect(OidcToken.extractClaims({ iss: "i", sub: "s", groups: "local_admin_group" }, mapping, "d").groups).toEqual(
+      [],
+    )
   })
 })

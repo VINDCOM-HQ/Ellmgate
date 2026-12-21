@@ -6,6 +6,8 @@ use crate::admin::AuditOutcome;
 
 fn errored(detail: &str) -> BufferedChatOutcome {
     BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         text: String::new(),
         tool_calls: Vec::new(),
         prompt_tokens: 12,

@@ -57,3 +57,7 @@ declare module "@vindcom/admin-console-enterprise/console-extensions" {
   export const createConsoleExtensions: import("@vindcom/platform-core/enterprise-contracts/console-extensions").CreateConsoleExtensions
   export const validateConsoleExtensionsEnv: import("@vindcom/platform-core/enterprise-contracts/console-extensions").ValidateConsoleExtensionsEnv
 }
+
+declare module "@vindcom/admin-console-enterprise/release-catalog" {
+  export const enterpriseReleaseCatalog: import("@vindcom/platform-core/version/release-catalog").EnterpriseReleaseCatalog
+}

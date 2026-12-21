@@ -47,7 +47,7 @@ To choose the code yourself, for example in an automated install, set `ADMIN_SET
   alt="First-run setup form for creating the owner account, with fields for the setup code, email and password."
 />
 
-If the recovery key could not be generated, setup still creates the account and says "Your account was created, but the recovery key could not be generated. Generate it from the Encryption page before enrolling devices." Generate it on **Operations → Encryption & Keys** before you enrol any device. See [Encryption and Keys](/admin-console/encryption-and-keys).
+If the recovery key could not be generated, setup still creates the account and says "Your account was created, but the recovery key could not be generated. Generate it in Settings, under Encryption & keys, before enrolling devices." Generate it in **System → Settings → Encryption & keys** before you enrol any device. See [Encryption and Keys](/admin-console/encryption-and-keys).
 
 ### Setup Errors
 
@@ -66,7 +66,7 @@ After setup, add people on **Identity & Access → Users** and give them access 
 
 ## The Getting Started Checklist
 
-**Getting Started** (`/getting-started`) lists the steps that make a new deployment usable. Until every required step is complete:
+**Getting Started** (`/getting-started`) lists the steps that make a new deployment usable. It never blocks anything: the Dashboard and every other page open whether or not setup is finished. Until every required step is complete:
 
 <Screenshot
   light={adminConsoleGettingStartedLight}
@@ -74,8 +74,7 @@ After setup, add people on **Identity & Access → Users** and give them access 
   alt="The Getting Started checklist showing setup progress and the remaining configuration tasks."
 />
 
-- Opening the **Dashboard** takes you to Getting Started instead.
-- The sidebar shows a **Setup N/M** entry that opens it, where M is the number of required steps you can carry out (7 for a Global Administrator).
+- The sidebar shows a **Finish setup** entry with an N/M count and a progress bar, where M is the number of required steps you can carry out (5 for a Global Administrator).
 - The **Setup checklist** panel opens by itself on the Getting Started page. Click **Remind me later** to stop it opening for you; this is remembered per person and recorded as `getting_started.dismiss`. You can still open it with **View setup checklist**.
 
 Each step is checked against your configuration every time the page loads, so you do not tick anything by hand. If a step stops being true, it becomes pending again. Progress is shared by the whole deployment, but you see only the steps your roles let you carry out: each step needs the permission that changes the page it links to, and the counts include only the steps you see.
@@ -84,16 +83,16 @@ Each step is checked against your configuration every time the page loads, so yo
 | ------------------------------- | -------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | **Activate Community license**  | Yes      | **Manage the platform**                                     | A Community or Enterprise licence is active. Without it, agents and the gateway stay disabled. | **System → License**. See [Licensing and Activation](/platform/licensing-and-activation).             |
 | **Configure LLM models**        | Yes      | **Manage AI configuration**                                 | At least one model is enabled.                                                                 | [Models](/admin-console/models)                                                                       |
-| **Set up agent personas**       | Yes      | **Manage AI configuration**                                 | At least one persona is enabled. The built-in personas count.                                  | [Personas](/admin-console/personas)                                                                   |
-| **Configure console assistant** | Yes      | **Manage the platform**                                     | An enabled persona that is not a sub-agent and uses a Fixed or Routed model is assigned.       | [Console Assistant](/admin-console/config-packs-and-console-assistant#console-assistant)              |
+| **Set up agent personas**       | No       | **Manage AI configuration**                                 | At least one persona is enabled. The built-in personas count.                                  | [Personas](/admin-console/personas)                                                                   |
+| **Configure console assistant** | No       | **Manage the platform**                                     | An enabled persona that is not a sub-agent and uses a Fixed or Routed model is assigned.       | [Console Assistant](/admin-console/config-packs-and-console-assistant#console-assistant)              |
 | **Review roles & permissions**  | Yes      | **Manage administrator roles** or **Assign end-user roles** | At least one role exists. The built-in roles count.                                            | [Users and Roles](/admin-console/users-and-roles#roles)                                               |
 | **Set access policies**         | Yes      | **Manage security**                                         | At least one policy exists.                                                                    | [Policies](/admin-console/policies)                                                                   |
 | **Connect first agent**         | Yes      | **Manage devices**                                          | Any agent has sent a heartbeat. Once complete, this step stays complete.                       | [Device Enrolment](/admin-console/device-enrollment), then [Agents](/admin-console/agents-monitoring) |
 | **Add MCP servers**             | No       | **Manage AI configuration**                                 | At least one MCP server exists.                                                                | [MCP Servers](/admin-console/mcp-servers)                                                             |
 
-**View configuration** alone shows no steps, because it cannot change anything. Someone who sees no required step is treated as set up: the Dashboard opens normally for them, and Getting Started says "No setup steps need you".
+**View configuration** alone shows no steps, because it cannot change anything. Someone who sees no required step is treated as set up, and Getting Started says "No setup steps need you".
 
-When every required step you can see is complete, **Go to dashboard** appears and the Dashboard opens normally. If the licence is later deactivated, the checklist panel opens again for everyone who had dismissed it.
+**Continue to dashboard** in the checklist panel is always available; it becomes the primary action once every required step you can see is complete. If the licence is later deactivated, the checklist panel opens again for everyone who had dismissed it.
 
 ### When the Console Cannot Reach the Gateway
 
@@ -199,10 +198,9 @@ The sidebar has the **Dashboard** entry and five sections. Pages marked _Enterpr
 
 **Risk & compliance**
 
-| Page                                                    | What it is for                                                        |
-| ------------------------------------------------------- | --------------------------------------------------------------------- |
-| [Shadow AI](/admin-console/shadow-ai) (_Enterprise_)    | Unsanctioned AI tools found on enrolled machines                      |
-| [Encryption & Keys](/admin-console/encryption-and-keys) | The key provider, the tenant data key and the deployment recovery key |
+| Page                                                 | What it is for                                   |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| [Shadow AI](/admin-console/shadow-ai) (_Enterprise_) | Unsanctioned AI tools found on enrolled machines |
 
 ### Enterprise Intelligence (_Enterprise_)
 
@@ -216,7 +214,7 @@ Coming soon: the HiveMind Wiki pages.
 | [Console Assistant](/admin-console/config-packs-and-console-assistant#console-assistant) | The persona behind the console's own AI panel. Needs an activated licence.                  |
 | [Config Packs](/admin-console/config-packs-and-console-assistant#config-packs)           | Export and import configuration as YAML                                                     |
 | [License](/platform/licensing-and-activation)                                            | Licence activation, seats and entitlements                                                  |
-| [Settings](/admin-console/settings)                                                      | Session timeouts, config signing, enrolled-device enforcement and other deployment settings |
+| [Settings](/admin-console/settings)                                                      | Sign-in sessions, encryption and keys, config signing, enrolled devices, network and email  |
 
 ### The Sidebar Footer
 
@@ -237,7 +235,6 @@ At the bottom of the sidebar:
 | ------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
 | Branding            | `/branding`                  | [Branding](/admin-console/branding)                                                  |
 | Pricing             | `/pricing`                   | [Models](/admin-console/models)                                                      |
-| Market intelligence | `/market-intelligence`       | [Models](/admin-console/models)                                                      |
 | Trace               | `/observability/traces/<id>` | [Traces and Sealed Content](/admin-console/traces-and-sealed-content) (_Enterprise_) |
 
 ---

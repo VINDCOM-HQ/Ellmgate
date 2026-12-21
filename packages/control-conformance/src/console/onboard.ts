@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { SourceAddress } from "../stack/loopback-http"
-import { withinSignInLimit } from "../stack/sign-in-limit"
+import { SIGN_IN_LIMITED_STATUS, withinSignInLimit } from "../stack/sign-in-limit"
 import { ENGINE_CLIENT_ID, ENGINE_SCOPE, pkce, postForm } from "../webui/sign-in"
 
 const CodeReply = z.object({ authorization_code: z.string().min(1) }).passthrough()
@@ -17,16 +17,16 @@ export async function onboardLocalUser(
   client: ChallengeClient = TUI_CLIENT,
   source: SourceAddress = null,
 ): Promise<string> {
-  const codes = pkce()
-  const common = {
-    client_id: client.clientId,
-    response_type: "code",
-    scope: client.scope,
-    code_challenge: codes.challenge,
-    code_challenge_method: "S256",
-  }
-  const first = await withinSignInLimit(`the first sign-in of ${input.email}`, () =>
-    postForm(
+  const changed = await withinSignInLimit("new local user onboarding", async () => {
+    const codes = pkce()
+    const common = {
+      client_id: client.clientId,
+      response_type: "code",
+      scope: client.scope,
+      code_challenge: codes.challenge,
+      code_challenge_method: "S256",
+    }
+    const first = await postForm(
       `${consoleUrl}/api/oidc/authorize-challenge`,
       {
         ...common,
@@ -34,22 +34,24 @@ export async function onboardLocalUser(
         password: input.temporaryPassword,
       },
       source,
-    ),
-  )
-  const change = ChangeRequired.safeParse(first.body)
-  if (!change.success)
-    throw new Error(
-      `the first sign-in of a new local user answered ${first.status} instead of asking for a new password`,
     )
-  const changed = await postForm(
-    `${consoleUrl}/api/oidc/authorize-challenge`,
-    {
-      ...common,
-      auth_session: change.data.auth_session,
-      new_password: input.password,
-    },
-    source,
-  )
+    if (first.status === SIGN_IN_LIMITED_STATUS) return { ...first, verifier: codes.verifier }
+    const change = ChangeRequired.safeParse(first.body)
+    if (!change.success)
+      throw new Error(
+        `the first sign-in of a new local user answered ${first.status} instead of asking for a new password`,
+      )
+    const response = await postForm(
+      `${consoleUrl}/api/oidc/authorize-challenge`,
+      {
+        ...common,
+        auth_session: change.data.auth_session,
+        new_password: input.password,
+      },
+      source,
+    )
+    return { ...response, verifier: codes.verifier }
+  })
   const code = CodeReply.safeParse(changed.body)
   if (!code.success) throw new Error(`setting the new local user's password answered ${changed.status}`)
   const token = await postForm(
@@ -58,7 +60,7 @@ export async function onboardLocalUser(
       grant_type: "authorization_code",
       client_id: client.clientId,
       code: code.data.authorization_code,
-      code_verifier: codes.verifier,
+      code_verifier: changed.verifier,
     },
     source,
   )

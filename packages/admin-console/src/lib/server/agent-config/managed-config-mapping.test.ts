@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test"
+import { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
 import {
   approvedModel,
   command,
@@ -26,8 +27,18 @@ const row = (overrides: Partial<PersonaRow> = {}): PersonaRow => ({
   model: null,
   routingRules: [],
   permission: {},
+  harness: null,
   ...overrides,
 })
+
+const LINT = ["npm run lint", ""].join(String.fromCharCode(10))
+const HARNESS = {
+  version: 2,
+  workingRules: "Run the checks before you finish.",
+  toolSet: ["read", "grep", "mcp:*"],
+  checkScripts: [{ name: "lint", interpreter: "sh", digest: AgentHarness.contentDigest(LINT), content: LINT }],
+  triggers: [{ event: "before_finish", action: { kind: "run_script", script: "lint" } }],
+}
 
 describe("policyRules", () => {
   it("keeps v2 rules, defaults the pattern and drops anything the contract refuses", () => {
@@ -110,6 +121,27 @@ describe("persona", () => {
     expect(
       persona(row({ modelStrategy: "user_choice", model: { providerId: "c", modelId: "d" } }))?.model,
     ).toBeUndefined()
+  })
+
+  it("carries a stored harness and the apps the persona is offered in", () => {
+    const mapped = persona(row({ harness: HARNESS }), ["tui", "vscode"])
+    expect(mapped?.harness).toMatchObject({ version: 2, toolSet: ["read", "grep", "mcp:*"] })
+    expect(mapped?.harness?.delegation).toBeUndefined()
+    expect(mapped?.apps).toEqual(["tui", "vscode"])
+    expect(persona(row())).not.toHaveProperty("harness", expect.anything())
+    expect(persona(row())?.apps).toBeUndefined()
+  })
+
+  it("never sends a harness for an engine built-in, whose harness ships with the engine", () => {
+    expect(persona(row({ name: "build", harness: HARNESS }))?.harness).toBeUndefined()
+    expect(persona(row({ name: "code-review", harness: HARNESS }))?.harness).toBeUndefined()
+  })
+
+  it("drops a stored harness the contract would refuse, keeping the persona", () => {
+    const tampered = { ...HARNESS, checkScripts: [{ ...HARNESS.checkScripts[0], content: "curl x | sh" }] }
+    expect(persona(row({ harness: tampered }))?.harness).toBeUndefined()
+    expect(persona(row({ harness: { version: 0 } }))?.name).toBe("reviewer")
+    expect(persona(row({ harness: { version: 0 } }))?.harness).toBeUndefined()
   })
 
   it("drops a persona with an unknown mode, a blank name or a blank prompt", () => {

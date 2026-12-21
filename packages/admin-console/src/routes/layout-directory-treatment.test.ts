@@ -53,6 +53,9 @@ mock.module("#db", () => ({
   db: () => {
     throw new Error("database unavailable in this test")
   },
+  withTenantDbTransaction: async () => {
+    throw new Error("database unavailable in this test")
+  },
 }))
 const realRuntimeEnv = await import("#runtime-env")
 mock.module("#runtime-env", () => ({

@@ -214,6 +214,17 @@ describe("nativeGatewayFrameToDelta", () => {
     })
   })
 
+  it("accepts a saved assistant UUID and rejects malformed completion identity", () => {
+    const assistantMessageId = "0192f7a0-0000-7000-8000-000000000007"
+    const finish = { finishReason: "stop", refusalClass: null, policyHold: null }
+    expect(frame("turn.finished", { ...finish, assistantMessageId })).toMatchObject({
+      type: "done", assistantMessageId,
+    })
+    expect(frame("turn.finished", { ...finish, assistantMessageId: "untrusted" })).toEqual({
+      type: "error", message: TURN_PROTOCOL_MESSAGE,
+    })
+  })
+
   it("carries the session hold when the session limit paused the chat", () => {
     const policyHold = {
       class: "network_outbound",

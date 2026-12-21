@@ -3,6 +3,9 @@
   import StatCard from "#lib/components/StatCard.svelte"
   import EmptyState from "#lib/components/EmptyState.svelte"
   import Badge from "#lib/components/Badge.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterToggle from "#lib/components/filters/FilterToggle.svelte"
   import {
     GATEWAY_OPS_CAPABILITY_PANEL,
     GATEWAY_OPS_CE_COPY,
@@ -70,6 +73,36 @@
   const includeRedactedCounts = $derived(
     appliedFilters.find((f) => f.key === "includeRedactedCounts")?.value === "true" ||
       appliedFilters.find((f) => f.key === "includeRedactedCounts")?.value === "1",
+  )
+  let sourceDraft = $derived(selectedSource)
+  let providerDraft = $derived(selectedProvider)
+  let modelDraft = $derived(selectedModel)
+  let outcomeDraft = $derived(selectedOutcome)
+  let errorClassDraft = $derived(selectedErrorClass)
+  let fingerprintDraft = $derived(selectedFingerprint)
+  let redactedDraft = $derived(includeRedactedCounts)
+
+  function menuOptions(
+    anyLabel: string,
+    options: readonly string[],
+    selected: string,
+  ): ReadonlyArray<{ value: string; label: string }> {
+    const unlisted = selected && !options.includes(selected) ? [{ value: selected, label: sanitizeGatewayOpsBreakdownKey(selected) }] : []
+    return [{ value: "", label: anyLabel }, ...unlisted, ...options.map((option) => ({ value: option, label: option }))]
+  }
+
+  const sourceOptions = $derived(menuOptions("Any source", filterOptions.sourceSurface, selectedSource))
+  const providerOptions = $derived(menuOptions("Any provider", filterOptions.provider, selectedProvider))
+  const modelOptions = $derived(menuOptions("Any model", filterOptions.model, selectedModel))
+  const outcomeOptions = $derived(menuOptions("Any outcome", filterOptions.outcome, selectedOutcome))
+  const errorClassOptions = $derived(menuOptions("Any error class", filterOptions.errorClass, selectedErrorClass))
+  const fingerprintOptions = $derived(
+    menuOptions("Any fingerprint", filterOptions.integrationKeyFingerprint, selectedFingerprint),
+  )
+  const providerAvailable = $derived(filterOptions.provider.length > 0 || selectedProvider !== "")
+  const modelAvailable = $derived(filterOptions.model.length > 0 || selectedModel !== "")
+  const fingerprintAvailable = $derived(
+    filterOptions.integrationKeyFingerprint.length > 0 || selectedFingerprint !== "",
   )
   const emptyDetail = $derived(
     aggregate.status === "empty"
@@ -248,161 +281,71 @@
     </div>
   </aside>
 
-  <form
-    method="GET"
-    class="card space-y-3 p-4"
-    aria-label="Gateway Ops filters"
-    data-testid="gateway-ops-filters"
-  >
-    <div class="flex flex-wrap items-end gap-3">
-      <div>
-        <label for="gateway-ops-from" class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]"
-          >From</label
-        >
-        <input
-          id="gateway-ops-from"
-          type="date"
-          name="from"
-          value={fromValue}
-          class="input-field"
-        />
-      </div>
-      <div>
-        <label for="gateway-ops-to" class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]"
-          >To</label
-        >
-        <input id="gateway-ops-to" type="date" name="to" value={toValue} class="input-field" />
-      </div>
-      <div>
-        <label
-          for="gateway-ops-source"
-          class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]">Source</label
-        >
-        <select id="gateway-ops-source" name="sourceSurface" class="select-field min-w-[10rem]">
-          <option value="">All</option>
-          {#each filterOptions.sourceSurface as option}
-            <option value={option} selected={option === selectedSource}>{option}</option>
-          {/each}
-        </select>
-      </div>
-      <div>
-        <label
-          for="gateway-ops-provider"
-          class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]">Provider</label
-        >
-        <select
-          id="gateway-ops-provider"
-          name="provider"
-          class="select-field min-w-[10rem]"
-          disabled={filterOptions.provider.length === 0 && selectedProvider === ""}
-        >
-          <option value="">All</option>
-          {#if selectedProvider && !filterOptions.provider.includes(selectedProvider)}
-            <option value={selectedProvider} selected>{sanitizeGatewayOpsBreakdownKey(selectedProvider)}</option>
-          {/if}
-          {#each filterOptions.provider as option}
-            <option value={option} selected={option === selectedProvider}>{option}</option>
-          {/each}
-        </select>
-      </div>
-      <div>
-        <label for="gateway-ops-model" class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]"
-          >Model</label
-        >
-        <select
-          id="gateway-ops-model"
-          name="model"
-          class="select-field min-w-[10rem]"
-          disabled={filterOptions.model.length === 0 && selectedModel === ""}
-        >
-          <option value="">All</option>
-          {#if selectedModel && !filterOptions.model.includes(selectedModel)}
-            <option value={selectedModel} selected>{sanitizeGatewayOpsBreakdownKey(selectedModel)}</option>
-          {/if}
-          {#each filterOptions.model as option}
-            <option value={option} selected={option === selectedModel}>{option}</option>
-          {/each}
-        </select>
-      </div>
-      <div>
-        <label
-          for="gateway-ops-outcome"
-          class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]">Outcome</label
-        >
-        <select id="gateway-ops-outcome" name="outcome" class="select-field min-w-[10rem]">
-          <option value="">All</option>
-          {#each filterOptions.outcome as option}
-            <option value={option} selected={option === selectedOutcome}>{option}</option>
-          {/each}
-        </select>
-      </div>
-      <div>
-        <label
-          for="gateway-ops-error-class"
-          class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]"
-          >Error class</label
-        >
-        <select id="gateway-ops-error-class" name="errorClass" class="select-field min-w-[10rem]">
-          <option value="">All</option>
-          {#each filterOptions.errorClass as option}
-            <option value={option} selected={option === selectedErrorClass}>{option}</option>
-          {/each}
-        </select>
-      </div>
-      <button type="submit" class="btn-primary" data-testid="gateway-ops-filters-apply">
-        Apply filters
-      </button>
-      {#if hasActiveFilters}
-        <a href={data.clearFiltersHref} class="btn-ghost" data-testid="gateway-ops-filters-clear">
-          Clear filters ({appliedFilters.length})
-        </a>
-      {/if}
-    </div>
-
-    <details class="text-sm text-[var(--ellmgate-text)]" data-testid="gateway-ops-filters-advanced">
-      <summary class="cursor-pointer text-xs font-medium text-[var(--ellmgate-text-secondary)]">
-        Advanced filters
-      </summary>
-      <div class="mt-3 flex flex-wrap items-end gap-3">
-        <div>
-          <label
-            for="gateway-ops-fingerprint"
-            class="mb-1 block text-xs font-medium text-[var(--ellmgate-text-secondary)]"
-            >Integration-key fingerprint</label
-          >
-          <select
-            id="gateway-ops-fingerprint"
-            name="integrationKeyFingerprint"
-            class="select-field min-w-[12rem]"
-            disabled={filterOptions.integrationKeyFingerprint.length === 0 && selectedFingerprint === ""}
-          >
-            <option value="">All</option>
-            {#if selectedFingerprint && !filterOptions.integrationKeyFingerprint.includes(selectedFingerprint)}
-              <option value={selectedFingerprint} selected>
-                {sanitizeGatewayOpsBreakdownKey(selectedFingerprint)}
-              </option>
-            {/if}
-            {#each filterOptions.integrationKeyFingerprint as option}
-              <option value={option} selected={option === selectedFingerprint}>{option}</option>
-            {/each}
-          </select>
+  <form method="GET" class="space-y-2" aria-label="Gateway Ops filters" data-testid="gateway-ops-filters">
+    <FilterBar>
+      {#snippet filters()}
+        <div class="flex items-center gap-1.5">
+          <label for="gateway-ops-from" class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">From</label>
+          <input id="gateway-ops-from" type="date" name="from" value={fromValue} class="input-field h-9 w-auto py-0" />
         </div>
-        <label class="flex items-center gap-2 text-xs font-medium text-[var(--ellmgate-text-secondary)]">
-          <input
-            type="checkbox"
-            name="includeRedactedCounts"
-            value="true"
-            checked={includeRedactedCounts}
-            class="rounded border-[var(--input)]"
-          />
-          Include redacted counts
-        </label>
-      </div>
-      <p class="mt-2 text-xs text-[var(--ellmgate-text-secondary)]">
-        Fingerprint filter uses safe fingerprint refs only — never full integration keys. Failover and cache status
-        are not filterable yet.
-      </p>
-    </details>
+        <div class="flex items-center gap-1.5">
+          <label for="gateway-ops-to" class="text-xs font-medium text-[var(--ellmgate-text-secondary)]">To</label>
+          <input id="gateway-ops-to" type="date" name="to" value={toValue} class="input-field h-9 w-auto py-0" />
+        </div>
+        <FilterMenu label="Source" bind:value={sourceDraft} options={sourceOptions} defaultValue="" />
+        <input type="hidden" name="sourceSurface" value={sourceDraft} />
+        <FilterMenu
+          label="Provider"
+          bind:value={providerDraft}
+          options={providerOptions}
+          defaultValue=""
+          searchable={providerOptions.length > 7}
+        />
+        {#if providerAvailable}
+          <input type="hidden" name="provider" value={providerDraft} />
+        {/if}
+        <FilterMenu
+          label="Model"
+          bind:value={modelDraft}
+          options={modelOptions}
+          defaultValue=""
+          searchable={modelOptions.length > 7}
+        />
+        {#if modelAvailable}
+          <input type="hidden" name="model" value={modelDraft} />
+        {/if}
+        <FilterMenu label="Outcome" bind:value={outcomeDraft} options={outcomeOptions} defaultValue="" />
+        <input type="hidden" name="outcome" value={outcomeDraft} />
+        <FilterMenu label="Error class" bind:value={errorClassDraft} options={errorClassOptions} defaultValue="" />
+        <input type="hidden" name="errorClass" value={errorClassDraft} />
+        <FilterMenu
+          label="Key fingerprint"
+          bind:value={fingerprintDraft}
+          options={fingerprintOptions}
+          defaultValue=""
+          searchable={fingerprintOptions.length > 7}
+        />
+        {#if fingerprintAvailable}
+          <input type="hidden" name="integrationKeyFingerprint" value={fingerprintDraft} />
+        {/if}
+        <FilterToggle label="Include redacted counts" bind:pressed={redactedDraft} />
+        {#if redactedDraft}
+          <input type="hidden" name="includeRedactedCounts" value="true" />
+        {/if}
+      {/snippet}
+      {#snippet sort()}
+        {#if hasActiveFilters}
+          <a href={data.clearFiltersHref} class="btn-ghost h-9 py-0" data-testid="gateway-ops-filters-clear">
+            Clear filters ({appliedFilters.length})
+          </a>
+        {/if}
+        <button type="submit" class="btn-primary h-9 py-0" data-testid="gateway-ops-filters-apply">Apply filters</button>
+      {/snippet}
+    </FilterBar>
+    <p class="text-xs text-[var(--ellmgate-text-secondary)]">
+      Fingerprint filter uses safe fingerprint refs only — never full integration keys.
+      Failover and cache status are not filterable yet.
+    </p>
   </form>
 
   {#if appliedFilters.length > 0}

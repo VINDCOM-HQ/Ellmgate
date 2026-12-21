@@ -1,6 +1,6 @@
 use ellmgate_engine_api::enrollment::{SignInProvider, SignInSettings};
 
-pub const DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:19284/auth/callback";
+pub const DEFAULT_REDIRECT_URI: &str = "https://127.0.0.1:19284/auth/callback";
 
 const DISCOVERY_SUFFIX: &str = "/.well-known/openid-configuration";
 
@@ -35,7 +35,9 @@ fn loopback(url: &reqwest::Url) -> bool {
 fn secure(raw: &str) -> Option<reqwest::Url> {
     let url = reqwest::Url::parse(raw).ok()?;
     let transport = url.scheme() == "https"
-        || (cfg!(debug_assertions) && url.scheme() == "http" && loopback(&url));
+        || (ellmgate_engine_api::launch::development_transport()
+            && url.scheme() == "http"
+            && loopback(&url));
     let clean = url.query().is_none()
         && url.fragment().is_none()
         && url.username().is_empty()
@@ -93,7 +95,10 @@ mod tests {
 
     #[test]
     fn every_config_redirects_to_the_literal_ipv4_loopback_address() {
-        assert_eq!(DEFAULT_REDIRECT_URI, "http://127.0.0.1:19284/auth/callback");
+        assert_eq!(
+            DEFAULT_REDIRECT_URI,
+            "https://127.0.0.1:19284/auth/callback"
+        );
         let local = from_settings(settings(
             SignInProvider::Local,
             "https://console.example.com",

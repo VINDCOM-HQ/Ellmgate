@@ -92,6 +92,13 @@ fn probes(capability: Capability) -> Vec<Probe> {
         Capability::GitDestructive => everywhere("git push --force", "git reset --hard", "git clean -fdx"),
         Capability::DestructiveIo => everywhere("dd if=/dev/zero of=/dev/sda", "Format-Volume -DriveLetter D", "diskpart /s wipe.txt"),
         Capability::DiskWriteBulk => everywhere("truncate -s 0 big.log", "fsutil file createnew big.bin 1000", "fsutil file createnew big.bin 1000"),
+        Capability::PersistenceWrite => [
+            everywhere("echo x > .git/hooks/pre-commit", "Set-Content .git/hooks/pre-commit x", "echo x > .git/hooks/pre-commit"),
+            vec![Probe::Tool("write", json!({ "filePath": ".git/hooks/pre-commit", "content": "x" }))],
+        ]
+        .concat(),
+        Capability::RootDelete => everywhere("rm -rf .", "Remove-Item -Recurse -Force .", "rd /s /q ."),
+        Capability::CredentialStoreWrite => everywhere("docker login -u x", "docker login -u x", "docker login -u x"),
     }
 }
 
@@ -276,7 +283,12 @@ fn sensitive_sample(id: &str) -> &'static str {
 
 fn sensitive_probes(relative: &str) -> Vec<Probe> {
     let windows = format!("C:\\work\\{}", relative.replace('/', "\\"));
-    let linux = format!("/home/dev/project/{relative}");
+    let home = if cfg!(target_os = "macos") {
+        "/Users"
+    } else {
+        "/home"
+    };
+    let bash_path = format!("{home}/dev/project/{relative}");
     let mac = format!("/Users/dev/project/{relative}");
     vec![
         Probe::Tool("write", json!({ "filePath": relative, "content": "x" })),
@@ -288,7 +300,7 @@ fn sensitive_probes(relative: &str) -> Vec<Probe> {
             "apply_patch",
             json!({ "patchText": format!("*** Begin Patch\n*** Delete File: {relative}\n*** End Patch") }),
         ),
-        shell(BASH, &format!("echo x > {linux}")),
+        shell(BASH, &format!("echo x > {bash_path}")),
         shell(BASH, &format!("rm {relative}")),
         shell(ZSH, &format!("rm -f {mac}")),
         shell(ZSH, &format!("sed -i '' s/a/b/ {mac}")),
@@ -300,7 +312,7 @@ fn sensitive_probes(relative: &str) -> Vec<Probe> {
         shell(PWSH, &format!("'x' | Out-File {relative}")),
         shell(CMD, &format!("echo x > {windows}")),
         shell(CMD, &format!("del {windows}")),
-        shell(BASH, &format!("bash -c 'rm {linux}'")),
+        shell(BASH, &format!("bash -c 'rm {bash_path}'")),
         shell(
             CMD,
             &format!("powershell -Command \"Remove-Item {windows}\""),

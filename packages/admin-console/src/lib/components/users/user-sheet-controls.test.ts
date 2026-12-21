@@ -1,10 +1,13 @@
-import { describe, expect, it } from "bun:test"
+import { afterAll, describe, expect, it, mock } from "bun:test"
 import { render } from "svelte/server"
 import { registerSvelteSsr } from "../../../../test-support/svelte-ssr.ts"
 
 registerSvelteSsr()
 
-const { default: AddUserSheet } = await import("./AddUserSheet.svelte")
+mock.module("$app/state", () => ({ page: { data: {}, url: new URL("https://console.example.test/users/new") } }))
+mock.module("$app/navigation", () => ({ beforeNavigate: () => {}, goto: async () => {} }))
+mock.module("#lib/stores/toast.svelte.ts", () => ({ addToast: () => {} }))
+const { default: UserCreate } = await import("../../../routes/users/UserCreate.svelte")
 const { default: UserDepartmentField } = await import("./UserDepartmentField.svelte")
 
 const FINANCE_ID = "d1000000-0000-4000-8000-000000000002"
@@ -28,17 +31,11 @@ function departmentField(canManage: boolean): string {
   }).body
 }
 
-describe("AddUserSheet", () => {
+describe("UserCreate", () => {
   it("asks for an email and a temporary password of 12 to 128 characters", () => {
-    const body = render(AddUserSheet, {
-      props: {
-        addUserOpen: true,
-        newUserEmail: "",
-        newUserPassword: "",
-        creatingUser: false,
-        createMemberUser: () => undefined,
-      },
-    }).body
+    const body = render(UserCreate).body
+    expect(body).toContain('>Back</a>')
+    expect(body).not.toContain('role="dialog"')
     expect(body).toMatch(/<input[^>]*type="email"[^>]*required/)
     expect(body).toMatch(/<input[^>]*type="password"[^>]*minlength="12"/)
     expect(body).toContain("12 to 128 characters")
@@ -61,3 +58,5 @@ describe("UserDepartmentField", () => {
     expect(reader).not.toContain("Engineering (ENG)")
   })
 })
+
+afterAll(() => mock.restore())

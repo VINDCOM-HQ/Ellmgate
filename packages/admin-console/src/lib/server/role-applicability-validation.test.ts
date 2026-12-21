@@ -1,5 +1,10 @@
-import { describe, expect, test } from "bun:test"
-import { roleConfigurationIsComplete, validateRoleApplicability } from "./role-applicability-validation"
+import { describe, expect, it, test } from "bun:test"
+import {
+  roleChangeNeedsIdentityProviderGroups,
+  roleConfigurationIsComplete,
+  validateRoleApplicability,
+} from "./role-applicability-validation"
+import { roleAppliesToSubject } from "./role-matching"
 
 const ADMIN = { manage_admin_roles: true }
 const VIEWER = { use_agent: true }
@@ -28,6 +33,24 @@ describe("role applicability validation", () => {
     }
     expect(roleConfigurationIsComplete(opsViewer)).toBe(false)
     expect(roleConfigurationIsComplete({ ...opsViewer, idpGroupIds: ["ops"] })).toBe(true)
+  })
+
+  test("checks the same group list the role matcher uses", () => {
+    const legacyOnly = {
+      applicability: "explicit_groups",
+      idpGroupIds: [],
+      entraGroupIds: ["legacy"],
+      permissions: VIEWER,
+    }
+    expect(validateRoleApplicability(legacyOnly).ok).toBe(true)
+    expect(roleAppliesToSubject(legacyOnly, new Set(["legacy"]))).toBe(true)
+
+    const blankIdpOverLegacy = { ...legacyOnly, idpGroupIds: [" "] }
+    expect(validateRoleApplicability(blankIdpOverLegacy)).toMatchObject({
+      ok: false,
+      reasonCode: "explicit_groups_requires_groups",
+    })
+    expect(roleAppliesToSubject(blankIdpOverLegacy, new Set(["legacy"]))).toBe(false)
   })
 
   test("explicit_subjects with zero subjects is rejected", () => {
@@ -110,5 +133,132 @@ describe("role applicability validation", () => {
       permissions: ADMIN,
     })
     expect(strippedSubjects.ok).toBe(false)
+  })
+})
+
+describe("roleChangeNeedsIdentityProviderGroups", () => {
+  const groupRole = { applicability: "explicit_groups", groupIds: ["eng"] }
+  const subjectRole = { applicability: "explicit_subjects", groupIds: [] }
+  const ownerAdmin = { applicability: "explicit_groups", groupIds: ["local_admin_group", "local_admin_group"] }
+
+  it("needs the licence to create a group-scoped role or a role carrying group IDs", () => {
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: null,
+        applicability: "explicit_groups",
+        groupIds: ["eng"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: null,
+        applicability: "explicit_groups",
+        groupIds: [],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: null,
+        applicability: "explicit_subjects",
+        groupIds: ["local_admin_group"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+  })
+
+  it("does not need the licence for roles without groups", () => {
+    for (const applicability of ["explicit_subjects", "tenant_default"]) {
+      expect(
+        roleChangeNeedsIdentityProviderGroups({
+          stored: null,
+          applicability,
+          groupIds: [],
+          reservedBindingAllowed: false,
+        }),
+      ).toBe(false)
+    }
+  })
+
+  it("needs the licence to switch a role to groups or add a group to it", () => {
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: subjectRole,
+        applicability: "explicit_groups",
+        groupIds: ["eng"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: { applicability: "explicit_subjects", groupIds: ["eng"] },
+        applicability: "explicit_groups",
+        groupIds: ["eng"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: groupRole,
+        applicability: "explicit_groups",
+        groupIds: ["eng", "ops"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
+  })
+
+  it("lets a group role keep or shrink its groups and lets any role leave groups", () => {
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: groupRole,
+        applicability: "explicit_groups",
+        groupIds: ["eng", "eng"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(false)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: { applicability: "explicit_groups", groupIds: ["eng", "ops"] },
+        applicability: "explicit_groups",
+        groupIds: ["eng"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(false)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: groupRole,
+        applicability: "explicit_subjects",
+        groupIds: [],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(false)
+  })
+
+  it("allows only the owner group binding on the built-in Global Administrator", () => {
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: { applicability: "explicit_subjects", groupIds: [] },
+        applicability: "explicit_groups",
+        groupIds: ["local_admin_group"],
+        reservedBindingAllowed: true,
+      }),
+    ).toBe(false)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: ownerAdmin,
+        applicability: "explicit_groups",
+        groupIds: ["local_admin_group", "eng"],
+        reservedBindingAllowed: true,
+      }),
+    ).toBe(true)
+    expect(
+      roleChangeNeedsIdentityProviderGroups({
+        stored: { applicability: "explicit_subjects", groupIds: [] },
+        applicability: "explicit_groups",
+        groupIds: ["local_admin_group"],
+        reservedBindingAllowed: false,
+      }),
+    ).toBe(true)
   })
 })

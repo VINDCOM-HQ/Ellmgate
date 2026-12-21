@@ -8,6 +8,7 @@ import { logger } from "#lib/server/server-logger.ts"
 import { isGuestClaims } from "#lib/server/directory-identity.ts"
 import { decodeJwtPayload } from "#lib/server/jwt-decode.ts"
 import { presentedBearer } from "#lib/server/bearer.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const MAX_GROUPS = 500
 const FUTURE_SKEW_MS = 5 * 60_000
@@ -24,7 +25,8 @@ export type InteractiveSignIn = {
 
 export function snapshotGroups(groups: readonly string[] | null): string[] | null {
   if (!groups) return null
-  return [...new Set(groups.filter((group) => group.length > 0 && group.length <= 256))].slice(0, MAX_GROUPS)
+  const external = ReservedGroups.withoutReserved(groups)
+  return [...new Set(external.filter((group) => group.length > 0 && group.length <= 256))].slice(0, MAX_GROUPS)
 }
 
 export async function recordInteractiveSignIn(input: InteractiveSignIn): Promise<void> {

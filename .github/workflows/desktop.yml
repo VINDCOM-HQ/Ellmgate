@@ -49,6 +49,7 @@ jobs:
   verify:
     name: Desktop check (linux)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -90,10 +91,122 @@ jobs:
         working-directory: packages/desktop/src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
 
+  windows-sidecars:
+    name: Build Windows sidecars (x64)
+    if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      manifest_sha256: ${{ steps.sidecar-digest.outputs.manifest_sha256 }}
+    env:
+      RUST_TARGET: x86_64-pc-windows-msvc
+      ELLMGATE_RELEASE: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Install Rust for the sidecars
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          targets: ${{ env.RUST_TARGET }}
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build engine sidecar
+        id: engine
+        working-directory: packages/ellmgate-engine
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          sh scripts/engine-edition.sh build --release --locked --target "$RUST_TARGET"
+          echo "binary=packages/ellmgate-engine/target/$RUST_TARGET/release/$(sh scripts/engine-edition.sh binary)" >> "$GITHUB_OUTPUT"
+      - name: Stage the engine sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: ${{ steps.engine.outputs.binary }}
+          sidecar: ellmgate-engine-${{ env.RUST_TARGET }}
+
+      - name: Build sandbox sidecar (Windows)
+        if: runner.os == 'Windows'
+        working-directory: packages/sandbox-win
+        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-sandbox-win
+      - name: Stage the sandbox sidecar (Windows)
+        if: runner.os == 'Windows'
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: packages/sandbox-win/target/${{ env.RUST_TARGET }}/release/ellmgate-sandbox
+          sidecar: ellmgate-sandbox-${{ env.RUST_TARGET }}
+
+      - name: Build netproxy sidecar
+        working-directory: packages/sandbox-netproxy
+        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-netproxy
+      - name: Stage the netproxy sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: packages/sandbox-netproxy/target/${{ env.RUST_TARGET }}/release/ellmgate-netproxy
+          sidecar: ellmgate-netproxy-${{ env.RUST_TARGET }}
+
+      - name: Build terminal client sidecar
+        id: tui
+        working-directory: packages/ellmgate-tui
+        run: |
+          export CARGO_TARGET_DIR="$PWD/target"
+          sh scripts/tui-edition.sh build --release --locked --target "$RUST_TARGET"
+          echo "binary=packages/ellmgate-tui/target/$RUST_TARGET/release/$(sh scripts/tui-edition.sh binary)" >> "$GITHUB_OUTPUT"
+      - name: Stage the terminal client sidecar
+        uses: ./.github/actions/stage-sidecar
+        with:
+          binary: ${{ steps.tui.outputs.binary }}
+          sidecar: ellmgate-tui-${{ env.RUST_TARGET }}
+
+      - name: Collect the four built Windows sidecars
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/windows-sidecars"
+          for name in ellmgate-engine ellmgate-sandbox ellmgate-netproxy ellmgate-tui; do
+            cp "$SIDECAR_DIR/$name-$RUST_TARGET.exe" "$RUNNER_TEMP/windows-sidecars/"
+          done
+
+      - name: Record sidecar checksums
+        id: sidecar-digest
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/windows-sidecars"
+          sha256sum ellmgate-{engine,sandbox,netproxy,tui}-"$RUST_TARGET".exe > SHA256SUMS
+          echo "manifest_sha256=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the sidecars
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-sidecars-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-sidecars
+          if-no-files-found: error
+          retention-days: 1
+
   installers:
     name: Build ${{ matrix.label }}
+    needs: windows-sidecars
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -138,18 +251,29 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Build engine sidecar
-        id: engine
-        working-directory: packages/ellmgate-engine
-        run: |
-          export CARGO_TARGET_DIR="$PWD/target"
-          sh scripts/engine-edition.sh build --release --locked --target "$RUST_TARGET"
-          echo "binary=packages/ellmgate-engine/target/$RUST_TARGET/release/$(sh scripts/engine-edition.sh binary)" >> "$GITHUB_OUTPUT"
-      - name: Stage the engine sidecar
-        uses: ./.github/actions/stage-sidecar
+      - name: Collect the sidecars from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          binary: ${{ steps.engine.outputs.binary }}
-          sidecar: ellmgate-engine-${{ matrix.rust_target }}
+          name: windows-sidecars-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-sidecars
+
+      - name: Verify the sidecar checksums before packaging
+        env:
+          SIDECAR_MANIFEST_SHA256: ${{ needs.windows-sidecars.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/windows-sidecars"
+          [[ "$SIDECAR_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  SHA256SUMS\n' "$SIDECAR_MANIFEST_SHA256" | sha256sum -c -
+          sha256sum -c SHA256SUMS
+
+      - name: Stage the verified Windows sidecars
+        run: |
+          set -euo pipefail
+          mkdir -p "$SIDECAR_DIR"
+          for name in ellmgate-engine ellmgate-sandbox ellmgate-netproxy ellmgate-tui; do
+            cp "$RUNNER_TEMP/windows-sidecars/$name-$RUST_TARGET.exe" "$SIDECAR_DIR/"
+          done
 
       - name: Check the engine sidecar edition
         env:
@@ -171,39 +295,6 @@ jobs:
           fi
           echo "engine sidecar edition: $REPORTED"
 
-      - name: Build sandbox sidecar (Windows)
-        if: runner.os == 'Windows'
-        working-directory: packages/sandbox-win
-        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-sandbox-win
-      - name: Stage the sandbox sidecar (Windows)
-        if: runner.os == 'Windows'
-        uses: ./.github/actions/stage-sidecar
-        with:
-          binary: packages/sandbox-win/target/${{ matrix.rust_target }}/release/ellmgate-sandbox
-          sidecar: ellmgate-sandbox-${{ matrix.rust_target }}
-
-      - name: Build netproxy sidecar
-        working-directory: packages/sandbox-netproxy
-        run: cargo build --locked --release --target "$RUST_TARGET" -p ellmgate-netproxy
-      - name: Stage the netproxy sidecar
-        uses: ./.github/actions/stage-sidecar
-        with:
-          binary: packages/sandbox-netproxy/target/${{ matrix.rust_target }}/release/ellmgate-netproxy
-          sidecar: ellmgate-netproxy-${{ matrix.rust_target }}
-
-      - name: Build terminal client sidecar
-        id: tui
-        working-directory: packages/ellmgate-tui
-        run: |
-          export CARGO_TARGET_DIR="$PWD/target"
-          sh scripts/tui-edition.sh build --release --locked --target "$RUST_TARGET"
-          echo "binary=packages/ellmgate-tui/target/$RUST_TARGET/release/$(sh scripts/tui-edition.sh binary)" >> "$GITHUB_OUTPUT"
-      - name: Stage the terminal client sidecar
-        uses: ./.github/actions/stage-sidecar
-        with:
-          binary: ${{ steps.tui.outputs.binary }}
-          sidecar: ellmgate-tui-${{ matrix.rust_target }}
-
       - name: Build the Windows MSI
         if: runner.os == 'Windows'
         run: bun packaging/tools/build-msi.ts --arch "$PACKAGE_ARCH" --out "$RUNNER_TEMP/packages"
@@ -216,10 +307,95 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  macos-build:
-    name: Build macOS binaries and app (universal)
+  macos-sidecars:
+    name: Build macOS sidecars (universal)
     if: (startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != '') && github.repository != 'VINDCOM-HQ/ellmgate'
     runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    outputs:
+      manifest_sha256: ${{ steps.sidecar-digest.outputs.manifest_sha256 }}
+    env:
+      ELLMGATE_RELEASE: "1"
+      MACOS_TARGETS: aarch64-apple-darwin x86_64-apple-darwin
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use the exported Community tree
+        if: inputs.source-artifact != ''
+        uses: ./.github/actions/use-community-tree
+        with:
+          artifact: ${{ inputs.source-artifact }}
+
+      - name: Install Rust for the sidecars
+        uses: ./.github/actions/rust-toolchain
+        with:
+          toolchain: "1.93"
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Release version
+        id: version
+        uses: ./.github/actions/desktop-release-version
+      - name: Stamp every binary with the release version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Build engine, TUI and netproxy for both architectures and merge them
+        run: |
+          set -euo pipefail
+          universal="$RUNNER_TEMP/universal"
+          mkdir -p "$universal"
+          engine_bin="$(sh packages/ellmgate-engine/scripts/engine-edition.sh binary)"
+          tui_bin="$(sh packages/ellmgate-tui/scripts/tui-edition.sh binary)"
+          read -r -a targets <<< "$MACOS_TARGETS"
+          for target in "${targets[@]}"; do
+            (cd packages/ellmgate-engine && CARGO_TARGET_DIR="$PWD/target" sh scripts/engine-edition.sh build --release --locked --target "$target")
+            (cd packages/ellmgate-tui && CARGO_TARGET_DIR="$PWD/target" sh scripts/tui-edition.sh build --release --locked --target "$target")
+            (cd packages/sandbox-netproxy && cargo build --locked --release --target "$target" -p ellmgate-netproxy)
+            (cd packages/logdir-rs && cargo build --locked --release --target "$target" -p ellmgate-logdir)
+          done
+          lipo -create -output "$universal/ellmgate-engine" \
+            "packages/ellmgate-engine/target/aarch64-apple-darwin/release/$engine_bin" \
+            "packages/ellmgate-engine/target/x86_64-apple-darwin/release/$engine_bin"
+          lipo -create -output "$universal/ellmgate-tui" \
+            "packages/ellmgate-tui/target/aarch64-apple-darwin/release/$tui_bin" \
+            "packages/ellmgate-tui/target/x86_64-apple-darwin/release/$tui_bin"
+          lipo -create -output "$universal/ellmgate-netproxy" \
+            packages/sandbox-netproxy/target/aarch64-apple-darwin/release/ellmgate-netproxy \
+            packages/sandbox-netproxy/target/x86_64-apple-darwin/release/ellmgate-netproxy
+          lipo -create -output "$universal/ellmgate-logdir" \
+            packages/logdir-rs/target/aarch64-apple-darwin/release/ellmgate-logdir \
+            packages/logdir-rs/target/x86_64-apple-darwin/release/ellmgate-logdir
+
+      - name: Record sidecar checksums
+        id: sidecar-digest
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/universal"
+          shasum -a 256 ellmgate-{engine,logdir,netproxy,tui} > SHA256SUMS
+          echo "manifest_sha256=$(shasum -a 256 SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the sidecars
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: macos-sidecars-${{ github.sha }}
+          path: ${{ runner.temp }}/universal
+          if-no-files-found: error
+          retention-days: 1
+
+  macos-build:
+    name: Build macOS binaries and app (universal)
+    needs: macos-sidecars
+    if: (startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != '') && github.repository != 'VINDCOM-HQ/ellmgate'
+    runs-on: macos-26
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -263,32 +439,21 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: echo "ELLMGATE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
-      - name: Build engine, TUI and netproxy for both architectures and merge them
+      - name: Collect the sidecars from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: macos-sidecars-${{ github.sha }}
+          path: ${{ runner.temp }}/universal
+
+      - name: Verify the sidecar checksums before packaging
+        env:
+          SIDECAR_MANIFEST_SHA256: ${{ needs.macos-sidecars.outputs.manifest_sha256 }}
         run: |
           set -euo pipefail
-          universal="$RUNNER_TEMP/universal"
-          mkdir -p "$universal"
-          engine_bin="$(sh packages/ellmgate-engine/scripts/engine-edition.sh binary)"
-          tui_bin="$(sh packages/ellmgate-tui/scripts/tui-edition.sh binary)"
-          read -r -a targets <<< "$MACOS_TARGETS"
-          for target in "${targets[@]}"; do
-            (cd packages/ellmgate-engine && CARGO_TARGET_DIR="$PWD/target" sh scripts/engine-edition.sh build --release --locked --target "$target")
-            (cd packages/ellmgate-tui && CARGO_TARGET_DIR="$PWD/target" sh scripts/tui-edition.sh build --release --locked --target "$target")
-            (cd packages/sandbox-netproxy && cargo build --locked --release --target "$target" -p ellmgate-netproxy)
-            (cd packages/logdir-rs && cargo build --locked --release --target "$target" -p ellmgate-logdir)
-          done
-          lipo -create -output "$universal/ellmgate-engine" \
-            "packages/ellmgate-engine/target/aarch64-apple-darwin/release/$engine_bin" \
-            "packages/ellmgate-engine/target/x86_64-apple-darwin/release/$engine_bin"
-          lipo -create -output "$universal/ellmgate-tui" \
-            "packages/ellmgate-tui/target/aarch64-apple-darwin/release/$tui_bin" \
-            "packages/ellmgate-tui/target/x86_64-apple-darwin/release/$tui_bin"
-          lipo -create -output "$universal/ellmgate-netproxy" \
-            packages/sandbox-netproxy/target/aarch64-apple-darwin/release/ellmgate-netproxy \
-            packages/sandbox-netproxy/target/x86_64-apple-darwin/release/ellmgate-netproxy
-          lipo -create -output "$universal/ellmgate-logdir" \
-            packages/logdir-rs/target/aarch64-apple-darwin/release/ellmgate-logdir \
-            packages/logdir-rs/target/x86_64-apple-darwin/release/ellmgate-logdir
+          cd "$RUNNER_TEMP/universal"
+          [[ "$SIDECAR_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  SHA256SUMS\n' "$SIDECAR_MANIFEST_SHA256" | shasum -a 256 -c -
+          shasum -a 256 -c SHA256SUMS
 
       - name: Build the machine services for both architectures and merge them
         run: |
@@ -345,6 +510,7 @@ jobs:
       needs.macos-build.result == 'success' && github.repository != 'VINDCOM-HQ/ellmgate' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/desktop-v'))
     runs-on: macos-26
+    timeout-minutes: 60
     environment: macos-signing
     permissions:
       contents: read
@@ -598,6 +764,7 @@ jobs:
     name: Build Linux engine, TUI and netproxy (x64, glibc 2.28)
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -681,6 +848,7 @@ jobs:
     name: Build the Desktop web UI once for every Linux Desktop build
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -736,6 +904,7 @@ jobs:
     needs: linux-desktop-ui
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-22.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -812,6 +981,7 @@ jobs:
     needs: [linux-cli, linux-desktop]
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     env:
@@ -931,6 +1101,7 @@ jobs:
     needs: linux-packages
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -1066,6 +1237,7 @@ jobs:
     needs: linux-packages
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -1113,6 +1285,7 @@ jobs:
       needs.linux-packages.result == 'success' &&
       needs.linux-install-test.result == 'success' && needs.linux-apparmor-test.result == 'success'
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: read
@@ -1218,6 +1391,7 @@ jobs:
     needs: supply-chain
     if: startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: write

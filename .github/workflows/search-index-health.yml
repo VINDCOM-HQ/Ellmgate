@@ -183,6 +183,7 @@ jobs:
         continue-on-error: true
         working-directory: packages/gateway
         env:
+          ELLMGATE_ENV: development
           GATEWAY_WEB_SEARCH_LIVE_URL: http://127.0.0.1:8888
         run: cargo test --locked --lib -- --ignored --nocapture web::searxng::tests::the_live_ web::service::tests::the_live_
 

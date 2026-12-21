@@ -1,6 +1,5 @@
 import { createEffect, createMemo, type ParentProps } from "solid-js"
 import { useNavigate, useParams } from "@solidjs/router"
-import { Toast } from "@ellmgate-ai/ui/feedback/toast"
 import { useModalStack } from "@ellmgate-ai/ui/providers/modal-stack"
 import { useTheme } from "@ellmgate-ai/ui/theme"
 import { useWorkbench } from "@/context/workbench/workbench"
@@ -15,13 +14,13 @@ import { useLocale } from "@/context/locale/locale"
 import { tryDecodeBase64 } from "@/utils/safe-base64"
 import { PreferencesDialog } from "@/components/settings/preferences-dialog"
 import { ProjectEditorDialog } from "@/components/project-editor/project-editor"
+import { createSidebarPins, type SidebarPins } from "./shell/sidebar-pins"
 import { WindowBar } from "@/components/window-bar/window-bar"
 import { getDraggableId } from "./shell/helpers"
 import { createPrefetchController } from "./shell/prefetch-controller"
 import { createAppearanceControls } from "./shell/appearance-controls"
 import { createLayoutPageStore } from "./shell/page-store"
 import { createSidebarHover } from "./shell/sidebar-hover"
-import { useUpdatePoller } from "./shell/update-poller"
 import { useAttentionAlerts } from "./shell/attention-alerts"
 import type { AgentSession } from "@ellmgate-ai/sdk"
 import { createWorkspaceActions } from "./shell/workspace-actions"
@@ -31,6 +30,7 @@ import { createSessionCycler } from "./shell/session-cycling"
 import { buildLayoutCommands } from "./shell/layout-commands"
 import { SidebarFrame } from "./shell/sidebar-frame"
 import { useLayoutWorkspaces } from "./shell/layout-workspaces"
+import { newChatDirectory } from "./shell/workspace-order"
 import {
   useProjectAutoselect,
   useProjectDeepLinks,
@@ -41,14 +41,16 @@ import {
 
 type DragMove = { draggable?: { id: string | number }; droppable?: { id: string | number } | null }
 
-function useProjectReorder() {
+function useProjectReorder(pins: SidebarPins) {
   const panes = useWorkbench()
   return ({ draggable, droppable }: DragMove) => {
     if (!draggable || !droppable) return
     const moving = String(draggable.id)
     const list = panes.projects.list()
+    const destination = String(droppable.id)
+    if (pins.projectPinned(moving) !== pins.projectPinned(destination)) return
     const from = list.findIndex((entry) => entry.worktree === moving)
-    const to = list.findIndex((entry) => entry.worktree === String(droppable.id))
+    const to = list.findIndex((entry) => entry.worktree === destination)
     if (to !== -1 && from !== to) panes.projects.move(moving, to)
   }
 }
@@ -80,6 +82,7 @@ export default function Layout(props: ParentProps) {
     route: routeRef,
   })
   const appearance = createAppearanceControls({ theme, i18n: lang })
+  const workspaces = useLayoutWorkspaces({ page, currentDir, ready: () => pageReady() && layoutReady() })
   const nav = createProjectNavigation({
     workbench: panes,
     engineLink: servers,
@@ -88,6 +91,7 @@ export default function Layout(props: ParentProps) {
     i18n: lang,
     navigate: go,
     lastSession: (directory) => page.store.lastSession[directory],
+    currentProject: () => workspaces.currentProject()?.worktree,
     resetHover: hover.resetIfFloating,
   })
   const actions = createWorkspaceActions({
@@ -101,7 +105,6 @@ export default function Layout(props: ParentProps) {
     resetHover: hover.resetIfFloating,
   })
 
-  useUpdatePoller({ hostBridge: host, preferences: prefs, i18n: lang })
   useAttentionAlerts({
     engineClient: engine,
     workspaceStore: synced,
@@ -115,7 +118,6 @@ export default function Layout(props: ParentProps) {
   useWindowChrome()
 
   const autoselecting = useProjectAutoselect({ pageReady, layoutReady, nav })
-  const workspaces = useLayoutWorkspaces({ page, currentDir, ready: () => pageReady() && layoutReady() })
   useRememberProject(pageReady, workspaces.currentProject)
   useRememberSession(page)
   useProjectDeepLinks((directory) => nav.openProject(directory))
@@ -134,6 +136,12 @@ export default function Layout(props: ParentProps) {
     open: nav.goToSession,
     unseenCount: (id) => alerts.session.unseenCount(id),
   })
+
+  const startSidebarChat = () => {
+    const project = panes.sidebar.tab() === "projects" ? workspaces.currentProject() : undefined
+    const directory = project?.worktree ?? newChatDirectory(synced.data.path.homePath, servers.projects.last())
+    if (directory) nav.openProject(directory, true, { newSession: true })
+  }
 
   const openSettings = () => dialogs.open(() => <PreferencesDialog />)
   const confirmDeleteSession = (session: AgentSession) =>
@@ -175,7 +183,8 @@ export default function Layout(props: ParentProps) {
     }),
   )
 
-  const reorder = useProjectReorder()
+  const pins = createSidebarPins(() => panes.projects.list())
+  const reorder = useProjectReorder(pins)
 
   const startDrag = (event: Parameters<typeof getDraggableId>[0]) => {
     const dragged = getDraggableId(event)
@@ -185,7 +194,7 @@ export default function Layout(props: ParentProps) {
   }
 
   return (
-    <div class="relative flex min-h-0 flex-1 select-none flex-col bg-background [&_[contenteditable]]:select-text [&_input]:select-text [&_textarea]:select-text">
+    <div class="relative flex min-h-0 flex-1 select-none flex-col bg-frame [&_[contenteditable]]:select-text [&_input]:select-text [&_textarea]:select-text">
       <WindowBar />
       <SidebarFrame
         hover={hover}
@@ -194,16 +203,18 @@ export default function Layout(props: ParentProps) {
           opened: () => panes.sidebar.opened(),
           aimMove: hover.aimMove,
           projects: () => panes.projects.list(),
+          pins,
           handleDragStart: startDrag,
           handleDragEnd: () => page.setStore("activeProject", undefined),
           handleDragOver: reorder,
-          openProjectLabel: lang.t("run.project.pick"),
+          onNewChat: startSidebarChat,
           onOpenProject: () => void nav.chooseProject(),
-          onSelectProject: (worktree) => nav.goToProject(worktree),
+          onSelectProject: (worktree) => nav.goToProject(worktree, { keepSidebar: true }),
+          onNewProjectChat: (worktree) => nav.goToProject(worktree, { newSession: true }),
           onCloseProject: nav.closeProject,
           onEditProject: (project) => dialogs.open(() => <ProjectEditorDialog project={project} />),
           homedir: () => synced.data.path.homePath,
-          currentDir,
+          currentProject: () => workspaces.currentProject()?.worktree,
           settingsLabel: () => lang.t("nav.prefs"),
           settingsKeybind: () => registry.keybind("prefs:show"),
           onOpenSettings: openSettings,
@@ -219,7 +230,6 @@ export default function Layout(props: ParentProps) {
       >
         {props.children}
       </SidebarFrame>
-      <Toast.Region />
     </div>
   )
 }

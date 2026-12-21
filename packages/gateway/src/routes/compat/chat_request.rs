@@ -60,7 +60,13 @@ const CHAT_FIELDS: FieldPolicy = FieldPolicy {
 };
 
 const MESSAGE_FIELDS: FieldPolicy = FieldPolicy {
-    honoured: &["role", "content", "tool_calls", "tool_call_id"],
+    honoured: &[
+        "role",
+        "content",
+        "tool_calls",
+        "tool_call_id",
+        "reasoning_content",
+    ],
     default_only: &[],
     unsupported: &["name", "refusal", "audio", "function_call"],
 };
@@ -273,6 +279,15 @@ fn parse_message(item: &Value, prefix: &str) -> Result<ClientMessage> {
     if !MESSAGE_ROLES.contains(&role) {
         return Err(refuse(UNSUPPORTED_VALUE, join(prefix, "role")));
     }
+    let reasoning_content = present(obj, "reasoning_content")
+        .map(|value| {
+            if role != "assistant" {
+                return Err(refuse(INVALID_VALUE, join(prefix, "reasoning_content")));
+            }
+            serde_json::from_value::<gateway_core::providers::ReasoningHistory>(value.clone())
+                .map_err(|_| refuse(INVALID_VALUE, join(prefix, "reasoning_content")))
+        })
+        .transpose()?;
     let content = parse_content(present(obj, "content"), &join(prefix, "content"))?;
     let tool_calls = present(obj, "tool_calls")
         .map(|value| {
@@ -293,6 +308,7 @@ fn parse_message(item: &Value, prefix: &str) -> Result<ClientMessage> {
         .transpose()?;
     let role = if role == "developer" { "system" } else { role };
     Ok(ClientMessage {
+        reasoning_content,
         role: role.to_string(),
         content: content.text,
         tool_calls,

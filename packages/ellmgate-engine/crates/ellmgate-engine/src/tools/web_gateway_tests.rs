@@ -104,7 +104,7 @@ fn stand_in_gateway_with_headers(
             })
             .collect()
     });
-    (format!("http://{address}"), handle)
+    (crate::gateway_device::fixture_url(address), handle)
 }
 
 fn endpoint(base_url: &str, token: &str) -> Endpoint {

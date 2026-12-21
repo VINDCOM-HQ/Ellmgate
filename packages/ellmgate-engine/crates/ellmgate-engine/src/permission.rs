@@ -12,15 +12,20 @@ mod rules;
 mod intent;
 
 #[path = "permission_approvals.rs"]
-mod approvals;
+pub(crate) mod approvals;
 
 #[path = "permission_reply.rs"]
 mod reply_refusal;
 
+#[path = "permission_ceiling.rs"]
+mod ceiling;
+
+pub(crate) use ceiling::decide_for_session;
+
 pub use reply_refusal::ReplyRefusal;
 
-pub(crate) use intent::globs_overlap;
 use intent::{IntentMatch, intent_match};
+pub(crate) use intent::{changes_secret_file, globs_overlap};
 
 pub(crate) use rules::AUTHORITY_ONLY;
 pub(crate) use rules::governing_rule;
@@ -134,15 +139,7 @@ fn default_ask_rule(permission: &str) -> Value {
 }
 
 fn protected_path_denies() -> Vec<Value> {
-    crate::shell_parser::DEFAULT_PROTECTED_PATHS
-        .iter()
-        .flat_map(|p| {
-            [
-                json!({ "permission": "*", "intent": "delete", "pathPattern": p, "pattern": "*", "action": "deny" }),
-                json!({ "permission": "*", "intent": "write", "pathPattern": p, "pattern": "*", "action": "deny" }),
-            ]
-        })
-        .collect()
+    intent::path_changes(crate::shell_parser::DEFAULT_PROTECTED_PATHS)
 }
 
 fn intent_layers<'a>(protected: &'a [Value], rulesets: &[&'a [Value]]) -> Vec<&'a [Value]> {
@@ -317,7 +314,7 @@ fn intent_decisions(
     permission: &str,
     normalised: Option<&crate::shell_parser::NormalisedCommand>,
     rulesets: &[&[Value]],
-) -> Vec<Value> {
+) -> Vec<Option<Value>> {
     let Some(normalised) = normalised else {
         return Vec::new();
     };
@@ -326,20 +323,37 @@ fn intent_decisions(
         .intents
         .iter()
         .filter(|intent| intent.is_policy_intent())
-        .map(|intent| {
-            matching_intent_rule(permission, intent, rulesets, protected)
-                .unwrap_or_else(|| default_ask_rule(permission))
-        });
+        .map(|intent| matching_intent_rule(permission, intent, rulesets, protected));
     let scoped = normalised
         .scoped
         .iter()
         .filter(|intent| intent.is_policy_intent())
-        .filter_map(|intent| matching_intent_rule(permission, intent, rulesets, protected));
-    let mut decisions: Vec<Value> = parsed.chain(scoped).collect();
+        .filter_map(|intent| matching_intent_rule(permission, intent, rulesets, protected))
+        .map(Some);
+    let mut decisions: Vec<Option<Value>> = parsed.chain(scoped).collect();
     if normalised.opaque {
-        decisions.extend(opaque_command_rules(permission, rulesets));
+        decisions.extend(
+            opaque_command_rules(permission, rulesets)
+                .into_iter()
+                .map(Some),
+        );
     }
     decisions
+}
+
+fn ungoverned_intent_rule(permission: &str, deciding: &Value) -> Value {
+    intent::catch_all_decision(deciding).unwrap_or_else(|| default_ask_rule(permission))
+}
+
+fn settled_intents(permission: &str, intents: &[Option<Value>], deciding: &Value) -> Vec<Value> {
+    intents
+        .iter()
+        .map(|decision| {
+            decision
+                .clone()
+                .unwrap_or_else(|| ungoverned_intent_rule(permission, deciding))
+        })
+        .collect()
 }
 
 fn combine_decisions(decisions: &[Value]) -> Value {
@@ -439,7 +453,7 @@ struct Pending {
     is_mcp: bool,
     destructive: bool,
     remember: bool,
-    rule: String,
+    rules: Vec<String>,
 }
 
 static PENDING: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
@@ -450,7 +464,7 @@ fn pending() -> &'static Mutex<HashMap<String, Pending>> {
 
 #[cfg(test)]
 fn approved_snapshot(session_id: &str) -> Vec<Value> {
-    approvals::snapshot(session_id)
+    approvals::snapshot(&crate::delegation::approval_session(session_id))
 }
 
 #[cfg(test)]
@@ -722,7 +736,8 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
             "deny" => {
                 let is_agent_denial = agent_ruleset
                     .map(|agent_rules| agent_rules.iter().any(|rule| rule == matched_rule))
-                    .unwrap_or(false);
+                    .unwrap_or(false)
+                    || crate::delegation::is_delegated_restriction(matched_rule);
                 let (denial_type, kind, message) = if is_agent_denial {
                     (
                         crate::denial_tracker::DenialType::Agent,
@@ -736,10 +751,11 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                         "Organisation Policy Denial",
                     )
                 };
+                let audited = crate::delegation::audited_permission(matched_rule, permission);
                 crate::denial_tracker::track(crate::denial_tracker::TrackInput {
                     session_id,
                     kind: denial_type,
-                    permission,
+                    permission: audited,
                     pattern,
                     message: Some(message),
                 });
@@ -748,7 +764,7 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                     kind,
                     serde_json::json!({
                         "sessionId": session_id,
-                        "toolName": permission,
+                        "toolName": audited,
                         "patterns": patterns,
                         "matchedRule": serde_json::to_string(matched_rule).unwrap_or_default(),
                     }),
@@ -761,16 +777,7 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
             }
             "allow" => {
                 if is_audited(permission, is_mcp) {
-                    crate::event_hub::publish(
-                        directory,
-                        crate::event_kind::EventKind::EnterprisePermissionAllowed,
-                        serde_json::json!({
-                            "sessionId": session_id,
-                            "toolName": permission,
-                            "patterns": patterns,
-                            "matchedRule": serde_json::to_string(matched_rule).unwrap_or_default(),
-                        }),
-                    );
+                    publish_allowed(directory, session_id, (permission, patterns), matched_rule);
                 }
                 continue;
             }
@@ -778,6 +785,13 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                 let remember = approvals::remembers_for_session(action)
                     && !severity.forced
                     && !severity.destructive;
+                let asking = ceiling::asking_rules(matched_rule);
+                if remember
+                    && crate::harness_triggers::label::approved_for_session(session_id, &asking)
+                {
+                    publish_allowed(directory, session_id, (permission, patterns), matched_rule);
+                    continue;
+                }
                 let exact = vec![pattern.clone()];
                 let always: &[String] = if remember { &exact } else { &[] };
                 let id = crate::id_mint::mint_string(crate::id_mint::EidKind::Approval);
@@ -795,6 +809,8 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                     "always": always,
                     "allowForSession": remember,
                 });
+                let info = crate::delegation::labelled(session_id, info);
+                let info = crate::harness_triggers::label::labelled(info);
                 if let Ok(mut guard) = pending().lock() {
                     guard.insert(
                         id.clone(),
@@ -808,7 +824,7 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                             is_mcp,
                             destructive: severity.destructive,
                             remember,
-                            rule: rule_identity(matched_rule),
+                            rules: asking,
                         },
                     );
                 }
@@ -817,7 +833,7 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
                     crate::event_kind::EventKind::ApprovalRequested,
                     info,
                 );
-                match receiver.await {
+                match crate::delegation::slots::while_waiting(session_id, receiver).await {
                     Ok(Reply::Reject(message)) => return Decision::Rejected(message),
                     Err(_) => return Decision::Rejected(None),
                     Ok(_) => continue,
@@ -826,6 +842,25 @@ pub async fn ask_with_agent_ruleset(request: AskRequest<'_>) -> Decision {
         }
     }
     Decision::Allowed
+}
+
+fn publish_allowed(
+    directory: &str,
+    session_id: &str,
+    asked: (&str, &[String]),
+    matched_rule: &Value,
+) {
+    let (permission, patterns) = asked;
+    crate::event_hub::publish(
+        directory,
+        crate::event_kind::EventKind::EnterprisePermissionAllowed,
+        serde_json::json!({
+            "sessionId": session_id,
+            "toolName": permission,
+            "patterns": patterns,
+            "matchedRule": serde_json::to_string(matched_rule).unwrap_or_default(),
+        }),
+    );
 }
 
 fn severity_label(severity: AskSeverity) -> &'static str {
@@ -838,6 +873,26 @@ fn severity_label(severity: AskSeverity) -> &'static str {
     }
 }
 
+pub(crate) fn first_denial(
+    session_id: &str,
+    permission: &str,
+    patterns: &[String],
+    ruleset: &[Value],
+    normalised: Option<&crate::shell_parser::NormalisedCommand>,
+) -> Option<Value> {
+    build_contexts(
+        TargetKind::of_call(false),
+        session_id,
+        permission,
+        patterns,
+        ruleset,
+        normalised,
+    )
+    .into_iter()
+    .map(|(_, rule)| rule)
+    .find(|rule| rule.get("action").and_then(Value::as_str) == Some("deny"))
+}
+
 fn build_contexts(
     kind: TargetKind,
     session_id: &str,
@@ -846,8 +901,25 @@ fn build_contexts(
     ruleset: &[Value],
     normalised: Option<&crate::shell_parser::NormalisedCommand>,
 ) -> Vec<(String, Value)> {
-    let approved = approvals::snapshot(session_id);
-    build_contexts_with(kind, permission, patterns, ruleset, &approved, normalised)
+    let approved = approvals::snapshot(&crate::delegation::approval_session(session_id));
+    let contexts = build_contexts_with(kind, permission, patterns, ruleset, &approved, normalised);
+    let ceilings = crate::delegation::ceilings(session_id);
+    if ceilings.is_empty() {
+        return contexts;
+    }
+    contexts
+        .into_iter()
+        .map(|(pattern, decided)| {
+            let bounded = ceiling::bounded(
+                (kind, permission, &pattern),
+                normalised,
+                &ceilings,
+                &approved,
+                decided,
+            );
+            (pattern, bounded)
+        })
+        .collect()
 }
 
 fn build_contexts_with(
@@ -876,9 +948,8 @@ fn build_contexts_with(
         .into_iter()
         .map(|pattern| {
             let literal = literal_decision(kind, permission, &pattern, (ruleset, &[], &block));
-            let decisions: Vec<Value> = std::iter::once(literal)
-                .chain(intents.iter().cloned())
-                .collect();
+            let settled = settled_intents(permission, &intents, &literal);
+            let decisions: Vec<Value> = std::iter::once(literal).chain(settled).collect();
             let combined = combine_decisions(&decisions);
             let decided = approved_answer(kind, permission, &pattern, approved, combined);
             (pattern, decided)
@@ -957,19 +1028,31 @@ pub fn respond_with_metadata(
                     .iter()
                     .all(|pattern| asked.iter().any(|item| item.as_str() == Some(pattern)))
             });
+        let identities = &entry.rules;
+        let permission = &entry.permission;
         let rules: Vec<Value> = patterns_to_persist
             .into_iter()
-            .map(|pattern| {
-                serde_json::json!({
-                    "permission": entry.permission,
-                    "action": "allow",
-                    "pattern": if exact { pattern.replace('\\', "/") } else { expand(pattern) },
-                    "exact": exact,
-                    "rule": entry.rule,
+            .flat_map(|pattern| {
+                identities.iter().map(move |rule| {
+                    serde_json::json!({
+                        "permission": permission,
+                        "action": "allow",
+                        "pattern": if exact { pattern.replace('\\', "/") } else { expand(pattern) },
+                        "exact": exact,
+                        "rule": rule,
+                    })
                 })
             })
             .collect();
-        approvals::remember(&entry.session_id, rules);
+        approvals::remember(
+            &crate::delegation::approval_session(&entry.session_id),
+            rules,
+        );
+        crate::harness_triggers::label::remember_approval(
+            &entry.session_id,
+            &entry.info,
+            &entry.rules,
+        );
     }
     if let Reply::Reject(message) = &reply {
         let rejected_patterns: Vec<String> = entry

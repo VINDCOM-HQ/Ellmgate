@@ -134,11 +134,11 @@ test.describe("Agent fleet versions", () => {
           await updates.getByRole("button", { name: /^Update required\s*1$/ }).click()
           await expect(page.getByRole("row", { name: /WS-FINANCE-01/ })).toBeVisible()
           await expect(page.getByRole("row", { name: /WS-OPS-11/ })).toHaveCount(0)
-          await expect(page.getByRole("button", { name: "Remove filter Update: Update required" })).toBeVisible()
+          await expect(page.getByRole("button", { name: "Clear Update filter" })).toBeVisible()
           await page.getByTestId("deployment-summary").getByText("Reports this console does not recognise").click()
           await settled(page)
           await page.screenshot({ path: testInfo.outputPath(`agents-filtered-${mode}.png`) })
-          await page.getByRole("button", { name: "Remove filter Update: Update required" }).click()
+          await page.getByRole("button", { name: "Clear Update filter" }).click()
           await expect(page.getByRole("row", { name: /WS-OPS-11/ })).toBeVisible()
 
           await page.getByTestId("fleet-update-notice").getByRole("button", { name: /client is newer than this console/ }).click()

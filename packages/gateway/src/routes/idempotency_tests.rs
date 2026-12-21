@@ -230,7 +230,7 @@ async fn a_replay_while_the_first_request_runs_is_asked_to_retry() -> TestResult
     harness.store.slots.lock().map_err(|_| "lock")?.insert(
         store_key(&auth, KEY),
         Slot {
-            fingerprint: fingerprint("POST", SESSIONS, b"{}"),
+            fingerprint: fingerprint("POST", SESSIONS, b"{}", None),
             reply: None,
         },
     );
@@ -395,5 +395,25 @@ async fn a_keyed_body_that_cannot_be_read_is_400_invalid_request() -> TestResult
     assert_eq!(code(&response), Some("invalid_request"));
     assert!(!text(response).await?.contains("transport detail"));
     assert_eq!(harness.runs(), 0);
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_turn_key_cannot_replay_an_assistant_id_into_a_legacy_stream() -> TestResult {
+    let harness = Harness::new(MemoryStore::default());
+    let path = "/api/v1/sessions/s1/turns";
+    let mut request = post_to(path, Some(KEY), r#"{"model":"m"}"#);
+    request.headers_mut().insert(
+        header::ACCEPT,
+        HeaderValue::from_static("text/event-stream; assistant-message-id=1"),
+    );
+    let response = harness.router(StatusCode::OK).oneshot(request).await?;
+    let _ = text(response).await?;
+    let legacy = harness
+        .router(StatusCode::OK)
+        .oneshot(post_to(path, Some(KEY), r#"{"model":"m"}"#))
+        .await?;
+    assert_eq!(code(&legacy), Some("idempotency_key_reused"));
+    assert_eq!(harness.runs(), 1);
     Ok(())
 }

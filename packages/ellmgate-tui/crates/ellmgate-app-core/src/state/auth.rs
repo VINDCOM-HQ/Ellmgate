@@ -29,7 +29,6 @@ impl AppState {
         self.saved_drafts.clear();
         self.sensitive_scope = None;
         self.session_expiry = None;
-        self.engine_sign_in = EngineSignIn::Own;
         self.config_state = ConfigState::Ready;
         self.auth_state = AuthState::InitialAuthRequired;
         let state = self.fresh_login_state();
@@ -68,7 +67,6 @@ impl AppState {
         reason: ellmgate_client::ExpiryReason,
     ) -> Option<Effect> {
         self.last_sign_in_was_fresh = false;
-        self.engine_sign_in = EngineSignIn::Own;
         let effect = self.expire_runtime_session();
         if effect.is_some() {
             self.note_session_expiry(reason);

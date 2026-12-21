@@ -1,7 +1,7 @@
 use ellmgate_engine_config::{AgentRole, ManagedConfigV2, ModelStrategy, Persona};
 use serde_json::{Map, Value, json};
 
-use super::permission::{merge_with_policy_floor, transform_permission};
+use super::permission::{merge_patterns, merge_with_policy_floor, transform_permission};
 
 pub(in crate::provision) fn runtime_mode(role: AgentRole) -> &'static str {
     match role {
@@ -26,14 +26,62 @@ fn insert_text(entry: &mut Map<String, Value>, key: &str, value: Option<&String>
     }
 }
 
-fn persona_entry(persona: &Persona, policy: &Map<String, Value>) -> Value {
+fn with_harness_narrowing(
+    own: Map<String, Value>,
+    persona: &Persona,
+    delivered: &[String],
+) -> Map<String, Value> {
+    let Some(harness) = persona.harness.as_ref() else {
+        return own;
+    };
+    crate::harness::rules::narrowing(harness, delivered)
+        .into_iter()
+        .fold(own, |mut own, (permission, narrowing)| {
+            let merged = match own.get(&permission) {
+                Some(existing) => merge_patterns(existing, &narrowing),
+                None => narrowing,
+            };
+            own.insert(permission, merged);
+            own
+        })
+}
+
+fn insert_harness(entry: &mut Map<String, Value>, persona: &Persona) {
+    if let Some(harness) = persona
+        .harness
+        .as_ref()
+        .and_then(|harness| serde_json::to_value(harness).ok())
+    {
+        entry.insert("harness".into(), harness);
+    }
+    if let Some(apps) = persona
+        .apps
+        .as_ref()
+        .and_then(|apps| serde_json::to_value(apps).ok())
+    {
+        entry.insert(
+            crate::harness::availability::PERSONA_APPS_FIELD.into(),
+            apps,
+        );
+    }
+}
+
+fn persona_entry(persona: &Persona, policy: &Map<String, Value>, delivered: &[String]) -> Value {
     let mut entry = Map::new();
     entry.insert("prompt".into(), Value::String(persona.prompt.clone()));
     insert_text(&mut entry, "description", persona.description.as_ref());
     insert_text(&mut entry, "specialty", persona.specialty.as_ref());
     entry.insert("mode".into(), json!(runtime_mode(persona.role)));
-    let own = Value::Object(transform_permission(&persona.permissions));
-    entry.insert("permission".into(), merge_with_policy_floor(policy, &own));
+    let own = with_harness_narrowing(
+        transform_permission(&persona.permissions),
+        persona,
+        delivered,
+    );
+    entry.insert(
+        "permission".into(),
+        merge_with_policy_floor(policy, &Value::Object(own)),
+    );
+    insert_harness(&mut entry, persona);
     insert_text(&mut entry, "color", persona.color.as_ref());
     if let Some(hidden) = persona.hidden {
         entry.insert("hidden".into(), Value::Bool(hidden));
@@ -66,9 +114,17 @@ pub(in crate::provision) fn persona_agents(
     personas: &[Persona],
     policy: &Map<String, Value>,
 ) -> Map<String, Value> {
+    let delivered = crate::harness::targets::delivered_names(
+        personas.iter().map(|persona| persona.name.as_str()),
+    );
     personas
         .iter()
-        .map(|persona| (persona.name.clone(), persona_entry(persona, policy)))
+        .map(|persona| {
+            (
+                persona.name.clone(),
+                persona_entry(persona, policy, &delivered),
+            )
+        })
         .collect()
 }
 
@@ -95,6 +151,35 @@ pub(super) fn transform_agents(
         out.insert(
             "effortPolicy".into(),
             serde_json::to_value(policy).unwrap_or(Value::Null),
+        );
+    }
+    transform_harness_policy(config, out);
+}
+
+fn transform_harness_policy(config: &ManagedConfigV2, out: &mut Map<String, Value>) {
+    if !config.agent_availability.is_empty()
+        && let Ok(availability) = serde_json::to_value(&config.agent_availability)
+    {
+        out.insert(
+            crate::harness::availability::AGENT_AVAILABILITY_KEY.into(),
+            availability,
+        );
+    }
+    if let Some(policy) = config
+        .subagent_policy
+        .as_ref()
+        .and_then(|policy| serde_json::to_value(policy).ok())
+    {
+        out.insert(crate::harness::limits::SUBAGENT_POLICY_KEY.into(), policy);
+    }
+    if let Some(policy) = config
+        .improvement_policy
+        .as_ref()
+        .and_then(|policy| serde_json::to_value(policy).ok())
+    {
+        out.insert(
+            crate::improvement::view::IMPROVEMENT_POLICY_KEY.into(),
+            policy,
         );
     }
 }
@@ -227,3 +312,7 @@ mod tests {
         assert!(out.get("effortPolicy").is_none());
     }
 }
+
+#[cfg(test)]
+#[path = "agents_harness_tests.rs"]
+mod harness_tests;

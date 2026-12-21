@@ -177,8 +177,47 @@ impl Attachment {
     }
 }
 
+pub const MAX_REASONING_HISTORY_BYTES: usize = 1024 * 1024;
+
+#[derive(Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(try_from = "String")]
+pub struct ReasoningHistory(String);
+
+impl std::fmt::Debug for ReasoningHistory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReasoningHistory")
+            .field("bytes", &self.0.len())
+            .finish()
+    }
+}
+
+impl TryFrom<String> for ReasoningHistory {
+    type Error = &'static str;
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        if value.len() > MAX_REASONING_HISTORY_BYTES {
+            return Err("reasoning history exceeds size limit");
+        }
+        Ok(Self(value))
+    }
+}
+
+impl ReasoningHistory {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+    pub fn append(&mut self, text: &str) -> bool {
+        if self.0.len().saturating_add(text.len()) > MAX_REASONING_HISTORY_BYTES {
+            return false;
+        }
+        self.0.push_str(text);
+        true
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ChatMessage {
+    #[serde(skip)]
+    pub reasoning: Option<ReasoningHistory>,
     pub role: MessageRole,
     pub content: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -192,6 +231,7 @@ pub struct ChatMessage {
 impl ChatMessage {
     pub fn text(role: MessageRole, content: String) -> Self {
         Self {
+            reasoning: None,
             role,
             content,
             tool_calls: None,
@@ -406,6 +446,14 @@ impl ProviderExtras {
 
 #[async_trait]
 pub trait ChatProvider: Send + Sync + 'static {
+    fn supports_client_tool_batches(&self) -> bool {
+        false
+    }
+
+    fn supports_reasoning_history(&self) -> bool {
+        false
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -617,5 +665,24 @@ mod tests {
                 "{wire} must be rejected"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod reasoning_history_tests {
+    use super::*;
+
+    #[test]
+    fn reasoning_is_bounded_and_never_serialized_or_debug_printed() {
+        let text = "private fixture reasoning";
+        let mut message = ChatMessage::text(MessageRole::Assistant, "answer".into());
+        message.reasoning = Some(ReasoningHistory::try_from(text.to_owned()).unwrap());
+        assert!(!serde_json::to_string(&message).unwrap().contains(text));
+        assert!(!format!("{message:?}").contains(text));
+        assert!(ReasoningHistory::try_from("x".repeat(MAX_REASONING_HISTORY_BYTES + 1)).is_err());
+        let mut bounded =
+            ReasoningHistory::try_from("x".repeat(MAX_REASONING_HISTORY_BYTES)).unwrap();
+        assert!(!bounded.append("x"));
+        assert_eq!(bounded.as_str().len(), MAX_REASONING_HISTORY_BYTES);
     }
 }

@@ -39,7 +39,7 @@ const fake = createFakeDb({
 const guardCalls: unknown[] = []
 const guardRefusals = new Set<string>()
 
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 import * as actualAuth from "#lib/server/auth.ts"
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
@@ -105,6 +105,13 @@ describe("built-in personas on the persona routes", () => {
     expect(renamed.status).toBe(409)
     expect(personaWrites()).toEqual([])
     expect((await call("PATCH", BUILD, { description: "Main agent." })).status).toBe(200)
+  })
+
+  it("refuses renaming a persona to the name of a built-in agent that has no row", async () => {
+    const renamed = await call("PATCH", CODER, { name: "security-review" })
+    expect(renamed.status).toBe(409)
+    expect(await message(renamed)).toContain("built-in agent")
+    expect(personaWrites()).toEqual([])
   })
 
   it("asks the default guard before deleting or editing a persona and returns its refusal", async () => {

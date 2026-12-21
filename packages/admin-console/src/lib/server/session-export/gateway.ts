@@ -7,7 +7,7 @@ import { sessionExportTable, userTable } from "#schema"
 import { SessionExport } from "@vindcom/platform-core/schemas/session-export"
 import { ApiError, parseInput } from "#lib/server/api-utils.ts"
 import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
-import { parseGroupsHeader } from "#lib/server/gateway-roles.ts"
+import { gatewaySubjectGroups, parseGroupsHeader } from "#lib/server/gateway-roles.ts"
 import {
   canAccessExport,
   gatewayDeleteVerdict,
@@ -53,7 +53,7 @@ export async function resolvePrincipal(subject: string, email: string, groups: r
     subjectId: subject,
     caller: { tenantId, userId: subject, subjectSpace: CONSOLE_SUBJECT_SPACE },
     email,
-    groups,
+    groups: await gatewaySubjectGroups(tenantId, subject, groups),
   })
   const audit: ExportAuditActor = { tenantId, subject, email: email || "gateway-service", consoleUserId: actor.userId }
   return { tenantId, actor, audit } satisfies GatewayPrincipal

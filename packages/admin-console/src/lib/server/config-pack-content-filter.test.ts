@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 type Row = Record<string, unknown>
 

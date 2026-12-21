@@ -16,9 +16,7 @@
   import { GATEWAY_ADMIN_GOVERNANCE_COPY } from "#lib/utils/gateway-admin-governance.ts"
   import { Plus, CircleHelp } from "@lucide/svelte"
   import McpServerList from "#lib/components/mcp-servers/McpServerList.svelte"
-  import McpServerDetail from "#lib/components/mcp-servers/McpServerDetail.svelte"
   import McpCatalogueBrowser from "#lib/components/mcp-servers/McpCatalogueBrowser.svelte"
-  import McpServerAccess from "#lib/components/mcp-servers/McpServerAccess.svelte"
   import { describeMcpToolDiscovery } from "#lib/components/mcp-servers/mcp-tool-discovery-outcome.ts"
   import { describeMcpServerDeletion } from "#lib/components/mcp-servers/mcp-server-deletion-outcome.ts"
   import type { McpServer } from "#lib/components/mcp-servers/mcp-server-types.ts"
@@ -54,14 +52,8 @@
   let observationServer = $state<McpServer | null>(null)
   let observationCredential = $state("")
   let showHelp = $state(false)
-  let detailRef: ReturnType<typeof McpServerDetail> | undefined = $state()
-  let accessRef: ReturnType<typeof McpServerAccess> | undefined = $state()
 
   const configuredServerNames = $derived(servers.map((server) => server.name))
-  const serverOauthClientLinks = $derived(
-    servers.map((server) => ({ name: server.name, oauthClientId: server.oauthClientId })),
-  )
-
   async function loadServers() {
     try {
       const response = await allPages("/api/v1/mcp-servers")
@@ -73,11 +65,6 @@
     } finally {
       loading = false
     }
-  }
-
-  async function handleServerSaved() {
-    loading = true
-    await loadServers()
   }
 
   async function loadAllowlistKeyOptions() {
@@ -164,17 +151,9 @@
       (server) => server.name.trim().toLowerCase() === preset.defaults.name.trim().toLowerCase(),
     )
     if (existing) {
-      detailRef?.openExisting(existing)
+      void goto(`/mcp-servers/${encodeURIComponent(existing.id)}`)
     } else {
-      detailRef?.openPreset(preset)
-    }
-    const url = new URL(page.url.href)
-    if (url.searchParams.has("preset")) {
-      url.searchParams.delete("preset")
-      void goto(`${url.pathname}${url.search}${url.hash}`, {
-        replace: true,
-        reset: false,
-      })
+      void goto(`/mcp-servers/new?preset=${encodeURIComponent(preset.id)}`)
     }
   }
 
@@ -271,16 +250,11 @@
   }
 
   function handleConfigurePreset(preset: McpServerPreset) {
-    detailRef?.openPreset(preset)
+    void goto(`/mcp-servers/new?preset=${encodeURIComponent(preset.id)}`)
   }
 
   function handleOpenAccess(server: McpServer) {
-    const sheet = accessRef
-    if (!sheet) {
-      addToast(`Tools and access for ${server.name} is not ready yet. Try again in a moment.`, "error", ATTENTION_TOAST_MS)
-      return
-    }
-    void sheet.open(server)
+    void goto(`/mcp-servers/${encodeURIComponent(server.id)}/access`)
   }
 </script>
 
@@ -301,13 +275,10 @@
       <button class="icon-btn order-last" onclick={() => { showHelp = true }} aria-label="Help" title="How to configure MCP servers">
         <CircleHelp class="h-4 w-4" />
       </button>
-      <button
-        class="btn-primary flex items-center gap-2 whitespace-nowrap order-[900]"
-        onclick={() => detailRef?.openCustom()}
-      >
+      <a href="/mcp-servers/new" class="btn-primary flex items-center gap-2 whitespace-nowrap order-[900]">
         <Plus class="h-4 w-4" />
         Add Server
-      </button>
+      </a>
     </div>
   </div>
 
@@ -416,24 +387,17 @@
       servers={servers}
       loading={loading}
       refreshingServerId={refreshingServerId}
-      onEdit={(server) => detailRef?.openExisting(server)}
+      onEdit={(server) => goto(`/mcp-servers/${encodeURIComponent(server.id)}`)}
       onToggle={handleToggle}
       onDelete={handleDelete}
-      onAddCustom={() => detailRef?.openCustom()}
+      onAddCustom={() => goto("/mcp-servers/new")}
       onRefreshTools={(server) => void handleRefreshTools(server)}
       onOpenAccess={handleOpenAccess}
     />
   {/if}
 </div>
 
-<McpServerAccess bind:this={accessRef} />
 
-<McpServerDetail
-  bind:this={detailRef}
-  configuredServerNames={configuredServerNames}
-  serverLinks={serverOauthClientLinks}
-  onSaved={handleServerSaved}
-/>
 
 <Sheet bind:open={showHelp} title="Configuring MCP Servers" width="2xl">
   {#snippet content()}
@@ -506,7 +470,7 @@
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Test connection</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">In the add/edit sheet, validates reachability before save. Requires a URL. Results appear inline and as a toast (success, auth required, or error).</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">In the configuration page, validates reachability before save. Requires a URL. Results appear inline and as a toast (success, auth required, or error).</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">URL</td>

@@ -92,6 +92,8 @@ pub(crate) struct Program {
     pub max_operands: Option<usize>,
     #[serde(default)]
     pub operand_rule: Option<String>,
+    #[serde(default)]
+    pub subcommands: Vec<Program>,
 }
 
 impl Program {
@@ -103,6 +105,7 @@ impl Program {
             || !self.first_operand.is_empty()
             || self.max_operands.is_some()
             || self.operand_rule.is_some()
+            || !self.subcommands.is_empty()
     }
 }
 

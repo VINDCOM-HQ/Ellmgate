@@ -616,6 +616,9 @@ async fn a_single_flush_pass_sends_a_bounded_number_of_batches() {
 #[path = "more_tests.rs"]
 mod more;
 
+#[path = "drop_cause_tests.rs"]
+mod drop_cause;
+
 #[test]
 fn an_executed_tool_call_maps_to_event_2004_with_its_outcome_and_latency() {
     let payload = json!({

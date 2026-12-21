@@ -3,15 +3,12 @@ import { settled } from "../support/settled"
 import { shortcutModifier } from "../support/engine"
 import { releaseFocus } from "./dialogs"
 
-const COLLAPSED_MARKER = /xl:border-l/
-
 function mainArea(page: Page) {
   return page.locator("main")
 }
 
 export async function isSidebarCollapsed(page: Page): Promise<boolean> {
-  const classes = (await mainArea(page).getAttribute("class")) ?? ""
-  return COLLAPSED_MARKER.test(classes)
+  return (await mainArea(page).getAttribute("data-sidebar")) === "closed"
 }
 
 export async function pressSidebarShortcut(page: Page): Promise<void> {
@@ -21,8 +18,7 @@ export async function pressSidebarShortcut(page: Page): Promise<void> {
 
 export async function expectSidebarCollapsed(page: Page, collapsed: boolean, timeout?: number): Promise<void> {
   const main = mainArea(page)
-  if (collapsed) await expect(main).toHaveClass(COLLAPSED_MARKER, { timeout })
-  else await expect(main).not.toHaveClass(COLLAPSED_MARKER, { timeout })
+  await expect(main).toHaveAttribute("data-sidebar", collapsed ? "closed" : "open", { timeout })
 }
 
 async function requestSidebarFlip(page: Page): Promise<void> {

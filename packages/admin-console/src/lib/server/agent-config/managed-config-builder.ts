@@ -40,6 +40,8 @@ import { modelsWithUsableCredentials } from "#lib/provider-auth.ts"
 import { organisationDefaultName } from "#lib/server/default-persona.ts"
 import { SessionTimeoutPolicy } from "#lib/session-timeout-policy.ts"
 import { loadAgentConfigSources, type AgentConfigSources } from "./managed-config-sources"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
+import { editionOf, type EditionLicence } from "#lib/edition-limits.ts"
 import { agentDocuments } from "./managed-config-documents"
 import { loadAgentAuditFingerprint } from "./managed-config-audit-fingerprint"
 import type { ResolvedAuditRecording } from "./managed-config-audit-recording"
@@ -49,14 +51,14 @@ import {
   command,
   commandsForAgents,
   defaultAgents,
-  switchedOffBuiltIns,
   effortPolicy,
   mcpServer,
-  persona,
   toolPermissionRules,
   uniqueBy,
 } from "./managed-config-mapping"
 import { issuesValidationError } from "@vindcom/platform-core/http/api-error"
+import { deliverPersonas } from "./persona-delivery"
+import { PersonaAvailability } from "./persona-availability"
 
 type Body = ManagedConfigV2.Body
 type Section = Record<string, unknown>
@@ -73,6 +75,7 @@ export type AgentConfigCaller = {
   readonly seedDefaults: boolean
   readonly auditRecording: ResolvedAuditRecording
   readonly elevatedExecution: ResolvedElevatedExecution
+  readonly departmentIds: readonly string[]
 }
 
 export type BuiltAgentConfig = { readonly body: Body; readonly etag: string }
@@ -127,8 +130,18 @@ async function managedExtras(tenantId: string, licenseCtx: EffectiveLicenseConte
   return { enterprise, webPacks }
 }
 
-export function callerEtagPart(auditRecordingPart: string, elevatedExecutionPart: string): string {
-  return elevatedExecutionPart === "" ? auditRecordingPart : `${auditRecordingPart}|${elevatedExecutionPart}`
+export function personaCaller(caller: AgentConfigCaller): PersonaAvailability.Caller {
+  return {
+    tenantId: caller.tenant.id,
+    userId: caller.user?.id ?? null,
+    roleIds: caller.matchedRoles.map((role) => role.id),
+    departmentIds: caller.departmentIds,
+  }
+}
+
+export function callerEtagPart(auditRecordingPart: string, elevatedExecutionPart: string, audiencePart = ""): string {
+  const recorded = elevatedExecutionPart === "" ? auditRecordingPart : `${auditRecordingPart}|${elevatedExecutionPart}`
+  return audiencePart === "" ? recorded : `${recorded}|${audiencePart}`
 }
 
 function etagOf(
@@ -137,13 +150,14 @@ function etagOf(
   agentsMd: EffectiveAgentsMd | null,
   auditRecording: ResolvedAuditRecording,
   elevatedExecutionPart = "",
+  audiencePart = "",
 ): Promise<string> {
   return computeConfigETag(
     tenantId,
     extras.webPacks,
     agentsMdSubjectDigest(agentsMd),
     extras.enterprise.etagParts,
-    callerEtagPart(auditRecording.etagPart, elevatedExecutionPart),
+    callerEtagPart(auditRecording.etagPart, elevatedExecutionPart, audiencePart),
   )
 }
 
@@ -153,8 +167,16 @@ export async function computeAgentConfigEtag(
   agentsMd: EffectiveAgentsMd | null,
   auditRecording: ResolvedAuditRecording,
   elevatedExecutionPart = "",
+  audiencePart = "",
 ): Promise<string> {
-  return etagOf(tenantId, await managedExtras(tenantId, licenseCtx), agentsMd, auditRecording, elevatedExecutionPart)
+  return etagOf(
+    tenantId,
+    await managedExtras(tenantId, licenseCtx),
+    agentsMd,
+    auditRecording,
+    elevatedExecutionPart,
+    audiencePart,
+  )
 }
 
 async function assemble(
@@ -169,16 +191,14 @@ async function assemble(
   const licensed = licenseCtx.licensed
   const models = agentModels(sources, matchedRoleIds)
   const modelsDevData = await getModelsDevData()
-  const disabled = switchedOffBuiltIns(tenant.disabledNativeAgents ?? [], sources.personas)
-  const personas = uniqueBy(
-    sources.personas
-      .filter((row) => row.enabled && row.name !== tenant.consoleAssistantPersonaName)
-      .flatMap((row) => {
-        const mapped = persona(row)
-        return mapped ? [mapped] : []
-      }),
-    (entry) => entry.name,
-  )
+  const { personas, disabled, agentAvailability, improvementPolicy } = deliverPersonas({
+    rows: sources.personas,
+    availability: sources.personaAvailability,
+    tenantDisabled: tenant.disabledNativeAgents ?? [],
+    consoleAssistantPersonaName: tenant.consoleAssistantPersonaName,
+    improvement: tenant.improvementPolicy,
+    caller: personaCaller(caller),
+  })
   const commands = uniqueBy(
     sources.commands.flatMap((row) => {
       const mapped = command(row)
@@ -237,6 +257,8 @@ async function assemble(
     enabledProviders: licensed ? [...new Set(approvedModels.map((model) => model.providerId))] : [],
     gateway: licensed ? { url: env().GATEWAY_URL, enabled: true } : undefined,
     personas,
+    agentAvailability,
+    improvementPolicy,
     defaultAgents: defaultAgents(
       organisationDefaultName(tenant, sources.personas),
       AppDefaultAgents.stored(tenant.defaultAgents),
@@ -310,6 +332,21 @@ function validated(body: Body): Body {
   throw new ApiError(500, "The agent configuration could not be built.")
 }
 
+export function withEditionLimits(
+  sources: AgentConfigSources,
+  tenant: EditionLimitState.PersonaPins,
+  licenseCtx: EditionLicence,
+): AgentConfigSources {
+  const edition = editionOf(licenseCtx)
+  const pausedModels = EditionLimitState.pausedModels(sources.llmConfigs, edition)
+  const pausedPersonas = EditionLimitState.pausedPersonas(sources.personas, edition, tenant)
+  return {
+    ...sources,
+    llmConfigs: EditionLimitState.withoutPaused(sources.llmConfigs, pausedModels),
+    personas: EditionLimitState.withEffectiveEnabled(sources.personas, pausedPersonas),
+  }
+}
+
 export async function buildManagedConfig(caller: AgentConfigCaller): Promise<BuiltAgentConfig> {
   const now = new Date()
   const [sources, extras] = await Promise.all([
@@ -317,8 +354,15 @@ export async function buildManagedConfig(caller: AgentConfigCaller): Promise<Bui
     managedExtras(caller.tenant.id, caller.licenseCtx),
   ])
   const [body, etag] = await Promise.all([
-    assemble(caller, sources, extras, now),
-    etagOf(caller.tenant.id, extras, caller.agentsMd, caller.auditRecording, caller.elevatedExecution.etagPart),
+    assemble(caller, withEditionLimits(sources, caller.tenant, caller.licenseCtx), extras, now),
+    etagOf(
+      caller.tenant.id,
+      extras,
+      caller.agentsMd,
+      caller.auditRecording,
+      caller.elevatedExecution.etagPart,
+      PersonaAvailability.etagPart(personaCaller(caller)),
+    ),
   ])
   return { body: validated(body), etag }
 }

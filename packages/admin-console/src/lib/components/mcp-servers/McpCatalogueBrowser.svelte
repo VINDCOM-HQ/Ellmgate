@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { Search, ToggleLeft, ToggleRight } from "@lucide/svelte"
+  import { ToggleLeft, ToggleRight } from "@lucide/svelte"
   import IntegrationLogo from "#lib/components/IntegrationLogo.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterSearch from "#lib/components/filters/FilterSearch.svelte"
   import {
     getMcpServerPresetGroups,
     isMcpServerPresetConfigured,
@@ -16,11 +19,26 @@
     onConfigure: (preset: McpServerPreset) => void
   } = $props()
 
+  const DEFAULT_CATEGORY = "source-control"
+
   let integrationSearch = $state("")
-  let catalogCategoryFilter = $state("source-control")
+  let catalogCategoryFilter = $state(DEFAULT_CATEGORY)
   let flippingKey = $state<string | null>(null)
 
   const presetGroups = getMcpServerPresetGroups()
+  const catalogueTotal = presetGroups.reduce((sum, group) => sum + group.presets.length, 0)
+  const categoryOptions = [
+    { value: "all", label: "Any category" },
+    ...presetGroups.map((group) => ({ value: group.category.id, label: group.category.label })),
+  ]
+  const activeFilterCount = $derived(
+    (catalogCategoryFilter !== DEFAULT_CATEGORY ? 1 : 0) + (integrationSearch ? 1 : 0),
+  )
+
+  function clearFilters(): void {
+    catalogCategoryFilter = DEFAULT_CATEGORY
+    integrationSearch = ""
+  }
 
   function isPresetConfigured(preset: McpServerPreset): boolean {
     return isMcpServerPresetConfigured(preset, configuredServerNames)
@@ -64,44 +82,34 @@
 </script>
 
 <div class="card">
-  <div class="flex flex-wrap items-center justify-between gap-4 px-6 pt-5 pb-4">
+  <div class="space-y-4 px-6 pt-5 pb-4">
     <div>
       <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">Browse integrations</h2>
       <p class="mt-0.5 text-xs text-[var(--ellmgate-text-secondary)]">
-        Pick an integration to open a prefilled configuration. · {catalogResultCount} integrations
+        Pick an integration to open a prefilled configuration.
       </p>
     </div>
-    <div class="flex flex-wrap items-center gap-2">
-      <select
-        value={catalogCategoryFilter}
-        class="input-field text-sm w-auto max-w-[220px]"
-        onchange={(e) => { catalogCategoryFilter = e.currentTarget.value }}
-      >
-        <option value="all">All categories</option>
-        {#each presetGroups as group (group.category.id)}
-          <option value={group.category.id}>{group.category.label}</option>
-        {/each}
-      </select>
-      <div class="relative w-full max-w-[200px]">
-        <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ellmgate-text-secondary)]" />
-        <input
-          type="search"
-          value={integrationSearch}
-          oninput={(e) => { integrationSearch = e.currentTarget.value }}
-          placeholder="Search integrations…"
-          aria-label="Search integrations"
-          class="input-field pl-9"
+    <FilterBar
+      shown={catalogResultCount}
+      total={catalogueTotal}
+      noun={{ one: "integration", many: "integrations" }}
+      activeCount={activeFilterCount}
+      onClear={clearFilters}
+    >
+      {#snippet search()}
+        <FilterSearch bind:value={integrationSearch} placeholder="Search integrations" label="Search integrations" />
+      {/snippet}
+      {#snippet filters()}
+        <FilterMenu
+          label="Category"
+          bind:value={catalogCategoryFilter}
+          options={categoryOptions}
+          defaultValue={DEFAULT_CATEGORY}
+          searchable={presetGroups.length > 6}
+          prefix={false}
         />
-      </div>
-      {#if catalogCategoryFilter !== "source-control" || integrationSearch}
-        <button
-          class="btn-ghost"
-          onclick={() => { catalogCategoryFilter = "source-control"; integrationSearch = "" }}
-        >
-          Clear
-        </button>
-      {/if}
-    </div>
+      {/snippet}
+    </FilterBar>
   </div>
   <div class="px-6 pb-6 space-y-5">
     {#if filteredPresetGroups.length === 0}
@@ -142,7 +150,7 @@
                     class="-m-1 shrink-0 rounded-md p-1 transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]"
                   >
                     {#if configured || flipping}
-                      <ToggleRight class="h-6 w-6 transition-transform duration-150 {flipping ? 'scale-110 text-[var(--ellmgate-primary)]' : 'text-emerald-500'}" />
+                      <ToggleRight class="h-6 w-6 transition-transform duration-150 {flipping ? 'scale-110 text-[var(--ellmgate-primary)]' : 'text-[var(--ellmgate-success)]'}" />
                     {:else}
                       <ToggleLeft class="h-6 w-6 text-[var(--ellmgate-text-secondary)] transition-colors hover:text-[var(--ellmgate-primary)]" />
                     {/if}

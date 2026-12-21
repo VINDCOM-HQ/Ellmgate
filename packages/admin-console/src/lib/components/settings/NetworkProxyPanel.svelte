@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { onMount } from "svelte"
   import PanelSkeleton from "#lib/components/PanelSkeleton.svelte"
@@ -90,13 +91,13 @@
     <div>
       <div class="text-xs font-semibold uppercase tracking-widest text-[var(--ellmgate-text-secondary)]">Network Proxy</div>
       <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Managed devices send their gateway, admin console, web and MCP traffic through this proxy. Traffic to the device
-        itself (localhost) never uses it. Devices ignore proxy environment variables, so this is the only way to set one.
+        Managed devices send gateway, console, web and MCP traffic through this proxy, never localhost traffic. Devices
+        ignore proxy environment variables.
       </p>
     </div>
 
     {#if errorMessage}
-      <div class="alert-error text-sm" role="alert">{errorMessage}</div>
+      <SettingsNotice tone="error" role="alert">{errorMessage}</SettingsNotice>
     {/if}
 
     <div class="flex items-center justify-between py-1">
@@ -165,11 +166,11 @@
       </span>
     </label>
     {#if form.proxyResolvesNames}
-      <div class="alert-warning text-sm" role="status">
+      <SettingsNotice tone="warning" role="status">
         Turn this on only if the proxy refuses internal destinations such as private, loopback, link-local and cloud
         metadata addresses. Otherwise a name that resolves to an internal address at the proxy can reach your internal
         network.
-      </div>
+      </SettingsNotice>
     {/if}
 
     <fieldset class="space-y-3">
@@ -184,9 +185,9 @@
         {/if}
       </div>
       {#if reenter}
-        <div class="alert-warning text-sm" role="status">
+        <SettingsNotice tone="warning" role="status">
           The proxy URL changed. Enter the credentials again, or remove them, so they are not sent to a different proxy.
-        </div>
+        </SettingsNotice>
       {/if}
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="block text-sm">
@@ -252,5 +253,5 @@
     </div>
   </div>
 {:else}
-  <div class="alert-error text-sm" role="alert">{errorMessage || LOAD_FAILED}</div>
+  <SettingsNotice tone="error" role="alert">{errorMessage || LOAD_FAILED}</SettingsNotice>
 {/if}

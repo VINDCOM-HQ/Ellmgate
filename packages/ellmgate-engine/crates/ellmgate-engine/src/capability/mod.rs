@@ -1,9 +1,13 @@
 mod analysis;
 pub(crate) mod classes;
 mod cmd;
+mod code;
 pub(crate) mod controls;
 mod controls_contract;
+mod credentials;
+mod destinations;
 pub(crate) mod gate;
+mod git;
 mod interpreters;
 mod known;
 pub(crate) mod ledger;
@@ -14,7 +18,9 @@ mod powershell;
 pub(crate) mod precedence;
 mod programs;
 mod readonly;
+mod readonly_rules;
 mod repo_config;
+pub(crate) use repo_config::{Bounded, bounded_text};
 pub(crate) mod resolve;
 pub(crate) mod script_pins;
 mod scripts;
@@ -29,6 +35,7 @@ mod words;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+pub(crate) use analysis::located;
 pub use analysis::{Analysis, Dialect};
 
 pub const PERMISSION_PREFIX: &str = "capability:";
@@ -50,10 +57,13 @@ pub enum Capability {
     GitDestructive,
     DestructiveIo,
     DiskWriteBulk,
+    PersistenceWrite,
+    RootDelete,
+    CredentialStoreWrite,
 }
 
 impl Capability {
-    pub const ALL: [Capability; 14] = [
+    pub const ALL: [Capability; 17] = [
         Capability::FileDelete,
         Capability::FileWrite,
         Capability::FilePermission,
@@ -68,6 +78,9 @@ impl Capability {
         Capability::GitDestructive,
         Capability::DestructiveIo,
         Capability::DiskWriteBulk,
+        Capability::PersistenceWrite,
+        Capability::RootDelete,
+        Capability::CredentialStoreWrite,
     ];
 
     pub fn name(self) -> &'static str {
@@ -86,11 +99,19 @@ impl Capability {
             Capability::GitDestructive => "git_destructive",
             Capability::DestructiveIo => "destructive_io",
             Capability::DiskWriteBulk => "disk_write_bulk",
+            Capability::PersistenceWrite => "persistence_write",
+            Capability::RootDelete => "root_delete",
+            Capability::CredentialStoreWrite => "credential_store_write",
         }
     }
 
     pub fn activity(self) -> &'static str {
-        crate::refusal_classes::label(self.name())
+        match self {
+            Capability::PersistenceWrite => "changing startup and persistence files",
+            Capability::RootDelete => "deleting a drive, home or workspace root",
+            Capability::CredentialStoreWrite => "changing a credential store",
+            other => crate::refusal_classes::label(other.name()),
+        }
     }
 
     pub fn from_name(name: &str) -> Option<Capability> {
@@ -111,7 +132,10 @@ impl Capability {
     }
 
     pub fn asks_by_default(self) -> bool {
-        self != Capability::FileWrite
+        !matches!(
+            self,
+            Capability::FileWrite | Capability::PersistenceWrite | Capability::RootDelete
+        )
     }
 }
 
@@ -196,6 +220,9 @@ mod preset_matrix_tests;
 
 #[cfg(test)]
 mod gate_tests;
+
+#[cfg(test)]
+mod secret_files_tests;
 
 #[cfg(test)]
 mod bypass_tests;

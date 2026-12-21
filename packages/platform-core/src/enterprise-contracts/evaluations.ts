@@ -38,6 +38,7 @@ export type EvaluationsConsoleHost = {
   readonly csvNumberCell: (value: number | string) => string
   readonly readLockAcquired: (rows: unknown) => boolean
   readonly evaluationsLicensed: (tenantId: string) => Promise<boolean>
+  readonly isEngineBuiltInAgent: (name: string) => boolean
   readonly resolveUsageCostMicroCents: (input: EvaluationUsageCostInput) => Promise<number>
   readonly internalData: EvaluationsInternalData
 }

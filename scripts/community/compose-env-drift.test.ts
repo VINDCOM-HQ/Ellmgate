@@ -181,6 +181,7 @@ describe("package Compose files run the console the way the root stack does", ()
       const consoleEnv = environmentMap(consoleService)
       expect(consoleEnv.REDIS_URL).toBe("rediss://redis:6380")
       expect(consoleEnv.REQUIRE_REDIS_TLS).toBe("true")
+      expect(consoleEnv.REDIS_TLS_CA_FILE).toBe("/app/certs/deployment-ca.crt")
       expect(consoleEnv.NODE_EXTRA_CA_CERTS).toBe("/app/certs/deployment-ca.crt")
       const command = redis.command ?? []
       expect(command[command.indexOf("--port") + 1]).toBe("0")

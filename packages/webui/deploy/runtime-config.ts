@@ -5,6 +5,8 @@ import { WebuiNginx } from "./nginx-conf"
 export namespace WebuiRuntimeConfig {
   export type Values = Partial<Record<WebuiSettings.Key, string>>
 
+  export type DevelopmentValues = Values & Partial<Record<typeof WebuiSettings.LOOPBACK_HTTP_KEY, string>>
+
   export function values(env: WebuiCsp.BuildEnv): Values {
     const entries = WebuiSettings.KEYS.map((key) => [key, (env[key] ?? "").trim()] as const).filter(
       ([, value]) => value.length > 0,
@@ -12,7 +14,12 @@ export namespace WebuiRuntimeConfig {
     return Object.fromEntries(entries)
   }
 
-  function scriptSafeJson(data: Values): string {
+  export function developmentValues(env: WebuiCsp.BuildEnv): DevelopmentValues {
+    const loopback = (env[WebuiSettings.LOOPBACK_HTTP_KEY] ?? "").trim()
+    return loopback === "true" ? { ...values(env), [WebuiSettings.LOOPBACK_HTTP_KEY]: loopback } : values(env)
+  }
+
+  function scriptSafeJson(data: DevelopmentValues): string {
     return JSON.stringify(data)
       .replaceAll("<", "\\u003c")
       .replaceAll(">", "\\u003e")
@@ -20,7 +27,7 @@ export namespace WebuiRuntimeConfig {
       .replaceAll(" ", "\\u2029")
   }
 
-  export function script(data: Values): string {
+  export function script(data: DevelopmentValues): string {
     return `globalThis[${JSON.stringify(WebuiSettings.GLOBAL)}] = Object.freeze(${scriptSafeJson(data)});\n`
   }
 

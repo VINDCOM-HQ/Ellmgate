@@ -9,18 +9,20 @@ import {
   CANARY_PLANTING_DEFAULT,
   requireCanaryPlantingAuthority,
 } from "#lib/server/integration-key-canary-authority.ts"
-import { ApiError, createdResponse, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
+import { ApiError, createdResponse, handleError, parseBody, parseInput, validationError } from "#lib/server/api-utils.ts"
 import { pageResponse, paginate } from "#lib/server/paginate.ts"
-import { recordConsoleChange } from "#lib/server/console-change.ts"
+import { recordCredentialChange } from "#lib/server/console-change.ts"
 import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
 import {
   assertAssignableHumanUser,
   assertValidIpAllowlist,
   assertActivatableMcpServerNames,
   createSyntheticIntegrationUser,
+  findEnabledIntegrationServiceAccount,
   generateIntegrationPlaintextToken,
   hashIntegrationToken,
   enrichIntegrationKeyInfo,
+  integrationKeyMetadataColumns,
   loadAssignedUserSummaries,
   toIntegrationKeyInfo,
 } from "#lib/server/integration-access-key.ts"
@@ -43,7 +45,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 
     const rows = await withTenantDbTransaction(auth.tenantId, (tx) =>
       tx
-        .select()
+        .select(integrationKeyMetadataColumns)
         .from(integrationAccessKeyTable)
         .where(
           includeRevoked
@@ -72,6 +74,9 @@ export const POST: RequestHandler = async ({ request }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
     const body = await parseBody(request, IntegrationAccessKey.Create.strict())
+    if (body.serviceAccountId && body.assignedUserId) {
+      throw validationError("serviceAccountId", "Choose either a service account or an assigned user")
+    }
     return await createdOnce(
       "integration-access-keys",
       request,
@@ -101,7 +106,14 @@ export const POST: RequestHandler = async ({ request }) => {
         const expiresAt = body.expiresInHours ? new Date(nowMs() + body.expiresInHours * 60 * 60 * 1000) : null
 
         const [row] = await withTenantDbTransaction(auth.tenantId, async (tx) => {
+          const serviceAccount = body.serviceAccountId
+            ? await findEnabledIntegrationServiceAccount(tx, auth.tenantId, body.serviceAccountId)
+            : undefined
+          if (body.serviceAccountId && !serviceAccount) {
+            throw new ApiError(404, "enabled integration service account not found")
+          }
           const actingUserId =
+            serviceAccount?.actingUserId ??
             body.assignedUserId ??
             (await createSyntheticIntegrationUser(tx, {
               tenantId: auth.tenantId,
@@ -123,13 +135,14 @@ export const POST: RequestHandler = async ({ request }) => {
             })
             .returning({ id: agentRegistrationTable.id })
 
-          return tx
+          const rows = await tx
             .insert(integrationAccessKeyTable)
             .values({
               id: keyId,
               tenantId: auth.tenantId,
               actingUserId,
               assignedUserId: body.assignedUserId,
+              ...(body.serviceAccountId ? { serviceAccountId: body.serviceAccountId } : {}),
               agentRegistrationId: agent!.id,
               tokenHash,
               label: body.label,
@@ -141,15 +154,21 @@ export const POST: RequestHandler = async ({ request }) => {
               selfRotationEnabled: body.selfRotationEnabled,
               rotationIntervalHours: body.rotationIntervalHours,
               mcpServerNames: body.mcpServerNames,
+              clientExecutionRules: body.clientExecutionRules,
               allowClientDeclaredTools: body.allowClientDeclaredTools,
               plantCanaryTokens: body.plantCanaryTokens ?? CANARY_PLANTING_DEFAULT,
               createdBy,
               createdByEmail: auth.email || null,
             })
             .returning()
+          await recordCredentialChange(auth, request, 201, {
+            resourceId: rows[0]!.id,
+            before: null,
+            after: rows[0]!,
+            details: body.serviceAccountId ? { serviceAccountId: body.serviceAccountId } : {},
+          })
+          return rows
         })
-
-        await recordConsoleChange(auth, request, 201, { resourceId: row!.id, before: null, after: row! })
 
         const assignedUsers = await loadAssignedUserSummaries(body.assignedUserId ? [body.assignedUserId] : [])
         return createdResponse(

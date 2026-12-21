@@ -51,6 +51,9 @@ pub struct FakeAdmin {
     pub session_download_audit_refused: bool,
     pub task_plan: Option<AgentTaskPlan>,
     pub tool_approval_audits: Mutex<Vec<ToolApprovalAuditEvent>>,
+    pub tool_approval_audit_refused: bool,
+    pub current_key: Option<ValidatedIntegrationKey>,
+    pub client_tool_blocklist: Option<Vec<String>>,
 }
 
 impl Default for FakeAdmin {
@@ -92,6 +95,9 @@ impl Default for FakeAdmin {
             session_download_audit_refused: false,
             task_plan: None,
             tool_approval_audits: Mutex::new(Vec::new()),
+            tool_approval_audit_refused: false,
+            current_key: None,
+            client_tool_blocklist: None,
         }
     }
 }
@@ -271,7 +277,9 @@ impl AdminClient for FakeAdmin {
         Ok(self.model_reasoning)
     }
     async fn validate_integration_key(&self, _h: &str) -> Result<ValidatedIntegrationKey> {
-        Err(GatewayError::Unauthenticated)
+        self.current_key
+            .clone()
+            .ok_or(GatewayError::Unauthenticated)
     }
     async fn fetch_credential(&self, _t: TenantId, _p: &str) -> Result<Credential> {
         Ok(Credential::new(SecretString::from("tenant-key")))
@@ -283,11 +291,24 @@ impl AdminClient for FakeAdmin {
         Ok(())
     }
     async fn post_tool_approval_audit(&self, event: ToolApprovalAuditEvent) -> Result<()> {
+        if self.tool_approval_audit_refused {
+            return Err(GatewayError::AdminConsoleUnavailable);
+        }
         self.tool_approval_audits
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(event);
         Ok(())
+    }
+
+    async fn fetch_client_tool_blocklist(
+        &self,
+        _auth: &AuthContext,
+        _key: uuid::Uuid,
+    ) -> Result<Vec<String>> {
+        self.client_tool_blocklist
+            .clone()
+            .ok_or(GatewayError::AdminConsoleUnavailable)
     }
 
     async fn post_session_delete_audit(&self, event: SessionDeleteAuditEvent) -> Result<()> {

@@ -12,9 +12,9 @@ function isStringList(items: readonly unknown[]): items is readonly string[] {
   return items.every((item) => typeof item === "string")
 }
 
-export function matchItems<T>(items: readonly T[], query: string, filterKeys?: readonly string[]): T[] {
+export function matchItems<T>(items: readonly T[], query: string, filterKeys?: readonly string[] | false): T[] {
   const needle = query.toLowerCase()
-  if (!needle) return [...items]
+  if (!needle || filterKeys === false) return [...items]
   if (filterKeys) return fuzzysort.go(needle, items, { keys: [...filterKeys] }).map((hit) => hit.obj)
   if (!isStringList(items)) return []
   const byText = new Map<string, T>()

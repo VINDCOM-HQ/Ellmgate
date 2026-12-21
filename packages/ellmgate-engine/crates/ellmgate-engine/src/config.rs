@@ -56,6 +56,19 @@ pub fn cache_dir() -> PathBuf {
     user_layout().cache
 }
 
+pub(crate) const HARNESS_CHECKS_DIR: &str = "harness-checks";
+
+pub(crate) fn harness_checks_dir() -> PathBuf {
+    user_layout().root.join(HARNESS_CHECKS_DIR)
+}
+
+pub(crate) fn harness_checks_in(private_root: &str) -> String {
+    format!(
+        "{}/{HARNESS_CHECKS_DIR}",
+        private_root.trim_end_matches('/')
+    )
+}
+
 pub fn version() -> String {
     ellmgate_product_version::current().to_string()
 }

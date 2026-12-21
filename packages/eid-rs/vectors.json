@@ -9,7 +9,8 @@
     "question": "qn",
     "checkpoint": "cp",
     "terminal": "tm",
-    "toolCall": "tc"
+    "toolCall": "tc",
+    "triggerResult": "tr"
   },
   "maxTimeMs": 1125899906842623,
   "maxSequence": 32767,
@@ -97,6 +98,13 @@
       "sequence": 16384,
       "random": "15555555555555555",
       "id": "tc_0100000000g00nanananananan"
+    },
+    {
+      "tag": "tr",
+      "timeMs": 1763164800001,
+      "sequence": 1,
+      "random": "10000000000000000",
+      "id": "tr_01ka2czh01001g000000000000"
     }
   ],
   "invalid": [

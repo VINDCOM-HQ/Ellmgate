@@ -73,23 +73,35 @@ pub struct NormalisedCommand {
     pub raw: String,
     pub origin: IntentOrigin,
     pub opaque: bool,
+    pub unfiltered: Option<Vec<Intent>>,
 }
+
+pub const DEFAULT_SECRET_FILES: &[&str] = &[
+    ".env",
+    ".env.*",
+    ".npmrc",
+    "id_rsa*",
+    "id_ed25519*",
+    "*.pem",
+    "*.key",
+];
+
+pub const DEFAULT_SECRET_FILE_TEMPLATES: &[&str] = &[
+    ".env.example",
+    ".env.sample",
+    ".env.template",
+    ".env.dist",
+    ".env.defaults",
+];
 
 pub const DEFAULT_PROTECTED_PATHS: &[&str] = &[
     ".git/**",
-    ".env",
-    ".env.*",
     ".ellmgate/**",
     ".ssh/**",
     ".aws/**",
     ".gcloud/**",
     ".config/gcloud/**",
-    ".npmrc",
     ".pypirc",
-    "id_rsa*",
-    "id_ed25519*",
-    "*.pem",
-    "*.key",
     "*.p12",
     "*.pfx",
     "/etc/passwd",

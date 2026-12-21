@@ -315,8 +315,12 @@ fn no_hard_coded_default_agent_fallback_is_left_in_the_engine() {
             include_str!("tools/task_teammate.rs"),
         ),
         (
-            "tools/task_teammate_team.rs",
-            include_str!("tools/task_teammate_team.rs"),
+            "tools/task_teammate/team.rs",
+            include_str!("tools/task_teammate/team.rs"),
+        ),
+        (
+            "tools/task_teammate/launch.rs",
+            include_str!("tools/task_teammate/launch.rs"),
         ),
         ("mode_switch.rs", include_str!("mode_switch.rs")),
     ];

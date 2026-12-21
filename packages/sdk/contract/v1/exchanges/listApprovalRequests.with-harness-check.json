@@ -1,0 +1,58 @@
+{
+  "operationId": "listApprovalRequests",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "id": "ap_01jcz8k3m5n6p7q8r9s0t00003",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "harnessCheck": {
+            "script": "run-tests",
+            "event": "before_finish"
+          },
+          "permission": "bash",
+          "patterns": [
+            "sh run-tests.sh"
+          ],
+          "metadata": {
+            "mcp": false,
+            "severity": "normal",
+            "sessionApproval": true
+          },
+          "alwaysPatterns": [
+            "sh run-tests.sh"
+          ],
+          "allowForSession": true
+        },
+        {
+          "id": "ap_01jcz8k3m5n6p7q8r9s0t00004",
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+          "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "agent": "code-review",
+          "harnessCheckSubAgent": {
+            "persona": "code-review",
+            "event": "file_changed"
+          },
+          "permission": "bash",
+          "patterns": [
+            "git diff"
+          ],
+          "metadata": {
+            "mcp": false,
+            "severity": "normal",
+            "sessionApproval": false
+          },
+          "alwaysPatterns": [],
+          "allowForSession": false
+        }
+      ]
+    }
+  }
+}

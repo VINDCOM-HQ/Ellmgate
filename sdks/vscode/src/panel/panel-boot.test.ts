@@ -108,6 +108,7 @@ mock.module("vscode", () => ({
   authentication: { registerAuthenticationProvider: disposable },
   workspace: {
     registerTextDocumentContentProvider: disposable,
+    onDidCloseTextDocument: disposable,
     getConfiguration: () => ({ get: () => undefined, inspect: () => undefined }),
     workspaceFolders: undefined,
     fs: { stat: async () => ({ type: 1 }), createDirectory: async () => undefined },
@@ -138,10 +139,10 @@ mock.module("vscode", () => ({
 }))
 
 const LOCAL_SETTINGS: SignInSettings.Document = {
-  consoleUrl: "http://localhost:5000",
+  consoleUrl: "https://localhost:5000",
   edition: "community",
   provider: "local",
-  issuer: "http://localhost:5000",
+  issuer: "https://localhost:5000",
   clientIds: { desktop: "ellmgate-desktop", tui: "ellmgate-tui", vscode: "ellmgate-vscode" },
   scopes: ["openid", "profile", "email", "groups", "offline_access"],
   apiAudience: "ellmgate-gateway",

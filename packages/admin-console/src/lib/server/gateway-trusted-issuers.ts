@@ -1,3 +1,4 @@
+import { developmentTransport } from "@vindcom/platform-core/http/transport-policy"
 import { createHash } from "node:crypto"
 import { z } from "zod"
 import { ProviderFactory } from "@vindcom/enterprise-core/oidc/provider-factory"
@@ -108,7 +109,9 @@ function sortedUnique(values: readonly string[]): string[] {
 export function safeDiscoveryUrl(raw: string): string | null {
   const url = URL.parse(raw)
   if (!url) return null
-  const transport = url.protocol === "https:" || (url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname))
+  const transport =
+    url.protocol === "https:" ||
+    (url.protocol === "http:" && developmentTransport() && LOOPBACK_HOSTS.has(url.hostname))
   const clean = !url.username && !url.password && !url.search && !url.hash
   return transport && clean && url.pathname.endsWith(WELL_KNOWN_PATH) ? url.href : null
 }

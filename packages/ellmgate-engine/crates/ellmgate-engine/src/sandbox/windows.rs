@@ -206,6 +206,10 @@ fn build_with_helper(
         args.push("--allow-path".into());
         args.push(p.clone());
     }
+    reject_control(request.private_root, "private root")?;
+    args.extend(super::harness_checks::windows_read_args(
+        request.private_root,
+    ));
     for h in &request.spec.allow_hosts {
         reject_control(h, "allow-host")?;
         args.push("--allow-host".into());
@@ -567,5 +571,36 @@ mod tests {
         let (_bin, args) =
             helper(&spec("workspace", true, &[], &[]), "cmd.exe", "curl", None).unwrap();
         assert!(!args.iter().any(|a| a == "--loopback-proxy-only"));
+    }
+
+    #[test]
+    fn the_check_folder_is_a_read_path_and_never_a_writable_one() {
+        for mode in ["workspace", "strict"] {
+            let spec = spec(mode, false, &[], &[]);
+            let (_bin, args) = build_with_helper(
+                "helper.exe".into(),
+                &AdapterRequest {
+                    private_root: "C:\\Users\\u\\AppData\\Local\\Ellmgate\\",
+                    spec: &spec,
+                    workspace: "C:\\ws",
+                    state_dir: "C:\\state",
+                    home: "C:\\home",
+                    cwd: "C:\\ws",
+                    shell: "cmd.exe",
+                    command: "dir",
+                    proxy: None,
+                },
+            )
+            .unwrap();
+            let separator = args.iter().position(|a| a == "--").unwrap();
+            let checks = "C:\\Users\\u\\AppData\\Local\\Ellmgate\\harness-checks";
+            assert!(
+                args[..separator]
+                    .windows(2)
+                    .any(|pair| pair == ["--read-path", checks]),
+                "{mode}: {args:?}"
+            );
+            assert!(!args.iter().any(|a| a == "--allow-path"), "{mode}");
+        }
     }
 }

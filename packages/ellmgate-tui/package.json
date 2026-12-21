@@ -5,9 +5,10 @@
   "license": "SEE LICENSE IN ../../licence.md",
   "scripts": {
     "predev": "bun run scripts/predev.ts",
-    "dev": "sh scripts/tui-edition.sh run --",
-    "dev:community": "bun run scripts/predev.ts && cargo run -p ellmgate-tui --",
-    "dev:signed": "bun run scripts/predev.ts && sh scripts/dev-signed.sh",
+    "dev": "bun ../../scripts/dev-launch.ts sh scripts/tui-edition.sh run --",
+    "dev:community": "bun run scripts/predev.ts && bun ../../scripts/dev-launch.ts cargo run -p ellmgate-tui --",
+    "dev:signed": "bun run scripts/predev.ts && bun ../../scripts/dev-launch.ts sh scripts/dev-signed.sh",
+    "serve:agent": "bun ../../scripts/dev-launch.ts cargo run --manifest-path ../ellmgate-engine/Cargo.toml -p ellmgate-engine -- serve --hostname 127.0.0.1 --port 4096",
     "prebuild": "bun run scripts/predev.ts --release",
     "build": "sh scripts/tui-edition.sh build --release",
     "build:community": "bun run scripts/predev.ts --release && cargo build --release -p ellmgate-tui",

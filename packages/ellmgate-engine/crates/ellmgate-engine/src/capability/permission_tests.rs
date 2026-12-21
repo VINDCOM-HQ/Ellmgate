@@ -41,7 +41,10 @@ fn only_file_changes_stay_quiet_when_no_rule_names_them() {
     for capability in Capability::ALL {
         assert_eq!(
             capability.asks_by_default(),
-            capability != Capability::FileWrite,
+            !matches!(
+                capability,
+                Capability::FileWrite | Capability::PersistenceWrite | Capability::RootDelete
+            ),
             "{capability:?}"
         );
     }

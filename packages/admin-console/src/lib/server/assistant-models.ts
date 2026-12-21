@@ -3,6 +3,7 @@ import { db } from "#db"
 import { agentPersonaTable, llmConfigTable } from "#schema"
 import { findModelInfo, getModelsDevData } from "#lib/server/models-dev.ts"
 import { collectPersonaModelRefs } from "#lib/server/assistant-model-refs.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export type ConsoleAssistantModelOption = {
   providerId: string
@@ -48,6 +49,8 @@ export async function listConsoleAssistantModels(
   const seen = new Set<string>()
   const models: ConsoleAssistantModelOption[] = []
 
+  const pausedModels = await EditionLimitState.pausedModelIds(tenantId)
+
   for (const resolved of refs) {
     const key = modelKey(resolved.providerId, resolved.modelId)
     if (seen.has(key)) continue
@@ -62,6 +65,7 @@ export async function listConsoleAssistantModels(
           eq(llmConfigTable.providerId, resolved.providerId),
           eq(llmConfigTable.modelId, resolved.modelId),
           eq(llmConfigTable.enabled, true),
+          EditionLimitState.excludingModels(pausedModels),
         ),
       )
       .limit(1)

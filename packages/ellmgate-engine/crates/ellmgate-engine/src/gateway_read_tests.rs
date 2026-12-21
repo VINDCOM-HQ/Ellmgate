@@ -42,7 +42,7 @@ fn stand_in(
             })
             .collect()
     });
-    (format!("http://{address}"), handle)
+    (crate::gateway_device::fixture_url(address), handle)
 }
 
 fn read<'a>(query: &'a [(&'a str, &'a str)]) -> GatewayRead<'a> {

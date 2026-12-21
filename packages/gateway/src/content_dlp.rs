@@ -150,14 +150,33 @@ pub async fn scan_outbound_history(
     let mut redactions = 0usize;
     let fresh_from = first_fresh_message(messages);
     for (index, message) in messages.iter_mut().enumerate() {
-        if message.content.is_empty() {
-            continue;
-        }
         let scan_ctx = if index < fresh_from {
             ctx.as_history()
         } else {
             *ctx
         };
+        if let Some(reasoning) = message.reasoning.as_ref() {
+            let outcome = scanner.process(auth, &scan_ctx, reasoning.as_str()).await?;
+            message.reasoning = Some(
+                gateway_core::providers::ReasoningHistory::try_from(outcome.text).map_err(
+                    |_| {
+                        crate::error::GatewayError::BadRequest(
+                            crate::error::BadRequestInfo::with_param(
+                                "reasoning history exceeds size limit",
+                                "messages.reasoning_content",
+                            ),
+                        )
+                    },
+                )?,
+            );
+            redactions += outcome.redactions;
+            if reply_masker.is_none() {
+                reply_masker = outcome.reply_masker;
+            }
+        }
+        if message.content.is_empty() {
+            continue;
+        }
         let outcome = scanner.process(auth, &scan_ctx, &message.content).await?;
         message.content = outcome.text;
         redactions += outcome.redactions;
@@ -280,12 +299,42 @@ pub(crate) mod outbound_history_tests {
 
     fn message(role: MessageRole, content: &str) -> ChatMessage {
         ChatMessage {
+            reasoning: None,
             role,
             content: String::from(content),
             tool_calls: None,
             tool_call_id: None,
             attachments: Vec::new(),
         }
+    }
+
+    #[tokio::test]
+    async fn replayed_reasoning_is_screened_even_when_assistant_content_is_empty() {
+        let scanner = RecordingScanner::new(Some("fixture-secret"));
+        let mut assistant = message(MessageRole::Assistant, "");
+        assistant.reasoning = Some(
+            gateway_core::providers::ReasoningHistory::try_from("fixture-secret".to_owned())
+                .unwrap(),
+        );
+        let mut messages = vec![assistant];
+        let outcome = scan_outbound_history(&scanner, &auth(), &ctx(), &mut messages)
+            .await
+            .unwrap();
+        assert_eq!(outcome.redactions, 1);
+        assert_eq!(
+            messages[0].reasoning.as_ref().unwrap().as_str(),
+            "[REDACTED]"
+        );
+        assert!(
+            scan_outbound_history(
+                &RecordingScanner::blocking(),
+                &auth(),
+                &ctx(),
+                &mut messages
+            )
+            .await
+            .is_err()
+        );
     }
 
     #[tokio::test]
@@ -457,6 +506,7 @@ mod canary_plant_tests {
             ip_allowlist: Vec::new().into(),
             mcp_server_names: Vec::new().into(),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens,
         };
         AuthContext::integration(

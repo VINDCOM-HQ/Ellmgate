@@ -1,5 +1,13 @@
 use super::*;
 
+fn console_transport_from(raw: &str, flags: TransportFlags) -> Result<ConsoleTransport> {
+    console_transport_with_policy(raw, flags, true)
+}
+
+fn validate_external_url(raw: &str, allow_insecure_oidc: bool) -> Result<()> {
+    external_url_with_policy(raw, allow_insecure_oidc, true)
+}
+
 const NONE: TransportFlags = TransportFlags {
     allow_insecure_oidc: false,
     allow_plaintext_console: false,
@@ -125,4 +133,13 @@ fn identity_provider_urls_need_https_or_insecure_oidc() {
         .to_string();
     assert!(message.contains(ALLOW_INSECURE_OIDC_ENV), "{message}");
     assert!(validate_external_url("ftp://idp.corp.example", true).is_err());
+}
+
+#[test]
+fn production_refuses_every_plaintext_console_override() {
+    for flags in [NONE, PLAINTEXT, INSECURE] {
+        assert!(console_transport_with_policy("http://127.0.0.1:3000", flags, false).is_err());
+        assert!(console_transport_with_policy("https://console.example", flags, false).is_ok());
+    }
+    assert!(external_url_with_policy("http://127.0.0.1:3000", true, false).is_err());
 }

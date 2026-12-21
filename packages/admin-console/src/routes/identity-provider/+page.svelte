@@ -202,7 +202,7 @@
   {:else}
     {#if form.enabled}
       <div class="card p-4 flex items-start gap-3">
-        <ShieldCheck class="h-5 w-5 shrink-0 text-emerald-500" />
+        <ShieldCheck class="h-5 w-5 shrink-0 text-[var(--ellmgate-success)]" aria-hidden="true" />
         <p class="text-sm text-[var(--ellmgate-text-secondary)]">
           OIDC is <strong>enabled</strong>. Admins sign in with the identity provider; only the owner can still sign in
           locally (break-glass).
@@ -214,7 +214,7 @@
 
     <div class="card p-6 space-y-4">
       <div class="flex items-center gap-3">
-        <KeyRound class="h-5 w-5 text-blue-500" />
+        <KeyRound class="h-5 w-5 text-[var(--ellmgate-info)]" aria-hidden="true" />
         <div>
           <h2 class="text-base font-medium text-[var(--ellmgate-text)]">Provider</h2>
           <p class="text-sm text-[var(--ellmgate-text-secondary)]">Choose your identity provider to configure the matching endpoint.</p>
@@ -302,7 +302,7 @@
           </div>
           <div>
             <label for="admin-secret" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">
-              Client secret {#if hasSecret}<span class="text-emerald-500">(set — leave blank to keep)</span>{/if}
+              Client secret {#if hasSecret}<span class="text-[var(--ellmgate-success)]">(set — leave blank to keep)</span>{/if}
             </label>
             <input id="admin-secret" type="password" bind:value={form.adminClientSecret} class="input-field font-mono text-sm" placeholder={hasSecret ? "••••••••" : ""} />
           </div>
@@ -316,37 +316,37 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label for="agent-clients" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Agent client IDs <span class="text-slate-400">(one per line)</span></label>
+            <label for="agent-clients" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Agent client IDs <span class="text-[var(--ellmgate-text-secondary)]">(one per line)</span></label>
             <textarea id="agent-clients" bind:value={form.agentClientIds} rows="3" class="input-field font-mono text-sm"></textarea>
             <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">The gateway accepts tokens issued to these clients. Never list the admin console client here.</p>
           </div>
           <div>
-            <label for="audiences" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Additional audiences <span class="text-slate-400">(one per line)</span></label>
+            <label for="audiences" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Additional audiences <span class="text-[var(--ellmgate-text-secondary)]">(one per line)</span></label>
             <textarea id="audiences" bind:value={form.additionalAudiences} rows="3" class="input-field font-mono text-sm"></textarea>
           </div>
         </div>
         <div>
-          <label for="webui-client" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">WebUI client ID <span class="text-slate-400">(optional)</span></label>
+          <label for="webui-client" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">WebUI client ID <span class="text-[var(--ellmgate-text-secondary)]">(optional)</span></label>
           <input id="webui-client" bind:value={form.webuiClientId} class="input-field font-mono text-sm" maxlength="256" autocomplete="off" />
-          <label for="webui-step-up" class="mt-3 block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Owner password <span class="text-slate-400">(only to change the WebUI client ID while Require enrolled device is on)</span></label>
+          <label for="webui-step-up" class="mt-3 block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Owner password <span class="text-[var(--ellmgate-text-secondary)]">(only to change the WebUI client ID while Require enrolled device is on)</span></label>
           <input id="webui-step-up" type="password" bind:value={stepUpPassword} class="input-field" maxlength="512" autocomplete="current-password" />
           <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">A separate single-page app registration used only by the WebUI. It must differ from the admin console, every agent client and every additional audience; Ellmgate's own client IDs are refused. When set, the WebUI stays usable while Require enrolled device is on; without it the WebUI is refused.</p>
           {#if form.provider === "google"}
             <label for="webui-secret" class="mt-3 block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">
-              WebUI client secret {#if hasWebuiSecret}<span class="text-emerald-500">(set — leave blank to keep)</span>{/if}
+              WebUI client secret {#if hasWebuiSecret}<span class="text-[var(--ellmgate-success)]">(set — leave blank to keep)</span>{/if}
             </label>
             <input id="webui-secret" type="password" bind:value={form.webuiClientSecret} class="input-field font-mono text-sm" maxlength="2048" autocomplete="off" placeholder={hasWebuiSecret ? "••••••••" : ""} />
             <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">Google only. The secret of the WebUI's own Google Web application client. The console signs the WebUI in with it; it never reaches the browser and is dropped when the WebUI client ID changes.</p>
           {/if}
         </div>
         <div>
-          <label for="scopes" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Scopes <span class="text-slate-400">(space separated)</span></label>
+          <label for="scopes" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">Scopes <span class="text-[var(--ellmgate-text-secondary)]">(space separated)</span></label>
           <input id="scopes" bind:value={form.scopes} class="input-field" placeholder="openid profile email offline_access" />
         </div>
       </div>
 
       <div class="space-y-4 border-t border-[var(--ellmgate-border)] pt-6">
-        <h3 class="text-base font-medium text-[var(--ellmgate-text)]">Claim mapping <span class="text-sm font-normal text-slate-400">(optional overrides)</span></h3>
+        <h3 class="text-base font-medium text-[var(--ellmgate-text)]">Claim mapping <span class="text-sm font-normal text-[var(--ellmgate-text-secondary)]">(optional overrides)</span></h3>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label for="claim-user" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1.5">User ID claim</label>
@@ -372,16 +372,16 @@
           <p class="mt-0.5 text-sm text-[var(--ellmgate-text-secondary)]">When enabled, the admin console and the agents use this identity provider. Test the connection first.</p>
         </div>
         <button
-          class="toggle {form.enabled ? 'toggle-on' : 'bg-slate-200 dark:bg-slate-700'}"
+          class="toggle {form.enabled ? 'toggle-on' : 'toggle-off'}"
           aria-label="Toggle OIDC sign-in"
           onclick={() => { form = { ...form, enabled: !form.enabled } }}
         >
           <span class="toggle-dot {form.enabled ? 'translate-x-6' : 'translate-x-1'}"></span>
         </button>
       </div>
-      <div class="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-3 flex items-start gap-2">
-        <TriangleAlert class="h-4 w-4 shrink-0 text-amber-500 mt-0.5" />
-        <p class="text-xs text-amber-700 dark:text-amber-400">
+      <div class="alert alert-warning">
+        <TriangleAlert class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <p class="text-xs">
           The owner account can always sign in locally as break-glass, so a misconfigured provider will not lock you out. Break-glass sign-ins are recorded in the audit trail.
         </p>
       </div>

@@ -1,0 +1,131 @@
+{
+  "operationId": "listSubAgents",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": [
+        {
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+          "parentId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "agent": "general",
+          "title": "Fix the parser (@general subagent)",
+          "status": "waiting",
+          "scope": [
+            "src/parser/**"
+          ],
+          "createdAt": "2026-12-18T01:30:00.000Z",
+          "usage": {
+            "own": {
+              "costUsd": 0.012,
+              "tokens": {
+                "inputTokens": 1200,
+                "outputTokens": 300,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            },
+            "subtree": {
+              "costUsd": 0.02,
+              "tokens": {
+                "inputTokens": 2000,
+                "outputTokens": 500,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            },
+            "byPersona": [
+              {
+                "persona": "explore",
+                "costUsd": 0.008,
+                "tokens": {
+                  "inputTokens": 800,
+                  "outputTokens": 200,
+                  "reasoningTokens": 0,
+                  "cacheReadTokens": 0,
+                  "cacheWriteTokens": 0
+                }
+              },
+              {
+                "persona": "general",
+                "costUsd": 0.012,
+                "tokens": {
+                  "inputTokens": 1200,
+                  "outputTokens": 300,
+                  "reasoningTokens": 0,
+                  "cacheReadTokens": 0,
+                  "cacheWriteTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00003",
+          "parentId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+          "agent": "explore",
+          "title": "Find the callers (@explore subagent)",
+          "status": "finished",
+          "createdAt": "2026-12-18T01:31:00.000Z",
+          "usage": {
+            "own": {
+              "costUsd": 0.008,
+              "tokens": {
+                "inputTokens": 800,
+                "outputTokens": 200,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            },
+            "subtree": {
+              "costUsd": 0.008,
+              "tokens": {
+                "inputTokens": 800,
+                "outputTokens": 200,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            },
+            "byPersona": [
+              {
+                "persona": "explore",
+                "costUsd": 0.008,
+                "tokens": {
+                  "inputTokens": 800,
+                  "outputTokens": 200,
+                  "reasoningTokens": 0,
+                  "cacheReadTokens": 0,
+                  "cacheWriteTokens": 0
+                }
+              }
+            ]
+          }
+        },
+        {
+          "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00004",
+          "parentId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+          "agent": "build",
+          "title": "Attempt 1",
+          "status": "queued",
+          "probe": {
+            "loopId": "lp_0123456789abcdef0123",
+            "index": 1
+          },
+          "createdAt": "2026-12-18T01:32:00.000Z"
+        }
+      ]
+    }
+  }
+}

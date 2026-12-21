@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test"
 import { applyAdminSession, hasAdminSession } from "./helpers/auth"
+import { openHydrated } from "./helpers/navigation"
 
 const MODEL_ID = "11111111-0000-4000-8000-0000000000e2"
 const STORED_ENTERPRISE_OPTIONS = { maxOutputTokens: 4096, temperatureDefault: 0.3 }
@@ -14,15 +15,6 @@ const storedModel = {
   allowedRoleIds: [],
   pricing: null,
   modelOptions: { ...STORED_ENTERPRISE_OPTIONS, reasoning: true },
-}
-
-async function openHydrated(page: Page, path: string): Promise<void> {
-  await expect(async () => {
-    await page.goto(path, { waitUntil: "networkidle" })
-    await page.waitForFunction(() => document.documentElement.dataset.booted === "true", undefined, {
-      timeout: 5_000,
-    })
-  }).toPass({ timeout: 45_000 })
 }
 
 async function answerGatewayReadiness(page: Page, reachable: boolean): Promise<void> {
@@ -51,7 +43,9 @@ test.describe("getting started and Community model saves", () => {
     await expect(page).toHaveURL(/\/getting-started$/)
 
     await openHydrated(page, "/settings#config-signing")
-    await expect(page.getByRole("tab", { name: "Config Signing" })).toHaveAttribute("aria-selected", "true")
+    await expect(
+      page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Config signing" }),
+    ).toHaveAttribute("aria-current", "page")
     await expect(page.getByTestId("gateway-unreachable-notice")).toBeVisible()
   })
 
@@ -99,13 +93,15 @@ test.describe("getting started and Community model saves", () => {
     )
     const sent: unknown[] = []
     await page.route(`**/api/v1/models/${MODEL_ID}`, async (route) => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { data: storedModel } })
       if (route.request().method() !== "PATCH") return route.fallback()
       sent.push(route.request().postDataJSON())
       return route.fulfill({ status: 200, json: { data: storedModel } })
     })
 
     await openHydrated(page, "/models")
-    await page.getByText("gpt-e2e-tuned").first().click()
+    await page.getByRole("link", { name: "Edit gpt-e2e-tuned" }).click()
+    await page.getByRole("button", { name: "Model options", exact: true }).click()
     await expect(page.getByTestId("stored-model-options-kept")).toContainText("Saving keeps these model options")
     await page.getByRole("button", { name: "Update Model" }).click()
 

@@ -167,7 +167,7 @@ pub async fn request_device_authorization(
             "The identity provider refused device sign-in for this app: {code}"
         ));
     }
-    parse_device_authorization(&body, cfg!(debug_assertions))
+    parse_device_authorization(&body, crate::remote::development_transport())
 }
 
 pub async fn poll_device_token(

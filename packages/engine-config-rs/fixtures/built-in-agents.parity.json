@@ -1,0 +1,27 @@
+{
+  "builtInAgents": [
+    "build",
+    "plan",
+    "spec",
+    "harness",
+    "general",
+    "explore",
+    "orchestrator",
+    "security-review",
+    "code-review",
+    "test-writer",
+    "documentation",
+    "title",
+    "summary",
+    "compaction"
+  ],
+  "cases": [
+    { "name": "every switchable built-in but the defaults", "disabledNativeAgents": ["spec", "harness", "general", "explore", "orchestrator", "security-review", "code-review", "test-writer", "documentation"], "accepted": true },
+    { "name": "spec and harness", "disabledNativeAgents": ["spec", "harness"], "accepted": true },
+    { "name": "a former console seed", "disabledNativeAgents": ["code-review"], "accepted": true },
+    { "name": "a hidden system agent", "disabledNativeAgents": ["compaction"], "accepted": true },
+    { "name": "a name that is not a built-in", "disabledNativeAgents": ["spec-writer"], "accepted": false },
+    { "name": "a custom persona name", "disabledNativeAgents": ["reviewer"], "accepted": false },
+    { "name": "a built-in name in upper case", "disabledNativeAgents": ["Code-Review"], "accepted": false }
+  ]
+}

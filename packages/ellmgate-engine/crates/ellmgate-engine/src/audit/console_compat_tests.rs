@@ -6,7 +6,9 @@ use serde_json::{Value, json};
 use super::super::queue::{Entry, QueueState, QueueStore};
 use super::super::{AuditIdentity, BatchSender, MachineInfo, Reply, Uploader, flush};
 use super::{required_contract, sendable};
-use crate::console_contract::RELEASE_CONTRACT;
+use crate::console_contract::{
+    AUDIT_HARNESS_ACTIONS, AUDIT_POLICY_ACTIONS, AUDIT_SIGNED_RECORDS, RELEASE_CONTRACT,
+};
 
 const OLDER_CONSOLE_ACTIONS: [&str; 5] = [
     "allowed",
@@ -287,14 +289,35 @@ fn each_record_names_the_console_contract_it_needs() {
         let Some(entry) = entry_of(&payload) else {
             panic!("{payload} maps to an audit record");
         };
-        assert_eq!(required_contract(&entry), RELEASE_CONTRACT, "{payload}");
+        assert_eq!(required_contract(&entry), AUDIT_POLICY_ACTIONS, "{payload}");
         assert!(!sendable(&entry, None));
-        assert!(sendable(&entry, Some(RELEASE_CONTRACT)));
+        assert!(sendable(&entry, Some(AUDIT_POLICY_ACTIONS)));
     }
     let signed = Entry {
         record: Some(String::from("signed-line")),
         ..legacy
     };
-    assert_eq!(required_contract(&signed), RELEASE_CONTRACT);
+    assert_eq!(required_contract(&signed), AUDIT_SIGNED_RECORDS);
     assert!(!sendable(&signed, None));
+}
+
+#[test]
+fn a_harness_record_waits_for_a_console_on_the_harness_contract() {
+    assert_eq!(AUDIT_HARNESS_ACTIONS, RELEASE_CONTRACT);
+    for action in crate::harness_audit::ACTIONS {
+        let payload = json!({
+            "type": "harness.audit",
+            "properties": crate::harness_audit::payload("ses_compat", action, "check", "passed", None, None),
+        });
+        let Some(entry) = entry_of(&payload) else {
+            panic!("{payload} maps to an audit record");
+        };
+        assert_eq!(
+            required_contract(&entry),
+            AUDIT_HARNESS_ACTIONS,
+            "{payload}"
+        );
+        assert!(!sendable(&entry, Some(AUDIT_POLICY_ACTIONS)));
+        assert!(sendable(&entry, Some(AUDIT_HARNESS_ACTIONS)));
+    }
 }

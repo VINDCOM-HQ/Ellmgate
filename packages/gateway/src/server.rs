@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use axum::http::{HeaderValue, Method, header};
-use redis::Client as RedisClient;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
@@ -160,7 +159,17 @@ fn report_outbound_network(network: &crate::outbound::OutboundNetwork) {
 }
 
 async fn serve_gateway() -> Result<Duration> {
+    crate::dev_dotenv::load_development_dotenv();
+    let (cert, key) = crate::inbound_tls::listener_files_from_env()?;
+    let inbound_tls = crate::inbound_tls::configured(cert, key)?;
     let config = Config::from_env().context("loading config")?;
+    let redis_ca = std::env::var_os(crate::redis_support::REDIS_CA_FILE)
+        .filter(|value| !value.is_empty())
+        .map(std::path::PathBuf::from);
+    let redis_client = crate::redis_support::client(
+        secrecy::ExposeSecret::expose_secret(&config.redis_url),
+        redis_ca.as_deref(),
+    )?;
     crate::outbound::install(config.outbound.clone()).context("outbound network settings")?;
 
     crate::log_level::init_tracing(&config.log_level);
@@ -214,9 +223,6 @@ async fn serve_gateway() -> Result<Duration> {
         .await
         .context("RLS FORCE coverage check")?;
 
-    let redis_client =
-        RedisClient::open(secrecy::ExposeSecret::expose_secret(&config.redis_url).to_string())
-            .context("redis client")?;
     let redis_manager = crate::redis_support::connect(redis_client)
         .await
         .context("redis connect")?;
@@ -309,10 +315,11 @@ async fn serve_gateway() -> Result<Duration> {
         sessions: crate::routes::mcp_oauth::session::BrokerSessionCodec::new(kek.clone()),
     });
 
-    crate::web::install(
+    crate::web::install_configured(
         config.web_search_url.clone(),
         config.web_category_pack_dir.as_deref(),
-    );
+        &config.web_search_transport,
+    )?;
 
     let state = AppState {
         db,
@@ -398,19 +405,25 @@ async fn serve_gateway() -> Result<Duration> {
         .await
         .with_context(|| format!("bind {}", config.bind_addr))?;
 
-    tracing::info!(addr = %config.bind_addr, "ellmgate gateway listening");
+    tracing::info!(addr = %config.bind_addr, tls = inbound_tls.is_some(), "ellmgate gateway listening");
 
     shutdown_watch.start_serving();
     let lifecycle = crate::lifecycle::global().clone();
     let (shutdown_trigger, shutdown_observed) =
         shutdown::arm(shutdown_watch, lifecycle.clone(), shutdown_policy);
 
-    let serve = axum::serve(
-        listener,
-        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
-    )
-    .with_graceful_shutdown(shutdown_trigger)
-    .into_future();
+    let serve = async move {
+        if let Some(tls) = inbound_tls {
+            crate::inbound_tls::serve(listener, tls, app, shutdown_trigger).await
+        } else {
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .with_graceful_shutdown(shutdown_trigger)
+            .await
+        }
+    };
     let drained = shutdown::drain_http(serve, shutdown_observed, shutdown_policy).await;
     metrics_listener.stop().await;
 

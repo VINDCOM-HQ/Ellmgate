@@ -24,31 +24,31 @@ function TitlebarSlot(props: { id: string; when?: boolean; children: JSX.Element
   )
 }
 
-function FileSearchLauncher(props: { project: string }) {
+function ProjectSearchLauncher(props: { project: string }) {
   const actions = useActions()
   const shortcut = createMemo(() => actions.keybind("files:find"))
-  const openFileSearch = () => actions.trigger("files:find")
+  const openSearch = () => actions.trigger("files:find")
   const { t } = useLocale()
 
   return (
     <button
       type="button"
-      class="hidden md:flex w-[320px] max-w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-raised p-1 pl-1.5 cursor-default transition-colors hover:bg-raised-hover focus-visible:bg-raised-hover active:bg-raised-active"
-      aria-label={t("header.findFile")}
-      onClick={openFileSearch}
+      class="flex h-7 w-8 justify-center md:h-auto md:w-[320px] max-w-full min-w-0 items-center gap-2 rounded-md border border-border bg-raised p-1 md:justify-between md:pl-1.5 cursor-default transition-colors hover:bg-raised-hover focus-visible:bg-raised-hover active:bg-raised-active"
+      aria-label={t("header.search", { project: props.project })}
+      onClick={openSearch}
     >
-      <span class="flex flex-1 min-w-0 items-center gap-2">
+      <span class="flex min-w-0 items-center gap-2 md:flex-1">
         <Icon name="magnifying-glass" size="md" class="shrink-0 text-muted-foreground" />
-        <span class="flex h-4.5 flex-1 min-w-0 items-center truncate type-body text-muted-foreground">
+        <span class="hidden md:flex h-4.5 flex-1 min-w-0 items-center truncate type-body text-muted-foreground">
           {t("header.search", { project: props.project })}
         </span>
       </span>
-      <Show when={shortcut()}>{(keys) => <Shortcut class="shrink-0">{keys()}</Shortcut>}</Show>
+      <Show when={shortcut()}>{(keys) => <Shortcut class="hidden shrink-0 md:inline-flex">{keys()}</Shortcut>}</Show>
     </button>
   )
 }
 
-export function ChatHeader(): JSX.Element {
+export function ChatHeader(props: { workspace?: JSX.Element }): JSX.Element {
   const params = useParams()
   const directory = createMemo(() => tryDecodeBase64(params.dir) ?? "")
   const bench = useWorkbench()
@@ -67,10 +67,11 @@ export function ChatHeader(): JSX.Element {
   return (
     <>
       <TitlebarSlot id={TITLEBAR_CENTER}>
-        <FileSearchLauncher project={project()} />
+        <ProjectSearchLauncher project={project()} />
       </TitlebarSlot>
       <TitlebarSlot id={TITLEBAR_RIGHT}>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-1 md:gap-2">
+          {props.workspace}
           <StatusMenu />
           <Show when={canShare()}>
             <Button

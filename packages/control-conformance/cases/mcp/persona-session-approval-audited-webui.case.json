@@ -144,6 +144,56 @@
   ],
   "teardown": [
     {
+      "cells": ["community", "enterprise-community-licence"],
+      "method": "GET",
+      "path": "/api/v1/audit-trail?source=gateway&limit=100",
+      "until": {
+        "timeoutMs": 60000,
+        "intervalMs": 2000
+      },
+      "expectBody": [
+        {
+          "path": "data",
+          "contains": {
+            "action": "gateway.tool_approval.allowed_for_session",
+            "details": {
+              "toolName": "ledger_find"
+            }
+          }
+        },
+        {
+          "path": "data",
+          "contains": {
+            "action": "gateway.tool_approval.covered_by_session",
+            "details": {
+              "toolName": "ledger_find"
+            }
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "action": "gateway.tool_approval.allowed_for_session",
+            "details": {
+              "toolName": "ledger_find",
+              "serverName": "ledger"
+            }
+          }
+        },
+        {
+          "path": "data",
+          "lacks": {
+            "action": "gateway.tool_approval.covered_by_session",
+            "details": {
+              "toolName": "ledger_find",
+              "serverName": "ledger"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "cells": ["enterprise"],
       "method": "GET",
       "path": "/api/v1/audit-trail?source=gateway&limit=100",
       "until": {

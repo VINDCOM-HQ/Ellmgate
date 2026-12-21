@@ -4,8 +4,11 @@ use serde_json::Value;
 
 use super::acl::MACHINE_RECORD_FILE;
 use super::client::{
-    EnrollAttempt, EnrollError, MakAttempt, enroll, enroll_v2, http_client, reported_device,
+    EnrollAttempt, EnrollError, MakAttempt, enroll, enroll_v2, http_client, notify_unenroll,
+    reported_device,
 };
+use super::console::AdminConsole;
+use super::local_state::DeviceKey;
 use super::machine::{MachineEnv, MachineError, Target, machine_target, status_of, with_field};
 use super::machine_docs::{
     MACHINE_ATTESTATION_FILE, MACHINE_USER_KEYS_FILE, document_bytes, new_attestation,
@@ -211,6 +214,51 @@ fn write_attestation(
     Err(MachineError::AttestationIncomplete)
 }
 
+pub(in crate::enrollment) struct PreviousMachine {
+    console: AdminConsole,
+    device: DeviceKey,
+}
+
+pub(in crate::enrollment) fn previous_machine_enrolment(
+    env: &dyn MachineEnv,
+) -> Option<PreviousMachine> {
+    let bytes = env.read_document(MACHINE_RECORD_FILE).ok().flatten()?;
+    let record = serde_json::from_slice::<EnrollmentRecordV2>(&bytes).ok()?;
+    let console = AdminConsole::parse(record.console_url.as_ref()).ok()?;
+    let device = env
+        .load_device_key(&console)
+        .filter(|device| device.enrollment_id == record.enrollment_id.as_ref())?;
+    Some(PreviousMachine { console, device })
+}
+
+pub(in crate::enrollment) async fn retire_previous(
+    env: &dyn MachineEnv,
+    http: &reqwest::Client,
+    previous: PreviousMachine,
+    current: &AdminConsole,
+) {
+    let console_notified = notify_unenroll(
+        http,
+        previous.console.url(),
+        &previous.device.key,
+        &previous.device.enrollment_id,
+    )
+    .await
+    .is_ok();
+    let other_console = previous.console.url() != current.url();
+    if other_console {
+        env.forget_device_key(&previous.console);
+    }
+    tracing::info!(
+        event = "enrollment",
+        outcome = "replaced_previous_enrollment",
+        scope = "machine",
+        other_console,
+        console_notified,
+        "the previous machine enrolment was replaced and its admin console was told"
+    );
+}
+
 fn write_record(
     env: &dyn MachineEnv,
     target: &Target,
@@ -243,6 +291,7 @@ pub(in crate::enrollment) async fn enroll_machine(
         return Err(MachineError::NotElevated);
     }
     let target = machine_target(env)?;
+    let previous = previous_machine_enrolment(env);
     let existing = env.record(&target.console);
     if let MachineRecord::Verified(record) = &existing
         && record.deployment_id == target.expected_deployment
@@ -293,6 +342,11 @@ pub(in crate::enrollment) async fn enroll_machine(
     });
     write_user_keys(env, &verified)?;
     recorded?;
+    if let Some(previous) =
+        previous.filter(|previous| previous.device.enrollment_id != verified.enrollment_id())
+    {
+        retire_previous(env, &http, previous, &target.console).await;
+    }
     tracing::info!(
         event = "enrollment",
         outcome = "enrolled",

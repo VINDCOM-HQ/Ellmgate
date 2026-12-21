@@ -12,12 +12,12 @@ fn each_launch_password_is_fresh_published_hex() {
 }
 
 #[tokio::test]
-async fn the_engine_port_comes_only_from_its_own_announcement() {
-    let stdout: &[u8] = b"starting\nellmgate engine listening on http://0.0.0.0:9\nellmgate engine listening on http://127.0.0.1:51234\nellmgate engine listening on http://127.0.0.1:4096\nready\n";
+async fn the_engine_url_comes_only_from_its_allowed_announcement() {
+    let stdout: &[u8] = b"starting\nellmgate engine listening on https://0.0.0.0:9\nellmgate engine listening on http://127.0.0.1:4096\nellmgate engine listening on https://127.0.0.1:51234\nready\n";
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let mut log = Vec::new();
-    forward_engine_stdout(stdout, &mut log, sender).await;
-    assert_eq!(receiver.await.ok(), Some(51234));
+    forward_engine_stdout(stdout, &mut log, sender, false).await;
+    assert_eq!(receiver.await.unwrap(), "https://127.0.0.1:51234");
     let logged = String::from_utf8(log).expect("utf8");
     assert!(logged.contains("starting\n"), "{logged}");
     assert!(logged.contains("ready\n"), "{logged}");
@@ -29,7 +29,7 @@ async fn no_announcement_means_no_port() {
     let stdout: &[u8] = b"note: ellmgate engine listening on http://127.0.0.1:4096\n";
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let mut log = Vec::new();
-    forward_engine_stdout(stdout, &mut log, sender).await;
+    forward_engine_stdout(stdout, &mut log, sender, true).await;
     assert!(receiver.await.is_err());
 }
 

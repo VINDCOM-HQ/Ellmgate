@@ -21,7 +21,7 @@
   --ca-chip-hover: color-mix(in srgb, var(--ellmgate-primary) 10%, var(--ellmgate-background));
   --ca-focus-ring: color-mix(in srgb, var(--ellmgate-primary) 35%, transparent);
   --ca-selection-bg: color-mix(in srgb, var(--ellmgate-primary) 18%, transparent);
-  --ca-close-gutter: calc(0.75rem + 2rem + 0.5rem);
+  --ca-close-gutter: 1rem;
   --ca-resize-grip: color-mix(in srgb, var(--ellmgate-text) 18%, transparent);
 
   font-family: var(--ca-font-sans);
@@ -61,7 +61,7 @@
   right: 0;
   top: auto;
   bottom: calc(var(--app-inset) + 3.5rem);
-  z-index: 30;
+  z-index: 41;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -107,11 +107,73 @@
     0 3px 8px rgb(0 0 0 / 0.2);
 }
 
-.console-assistant-launcher--hidden {
-  pointer-events: none;
-  opacity: 0;
-  transform: translateX(100%);
+.console-assistant-launcher--open,
+.console-assistant-launcher--open:hover,
+.console-assistant-launcher--open:focus-visible {
   animation: none;
+  transform: translateX(0);
+  background: var(--ellmgate-surface);
+  color: var(--ellmgate-primary);
+  box-shadow:
+    -6px 0 18px -6px color-mix(in srgb, var(--ellmgate-primary) 40%, transparent),
+    0 2px 6px rgb(0 0 0 / 0.15);
+}
+
+.console-assistant-launcher--open:hover {
+  background: color-mix(in srgb, var(--ellmgate-primary) 12%, var(--ellmgate-surface));
+}
+
+.console-assistant-dock {
+  --ca-dock-tab: 2.5rem;
+  --ca-dock-gap: 0.375rem;
+  right: calc(var(--ca-dock-tab) + var(--ca-dock-gap));
+  bottom: var(--app-inset);
+  height: min(38rem, calc(100dvh - var(--topbar-height, 3.5rem) - 3 * var(--app-inset)));
+  max-width: calc(100vw - var(--ca-dock-tab) - var(--ca-dock-gap) - 2 * var(--app-inset));
+  transform-origin: right bottom;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(0.75rem) scale(0.985);
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.22s;
+}
+
+.console-assistant-dock--open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 0.16s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.console-assistant-dock::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 1.25rem;
+  right: 1.25rem;
+  height: 1px;
+  background: var(--light-trace);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .console-assistant-dock,
+  .console-assistant-dock--open {
+    transform: none;
+    transition: opacity 0.01s linear, visibility 0s linear;
+  }
+
+  .console-assistant-launcher {
+    animation: none;
+  }
 }
 
 .console-assistant-resize-handle {
@@ -153,40 +215,12 @@
   outline: none;
 }
 
-.console-assistant-close-float {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--ca-border);
-  border-radius: 9999px;
-  background: var(--ca-chip-bg);
-  color: var(--ca-text-weaker);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.console-assistant-close-float:hover {
-  background: var(--ca-chip-hover);
-  color: var(--ca-text);
-}
-
-.dark .console-assistant-close-float {
-  box-shadow: none;
-}
 
 .console-assistant-messages {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2.75rem var(--ca-close-gutter) 0.5rem 1rem;
+  padding: 1rem var(--ca-close-gutter) 0.5rem 1rem;
   scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ca-text) 22%, transparent) transparent;
@@ -273,7 +307,6 @@
 
 .console-assistant-session-btn:focus-visible,
 .console-assistant-session-pick:focus-visible,
-.console-assistant-close-float:focus-visible,
 .console-assistant-summarize-btn:focus-visible,
 .console-assistant-composer-input:focus-visible,
 .console-assistant-resize-handle:focus-visible {

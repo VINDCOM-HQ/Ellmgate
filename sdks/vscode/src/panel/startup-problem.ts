@@ -1,4 +1,4 @@
-import { fetch } from "undici"
+import { fetchEngine } from "./engine-fetch"
 import { EngineEnrollment } from "@vindcom/platform-core/enrollment/engine-enrollment"
 import { connectionTransport, type EngineFetch } from "../enterprise/enrollment-core"
 import type { AgentConnection } from "./agent-server"
@@ -7,7 +7,7 @@ import { StartupGuidance } from "./startup-guidance"
 const ENROLMENT_STATUS_TIMEOUT_MS = 10_000
 
 const engineFetch: EngineFetch = async (url, init) => {
-  const response = await fetch(url, init)
+  const response = await fetchEngine(url, init)
   return { status: response.status, body: response.body }
 }
 

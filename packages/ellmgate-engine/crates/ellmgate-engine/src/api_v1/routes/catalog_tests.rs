@@ -1,5 +1,9 @@
+use ellmgate_engine_config::ImprovementMode;
+use serde_json::json;
+
 use crate::api_v1::extract::Workspace;
 use crate::fake_git::{FakeGit, posix_spelling};
+use crate::improvement::view::View;
 use crate::tools::trusted_program::GitProgramScope;
 
 #[tokio::test(flavor = "current_thread")]
@@ -29,4 +33,52 @@ async fn slash_commands_are_listed_without_blocking_the_runtime_on_git() {
         .collect();
     assert_eq!(names, expected_names);
     assert!(names.iter().any(|name| name == "review"));
+}
+
+fn improvement(targeted: bool, mode: ImprovementMode, ceiling: Option<f64>) -> View {
+    View {
+        targeted,
+        mode,
+        candidates: 2,
+        ceiling_usd: ceiling,
+        lessons: false,
+        max_kept: 0,
+        harness_version: 1,
+        max_steps: None,
+        skills: Vec::new(),
+        tool_set: None,
+    }
+}
+
+fn offered(view: &View) -> serde_json::Value {
+    let profile = super::agent_profile(&json!({ "name": "build", "mode": "primary" }), view);
+    serde_json::to_value(profile).unwrap_or_default()["improvementOffered"].clone()
+}
+
+#[test]
+fn an_agent_profile_says_whether_its_persona_offers_the_improvement_loop() {
+    assert_eq!(
+        offered(&improvement(true, ImprovementMode::Automatic, Some(2.0))),
+        json!(true)
+    );
+    assert_eq!(
+        offered(&improvement(true, ImprovementMode::Offer, Some(0.25))),
+        json!(true)
+    );
+    assert_eq!(
+        offered(&improvement(false, ImprovementMode::Automatic, Some(2.0))),
+        json!(false)
+    );
+    assert_eq!(
+        offered(&improvement(true, ImprovementMode::Off, Some(2.0))),
+        json!(false)
+    );
+    assert_eq!(
+        offered(&improvement(true, ImprovementMode::Automatic, None)),
+        json!(false)
+    );
+    assert_eq!(
+        offered(&improvement(true, ImprovementMode::Automatic, Some(0.0))),
+        json!(false)
+    );
 }

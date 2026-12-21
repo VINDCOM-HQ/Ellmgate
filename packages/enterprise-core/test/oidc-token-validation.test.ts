@@ -225,6 +225,25 @@ describe("OidcToken", () => {
       expect(result.raw).toBe(raw)
     })
 
+    test("marks the groups claim complete only when it is present and not cut short", () => {
+      const base = { oid: "user-oid-123", tid: "tenant-abc" }
+      expect(OidcToken.extractClaims({ ...base, groups: ["group-1"] }, ENTRA_MAPPING).groupsClaimComplete).toBe(true)
+      expect(OidcToken.extractClaims({ ...base, groups: [] }, ENTRA_MAPPING).groupsClaimComplete).toBe(true)
+      expect(OidcToken.extractClaims(base, ENTRA_MAPPING).groupsClaimComplete).toBe(false)
+      expect(OidcToken.extractClaims({ ...base, groups: "group-1" }, ENTRA_MAPPING).groupsClaimComplete).toBe(false)
+      const overage = OidcToken.extractClaims(
+        { ...base, _claim_names: { groups: "src1" }, _claim_sources: { src1: { endpoint: "https://graph.example" } } },
+        ENTRA_MAPPING,
+      )
+      expect(overage.groups).toEqual([])
+      expect(overage.groupsClaimComplete).toBe(false)
+      expect(OidcToken.extractClaims({ ...base, hasgroups: true }, ENTRA_MAPPING).groupsClaimComplete).toBe(false)
+      expect(
+        OidcToken.extractClaims({ ...base, groups: [], hasgroups: "true" }, ENTRA_MAPPING).groupsClaimComplete,
+      ).toBe(false)
+      expect(OidcToken.extractClaims({ sub: "s", groups: ["g"] }, OIDC_MAPPING).groupsClaimComplete).toBe(false)
+    })
+
     test("uses emailFallback when email is missing", () => {
       const raw = {
         oid: "user-oid-123",

@@ -1,4 +1,5 @@
 import { GatewayIdentityApi } from "@vindcom/platform-core/internal-api/gateway-identity"
+import { withTenantDbTransaction } from "#db"
 import { requireGatewayService } from "#lib/server/gateway-auth.ts"
 import { handleError, parseBody } from "#lib/server/api-utils.ts"
 import { auditLog } from "#lib/server/audit.ts"
@@ -10,7 +11,6 @@ import {
 } from "#lib/server/integration-access-key.ts"
 import type { RequestHandler } from "./$types"
 
-const GATEWAY_SERVICE_ACTOR_ID = "00000000-0000-0000-0000-000000000000"
 const ROUTE_ID = "gateway.integrationKeyRotations.create"
 const KEY_LOCATION_PREFIX = "/api/v1/integration-access-keys/"
 
@@ -20,24 +20,25 @@ export const POST: RequestHandler = async ({ request }) => {
     const idempotencyKey = readIdempotencyKey(request)
     const body = await parseBody(request, GatewayIdentityApi.SelfRotateRequest)
     const tenantId = await resolveConfiguredIntegrationTenantId()
-    const rotated = await rotateIntegrationKeyTokenByCurrentHash({ tenantId, idempotencyKey, ...body })
-    if (!rotated.replayed) {
-      await auditLog(
-        { tenantId, userId: GATEWAY_SERVICE_ACTOR_ID, email: "gateway-service", roles: [], session: null },
-        request,
-        201,
-        {
-          resource: "integration_access_key",
-          resourceId: rotated.row.id,
-          action: "integration_access_key.self_rotate",
-          details: {
-            overlapSeconds: body.overlapSeconds,
-            rotatedAt: rotated.row.rotatedAt?.toISOString() ?? null,
-            previousTokenExpiresAt: rotated.row.previousTokenExpiresAt?.toISOString() ?? null,
+    const rotated = await withTenantDbTransaction(tenantId, async () => {
+      const result = await rotateIntegrationKeyTokenByCurrentHash({ tenantId, idempotencyKey, ...body })
+      if (result.replayed) return result
+
+      await auditLog({ tenantId, userId: result.row.actingUserId, email: "", roles: [], session: null }, request, 201, {
+        resource: "integration_access_key",
+        resourceId: result.row.id,
+        action: "integration_access_key.self_rotate",
+        details: {
+          relayedBy: "gateway-service",
+          change: {
+            v: 1,
+            fields: ["previousTokenExpiresAt", "rotatedAt", "tokenHash"],
+            masked: ["tokenHash"],
           },
         },
-      )
-    }
+      })
+      return result
+    })
     return internalData(ROUTE_ID, { plaintextToken: rotated.plaintextToken }, rotated.replayed ? 200 : 201, {
       Location: `${KEY_LOCATION_PREFIX}${encodeURIComponent(rotated.row.id)}`,
     })

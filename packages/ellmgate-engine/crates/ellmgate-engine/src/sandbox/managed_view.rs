@@ -100,6 +100,7 @@ pub fn hide_private_root_in_profile(profile: String, private_root: &str) -> Stri
         lines.push(format!("(deny file-read* (subpath \"{root}/{name}\"))"));
         lines.push(format!("(deny file-write* (subpath \"{root}/{name}\"))"));
     }
+    lines.extend(super::harness_checks::seatbelt_lines(root));
     lines.join(
         "
 ",

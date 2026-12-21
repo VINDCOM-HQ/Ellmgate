@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 const TENANT = "11110000-0000-4000-8000-000000000001"
 

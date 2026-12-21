@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::wildcard_match;
 
@@ -157,4 +157,86 @@ pub(super) fn intent_match(
         }
         Intent::Exec { .. } | Intent::Unknown { .. } => None,
     }
+}
+
+pub(super) fn path_changes(patterns: &[&str]) -> Vec<Value> {
+    patterns
+        .iter()
+        .flat_map(|p| {
+            [
+                json!({ "permission": "*", "intent": "delete", "pathPattern": p, "pattern": "*", "action": "deny" }),
+                json!({ "permission": "*", "intent": "write", "pathPattern": p, "pattern": "*", "action": "deny" }),
+            ]
+        })
+        .collect()
+}
+
+fn last_component(path: &str) -> String {
+    path.rsplit(['/', '\\'])
+        .find(|component| !component.is_empty() && *component != ".")
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn by_file_name(intent: &crate::shell_parser::Intent) -> crate::shell_parser::Intent {
+    use crate::shell_parser::Intent;
+    match intent {
+        Intent::Write { path } => Intent::Write {
+            path: last_component(path),
+        },
+        Intent::Delete {
+            path,
+            recursive,
+            force,
+        } => Intent::Delete {
+            path: last_component(path),
+            recursive: *recursive,
+            force: *force,
+        },
+        other => other.clone(),
+    }
+}
+
+pub(crate) fn changes_secret_file(normalised: &crate::shell_parser::NormalisedCommand) -> bool {
+    let rules = path_changes(crate::shell_parser::DEFAULT_SECRET_FILES);
+    normalised
+        .intents
+        .iter()
+        .chain(normalised.scoped.iter())
+        .map(by_file_name)
+        .filter(|intent| !is_secret_template(intent))
+        .any(|intent| {
+            rules
+                .iter()
+                .any(|rule| intent_match(rule, &intent, true).is_some())
+        })
+}
+
+fn is_secret_template(intent: &crate::shell_parser::Intent) -> bool {
+    use crate::shell_parser::Intent;
+    let name = match intent {
+        Intent::Write { path } | Intent::Delete { path, .. } => path,
+        _ => return false,
+    };
+    crate::shell_parser::DEFAULT_SECRET_FILE_TEMPLATES
+        .iter()
+        .any(|template| name.eq_ignore_ascii_case(template))
+}
+
+const INTENT_MATCHERS: [&str; 4] = ["intent", "pathPattern", "urlPattern", "envPattern"];
+
+fn covers_everything(rule: &Value, key: &str) -> bool {
+    rule.get(key).and_then(Value::as_str) == Some("*")
+}
+
+fn is_catch_all(rule: &Value) -> bool {
+    covers_everything(rule, "permission")
+        && covers_everything(rule, "pattern")
+        && INTENT_MATCHERS
+            .iter()
+            .all(|key| rule.get(*key).is_none_or(Value::is_null))
+}
+
+pub(super) fn catch_all_decision(deciding: &Value) -> Option<Value> {
+    is_catch_all(deciding).then(|| deciding.clone())
 }

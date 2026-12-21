@@ -71,6 +71,7 @@ pub async fn reserve_auxiliary_usage(
             model,
             session_id,
             request_id: uuid::Uuid::now_v7(),
+            persona_name: None,
             reservation_id,
             estimated_input_tokens: ProvisionalUsage::estimated_prompt_tokens(request),
         },
@@ -192,6 +193,7 @@ pub fn auxiliary_usage_record(
         client_id: call.authed.client_id().map(str::to_string),
         client_type: call.authed.client_type().map(str::to_string),
         usage_source: call.authed.usage_source().map(str::to_string),
+        persona_name: None,
         occurred_at: crate::clock::now()
             - chrono::Duration::milliseconds(call.duration_ms.min(i64::MAX as u64) as i64),
         measurement_source: if reported {

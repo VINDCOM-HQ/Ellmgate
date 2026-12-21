@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { Page } from "@vindcom/platform-core/http/page"
 import { AuditFingerprint } from "@vindcom/platform-core/security/audit-fingerprint"
-import { eq, gte, ilike, like, lte, not, sql, type SQL } from "drizzle-orm"
+import { and, eq, gte, ilike, inArray, like, lte, not, sql, type SQL } from "drizzle-orm"
 import { auditTrailTable } from "#schema"
 import {
   AUDIT_SOURCES,
@@ -10,6 +10,7 @@ import {
   GATEWAY_AUDIT_RESOURCE_PREFIX,
   type AuditSource,
 } from "#lib/audit-source.ts"
+import { HARNESS_AUDIT_ACTIVITIES, harnessAuditActions, type HarnessAuditActivity } from "#lib/harness-audit-actions.ts"
 
 const ACTION_PREFIX = /^[A-Za-z0-9_.:-]{1,128}$/
 const MAX_ACTOR_LENGTH = 320
@@ -21,6 +22,7 @@ export namespace AuditLogFilters {
     actor: z.string().trim().min(1).max(MAX_ACTOR_LENGTH).optional(),
     action: z.string().regex(ACTION_PREFIX).optional(),
     source: z.enum(AUDIT_SOURCES).optional(),
+    activity: z.enum(HARNESS_AUDIT_ACTIVITIES).optional(),
     fingerprint: AuditFingerprint.Value.optional(),
   }
 
@@ -30,6 +32,7 @@ export namespace AuditLogFilters {
     readonly actor?: string
     readonly action?: string
     readonly source?: AuditSource
+    readonly activity?: HarnessAuditActivity
     readonly fingerprint?: string
   }
 
@@ -74,6 +77,10 @@ function sourceCondition(source: AuditSource): SQL {
   return not(either(deviceEvent(), gatewayEvent()))
 }
 
+function activityCondition(activity: HarnessAuditActivity): SQL {
+  return and(inArray(auditTrailTable.action, [...harnessAuditActions(activity)]), deviceEvent()) ?? deviceEvent()
+}
+
 function actorCondition(actor: string): SQL {
   if (isUuid(actor)) return eq(auditTrailTable.actorId, actor)
   return ilike(auditTrailTable.actorEmail, `%${escapeLike(actor)}%`)
@@ -93,6 +100,7 @@ export function auditLogConditions(filters: AuditLogFilters.Filters): SQL[] {
     filters.actor === undefined ? undefined : actorCondition(filters.actor),
     filters.action === undefined ? undefined : like(auditTrailTable.action, `${escapeLike(filters.action)}%`),
     filters.source === undefined ? undefined : sourceCondition(filters.source),
+    filters.activity === undefined ? undefined : activityCondition(filters.activity),
     filters.fingerprint === undefined ? undefined : fingerprintCondition(filters.fingerprint),
   ].filter((condition): condition is SQL => condition !== undefined)
 }
@@ -101,13 +109,15 @@ export type AuditLogFilterSummary = {
   readonly filters: readonly string[]
   readonly source?: AuditSource
   readonly action?: string
+  readonly activity?: HarnessAuditActivity
 }
 
 export function auditLogFilterSummary(filters: AuditLogFilters.Filters): AuditLogFilterSummary {
-  const used = (["from", "to", "actor", "action", "source", "fingerprint"] as const).filter((key) => filters[key] !== undefined)
+  const used = (["from", "to", "actor", "action", "source", "activity", "fingerprint"] as const).filter((key) => filters[key] !== undefined)
   return {
     filters: [...used].sort(),
     ...(filters.source === undefined ? {} : { source: filters.source }),
     ...(filters.action === undefined ? {} : { action: filters.action }),
+    ...(filters.activity === undefined ? {} : { activity: filters.activity }),
   }
 }

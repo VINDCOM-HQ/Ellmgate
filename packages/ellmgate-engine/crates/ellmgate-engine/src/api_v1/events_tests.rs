@@ -32,9 +32,18 @@ fn sample(kind: EventKind) -> Value {
             "target": "terminal_client",
             "command": { "kind": "append_prompt", "text": "x" }
         }),
+        EventKind::ImprovementProgress => json!({
+            "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+            "loopId": "lp_1",
+            "phase": "probing",
+            "probes": [{ "index": 0, "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002", "status": "running", "costUsd": 0.1 }],
+            "costUsd": 0.1,
+            "ceilingUsd": 2.0
+        }),
         EventKind::SessionActivityChanged => {
             json!({ "sessionId": "sn_1", "status": { "type": "busy" } })
         }
+        EventKind::HarnessTriggerRan => trigger_ran_properties(),
         EventKind::McpAuthorizationRequired => json!({
             "sessionId": "sn_1",
             "toolName": "jira__search",
@@ -225,4 +234,89 @@ fn attachments_left_out_of_a_request_frame_as_a_session_notice() {
     };
     assert_eq!(event.session_id, "sn_1");
     assert_eq!(event.omitted_count, 2);
+}
+
+#[test]
+fn a_sub_agent_question_frames_with_its_root_session_and_agent() {
+    let framed = frame(
+        EventKind::QuestionRequested,
+        Some(String::from("/work")),
+        &json!({
+            "id": "qn_1",
+            "sessionId": "sn_child",
+            "rootSessionId": "sn_root",
+            "agent": "explore",
+            "questions": [{ "question": "Which folder?", "header": "Folder", "options": [] }],
+        }),
+    )
+    .expect("the question frames");
+    let Ok(Some(EngineEvent::QuestionRequested(event))) = framed.decode() else {
+        panic!("the frame decodes as a question");
+    };
+    assert_eq!(event.question.session_id, "sn_child");
+    assert_eq!(event.question.root_session_id.as_deref(), Some("sn_root"));
+    assert_eq!(event.question.agent.as_deref(), Some("explore"));
+}
+
+#[test]
+fn a_sub_agent_approval_frames_with_its_root_session_and_agent() {
+    let framed = frame(
+        EventKind::ApprovalRequested,
+        Some(String::from("/work")),
+        &json!({
+            "id": "ap_1",
+            "sessionId": "sn_child",
+            "rootSessionId": "sn_root",
+            "agent": "explore",
+            "permission": "bash",
+            "patterns": ["git log"],
+            "metadata": { "mcp": false, "severity": "normal", "sessionApproval": false },
+            "always": [],
+        }),
+    )
+    .expect("the approval frames");
+    assert_eq!(framed.data["approval"]["rootSessionId"], "sn_root");
+    assert_eq!(framed.data["approval"]["agent"], "explore");
+    let Ok(Some(EngineEvent::ApprovalRequested(event))) = framed.decode() else {
+        panic!("the frame decodes as an approval");
+    };
+    assert_eq!(event.approval.root_session_id.as_deref(), Some("sn_root"));
+    assert_eq!(event.approval.agent.as_deref(), Some("explore"));
+}
+
+fn trigger_ran_properties() -> Value {
+    json!({
+        "resultId": "tr_01ka2czh01001g000000000000",
+        "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+        "event": "before_finish",
+        "action": "run_script",
+        "name": "run-tests",
+        "outcome": "passed",
+        "depth": 0,
+    })
+}
+
+#[test]
+fn a_trigger_result_frames_without_script_content_or_depth() {
+    let framed = frame(
+        EventKind::HarnessTriggerRan,
+        Some(String::from("/work")),
+        &trigger_ran_properties(),
+    )
+    .expect("the trigger result frames");
+    assert_eq!(framed.event, "harness.trigger.ran");
+    assert_eq!(
+        framed.data,
+        json!({
+            "resultId": "tr_01ka2czh01001g000000000000",
+            "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+            "event": "before_finish",
+            "action": "run_script",
+            "name": "run-tests",
+            "outcome": "passed",
+        })
+    );
+    let Ok(Some(EngineEvent::HarnessTriggerRan(_))) = framed.decode() else {
+        panic!("the frame decodes as a trigger result");
+    };
 }

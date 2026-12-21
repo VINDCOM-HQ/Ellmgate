@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test"
 import { applyAdminSession, hasAdminSession } from "./helpers/auth"
+import { openHydrated } from "./helpers/navigation"
 
 test.describe("gateway ops product completion", () => {
   test("unauthenticated /gateway-ops redirects to login", async ({ page }) => {
@@ -30,7 +31,7 @@ test.describe("gateway ops product completion", () => {
     await applyAdminSession(context)
     const page = await context.newPage()
 
-    await page.goto("/gateway-ops", { waitUntil: "domcontentloaded" })
+    await openHydrated(page, "/gateway-ops")
     const unlicensed = await page.getByTestId("enterprise-required").isVisible()
     if (unlicensed) await context.close()
     test.skip(unlicensed, "Gateway Ops needs a console licensed for the gatewayRequestLog feature")
@@ -61,9 +62,9 @@ test.describe("gateway ops product completion", () => {
     await expect(page.getByTestId("gateway-ops-filters")).toBeVisible()
     await expect(page.getByLabel("From")).toBeVisible()
     await expect(page.getByLabel("To")).toBeVisible()
-    await expect(page.getByLabel("Source")).toBeVisible()
-    await expect(page.getByLabel("Provider")).toBeVisible()
-    await expect(page.getByLabel("Outcome")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Source", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Provider", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Outcome", exact: true })).toBeVisible()
     await expect(page.getByTestId("gateway-ops-filters-apply")).toBeVisible()
 
     const body = await page.locator("body").innerText()
@@ -75,7 +76,8 @@ test.describe("gateway ops product completion", () => {
     expect(body).not.toMatch(/igk_[A-Za-z0-9]{20,}/)
     expect(body).not.toMatch(/sk-[A-Za-z0-9_-]{16,}/)
 
-    await page.getByLabel("Outcome").selectOption("ok")
+    await page.getByRole("button", { name: "Outcome", exact: true }).click()
+    await page.getByRole("option", { name: "ok", exact: true }).click()
     await page.getByTestId("gateway-ops-filters-apply").click()
     await expect(page).toHaveURL(/outcome=ok/)
     await expect(page.getByTestId("gateway-ops-filter-chips")).toBeVisible()

@@ -26,6 +26,8 @@ pub(crate) fn narrowing_only(permission: &Value) -> Value {
     Value::Object(kept)
 }
 
+const MANAGED_ONLY_AGENT_FIELDS: [&str; 3] = ["managed", "harness", "apps"];
+
 pub(crate) fn local_agents_for_enterprise(agents: &Value) -> Value {
     let Some(object) = agents.as_object() else {
         return Value::Object(Map::new());
@@ -34,7 +36,9 @@ pub(crate) fn local_agents_for_enterprise(agents: &Value) -> Value {
         .iter()
         .map(|(name, entry)| {
             let mut entry = entry.as_object().cloned().unwrap_or_default();
-            entry.remove("managed");
+            for field in MANAGED_ONLY_AGENT_FIELDS {
+                entry.remove(field);
+            }
             if let Some(permission) = entry.get("permission").map(narrowing_only) {
                 entry.insert(String::from("permission"), permission);
             }
@@ -97,6 +101,17 @@ mod tests {
                 "rogue": { "model": "x", "permission": { "edit": "ask" } },
                 "plain": { "model": "y" }
             })
+        );
+    }
+
+    #[test]
+    fn local_agents_lose_a_harness_and_apps() {
+        let local = json!({
+            "build": { "harness": { "version": 1, "toolSet": ["read"] }, "apps": ["desktop"], "model": "x" }
+        });
+        assert_eq!(
+            local_agents_for_enterprise(&local),
+            json!({ "build": { "model": "x" } })
         );
     }
 

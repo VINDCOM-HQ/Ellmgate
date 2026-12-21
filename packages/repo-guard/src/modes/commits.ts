@@ -3,7 +3,8 @@ import { commitMessage, isMergeCommit, parentOf } from "../git"
 import { scanWith } from "../scan"
 import { rangeScanSet } from "../sources"
 import type { Finding, RuleId } from "../types"
-import type { Workspace } from "../workspace"
+import { allowEntriesAt } from "../commit-allowlist"
+import { allowlistSources, withAllowEntries, type Workspace } from "../workspace"
 
 export type CommitReport = { readonly commit: string; readonly findings: readonly Finding[] }
 
@@ -14,7 +15,8 @@ export function scanCommit(
   skip: ReadonlySet<RuleId>,
 ): CommitReport {
   const set = rangeScanSet(root, parentOf(root, commit), commit)
-  const files = scanWith(workspace, set, "diff", skip).findings
+  const atCommit = withAllowEntries(workspace, allowEntriesAt(root, commit, allowlistSources(workspace)))
+  const files = scanWith(atCommit, set, "diff", skip).findings
   const message =
     skip.has("commit-msg") || isMergeCommit(root, commit)
       ? []

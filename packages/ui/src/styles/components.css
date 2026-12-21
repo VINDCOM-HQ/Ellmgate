@@ -1,5 +1,6 @@
 @import "../components/layout/fold.css";
 @import "../components/display/avatar.css";
+@import "../components/display/agent-dot.css";
 @import "../components/chat/tool-card.css";
 @import "../components/controls/button.css";
 @import "../components/layout/card.css";

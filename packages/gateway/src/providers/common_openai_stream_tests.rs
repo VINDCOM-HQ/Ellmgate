@@ -30,6 +30,23 @@ fn empty_content_delta_emits_nothing() {
 }
 
 #[test]
+fn complete_tool_names_include_every_provider_fragment() {
+    let mut state = OpenAiStreamState::default();
+    one(
+        &mut state,
+        r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_example","function":{"name":"approved","arguments":"{}"}}]},"finish_reason":null}]}"#,
+    );
+    let output = one(
+        &mut state,
+        r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"name":"_other"}}]},"finish_reason":"tool_calls"}]}"#,
+    );
+    assert!(output.iter().any(|event| matches!(
+        event,
+        ChatEvent::ToolCall { name, .. } if name == "approved_other"
+    )));
+}
+
+#[test]
 fn explicit_null_tool_calls_on_text_delta_parses() {
     let mut s = OpenAiStreamState::default();
     let evts = one(
@@ -230,33 +247,27 @@ fn parallel_tool_calls_flush_in_index_order() {
 }
 
 #[test]
-fn no_arg_tool_call_flushes_empty_object() {
+fn absent_arguments_are_not_synthesized() {
     let mut s = OpenAiStreamState::default();
     one(
         &mut s,
         r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_x","function":{"name":"ping"}}]},"finish_reason":null}]}"#,
     );
-    let evts = one(
-        &mut s,
+    let events = s.handle(
         r#"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#,
+        "fixture",
     );
-    match &evts[0] {
-        ChatEvent::ToolCall { arguments, .. } => assert_eq!(arguments, "{}"),
-        other => panic!("wrong variant: {other:?}"),
-    }
+    assert!(matches!(events.as_slice(), [Err(_)]));
 }
 
 #[test]
-fn tool_call_without_finish_frame_flushes_at_finalize() {
+fn tool_call_without_finish_frame_is_rejected() {
     let mut s = OpenAiStreamState::default();
     one(
         &mut s,
         r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_z","function":{"name":"f","arguments":"{}"}}]},"finish_reason":null}]}"#,
     );
-    let term: Vec<ChatEvent> = s.finalize().into_iter().map(|r| r.unwrap()).collect();
-    assert_eq!(term.len(), 2);
-    assert!(matches!(term[0], ChatEvent::ToolCall { .. }));
-    assert!(matches!(term[1], ChatEvent::Done { .. }));
+    assert!(matches!(s.finalize().as_slice(), [Err(_)]));
 }
 
 #[test]
@@ -265,7 +276,7 @@ fn maps_finish_reasons() {
     assert_eq!(map_finish_reason("tool_calls"), "tool_calls");
     assert_eq!(map_finish_reason("function_call"), "tool_calls");
     assert_eq!(map_finish_reason("length"), "length");
-    assert_eq!(map_finish_reason("content_filter"), "stop");
+    assert_eq!(map_finish_reason("content_filter"), "content_filter");
     assert_eq!(map_finish_reason("something_new"), "stop");
 }
 
@@ -325,4 +336,38 @@ fn log_openai_rate_limit_headers_does_not_panic_when_present() {
 #[test]
 fn log_openai_rate_limit_headers_does_not_panic_when_absent() {
     log_openai_rate_limit_headers(&reqwest::header::HeaderMap::new(), "openai");
+}
+
+#[test]
+fn tool_batches_reject_conflicting_identity_truncation_and_oversized_fragments() {
+    for bad in [
+        serde_json::json!({"delta":{"tool_calls":[{"index":0,"id":"different"}]}}),
+        serde_json::json!({"delta":{"tool_calls":[{"index":0,"function":{"arguments":"x".repeat(65537)}}]}}),
+        serde_json::json!({"delta":{"tool_calls":[{"index":4294967296u64}]}}),
+        serde_json::json!({"delta":{},"finish_reason":"length"}),
+        serde_json::json!({"delta":{},"finish_reason":"stop"}),
+    ] {
+        let mut state = OpenAiStreamState::default();
+        one(
+            &mut state,
+            r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"fixture","function":{"name":"read","arguments":"{}"}}]}}]}"#,
+        );
+        let events = state.handle(&serde_json::json!({"choices":[bad]}).to_string(), "fixture");
+        assert!(matches!(events.as_slice(), [Err(_)]));
+    }
+}
+
+#[test]
+fn usage_and_tool_finish_in_one_frame_preserve_both() {
+    let mut state = OpenAiStreamState::default();
+    let events = one(
+        &mut state,
+        r#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"fixture","function":{"name":"read","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":2,"completion_tokens":3}}"#,
+    );
+    assert!(events.iter().any(|e| matches!(e, ChatEvent::Usage { .. })));
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, ChatEvent::ToolCall { .. }))
+    );
 }

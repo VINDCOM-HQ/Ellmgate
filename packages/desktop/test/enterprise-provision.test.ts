@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test"
 import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 import {
   desktopClientHeader,
-  engineAuthorization,
+  desktopEngineTarget,
+  provisionBlockedLine,
+  provisionFailure,
   provisionFailureKey,
   provisionMessageKey,
   sessionEndOutcomeCode,
@@ -10,7 +12,9 @@ import {
   signInFailureMessage,
   signInPrompt,
 } from "../src/enterprise-provision"
+import { basicCredential } from "../src/host/sidecar-auth"
 import { messages } from "../src/l10n/messages/en"
+import { refreshManagedLogLevel } from "../src/managed-log-level"
 import { dict as appEn } from "../ui/src/i18n/en"
 
 describe("provisionMessageKey", () => {
@@ -39,10 +43,162 @@ describe("provisionFailureKey", () => {
   })
 })
 
-describe("engineAuthorization", () => {
-  it("authenticates to the sidecar with its per-launch password only when one exists", () => {
-    expect(engineAuthorization("pw")).toEqual({ Authorization: `Basic ${btoa("ellmgate:pw")}` })
-    expect(engineAuthorization(null)).toEqual({})
+describe("provisionFailure", () => {
+  const answer = (code: string, consoleHost?: string) => ({
+    status: 409,
+    body: { error: { code, message: "x", status: 409, ...(consoleHost ? { details: { consoleHost } } : {}) } },
+  })
+
+  it("names the console when the device is enrolled with a different deployment", () => {
+    const blocked = EngineProvision.verdict(answer("deployment_mismatch", "localhost:5000"))
+    if (blocked.kind !== "blocked") throw new Error("expected a blocked verdict")
+    const failure = provisionFailure(blocked, answer("deployment_mismatch", "localhost:5000"))
+    expect(failure).toEqual({ key: "desktop.provision.error.other_deployment_at", params: { host: "localhost:5000" } })
+    expect(messages[failure.key]).toContain("{{host}}")
+  })
+
+  it.each([
+    ["device_not_recognised", "desktop.provision.error.device_not_recognised_at"],
+    ["config_unverified", "desktop.provision.error.config_unverified_at"],
+    ["enrollment_revoked", "desktop.provision.error.revoked_at"],
+  ] as const)("maps %s with its console to %s", (code, key) => {
+    const blocked = EngineProvision.verdict(answer(code, "console.example.com"))
+    if (blocked.kind !== "blocked") throw new Error("expected a blocked verdict")
+    expect(provisionFailure(blocked, null)).toEqual({ key, params: { host: "console.example.com" } })
+    expect(key in messages).toBe(true)
+  })
+
+  it("falls back to the fixed message without a console, and only to the generic one for unknown codes", () => {
+    expect(provisionFailure({ reason: "other_deployment" }, null)).toEqual({
+      key: "desktop.provision.error.other_deployment",
+    })
+    expect(provisionFailure({ reason: "generic", consoleHost: "console.example.com" }, null)).toEqual({
+      key: "desktop.provision.error.generic",
+    })
+    const unknown = EngineProvision.verdict(answer("something_new", "console.example.com"))
+    expect(unknown).toEqual({ kind: "blocked", reason: "generic", consoleHost: "console.example.com" })
+  })
+
+  it("explains an unrecognised device at sign-in", () => {
+    expect(signInFailureCode("device_not_recognised")).toBe("device_not_recognised")
+    expect(signInFailureMessage("device_not_recognised")).toContain("re-enrol it for this organisation")
+  })
+})
+
+describe("desktopEngineTarget", () => {
+  it("rejects provisioning and log-level redirects without sending another request", async () => {
+    const seen: Array<{ method: string; authorization: string | null }> = []
+    let destinationRequests = 0
+    const destination = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch() {
+        destinationRequests++
+        return Response.json({ data: { logging: { level: "debug" } } })
+      },
+    })
+    const sidecar = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push({ method: request.method, authorization: request.headers.get("Authorization") })
+        return Response.redirect(destination.url, 307)
+      },
+    })
+    try {
+      const engine = desktopEngineTarget(
+        globalThis.fetch,
+        { url: sidecar.url.href, password: "fixture" },
+        "0.1.0",
+        true,
+      )
+      expect(await EngineProvision.request(engine.fetch, engine.endpoint)).toBeNull()
+      let applied = false
+      expect(
+        await refreshManagedLogLevel(engine.fetch, engine.endpoint, () => {
+          applied = true
+        }),
+      ).toEqual({ kind: "unavailable" })
+      expect(applied).toBe(false)
+      expect(seen).toEqual([
+        { method: "POST", authorization: basicCredential("fixture") },
+        { method: "GET", authorization: basicCredential("fixture") },
+      ])
+      expect(destinationRequests).toBe(0)
+    } finally {
+      sidecar.stop(true)
+      destination.stop(true)
+    }
+  })
+})
+
+describe("desktop provisioning transport", () => {
+  const readyBody = {
+    data: { licenseBlockedReason: null, approvedModelCount: 1, enabledProviderCount: 1, cached: false },
+  }
+
+  function nativeHttpPlugin(): typeof globalThis.fetch {
+    const plugin = async (input: RequestInfo | URL, init?: RequestInit & Record<string, unknown>) => {
+      if (init && "danger" in init) throw "dangerous settings require the dangerous-settings feature flag"
+      const { proxy: _proxy, maxRedirections: _limit, ...standard } = init ?? {}
+      return globalThis.fetch(input, standard)
+    }
+    return Object.assign(plugin, { preconnect: globalThis.fetch.preconnect })
+  }
+
+  it("reaches the engine through a native HTTP plugin built without dangerous settings", async () => {
+    const seen: string[] = []
+    const engineServer = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        seen.push(`${request.method} ${new URL(request.url).pathname}`)
+        return Response.json(readyBody)
+      },
+    })
+    try {
+      const engine = desktopEngineTarget(
+        nativeHttpPlugin(),
+        { url: engineServer.url.href.replace(/\/$/, ""), password: "fixture" },
+        "0.1.0",
+        true,
+      )
+      const outcome = await EngineProvision.attempt(engine.fetch, engine.endpoint)
+      expect(outcome.failure).toBeNull()
+      expect(EngineProvision.verdict(outcome.answer)).toEqual({ kind: "ready", cached: false })
+      expect(seen).toEqual([`POST ${EngineProvision.PATHS.applyProvisioning}`])
+    } finally {
+      engineServer.stop(true)
+    }
+  })
+
+  it("logs a guard refusal by kind, never by URL or credential", async () => {
+    const engine = desktopEngineTarget(
+      nativeHttpPlugin(),
+      { url: "http://127.0.0.1:4096", password: "fixture" },
+      "0.1.0",
+      false,
+    )
+    const outcome = await EngineProvision.attempt(engine.fetch, engine.endpoint)
+    expect(outcome.failure).toEqual({
+      kind: "guard_refused",
+      errorName: "EngineRequestRefused",
+      status: null,
+      code: null,
+    })
+    expect(EngineProvision.verdict(outcome.answer)).toEqual({ kind: "blocked", reason: "generic" })
+    const line = provisionBlockedLine("generic", outcome.failure)
+    expect(line).toBe(
+      "syncAndStartServices: engine provisioning blocked: reason=generic cause=guard_refused (EngineRequestRefused)",
+    )
+    expect(line).not.toContain("127.0.0.1")
+    expect(line).not.toContain("fixture")
+  })
+
+  it("names the reason alone when the engine refused with a mapped code", () => {
+    expect(provisionBlockedLine("unauthenticated", null)).toBe(
+      "syncAndStartServices: engine provisioning blocked: reason=unauthenticated",
+    )
   })
 })
 

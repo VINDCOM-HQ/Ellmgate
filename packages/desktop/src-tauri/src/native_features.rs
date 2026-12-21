@@ -21,7 +21,7 @@ fn tray_icon_bytes_for_theme(theme: Theme) -> &'static [u8] {
 pub const QUICK_LAUNCH_SHORTCUT: &str = "CmdOrCtrl+Shift+Space";
 
 pub fn show_and_focus(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(MAIN_LABEL) {
+    if let Some(w) = app.get_window(MAIN_LABEL) {
         let _ = w.unminimize();
         let _ = w.show();
         let _ = w.set_focus();
@@ -31,7 +31,7 @@ pub fn show_and_focus(app: &AppHandle) {
 }
 
 fn toggle_main_window(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(MAIN_LABEL) {
+    if let Some(w) = app.get_window(MAIN_LABEL) {
         let visible = w.is_visible().unwrap_or(false);
         let minimized = w.is_minimized().unwrap_or(false);
         if visible && !minimized {
@@ -60,7 +60,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "tray_show" => show_and_focus(app),
             "tray_hide" => {
-                if let Some(w) = app.get_webview_window(MAIN_LABEL) {
+                if let Some(w) = app.get_window(MAIN_LABEL) {
                     let _ = w.hide();
                 }
             }
@@ -78,7 +78,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             }
         });
 
-    let main_window = app.get_webview_window(MAIN_LABEL);
+    let main_window = app.get_window(MAIN_LABEL);
     let initial_theme = main_window
         .as_ref()
         .and_then(|w| w.theme().ok())
@@ -151,7 +151,7 @@ pub fn autostart_is_enabled(app: AppHandle) -> Result<bool, IpcError> {
 #[specta::specta]
 pub fn set_always_on_top(app: AppHandle, enabled: bool) -> Result<bool, IpcError> {
     let w = app
-        .get_webview_window(MAIN_LABEL)
+        .get_window(MAIN_LABEL)
         .ok_or(IpcError::new(IpcErrorCode::WindowUnavailable))?;
     w.set_always_on_top(enabled)
         .map_err(IpcError::because(IpcErrorCode::WindowUnavailable))?;

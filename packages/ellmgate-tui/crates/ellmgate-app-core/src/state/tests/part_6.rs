@@ -194,11 +194,14 @@ fn a_list_dialog_opens_from_fetched_items_and_dispatches() {
     ));
     app.apply(AppEvent::ListLoaded(
         ListKind::Memory,
-        vec![(
-            String::from("mem_1"),
-            String::from("likes rust"),
-            String::from("global"),
-        )],
+        vec![
+            (
+                String::from("mem_1"),
+                String::from("likes rust"),
+                String::from("global"),
+            )
+                .into(),
+        ],
     ));
     assert!(matches!(
         app.overlay,
@@ -373,7 +376,7 @@ fn a_late_list_response_does_not_clobber_another_overlay() {
     app.overlay = Some(Overlay::Help);
     app.apply(AppEvent::ListLoaded(
         ListKind::Memory,
-        vec![(String::from("x"), String::from("x"), String::new())],
+        vec![(String::from("x"), String::from("x"), String::new()).into()],
     ));
     assert!(matches!(app.overlay, Some(Overlay::Help)));
 }
@@ -385,11 +388,14 @@ fn memory_list_ctrl_d_confirms_forget() {
     app.dispatch_command("memory");
     app.apply(AppEvent::ListLoaded(
         ListKind::Memory,
-        vec![(
-            String::from("mem_1"),
-            String::from("likes rust"),
-            String::from("preferences"),
-        )],
+        vec![
+            (
+                String::from("mem_1"),
+                String::from("likes rust"),
+                String::from("preferences"),
+            )
+                .into(),
+        ],
     ));
     app.apply(ctrl(KeyCode::Char('d')));
     assert!(matches!(app.overlay, Some(Overlay::Confirm(_))));
@@ -735,11 +741,14 @@ fn the_skills_list_shows_the_engines_managed_skills_and_inserts_the_chosen_one()
     ));
     app.apply(AppEvent::ListLoaded(
         ListKind::Skills,
-        vec![(
-            String::from("conformance-managed-skill"),
-            String::from("conformance-managed-skill"),
-            String::from("Follow the conformance checklist"),
-        )],
+        vec![
+            (
+                String::from("conformance-managed-skill"),
+                String::from("conformance-managed-skill"),
+                String::from("Follow the conformance checklist"),
+            )
+                .into(),
+        ],
     ));
     assert!(matches!(
         app.overlay,

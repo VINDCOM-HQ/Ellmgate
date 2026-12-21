@@ -207,13 +207,20 @@ async fn check_and_record_jti(redis: &ConnectionManager, jti: &str) -> Result<()
     }
 }
 
-const LISTENER_SCHEME: &str = "http";
-
 #[must_use]
 pub fn reconstruct_htu(
     uri: &axum::http::Uri,
     headers: &axum::http::HeaderMap,
     trusted_for_headers: bool,
+) -> String {
+    reconstruct_listener_htu(uri, headers, trusted_for_headers, false)
+}
+
+pub(crate) fn reconstruct_listener_htu(
+    uri: &axum::http::Uri,
+    headers: &axum::http::HeaderMap,
+    trusted_for_headers: bool,
+    direct_tls: bool,
 ) -> String {
     let path = uri.path();
 
@@ -225,12 +232,14 @@ pub fn reconstruct_htu(
     .or_else(|| uri.authority().map(|a| a.as_str().to_string()))
     .unwrap_or_default();
 
-    let scheme = if trusted_for_headers {
+    let scheme = if direct_tls {
+        Some("https")
+    } else if trusted_for_headers {
         header_str(headers, "x-forwarded-proto").and_then(|proto| forwarded_scheme(&proto))
     } else {
         None
     }
-    .unwrap_or(LISTENER_SCHEME);
+    .unwrap_or("http");
 
     format!("{scheme}://{host}{path}")
 }

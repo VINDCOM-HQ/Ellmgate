@@ -16,6 +16,46 @@ pub enum KeySource {
     Remote(Arc<JwksCache>),
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub enum AccessTokenProfile {
+    #[default]
+    Jwt,
+    Entra,
+    Keycloak,
+    Okta,
+    Auth0,
+}
+
+impl AccessTokenProfile {
+    pub fn for_provider(provider: &str) -> Self {
+        match provider {
+            "entra" => Self::Entra,
+            "keycloak" => Self::Keycloak,
+            "okta" => Self::Okta,
+            "auth0" => Self::Auth0,
+            _ => Self::Jwt,
+        }
+    }
+
+    fn accepts_legacy(self, claims: &EllmgateClaims) -> bool {
+        match self {
+            Self::Jwt => false,
+            Self::Entra => claims.claim_value("scp").is_some(),
+            Self::Keycloak => claims.claim_value("typ") == Some("Bearer"),
+            Self::Okta => claims
+                .extra("scp")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|scopes| {
+                    !scopes.is_empty()
+                        && scopes.iter().all(|scope| {
+                            scope.as_str().is_some_and(|value| !value.trim().is_empty())
+                        })
+                }),
+            Self::Auth0 => claims.claim_value("scope").is_some(),
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct TrustedIssuer {
     issuer: Option<Arc<str>>,
@@ -27,6 +67,7 @@ pub struct TrustedIssuer {
     keys: KeySource,
     require_auth_time: bool,
     console: bool,
+    access_token_profile: AccessTokenProfile,
 }
 
 impl TrustedIssuer {
@@ -77,6 +118,7 @@ impl TrustedIssuer {
             oidc.identity.clone(),
             keys,
         )
+        .with_access_token_profile(oidc.access_token_profile)
     }
 
     fn build(
@@ -95,6 +137,7 @@ impl TrustedIssuer {
             keys,
             require_auth_time: false,
             console: false,
+            access_token_profile: AccessTokenProfile::default(),
         }
     }
 
@@ -109,6 +152,29 @@ impl TrustedIssuer {
     #[must_use]
     pub fn is_console_issuer(&self) -> bool {
         self.console
+    }
+
+    #[must_use]
+    pub fn with_access_token_profile(self, profile: AccessTokenProfile) -> Self {
+        Self {
+            access_token_profile: profile,
+            ..self
+        }
+    }
+
+    pub fn admits_external_access_token(
+        &self,
+        token_type: Option<&str>,
+        claims: &EllmgateClaims,
+    ) -> bool {
+        if crate::auth::is_access_token_type(token_type) {
+            claims.iat.is_some()
+                && claims.claim_value("client_id").is_some()
+                && claims.claim_value("jti").is_some()
+        } else {
+            token_type.is_none_or(|value| value.eq_ignore_ascii_case("JWT"))
+                && self.access_token_profile.accepts_legacy(claims)
+        }
     }
 
     #[must_use]

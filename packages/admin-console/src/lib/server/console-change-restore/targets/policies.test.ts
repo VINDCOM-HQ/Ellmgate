@@ -3,6 +3,21 @@ import { ApiError } from "@vindcom/platform-core/http/api-error"
 import * as actualDb from "#db"
 import * as actualAuth from "#lib/server/auth.ts"
 import * as actualPriority from "#lib/server/policy-priority.ts"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
+
+const limitCalls: string[] = []
+let atLimit = false
+mock.module("#lib/server/edition-limit-guard.ts", () => ({
+  EditionLimitGuard: {
+    assertCanAdd: async (_tx: unknown, _tenantId: string, resource: "policies", _names: readonly string[]) => {
+      limitCalls.push(resource)
+      if (atLimit) throw new ApiError(403, "Community Edition allows up to 5 policies.", "license_required")
+    },
+    importRefusal: async () => null,
+  },
+}))
 
 const TENANT = "a1000000-0000-4000-8000-000000000001"
 const POLICY = "b1000000-0000-4000-8000-000000000001"
@@ -53,7 +68,9 @@ const fakeDb = {
   }),
 }
 
-mock.module("#db", () => ({ ...actualDb, db: () => fakeDb }))
+const fakeDbWithTransactions = { ...fakeDb, transaction: async <T>(run: (tx: typeof fakeDb) => Promise<T>) => run(fakeDb) }
+
+mock.module("#db", () => ({ ...actualDb, db: () => fakeDbWithTransactions }))
 
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
@@ -197,6 +214,18 @@ describe("policies restore target", () => {
     const applied = await policies.apply(input(recorded, null))
     expect(state.inserts[0]).toMatchObject({ id: POLICY, tenantId: TENANT, name: "Shell", priority: 5 })
     expect(applied.before).toBeNull()
+  })
+
+  it("refuses to recreate a policy past the Community policy limit", async () => {
+    state.rows = [otherPolicy()]
+    atLimit = true
+    expect(await refusal(policies.apply(input(recordedPolicy(), null)))).toEqual({
+      status: 403,
+      code: "license_required",
+    })
+    atLimit = false
+    expect(state.inserts).toEqual([])
+    expect(limitCalls).toContain("policies")
   })
 
   it("refuses to recreate when the priority is taken or the id is in use", async () => {

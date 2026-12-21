@@ -24,7 +24,7 @@
         },
         {
           "surface": "vscode",
-          "test": "sdks/vscode/src/webview/store.test.ts",
+          "test": "sdks/vscode/src/webview/store-attachments.test.ts",
           "name": "shows the engine's refusal when the attachment policy turns attachments off"
         }
       ]
@@ -62,7 +62,7 @@
         },
         {
           "surface": "vscode",
-          "test": "sdks/vscode/src/webview/store.test.ts",
+          "test": "sdks/vscode/src/webview/store-attachments.test.ts",
           "name": "shows the engine's refusal when the attachments are over the policy limits"
         }
       ]
@@ -90,7 +90,7 @@
         },
         {
           "surface": "vscode",
-          "test": "sdks/vscode/src/webview/store.test.ts",
+          "test": "sdks/vscode/src/webview/store-attachments.test.ts",
           "name": "shows the engine's refusal when the policy does not allow the file type"
         },
         {
@@ -123,7 +123,7 @@
         },
         {
           "surface": "vscode",
-          "test": "sdks/vscode/src/webview/store.test.ts",
+          "test": "sdks/vscode/src/webview/store-attachments.test.ts",
           "name": "tells the user when earlier files were left out of a request"
         }
       ]

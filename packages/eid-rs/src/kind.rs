@@ -10,10 +10,11 @@ pub enum EidKind {
     Checkpoint,
     Terminal,
     ToolCall,
+    TriggerResult,
 }
 
 impl EidKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Session,
         Self::Message,
         Self::Block,
@@ -22,6 +23,7 @@ impl EidKind {
         Self::Checkpoint,
         Self::Terminal,
         Self::ToolCall,
+        Self::TriggerResult,
     ];
 
     pub const fn tag(self) -> &'static str {
@@ -34,6 +36,7 @@ impl EidKind {
             Self::Checkpoint => "cp",
             Self::Terminal => "tm",
             Self::ToolCall => "tc",
+            Self::TriggerResult => "tr",
         }
     }
 
@@ -47,6 +50,7 @@ impl EidKind {
             Self::Checkpoint => "checkpoint",
             Self::Terminal => "terminal",
             Self::ToolCall => "toolCall",
+            Self::TriggerResult => "triggerResult",
         }
     }
 

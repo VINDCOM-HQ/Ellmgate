@@ -1,0 +1,18 @@
+{
+  "id": "qn_01jcz8k3m5n6p7q8r9s0t00002",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+  "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "agent": "explore",
+  "items": [
+    {
+      "text": "Which folder holds the fixtures?",
+      "heading": "Fixtures",
+      "choices": [
+        {
+          "label": "tests",
+          "description": "The tests folder"
+        }
+      ]
+    }
+  ]
+}

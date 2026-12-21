@@ -1,6 +1,8 @@
 export namespace WebuiSettings {
   export const GLOBAL = "__ELLMGATE_WEBUI_CONFIG__"
 
+  export const LOOPBACK_HTTP_KEY = "VITE_ELLMGATE_ALLOW_LOCAL_HTTP"
+
   export const KEYS = [
     "VITE_ELLMGATE_GATEWAY_URL",
     "VITE_ELLMGATE_ADMIN_CONSOLE_URL",
@@ -42,7 +44,11 @@ export namespace WebuiSettings {
     }
   }
 
-  export function read(key: Key, sources: Sources = defaultSources()): string | undefined {
+  export function allowsLoopbackHttp(sources: Sources = defaultSources()): boolean {
+    return import.meta.env.DEV === true && read(LOOPBACK_HTTP_KEY, sources) === "true"
+  }
+
+  export function read(key: Key | typeof LOOPBACK_HTTP_KEY, sources: Sources = defaultSources()): string | undefined {
     const value = (sources.runtime ?? sources.build)[key]
     return typeof value === "string" ? value : undefined
   }

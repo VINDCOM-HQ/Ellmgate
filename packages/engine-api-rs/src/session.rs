@@ -138,7 +138,7 @@ pub struct SessionRewind {
     pub diff: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentSession {
     pub id: String,
@@ -163,9 +163,38 @@ pub struct AgentSession {
     pub rewind: Option<SessionRewind>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy_hold: Option<PolicyHold>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<crate::sub_agent::SessionUsage>,
 }
 
 pub type SessionList = Page<AgentSession>;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SessionSearchRequest {
+    pub query: String,
+    pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSearchHit {
+    pub session: AgentSession,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_match: Option<SessionSearchMatch>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionSearchMatch {
+    pub message_id: String,
+    pub block_id: String,
+    pub excerpt: String,
+}
+
+pub type SessionSearchPage = Page<SessionSearchHit>;
 
 pub type ChildSessionList = Page<AgentSession>;
 

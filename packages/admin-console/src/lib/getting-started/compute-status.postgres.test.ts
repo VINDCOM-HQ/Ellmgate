@@ -88,7 +88,7 @@ describe.skipIf(!available)("computeGettingStartedStatus (real Postgres)", () =>
     const status = await compute(tenant, { ...GLOBAL_ADMINISTRATOR_PERMISSIONS })
     expect(status.setupComplete).toBe(false)
     expect(status.summary.requiredComplete).toBe(0)
-    expect(status.summary.requiredTotal).toBe(7)
+    expect(status.summary.requiredTotal).toBe(5)
     expect(status.tasks.map((task) => task.id)).not.toContain("gateway")
   })
 

@@ -3,7 +3,7 @@ use serde_json::Value;
 use ellmgate_engine_api::tool_metadata::{DiffStats, EditMetadata};
 
 use super::{ToolContext, ToolResult, relative_to, resolve_path};
-use crate::diff::{PatchRequest, count_changes, create_two_files_patch, trim_diff};
+use crate::diff::{PatchRequest, count_changes, create_two_files_patch};
 
 pub const DESCRIPTION: &str = include_str!("../../assets/tools/edit.txt");
 
@@ -84,11 +84,11 @@ pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
 
     let title = relative_to(&ctx.worktree, &path);
     let filepath = path.to_string_lossy().replace('\\', "/");
-    let diff = trim_diff(&create_two_files_patch(&PatchRequest::for_file(
+    let diff = create_two_files_patch(&PatchRequest::for_file(
         &filepath,
         &content_old,
         &content_new,
-    )));
+    ));
     let (additions, deletions) = count_changes(&content_old, &content_new);
     Ok(ToolResult {
         title,

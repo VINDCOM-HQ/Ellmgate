@@ -1,7 +1,7 @@
 {
   "publisher": "vindcom",
   "name": "ellmgate",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "displayName": "Ellmgate",
   "description": "Chat with the Ellmgate agent in VS Code, governed by your organisation's Admin Console",
   "categories": [
@@ -319,6 +319,7 @@
     "build:release": "node esbuild.js --production",
     "build:tests": "tsc -p tsconfig.test.json && node esbuild.js --tests",
     "dev": "bun run bundle-engine && bun run watch",
+    "dev:host": "bun run script/dev-host.ts",
     "watch": "node esbuild.js --watch",
     "watch:types": "tsc --noEmit --watch -p tsconfig.json",
     "bundle-engine": "bun run script/bundle-engine.ts",
@@ -339,7 +340,7 @@
     "@typescript-eslint/eslint-plugin": "8.72.1",
     "@typescript-eslint/parser": "8.72.1",
     "@vscode/test-cli": "0.0.15",
-    "@vscode/test-electron": "2.5.2",
+    "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.0",
     "dompurify": "3.5.0",
     "esbuild": "0.25.8",

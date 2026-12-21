@@ -1,4 +1,5 @@
-import type { Accessor } from "solid-js"
+import { createEffect, on, onCleanup, type Accessor } from "solid-js"
+import { toBase64Url } from "@ellmgate-ai/util/base64url"
 import { useParams } from "@solidjs/router"
 import { idempotencyKey, type MessageBlock, type ModelRef, type SessionMessage, timestampOf } from "@ellmgate-ai/sdk"
 import { Eid } from "@ellmgate-ai/util/eid"
@@ -9,15 +10,18 @@ import { useModelNoticeCenter } from "@/context/model-notice-center"
 import { useModelCatalog } from "@/context/models/model-catalog"
 import {
   useComposerDraft,
+  sameDraft,
   type ImageAttachmentPart,
   type MediaAttachmentPart,
   type DraftParts,
 } from "@/context/composer/composer-draft"
+import type { MemoryDraft } from "@/context/composer/memory-draft"
 import type { KeyedContextItem } from "@/context/composer/draft-model"
 import { useDirectoryClient } from "@/context/engine/directory-client"
 import { useConversations } from "@/context/conversation/conversation-store"
 import { pendingHold } from "@/context/policy/policy-outcome"
 import { policySignals } from "@/context/policy/policy-signals"
+import { refusalCode } from "@/context/policy/refusal-code"
 import { buildCommandParts } from "./build-command-parts"
 import { buildRequestParts } from "./build-request-parts"
 import { setCursorPosition } from "./editor-dom"
@@ -33,6 +37,7 @@ import type { ComposerSendBlock } from "./composer-folder"
 import { cancelQueuedPrompt, forgetQueuedPrompt, isWorktreePending, passWorktreeGate } from "./worktree-gate"
 
 type PromptMode = "normal" | "shell"
+export type SubmitOptions = { readonly improve?: boolean }
 type SyncedCommand = ReturnType<typeof useConversations>["data"]["command"][number]
 
 type PromptSubmitInput = {
@@ -67,6 +72,12 @@ type Turn = SubmitTarget & {
   mode: PromptMode
   images: ImageAttachmentPart[]
   media: MediaAttachmentPart[]
+  context: KeyedContextItem[]
+  sourceDraft: MemoryDraft
+  targetDraft: MemoryDraft
+  sourceVisible: () => boolean
+  targetVisible: () => boolean
+  focus: () => void
 }
 
 const promptPlainText = (snapshot: DraftParts) =>
@@ -82,6 +93,8 @@ const userMessage = (turn: Turn, id: string): SessionMessage => ({
   createdAt: timestampOf(Date.now()),
 })
 
+const IMPROVEMENT_UNAVAILABLE = "improvement_unavailable"
+
 const hasComment = (item: KeyedContextItem) => Boolean(item.comment?.trim())
 
 export function createPromptSubmit(input: PromptSubmitInput) {
@@ -93,6 +106,10 @@ export function createPromptSubmit(input: PromptSubmitInput) {
   const draft = useComposerDraft()
   const { t } = useLocale()
   const notices = useModelNoticeCenter()
+  let mounted = true
+  let visit = 0
+  createEffect(on(() => [route.dir, route.id], () => { visit++ }, { defer: true }))
+  onCleanup(() => { mounted = false })
 
   const reportFailure = (title: string, error: unknown, sessionId?: string) => {
     if (notices.handleRefusal(error, sessionId)) return
@@ -106,20 +123,23 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     await workspace.client.cancelTurn({ sessionId }).catch(() => undefined)
   }
 
-  const clearComposer = () => {
-    draft.reset()
+  const clearComposer = (turn: Turn) => {
+    if (sameDraft(turn.sourceDraft.current(), turn.snapshot)) turn.sourceDraft.clear()
+    if (!turn.sourceVisible()) return
     input.setMode("normal")
     input.setPopover(null)
   }
 
   const putBack = (turn: Turn) => {
+    if (turn.targetDraft.dirty()) return
     const caret = input.promptLength(turn.snapshot)
-    draft.set(turn.snapshot, caret)
+    turn.targetDraft.write(turn.snapshot, caret)
+    if (!turn.targetVisible()) return
     input.setMode(turn.mode)
     input.setPopover(null)
     requestAnimationFrame(() => {
       const target = input.editor()
-      if (!target) return
+      if (!target || !turn.targetVisible()) return
       target.focus()
       setCursorPosition(target, caret)
       input.queueScroll()
@@ -143,7 +163,8 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     synced.session.optimistic.remove({ directory: turn.directory, sessionId: turn.sessionId, messageId })
 
   const sendShell = (turn: Turn) => {
-    clearComposer()
+    clearComposer(turn)
+    turn.focus()
     const { sessionId, agent, model, text: command } = turn
     turn.client
       .runShellCommand({
@@ -166,8 +187,9 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       sessionId: turn.sessionId,
       messageId,
     })
-    clearComposer()
+    clearComposer(turn)
     showOptimistic(turn, messageId, built.optimisticBlocks)
+    turn.focus()
     const request = {
       sessionId: turn.sessionId,
       runSlashCommandRequest: {
@@ -188,8 +210,13 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     })
   }
 
-  const sendPrompt = (turn: Turn) => {
-    const context = [...draft.context.items()]
+  const reportPromptFailure = (error: unknown, sessionId: string) => {
+    if (refusalCode(error) !== IMPROVEMENT_UNAVAILABLE) return reportFailure(t("compose.fail.prompt"), error, sessionId)
+    showToast({ tone: "warning", title: t("chat.improve.unavailable.title"), description: t("chat.improve.unavailable.body") })
+  }
+
+  const sendPrompt = (turn: Turn, improve: boolean) => {
+    const context = turn.context
     const comments = context.filter(hasComment)
     const messageId = Eid.mint("message")
     const built = buildRequestParts({
@@ -203,13 +230,14 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       sessionDirectory: turn.directory,
     })
 
-    comments.forEach((item) => draft.context.remove(item.key))
-    clearComposer()
+    comments.forEach((item) => turn.sourceDraft.removeContext(item.key))
+    clearComposer(turn)
     showOptimistic(turn, messageId, built.optimisticBlocks)
+    turn.focus()
 
     const undo = () => {
       hideOptimistic(turn, messageId)
-      comments.forEach(({ key: _key, ...item }) => draft.context.add(item))
+      comments.forEach(({ key: _key, ...item }) => turn.targetDraft.addContext(item))
       putBack(turn)
     }
 
@@ -226,17 +254,19 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       })
       if (!gateOpen) return
       const { sessionId, requestedAgent, model, variant } = turn
-      await turn.client.startTurn({
-        "Idempotency-Key": idempotencyKey(),
+      const request = {
         sessionId,
         sendMessageRequest: { agent: requestedAgent, model, variant, messageId, blocks: built.requestBlocks },
-      })
+      }
+      await (improve
+        ? turn.client.startImprovement({ "Idempotency-Key": idempotencyKey(), ...request })
+        : turn.client.startTurn({ "Idempotency-Key": idempotencyKey(), ...request }))
     }
 
     void deliver().catch((error: unknown) => {
       forgetQueuedPrompt(turn.sessionId)
       markStatus(turn, "idle")
-      reportFailure(t("compose.fail.prompt"), error, turn.sessionId)
+      reportPromptFailure(error, turn.sessionId)
       undo()
     })
   }
@@ -270,15 +300,30 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     return undefined
   }
 
-  const resolveSession = async () => {
-    if (route.id) return { target: targets.current(), session: input.info() }
-    const target = await targets.forNewSession(input.startInWorktree?.(), input.onWorktreeChoiceCleared)
+  const resolveSession = async (id: string | undefined, sourceVisible: () => boolean) => {
+    if (id) return { target: targets.current(), session: input.info() }
+    const target = await targets.forNewSession(input.startInWorktree?.(), () => {
+      if (sourceVisible()) input.onWorktreeChoiceCleared?.()
+    })
     if (!target) return undefined
-    return { target, session: input.info() ?? (await targets.openSession(target)) }
+    return { target, session: await targets.openSession(target) }
   }
 
-  const submit = async () => {
-    const snapshot = draft.current()
+  const improvesOnlyPrompts = (improve: boolean, mode: PromptMode, command: unknown) => {
+    if (!improve || (mode === "normal" && !command)) return true
+    showToast({ title: t("chat.improve.onlyPrompt") })
+    return false
+  }
+
+  const submit = async (options: SubmitOptions) => {
+    const improve = options.improve === true
+    const sourceDir = route.dir
+    const sourceId = route.id
+    const sourceDraft = draft.capture()
+    const sourceVisit = visit
+    const sourceVisible = () => mounted && visit === sourceVisit && route.dir === sourceDir && route.id === sourceId
+    const snapshot = sourceDraft.current()
+    const context = [...sourceDraft.items()]
     const text = promptPlainText(snapshot)
     const images = [...input.imageAttachments()]
     const media = [...input.mediaAttachments()]
@@ -288,6 +333,8 @@ export function createPromptSubmit(input: PromptSubmitInput) {
       if (input.working()) void abort()
       return
     }
+    const command = matchCustomCommand(text, synced.data.command)
+    if (!improvesOnlyPrompts(improve, mode, command)) return
     if (!passesPolicyHold()) return
     if (!passesSendGate()) return
     const chosen = chosenModelAndAgent()
@@ -298,38 +345,49 @@ export function createPromptSubmit(input: PromptSubmitInput) {
     input.addToHistory(snapshot, mode)
     input.resetHistoryNavigation()
 
-    const resolved = await resolveSession()
+    const requestedAgent = turnSetup.agent.requested()
+    const variant = turnSetup.model.variant.current()
+    const resolved = await resolveSession(sourceId, sourceVisible)
     if (!resolved?.session) return
-    input.onSubmit?.()
+    if (sourceVisible()) input.onSubmit?.()
 
+    const targetId = resolved.session.id
+    const targetDir = sourceId ? sourceDir! : toBase64Url(resolved.target.directory)
     const turn: Turn = {
       ...resolved.target,
-      sessionId: resolved.session.id,
+      sessionId: targetId,
       agent: chosen.agent.name,
-      requestedAgent: turnSetup.agent.requested(),
+      requestedAgent,
       model: { modelId: chosen.model.id, providerId },
-      variant: turnSetup.model.variant.current(),
+      variant,
       text,
       snapshot,
       mode,
       images,
       media,
+      context,
+      sourceDraft,
+      targetDraft: sourceId ? sourceDraft : draft.forSession(targetDir, targetId),
+      sourceVisible,
+      targetVisible: () => mounted && route.dir === targetDir && route.id === targetId,
+      focus: () => {
+        if (!sourceId && sourceVisible()) targets.focusSession(resolved.target.directory, targetId)
+      },
     }
 
     if (mode === "shell") return sendShell(turn)
-    const command = matchCustomCommand(text, synced.data.command)
     if (command) return sendCommand(turn, command)
-    sendPrompt(turn)
+    sendPrompt(turn, improve)
   }
 
   let submitting = false
 
-  const handleSubmit = async (event: Event) => {
+  const handleSubmit = async (event: Event, options: SubmitOptions = {}) => {
     event.preventDefault()
     if (submitting) return
     submitting = true
     try {
-      await submit()
+      await submit(options)
     } catch (error) {
       reportFailure(t("compose.fail.prompt"), error)
     } finally {

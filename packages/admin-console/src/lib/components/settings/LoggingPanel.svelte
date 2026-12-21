@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { onMount } from "svelte"
   import { page } from "$app/state"
@@ -90,13 +91,12 @@
     <div>
       <div class="text-xs font-semibold uppercase tracking-widest text-[var(--ellmgate-text-secondary)]">Logging</div>
       <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Sets how much the engine, the apps, the sandbox network proxy, the gateway and the WebUI write to their own logs.
-        Leave the default level unset to keep each component's built-in level.
+        How much each component writes to its own logs. Leave the default unset to keep built-in levels.
       </p>
     </div>
 
     {#if errorMessage}
-      <div class="alert-error text-sm" role="alert">{errorMessage}</div>
+      <SettingsNotice tone="error" role="alert">{errorMessage}</SettingsNotice>
     {/if}
 
     <label class="block text-sm">
@@ -165,9 +165,9 @@
     </fieldset>
 
     {#if debugSelected}
-      <div class="alert-warning text-sm" role="status">
+      <SettingsNotice tone="warning" role="status">
         Debug writes much more and can fill disks faster. Turn it back down once you have what you need.
-      </div>
+      </SettingsNotice>
 
       <label class="block text-sm">
         <span class="font-medium text-[var(--ellmgate-text)]">Debug until</span>
@@ -214,5 +214,5 @@
     </div>
   </div>
 {:else}
-  <div class="alert-error text-sm" role="alert">{errorMessage || LOAD_FAILED}</div>
+  <SettingsNotice tone="error" role="alert">{errorMessage || LOAD_FAILED}</SettingsNotice>
 {/if}

@@ -7,114 +7,8 @@ use super::ToolResult;
 use crate::AppState;
 use crate::{agent, clock, id_mint, permission, project, session};
 
-const TASK_DESC: &str = include_str!("../../assets/tools/task.txt");
-const TEAMMATE_DESC: &str = include_str!("../../assets/tools/teammate.txt");
-
-fn run_child_loop<'a>(
-    state: &'a AppState,
-    directory: &'a str,
-    session_id: &'a str,
-    worktree: &'a str,
-    cwd: &'a str,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<Value>> + Send + 'a>> {
-    Box::pin(crate::prompt::drive_session(
-        state, directory, session_id, worktree, cwd,
-    ))
-}
-
 pub fn is_task_or_teammate(name: &str) -> bool {
     name == "task" || name == "teammate"
-}
-
-fn dispatchable(agent_value: &Value) -> bool {
-    agent_value.get("mode").and_then(Value::as_str) != Some("primary")
-        && agent_value.get("hidden").and_then(Value::as_bool) != Some(true)
-}
-
-fn render_agents(directory: &str) -> Vec<Value> {
-    agent::agents_all(directory)
-        .into_iter()
-        .filter(dispatchable)
-        .collect()
-}
-
-fn agent_line(agent_value: &Value) -> String {
-    let name = agent_value
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let description = agent_value
-        .get("description")
-        .and_then(Value::as_str)
-        .unwrap_or("Dispatch this agent only when the user names it.");
-    format!("- {name}: {description}")
-}
-
-fn description_with_agents(template: &str, directory: &str) -> String {
-    let list = render_agents(directory)
-        .iter()
-        .map(agent_line)
-        .collect::<Vec<_>>()
-        .join("\n");
-    template.replace("{agents}", &list)
-}
-
-pub fn definitions(directory: &str) -> Vec<Value> {
-    vec![
-        json!({
-            "type": "function",
-            "function": {
-                "name": "task",
-                "description": description_with_agents(TASK_DESC, directory),
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "description": { "type": "string", "description": "Three-to-five word label shown while the sub-agent works" },
-                        "prompt": { "type": "string", "description": "Everything the sub-agent needs to do the work: goal, context, files and expected output" },
-                        "subagent_type": { "type": "string", "description": "Name of the listed agent that takes the work" },
-                        "task_id": { "type": "string", "description": "Id returned by an earlier task call; pass it to carry on in that sub-agent session, or leave it out to open a new session" },
-                        "command": { "type": "string", "description": "Slash command that led to this call, when there was one" },
-                        "background": { "type": "boolean", "description": "Hand back a task_id at once and keep the sub-agent working detached; /tasks reports progress and /kill stops it" },
-                        "scope": { "type": "array", "items": { "type": "string" }, "description": "Project-relative paths or globs the sub-agent is allowed to change; edits elsewhere are reported as out of scope" },
-                        "acceptance_criteria": { "type": "string", "description": "Conditions the finished work must meet; the sub-agent is told to meet each one before it reports back" }
-                    },
-                    "required": ["description", "prompt", "subagent_type"],
-                    "additionalProperties": false
-                }
-            }
-        }),
-        json!({
-            "type": "function",
-            "function": {
-                "name": "teammate",
-                "description": description_with_agents(TEAMMATE_DESC, directory),
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "tasks": {
-                            "type": "array",
-                            "minItems": 2,
-                            "description": "Two or more pieces of work for teammates; entries without dependsOn start together, and dependsOn orders the rest into waves that receive earlier results",
-                            "items": {
-                                "type": "object",
-                                "properties": {
-                                    "id": { "type": "string", "description": "Label other entries use in dependsOn; the entry's index when omitted" },
-                                    "description": { "type": "string", "description": "Three-to-five word label for this teammate" },
-                                    "prompt": { "type": "string", "description": "Full brief for this teammate, written so it can work without asking" },
-                                    "subagent_type": { "type": "string", "description": "Name of the listed agent this teammate runs as" },
-                                    "dependsOn": { "type": "array", "items": { "type": "string" }, "description": "Entry ids to wait for; their results arrive with this brief. Leave it out to start straight away" }
-                                },
-                                "required": ["description", "prompt", "subagent_type"],
-                                "additionalProperties": false
-                            }
-                        }
-                    },
-                    "required": ["tasks"],
-                    "additionalProperties": false
-                }
-            }
-        }),
-    ]
 }
 
 fn parent_agent(
@@ -144,16 +38,12 @@ fn parent_agent(
         .unwrap_or_else(|| crate::agent_controls::default_for(directory, None))
 }
 
-fn agent_has_task_permission(agent_value: &Value) -> bool {
+fn agent_rules(agent_value: &Value) -> Vec<Value> {
     agent_value
         .get("permission")
         .and_then(Value::as_array)
-        .map(|rules| {
-            rules
-                .iter()
-                .any(|rule| rule.get("permission").and_then(Value::as_str) == Some("task"))
-        })
-        .unwrap_or(false)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn resolve_child_model(
@@ -175,16 +65,22 @@ async fn ensure_task_allowed(
     directory: &str,
     parent_session_id: &str,
     subagent_type: &str,
-    ruleset: &[Value],
+    rules: &crate::delegation::SessionRules,
 ) -> anyhow::Result<()> {
-    match permission::ask(
+    let patterns = [subagent_type.to_string()];
+    let always = [String::from("*")];
+    match permission::ask_with_agent_ruleset(permission::AskRequest {
         directory,
-        parent_session_id,
-        "task",
-        &[subagent_type.to_string()],
-        &[String::from("*")],
-        ruleset,
-    )
+        session_id: parent_session_id,
+        permission: "task",
+        patterns: &patterns,
+        always: &always,
+        ruleset: &rules.ruleset,
+        is_mcp: false,
+        agent_ruleset: Some(&rules.agent_ruleset),
+        normalised: None,
+        severity: permission::AskSeverity::default(),
+    })
     .await
     {
         permission::Decision::Allowed => Ok(()),
@@ -197,49 +93,248 @@ async fn ensure_task_allowed(
     }
 }
 
-fn child_permission(has_task_permission: bool) -> Value {
-    let mut rules = vec![
-        json!({ "permission": "todowrite", "pattern": "*", "action": "deny" }),
-        json!({ "permission": "todoread", "pattern": "*", "action": "deny" }),
-    ];
-    if !has_task_permission {
-        rules.push(json!({ "permission": "task", "pattern": "*", "action": "deny" }));
+pub(crate) struct Delegator {
+    pub depth: usize,
+    pub agent: String,
+    pub read_only: bool,
+    pub root: String,
+    pub rules: crate::delegation::SessionRules,
+    pub limits: crate::harness::limits::RunLimits,
+    pub policy: crate::harness::limits::DelegationPolicy,
+}
+
+pub(crate) fn delegator(
+    state: &AppState,
+    directory: &str,
+    parent_session_id: &str,
+    message_id: &str,
+) -> anyhow::Result<Delegator> {
+    let governed = crate::delegation::lineage_checked(state, directory, parent_session_id);
+    let agent = parent_agent(state, directory, parent_session_id, message_id);
+    let limits = crate::delegation::limits::for_agent(&agent);
+    let depth = crate::delegation::depth_of(&governed.lineage);
+    let depth_limit = crate::delegation::limits::depth_for_agent(&agent, depth);
+    if let Some(refusal) = crate::delegation::delegation_refusal(
+        directory,
+        parent_session_id,
+        &governed.lineage,
+        depth_limit,
+    ) {
+        return Err(refusal);
     }
-    Value::Array(rules)
+    let read_only = crate::delegation::delegations_read_only(directory, &agent);
+    let rules = crate::delegation::govern_with(directory, parent_session_id, &agent, &governed);
+    Ok(Delegator {
+        root: crate::delegation::root_in(&governed.lineage, parent_session_id),
+        depth,
+        policy: crate::harness::limits::delegation(&agent),
+        agent,
+        read_only,
+        rules,
+        limits,
+    })
+}
+
+fn child_permission(child_agent: &Value, delegator: &Delegator) -> Value {
+    crate::delegation::child_restrictions(&agent_rules(child_agent), delegator.read_only)
 }
 
 fn create_child_session(
     state: &AppState,
     directory: &str,
-    project: &str,
     parent_session_id: &str,
     title: String,
     permission: Value,
-) -> String {
-    let record = session::create_session(
+    delegator: &Delegator,
+) -> anyhow::Result<String> {
+    let record = session::create_delegated_session(
         state,
         directory,
-        project,
-        Some(parent_session_id),
-        Some(title),
-        Some(permission),
+        &project::resolve_project_id(directory),
+        parent_session_id,
+        title,
+        permission,
+        crate::delegation::delegation_record(
+            &delegator.agent,
+            None,
+            Some(crate::delegation::Position {
+                root: &delegator.root,
+                depth: delegator.depth + 1,
+            }),
+        ),
     );
     record
         .get("id")
         .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_string()
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| anyhow::anyhow!("the sub-agent session could not be created"))
+}
+
+pub(crate) struct ChildRequest<'a> {
+    pub parent_session_id: &'a str,
+    pub delegator: &'a Delegator,
+    pub agent_value: &'a Value,
+    pub title: String,
+    pub task_id: Option<&'a str>,
+}
+
+#[cfg(test)]
+pub(crate) async fn open_child(
+    state: &AppState,
+    directory: &str,
+    request: &ChildRequest<'_>,
+) -> anyhow::Result<String> {
+    let unscoped = scope::ChildScope {
+        globs: &[],
+        worktree: directory,
+    };
+    open_scoped_child(state, directory, request, &unscoped).await
+}
+
+pub(crate) async fn open_scoped_child(
+    state: &AppState,
+    directory: &str,
+    request: &ChildRequest<'_>,
+    scope: &scope::ChildScope<'_>,
+) -> anyhow::Result<String> {
+    let subagent_type = request
+        .agent_value
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    ensure_task_allowed(
+        directory,
+        request.parent_session_id,
+        subagent_type,
+        &request.delegator.rules,
+    )
+    .await?;
+    let permission = crate::delegation::scoped(
+        child_permission(request.agent_value, request.delegator),
+        scope.globs,
+        scope.worktree,
+    );
+    if let Some(task_id) = request.task_id {
+        let resumed = scope::Resumed {
+            task_id,
+            permission: &permission,
+            scope: scope.globs,
+        };
+        return resumed_child(state, directory, request, &resumed);
+    }
+    create_child_session(
+        state,
+        directory,
+        request.parent_session_id,
+        request.title.clone(),
+        permission,
+        request.delegator,
+    )
+}
+
+fn check_resumable(
+    state: &AppState,
+    directory: &str,
+    parent_session_id: &str,
+    task_id: &str,
+) -> anyhow::Result<()> {
+    let record = crate::delegation::read_fresh(state, directory, task_id)
+        .filter(|(found, _)| crate::delegation::owns_child(found, parent_session_id));
+    let Some((record, floor)) = record else {
+        return Err(crate::delegation::refuse(
+            directory,
+            parent_session_id,
+            crate::delegation::TASK_PERMISSION,
+            crate::delegation::foreign_task_message(),
+        ));
+    };
+    if !crate::delegation::sealed_since(state, &record, floor) {
+        return Err(crate::delegation::refuse(
+            directory,
+            parent_session_id,
+            crate::delegation::INTEGRITY_PERMISSION,
+            crate::delegation::integrity_message(),
+        ));
+    }
+    Ok(())
+}
+
+fn resumed_child(
+    state: &AppState,
+    directory: &str,
+    request: &ChildRequest<'_>,
+    resumed: &scope::Resumed<'_>,
+) -> anyhow::Result<String> {
+    check_resumable(state, directory, request.parent_session_id, resumed.task_id)?;
+    scope::keeps_scope(state, directory, request.parent_session_id, resumed)?;
+    crate::delegation::redelegate(
+        state,
+        directory,
+        resumed.task_id,
+        &request.delegator.agent,
+        resumed.permission,
+    )?;
+    Ok(resumed.task_id.to_string())
+}
+
+fn admitted(
+    directory: &str,
+    request: &ChildRequest<'_>,
+) -> anyhow::Result<crate::delegation::slots::Admission> {
+    crate::delegation::slots::admit(crate::delegation::slots::Admitting {
+        root: &request.delegator.root,
+        session_id: request.task_id,
+        parent_session_id: request.parent_session_id,
+        limits: request.delegator.limits,
+    })
+    .map_err(|refusal| {
+        crate::delegation::admission_refusal(directory, request.parent_session_id, refusal)
+    })
+}
+
+fn bound(
+    directory: &str,
+    parent_session_id: &str,
+    mut admission: crate::delegation::slots::Admission,
+    child_session_id: &str,
+) -> anyhow::Result<crate::delegation::slots::Admission> {
+    admission.bind(child_session_id).map_err(|refusal| {
+        crate::delegation::admission_refusal(directory, parent_session_id, refusal)
+    })?;
+    Ok(admission)
+}
+
+pub(crate) struct ChildPrompt<'a> {
+    pub agent: &'a str,
+    pub provider_id: &'a str,
+    pub model_id: &'a str,
+    pub text: &'a str,
+}
+
+impl<'a> ChildPrompt<'a> {
+    fn of(agent: &'a str, model: &'a (String, String), text: &'a str) -> Self {
+        Self {
+            agent,
+            provider_id: &model.0,
+            model_id: &model.1,
+            text,
+        }
+    }
 }
 
 fn write_child_prompt(
     state: &AppState,
     directory: &str,
     child_session_id: &str,
-    agent_name: &str,
-    provider_id: &str,
-    model_id: &str,
-    prompt_text: &str,
+    prompt: &ChildPrompt<'_>,
 ) {
+    let ChildPrompt {
+        agent: agent_name,
+        provider_id,
+        model_id,
+        text: prompt_text,
+    } = *prompt;
     let message_id = id_mint::mint_string(id_mint::EidKind::Message);
     let user_message = json!({
         "id": message_id,
@@ -307,149 +402,23 @@ fn build_task_prompt(prompt: &str, scope: &[String], acceptance: Option<&str>) -
     all.join("\n")
 }
 
-const MUTATION_TOOLS: [&str; 3] = ["edit", "write", "apply_patch"];
+mod definitions;
+mod launch;
+mod run;
+mod scope;
+pub use definitions::definitions;
+use definitions::render_agents;
+pub use definitions::with_targets;
+use launch::{Finish, Launch, finish_task, scope_of, task_metadata, unavailable_agent};
+use run::{ChildRun, run_governed_child};
 
-fn add_file(files: &mut Vec<String>, seen: &mut HashSet<String>, value: &str) {
-    if seen.insert(value.to_string()) {
-        files.push(value.to_string());
-    }
+struct TaskInput<'a> {
+    subagent_type: &'a str,
+    prompt: &'a str,
+    description: &'a str,
 }
 
-fn edited_files(messages: &[Value]) -> Vec<String> {
-    let mut files = Vec::new();
-    let mut seen = HashSet::new();
-    for message in messages {
-        if message
-            .get("info")
-            .and_then(|info| info.get("role"))
-            .and_then(Value::as_str)
-            != Some("assistant")
-        {
-            continue;
-        }
-        let Some(parts) = message.get("parts").and_then(Value::as_array) else {
-            continue;
-        };
-        for part in parts {
-            if part.get("type").and_then(Value::as_str) != Some("tool") {
-                continue;
-            }
-            let tool = part.get("tool").and_then(Value::as_str).unwrap_or("");
-            if !MUTATION_TOOLS.contains(&tool) {
-                continue;
-            }
-            let Some(state_value) = part.get("state") else {
-                continue;
-            };
-            if state_value.get("status").and_then(Value::as_str) != Some("completed") {
-                continue;
-            }
-            if let Some(path) = state_value
-                .get("input")
-                .and_then(|input| input.get("filePath"))
-                .and_then(Value::as_str)
-            {
-                add_file(&mut files, &mut seen, path);
-            }
-            let metadata = state_value.get("metadata").and_then(|value| {
-                serde_json::from_value::<super::ToolMetadata>(value.clone()).ok()
-            });
-            if let Some(metadata) = metadata {
-                for path in metadata.edited_paths() {
-                    add_file(&mut files, &mut seen, path);
-                }
-            }
-        }
-    }
-    files
-}
-
-fn glob_to_regex(pattern: &str) -> String {
-    let mut regex = String::from("^");
-    let bytes = pattern.as_bytes();
-    let mut index = 0;
-    while index < bytes.len() {
-        let current = bytes[index] as char;
-        match current {
-            '*' => {
-                if index + 1 < bytes.len() && bytes[index + 1] == b'*' {
-                    regex.push_str(".*");
-                    index += 2;
-                    if index < bytes.len() && bytes[index] == b'/' {
-                        index += 1;
-                    }
-                    continue;
-                }
-                regex.push_str("[^/]*");
-            }
-            '?' => regex.push_str("[^/]"),
-            '.' | '(' | ')' | '+' | '|' | '^' | '$' | '{' | '}' | '[' | ']' | '\\' => {
-                regex.push('\\');
-                regex.push(current);
-            }
-            other => regex.push(other),
-        }
-        index += 1;
-    }
-    regex.push('$');
-    regex
-}
-
-fn glob_match(pattern: &str, text: &str) -> bool {
-    regex::Regex::new(&glob_to_regex(pattern))
-        .map(|matcher| matcher.is_match(text))
-        .unwrap_or(false)
-}
-
-fn relative_path(worktree: &str, file: &str) -> String {
-    pathdiff::diff_paths(file, worktree)
-        .map(|path| path.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_else(|| file.to_string())
-}
-
-fn files_outside_scope(files: &[String], scope: &[String], worktree: &str) -> Vec<String> {
-    let mut outside = Vec::new();
-    for file in files {
-        let relative = relative_path(worktree, file);
-        let in_scope = scope.iter().any(|pattern| {
-            pattern.as_str() == relative
-                || pattern.as_str() == file.as_str()
-                || glob_match(pattern, &relative)
-                || glob_match(pattern, file)
-        });
-        if !in_scope {
-            outside.push(file.clone());
-        }
-    }
-    outside
-}
-
-fn scope_warning(edited: &[String], scope: &[String], worktree: &str) -> String {
-    let outside = files_outside_scope(edited, scope, worktree);
-    if outside.is_empty() {
-        return String::new();
-    }
-    let listed = outside
-        .iter()
-        .map(|file| format!("- {}", relative_path(worktree, file)))
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!(
-        "\n\n<scope_warning>\nThis sub-agent modified {} file(s) outside its declared scope (possible scope creep):\n{}\n</scope_warning>",
-        outside.len(),
-        listed
-    )
-}
-
-pub async fn execute_task(
-    state: &AppState,
-    directory: &str,
-    parent_session_id: &str,
-    worktree: &str,
-    cwd: &str,
-    message_id: &str,
-    input: &Value,
-) -> anyhow::Result<ToolResult> {
+fn task_input(input: &Value) -> anyhow::Result<TaskInput<'_>> {
     crate::ids::optional_field(input, "task_id", crate::ids::IdKind::Session)?;
     let subagent_type = input
         .get("subagent_type")
@@ -464,167 +433,180 @@ pub async fn execute_task(
         .and_then(Value::as_str)
         .filter(|value| !value.is_empty())
         .unwrap_or(subagent_type);
-
-    let Some(agent_value) = agent::agent_get(directory, subagent_type) else {
-        let available = render_agents(directory)
-            .iter()
-            .filter_map(|value| {
-                value
-                    .get("name")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(anyhow::anyhow!(unknown_agent_message(
-            subagent_type,
-            &available
-        )));
-    };
-    let agent_name = agent_value
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or(subagent_type)
-        .to_string();
-
-    let scope: Vec<String> = input
-        .get("scope")
-        .and_then(Value::as_array)
-        .map(|entries| {
-            entries
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    let acceptance = input.get("acceptance_criteria").and_then(Value::as_str);
-    let full_prompt = build_task_prompt(prompt, &scope, acceptance);
-
-    let fallback_model = session::last_model(state, directory, parent_session_id);
-    let (provider_id, model_id) =
-        resolve_child_model(directory, &agent_value, &fallback_model, &full_prompt)?;
-
-    let ruleset = agent::agent_permission(
-        directory,
-        &parent_agent(state, directory, parent_session_id, message_id),
-    );
-    ensure_task_allowed(directory, parent_session_id, subagent_type, &ruleset).await?;
-
-    let has_task_permission = agent_has_task_permission(&agent_value);
-
-    let project = project::resolve_project_id(directory);
-    let child_session_id = match input.get("task_id").and_then(Value::as_str) {
-        Some(existing) if session::session_record(state, directory, existing).is_some() => {
-            existing.to_string()
-        }
-        _ => {
-            let title = format!("{description} (@{agent_name} subagent)");
-            create_child_session(
-                state,
-                directory,
-                &project,
-                parent_session_id,
-                title,
-                child_permission(has_task_permission),
-            )
-        }
-    };
-
-    write_child_prompt(
-        state,
-        directory,
-        &child_session_id,
-        &agent_name,
-        &provider_id,
-        &model_id,
-        &full_prompt,
-    );
-
-    let metadata = Some(super::ToolMetadata::Task(
-        ellmgate_engine_api::tool_metadata::TaskMetadata {
-            session_id: child_session_id.clone(),
-            model: ellmgate_engine_api::ModelRef {
-                provider_id: provider_id.clone(),
-                model_id: model_id.clone(),
-            },
-        },
-    ));
-
-    if input.get("background").and_then(Value::as_bool) == Some(true) {
-        let state_clone = state.clone();
-        let directory_owned = directory.to_string();
-        let worktree_owned = worktree.to_string();
-        let cwd_owned = cwd.to_string();
-        let child = child_session_id.clone();
-        let parent = parent_session_id.to_string();
-        let title = description.to_string();
-        tokio::spawn(async move {
-            match run_child_loop(
-                &state_clone,
-                &directory_owned,
-                &child,
-                &worktree_owned,
-                &cwd_owned,
-            )
-            .await
-            {
-                Ok(result) => {
-                    let text = final_text(&result);
-                    crate::event_hub::publish(
-                        &directory_owned,
-                        crate::event_kind::EventKind::BackgroundTaskFinished,
-                        json!({ "sessionId": child, "parentId": parent, "title": title, "result": text }),
-                    );
-                }
-                Err(error) => {
-                    tracing::warn!(error = %error, "a background task failed");
-                    crate::event_hub::publish(
-                        &directory_owned,
-                        crate::event_kind::EventKind::BackgroundTaskFailed,
-                        json!({ "sessionId": child, "parentId": parent, "title": title }),
-                    );
-                }
-            }
-        });
-        let output = [
-            format!("task_id: {child_session_id}"),
-            String::new(),
-            String::from("Task is running in the background."),
-            String::from("Use /tasks to check status, /kill to terminate."),
-            String::from("You will be notified when the task completes."),
-        ]
-        .join("\n");
-        return Ok(ToolResult {
-            title: format!("Background: {description}"),
-            output,
-            metadata,
-        });
-    }
-
-    crate::abort::link_child(parent_session_id, &child_session_id);
-    let result = run_child_loop(state, directory, &child_session_id, worktree, cwd).await?;
-    let text = final_text(&result);
-
-    let warning = if scope.is_empty() {
-        String::new()
-    } else {
-        let messages = session::assemble_messages(state, directory, &child_session_id);
-        scope_warning(&edited_files(&messages), &scope, worktree)
-    };
-
-    let output = format!(
-        "task_id: {child_session_id} (for resuming to continue this task if needed)\n\n<task_result>\n{text}\n</task_result>{warning}"
-    );
-
-    Ok(ToolResult {
-        title: description.to_string(),
-        output,
-        metadata,
+    Ok(TaskInput {
+        subagent_type,
+        prompt,
+        description,
     })
 }
 
-#[path = "task_teammate_team.rs"]
+async fn open_admitted_child(
+    state: &AppState,
+    directory: &str,
+    request: &ChildRequest<'_>,
+    scope: &scope::ChildScope<'_>,
+) -> anyhow::Result<(String, crate::delegation::slots::Admission)> {
+    let parent_session_id = request.parent_session_id;
+    let admission = admitted(directory, request)?;
+    let child_session_id = open_scoped_child(state, directory, request, scope).await?;
+    let admission = bound(directory, parent_session_id, admission, &child_session_id)?;
+    Ok((child_session_id, admission))
+}
+
+fn agent_name(agent_value: &Value, fallback: &str) -> String {
+    agent_value
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or(fallback)
+        .to_string()
+}
+
+fn task_prompt(input: &Value, prompt: &str) -> anyhow::Result<(Vec<String>, String)> {
+    let scope = scope::requested(input)?;
+    let acceptance = input.get("acceptance_criteria").and_then(Value::as_str);
+    let full_prompt = build_task_prompt(prompt, &scope, acceptance);
+    Ok((scope, full_prompt))
+}
+
+fn resumed_task<'a>(
+    state: &AppState,
+    directory: &str,
+    parent_session_id: &str,
+    input: &'a Value,
+    scope: &[String],
+) -> anyhow::Result<Option<&'a str>> {
+    let task_id = input.get("task_id").and_then(Value::as_str);
+    if let Some(existing) = task_id {
+        check_resumable(state, directory, parent_session_id, existing)?;
+        let resumed = scope::Resumed {
+            task_id: existing,
+            permission: &Value::Null,
+            scope,
+        };
+        scope::keeps_scope(state, directory, parent_session_id, &resumed)?;
+    }
+    Ok(task_id)
+}
+
+struct Opened {
+    child_session_id: String,
+    child_run: ChildRun,
+    metadata: Option<crate::tools::ToolMetadata>,
+}
+
+async fn opened_task(
+    state: &AppState,
+    directory: &str,
+    request: &ChildRequest<'_>,
+    planned: &PlannedTask<'_>,
+) -> anyhow::Result<Opened> {
+    let writer = scope::writes_files(request.delegator, request.agent_value);
+    let checked = scope::scope_to_check(state, directory, request.task_id, planned.scope);
+    scope::refuse_unscoped(
+        directory,
+        request.parent_session_id,
+        request.delegator,
+        writer,
+        &checked,
+    )?;
+    let (child_session_id, admission) =
+        open_admitted_child(state, directory, request, &planned.child_scope()).await?;
+    write_child_prompt(state, directory, &child_session_id, &planned.prompt);
+    let writes = scope::writes(state, directory, request, writer, &child_session_id);
+    Ok(Opened {
+        metadata: task_metadata(
+            &child_session_id,
+            planned.prompt.provider_id,
+            planned.prompt.model_id,
+        ),
+        child_session_id,
+        child_run: ChildRun { admission, writes },
+    })
+}
+
+struct PlannedTask<'a> {
+    prompt: ChildPrompt<'a>,
+    scope: &'a [String],
+    worktree: &'a str,
+}
+
+impl<'a> PlannedTask<'a> {
+    fn new(prompt: ChildPrompt<'a>, scope: &'a [String], worktree: &'a str) -> Self {
+        Self {
+            prompt,
+            scope,
+            worktree,
+        }
+    }
+
+    fn child_scope(&self) -> scope::ChildScope<'_> {
+        scope::ChildScope {
+            globs: self.scope,
+            worktree: self.worktree,
+        }
+    }
+}
+
+pub async fn execute_task(
+    state: &AppState,
+    directory: &str,
+    parent_session_id: &str,
+    worktree: &str,
+    cwd: &str,
+    message_id: &str,
+    input: &Value,
+) -> anyhow::Result<ToolResult> {
+    let task = task_input(input)?;
+    let (scope, full_prompt) = task_prompt(input, task.prompt)?;
+    let delegator = delegator(state, directory, parent_session_id, message_id)?;
+    let agent_value = agent::agent_get(directory, task.subagent_type)
+        .ok_or_else(|| unavailable_agent(directory, parent_session_id, task.subagent_type))?;
+    let agent_name = agent_name(&agent_value, task.subagent_type);
+    let task_id = resumed_task(state, directory, parent_session_id, input, &scope)?;
+    let model = task_model(
+        state,
+        (directory, parent_session_id),
+        &agent_value,
+        &full_prompt,
+    )?;
+    let request = ChildRequest {
+        parent_session_id,
+        delegator: &delegator,
+        agent_value: &agent_value,
+        title: format!("{} (@{agent_name} subagent)", task.description),
+        task_id,
+    };
+    let prompt = ChildPrompt::of(&agent_name, &model, &full_prompt);
+    let planned = PlannedTask::new(prompt, &scope, worktree);
+    let opened = opened_task(state, directory, &request, &planned).await?;
+    let launch = Launch {
+        state,
+        directory,
+        parent_session_id,
+        worktree,
+        cwd,
+        child_session_id: opened.child_session_id,
+        description: task.description.to_string(),
+    };
+    let finish = Finish {
+        root: &delegator.root,
+        background: input.get("background").and_then(Value::as_bool) == Some(true),
+        metadata: opened.metadata,
+    };
+    finish_task(launch, opened.child_run, finish).await
+}
+
+fn task_model(
+    state: &AppState,
+    place: (&str, &str),
+    agent_value: &Value,
+    prompt: &str,
+) -> anyhow::Result<(String, String)> {
+    let (directory, parent_session_id) = place;
+    let fallback_model = session::last_model(state, directory, parent_session_id);
+    resolve_child_model(directory, agent_value, &fallback_model, prompt)
+}
+
 mod team;
 
 pub use team::execute_teammate;
@@ -632,5 +614,8 @@ pub use team::execute_teammate;
 use team::*;
 
 #[cfg(test)]
-#[path = "task_teammate_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "task_teammate/governance/tests.rs"]
+mod governance;

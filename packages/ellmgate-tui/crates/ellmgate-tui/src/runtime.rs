@@ -9,7 +9,8 @@ use futures_util::StreamExt;
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::event::{
-    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture,
+    DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    EnableFocusChange, EnableMouseCapture,
 };
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
@@ -30,7 +31,8 @@ pub fn enter_terminal() -> Result<Terminal<CrosstermBackend<Stdout>>> {
         stdout,
         EnterAlternateScreen,
         EnableBracketedPaste,
-        EnableMouseCapture
+        EnableMouseCapture,
+        EnableFocusChange
     )?;
     Ok(Terminal::new(CrosstermBackend::new(stdout))?)
 }
@@ -39,6 +41,7 @@ pub fn restore_terminal() {
     let _ = disable_raw_mode();
     let _ = execute!(
         io::stdout(),
+        DisableFocusChange,
         DisableBracketedPaste,
         DisableMouseCapture,
         LeaveAlternateScreen
@@ -47,6 +50,13 @@ pub fn restore_terminal() {
 
 pub fn set_terminal_title(title: &str) {
     let _ = execute!(io::stdout(), ratatui::crossterm::terminal::SetTitle(title));
+}
+
+pub fn ring_bell() {
+    use std::io::Write;
+    let mut stdout = io::stdout();
+    let _ = stdout.write_all(b"\x07");
+    let _ = stdout.flush();
 }
 
 pub fn set_mouse_capture(enabled: bool) {
@@ -61,6 +71,7 @@ fn leave_tui() -> Result<()> {
     disable_raw_mode()?;
     execute!(
         io::stdout(),
+        DisableFocusChange,
         DisableBracketedPaste,
         DisableMouseCapture,
         LeaveAlternateScreen
@@ -73,7 +84,12 @@ fn resume_tui(
     mouse_capture: bool,
 ) -> Result<()> {
     enable_raw_mode()?;
-    execute!(io::stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+    execute!(
+        io::stdout(),
+        EnterAlternateScreen,
+        EnableBracketedPaste,
+        EnableFocusChange
+    )?;
     if mouse_capture {
         execute!(io::stdout(), EnableMouseCapture)?;
     }

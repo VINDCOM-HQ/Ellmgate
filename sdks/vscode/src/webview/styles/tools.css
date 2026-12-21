@@ -1,16 +1,31 @@
 .eg-tool {
   --eg-tool-edge: var(--border);
+  position: relative;
   overflow: hidden;
   background: var(--inset);
   border: 1px solid var(--eg-tool-edge);
   border-radius: var(--eg-panel-radius);
 
   &.eg-tool--running {
-    --eg-tool-edge: var(--primary);
+    --eg-tool-edge: color-mix(in srgb, var(--primary) 35%, var(--border));
   }
 
-  &.eg-tool--error {
-    --eg-tool-edge: var(--destructive);
+  &.eg-tool--running::before {
+    position: absolute;
+    inset-block: 8px;
+    inset-inline-start: 0;
+    inline-size: 2px;
+    content: "";
+    background: var(--eg-trace);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--eg-trace-glow);
+    animation:
+      eg-trace-in 0.4s var(--eg-ease-out),
+      eg-pulse 1.6s 0.4s ease-in-out infinite;
+  }
+
+  &:is(.eg-tool--error, .eg-tool--blocked, .eg-tool--rejected) {
+    --eg-tool-edge: color-mix(in srgb, var(--destructive) 30%, var(--border));
   }
 
   &:is(.eg-tool--rejected, .eg-tool--blocked) .eg-tool-name {
@@ -27,7 +42,12 @@
 }
 
 .eg-tool-glyph {
-  color: var(--primary);
+  display: inline-flex;
+  color: var(--muted-foreground);
+
+  .eg-tool--running & {
+    color: var(--eg-text-primary);
+  }
 }
 
 .eg-tool-name {
@@ -47,7 +67,7 @@
 }
 
 .eg-tool-denial {
-  color: var(--destructive);
+  color: var(--eg-text-error);
   word-break: break-word;
 }
 
@@ -70,27 +90,35 @@
 
 .eg-chip {
   --eg-chip-tone: var(--muted-foreground);
-  --eg-chip-edge: var(--border);
+  --eg-chip-text: var(--muted-foreground);
+  flex: none;
   margin-inline-start: auto;
-  padding: 2px 7px;
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: var(--eg-chip-tone);
-  border: 1px solid var(--eg-chip-edge);
+  padding: 1px 8px;
+  font: 600 10px / 16px var(--type-sans);
+  letter-spacing: 0.04em;
+  color: var(--eg-chip-text);
+  background: color-mix(in srgb, var(--eg-chip-tone) 9%, var(--card));
   border-radius: var(--radius-pill);
-
-  &:is(.eg-chip--running, .eg-chip--completed) {
-    --eg-chip-tone: var(--success);
-    --eg-chip-edge: var(--success);
-  }
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--eg-chip-tone) 28%, transparent);
 
   &.eg-chip--running {
-    animation: eg-pulse 1.2s infinite;
+    --eg-chip-tone: var(--primary);
+    --eg-chip-text: var(--eg-text-primary);
+  }
+
+  &.eg-chip--completed {
+    --eg-chip-tone: var(--success);
+    --eg-chip-text: var(--eg-text-success);
   }
 
   &:is(.eg-chip--error, .eg-chip--rejected, .eg-chip--blocked) {
     --eg-chip-tone: var(--destructive);
-    --eg-chip-edge: var(--destructive);
+    --eg-chip-text: var(--eg-text-error);
+  }
+
+  :root[data-palette="contrast"] & {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--eg-chip-text);
   }
 }
 

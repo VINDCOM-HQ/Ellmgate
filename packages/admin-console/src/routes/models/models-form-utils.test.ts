@@ -1,10 +1,13 @@
 import { describe, it, expect } from "bun:test"
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 import { isGatewaySupportedProvider } from "@vindcom/platform-core/security/gateway-providers"
 import {
   SUPPORTED_PROVIDERS,
   buildModelsByProvider,
   providerLabel,
   providerIconUrl,
+  providerInitial,
   providerAccent,
   MODEL_AUTH_TYPE_OPTIONS,
   DEFAULT_FORM,
@@ -58,8 +61,23 @@ describe("providerIconUrl", () => {
   })
 
   it("returns null for providers without an icon", () => {
-    expect(providerIconUrl("ollama")).toBeNull()
     expect(providerIconUrl("acme-custom")).toBeNull()
+  })
+
+  it("has a logo file for every supported provider", () => {
+    const staticRoot = join(import.meta.dir, "..", "..", "..", "static")
+    const missing = SUPPORTED_PROVIDERS.filter((provider) => {
+      const url = providerIconUrl(provider.id)
+      return url === null || !existsSync(join(staticRoot, url))
+    }).map((provider) => provider.id)
+    expect(missing).toEqual([])
+  })
+})
+
+describe("providerInitial", () => {
+  it("uses the first letter of the provider label", () => {
+    expect(providerInitial("fireworks-ai")).toBe("F")
+    expect(providerInitial("acme-custom")).toBe("A")
   })
 })
 

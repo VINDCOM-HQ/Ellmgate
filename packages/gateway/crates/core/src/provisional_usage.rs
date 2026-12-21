@@ -155,6 +155,7 @@ pub struct ProvisionalRequest<'a> {
     pub model: &'a ModelInfo,
     pub session_id: Option<Uuid>,
     pub request_id: Uuid,
+    pub persona_name: Option<&'a str>,
     pub reservation_id: Option<Uuid>,
     pub estimated_input_tokens: u32,
 }
@@ -178,6 +179,7 @@ impl ProvisionalRequest<'_> {
             client_id: self.authed.client_id().map(str::to_string),
             client_type: self.authed.client_type().map(str::to_string),
             usage_source: self.authed.usage_source().map(str::to_string),
+            persona_name: self.persona_name.map(str::to_string),
             occurred_at: crate::clock::now(),
             measurement_source: UsageMeasurement::Estimated,
             reservation_id: None,

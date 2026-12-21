@@ -3,6 +3,9 @@ use std::sync::{Mutex, OnceLock};
 
 use tokio_util::sync::CancellationToken;
 
+mod stop_watch;
+pub(crate) use stop_watch::StopWatch;
+
 static REGISTRY: OnceLock<Mutex<HashMap<String, CancellationToken>>> = OnceLock::new();
 static STEERED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static PARENTS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
@@ -81,6 +84,11 @@ pub fn stop_requested(token: &CancellationToken, session_id: &str) -> bool {
     token.is_cancelled() && !steer_pending(session_id)
 }
 
+fn stop_reaches(session_id: &str) -> bool {
+    current(session_id).is_some_and(|token| stop_requested(&token, session_id))
+        || ancestor_stopped(session_id)
+}
+
 pub async fn stopped(token: &CancellationToken, session_id: &str) {
     token.cancelled().await;
     if steer_pending(session_id) {
@@ -156,6 +164,7 @@ pub fn trigger(session_id: &str) {
         if let Some(token) = current(&next) {
             token.cancel();
         }
+        stop_watch::stop_watching(&next);
         pending.extend(children_of(&next));
     }
 }
@@ -166,6 +175,7 @@ pub fn trigger_all() {
             token.cancel();
         }
     }
+    stop_watch::stop_all();
     if let Ok(mut guard) = steered().lock() {
         guard.clear();
     }

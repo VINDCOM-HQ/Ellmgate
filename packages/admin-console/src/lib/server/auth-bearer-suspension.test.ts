@@ -24,6 +24,7 @@ mock.module("./auth-mode", () => ({
 }))
 mock.module("./principal-subject", () => ({
   resolveIdpSubjectForPrincipal: async () => null,
+  resolveCallerPrincipal: async () => ({ subjectId: null, isOwner: false }),
 }))
 mock.module("./local-issuer-tokens", () => ({
   LocalTokens: {

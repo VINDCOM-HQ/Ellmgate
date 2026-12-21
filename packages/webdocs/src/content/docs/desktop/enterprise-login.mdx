@@ -32,13 +32,13 @@ If the device is not enrolled, the window shows **Enrol this device** with the t
 
 Below the status, a device that is not enrolled or was revoked shows "Enrolment needs administrator rights. Ask your IT administrator to enrol this device." An enrolled device shows "Only your IT administrator can change or remove this device's enrolment."
 
-If your organisation revokes the device, the app signs you out, deletes the stored sign-in and returns to **Enrol this device**. Ask your IT administrator to enrol the device again.
+If your organisation revokes the device, the app signs you out and returns to **Enrol this device**. Ask your IT administrator to enrol the device again.
 
 ---
 
 ## Signing In
 
-When the app starts without a valid sign-in, the sign-in screen covers the window. The app asks the engine which sign-in your deployment uses and shows the matching screen. You do not choose.
+Every time the app starts, the sign-in screen covers the window: your sign-in is kept only while the app runs and is never saved, so nobody who gets to your unlocked computer can open Ellmgate as you. Starting the app again while it is open brings the open window forward. The app asks the engine which sign-in your deployment uses and shows the matching screen. You do not choose.
 
 ### Enterprise single sign-on
 
@@ -113,7 +113,7 @@ When the block has an end time, the dialog shows **Resets** with the date and ti
 1. Choose your initials at the bottom of the sidebar.
 2. Choose **Sign out**.
 
-The app tells the admin console that this device has signed out, deletes your stored tokens and returns to the sign-in screen. Your sessions stay on the device.
+The app tells the admin console that this device has signed out, cancels the sign-in so it cannot be renewed (when your deployment supports that; Community Edition always does) and returns to the sign-in screen. Your sessions stay on the device. Quitting the app ends the sign-in the same way.
 
 To sign in as someone else, sign out first. If the app says "Restart Ellmgate to sign in with a different account.", quit and start it again.
 

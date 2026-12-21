@@ -233,6 +233,45 @@ fn a_new_file_under_a_differently_cased_parent_resolves_to_the_real_spelling() {
     );
 }
 
+#[cfg(windows)]
+fn verbatim(path: &Path) -> PathBuf {
+    PathBuf::from(format!(r"\\?\{}", path.display()))
+}
+
+#[cfg(windows)]
+#[test]
+fn a_verbatim_spelling_of_a_real_location_is_written_read_and_removed() {
+    let root = scratch("verbatim");
+    let target = verbatim(&root).join("file.txt");
+    write_file(&target, b"first").unwrap();
+    write_file(&target, b"second").unwrap();
+    assert_eq!(read_file(&target).unwrap(), b"second");
+    assert_eq!(
+        std::fs::read_to_string(root.join("file.txt")).unwrap(),
+        "second"
+    );
+    create_dirs(&verbatim(&root).join("nested").join("deeper")).unwrap();
+    assert!(root.join("nested").join("deeper").is_dir());
+    remove_file(&target).unwrap();
+    assert!(!root.join("file.txt").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_verbatim_spelling_that_is_not_canonical_is_still_refused() {
+    let root = scratch("verbatim-dotted");
+    std::fs::create_dir_all(root.join("a")).unwrap();
+    std::fs::write(root.join("a").join("f.txt"), "x").unwrap();
+    let dotted = PathBuf::from(format!(r"\\?\{}\a\..\a\f.txt", root.display()));
+    assert!(dotted.to_string_lossy().contains(r"\..\"));
+    assert!(read_file(&dotted).is_err());
+    assert!(write_file(&dotted, b"y").is_err());
+    assert_eq!(
+        std::fs::read_to_string(root.join("a").join("f.txt")).unwrap(),
+        "x"
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn reading_a_fifo_fails_fast_instead_of_hanging() {

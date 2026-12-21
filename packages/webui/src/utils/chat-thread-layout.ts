@@ -1,4 +1,4 @@
-export const CHAT_THREAD_TOP_INSET_PX = 80
+export const CHAT_THREAD_TOP_INSET_PX = 24
 
 export function readChatThreadTopInsetPx(): number {
   if (typeof document === "undefined") return CHAT_THREAD_TOP_INSET_PX

@@ -173,17 +173,7 @@ impl Client {
             return Ok(pty_from_socket(socket));
         }
 
-        let scheme = if self.base.starts_with("https") {
-            "wss"
-        } else {
-            "ws"
-        };
-        let host = self
-            .base
-            .split_once("://")
-            .map(|(_, rest)| rest)
-            .unwrap_or(self.base.as_str());
-        let request = self.socket_request(format!("{scheme}://{host}{path}"))?;
+        let request = self.socket_request(terminal_socket_url(&self.base, &path)?)?;
         let (socket, _response) = tokio_tungstenite::connect_async(request)
             .await
             .context("terminal stream connect")?;
@@ -217,6 +207,73 @@ impl Client {
     pub async fn events_global(&self) -> Result<BoxStream<'static, Result<EngineEvent>>> {
         self.open_event_stream("/events/all", "streamAllEvents")
             .await
+    }
+}
+
+fn terminal_socket_url(base: &str, path: &str) -> Result<String> {
+    if let Some(address) = base.strip_prefix("https://") {
+        return Ok(format!("wss://{address}{path}"));
+    }
+    if let Some(address) = base.strip_prefix("http://") {
+        return Ok(format!("ws://{address}{path}"));
+    }
+    anyhow::bail!(super::INVALID_ENGINE_URL)
+}
+
+#[cfg(test)]
+mod transport_tests {
+    use super::*;
+
+    #[test]
+    fn terminal_uses_wss_for_https_and_ws_for_the_local_socket() {
+        let path = "/api/v1/terminals/example/stream";
+        let remote = Client::for_attach("https://engine.example.test:9443/engine/", false).unwrap();
+        let local = Client::new("http://[::1]:4096");
+        let denied = Client::new("http://engine.example.test:4096");
+        assert_eq!(
+            terminal_socket_url(&remote.base, path).unwrap(),
+            format!("wss://engine.example.test:9443/engine{path}")
+        );
+        assert_eq!(
+            terminal_socket_url(&local.base, path).unwrap(),
+            format!("ws://[::1]:4096{path}")
+        );
+        assert!(terminal_socket_url(&denied.base, path).is_err());
+    }
+
+    #[tokio::test]
+    async fn terminal_can_upgrade_an_owned_loopback_listener() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let client = Client::new(format!("http://{}", listener.local_addr().unwrap()));
+        let fixture = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            tokio_tungstenite::accept_async(stream).await.unwrap()
+        });
+        let _terminal = crate::test_http::within(client.connect_pty("example"))
+            .await
+            .expect("terminal upgrade");
+        fixture.await.expect("fixture finished");
+    }
+
+    #[tokio::test]
+    async fn a_secure_terminal_starts_with_tls() {
+        use tokio::io::AsyncReadExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("https://{}", listener.local_addr().unwrap());
+        let client = Client::for_attach(&base, false).unwrap();
+        let fixture = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut first_byte = [0; 1];
+            stream.read_exact(&mut first_byte).await.unwrap();
+            first_byte
+        });
+        assert!(
+            crate::test_http::within(client.connect_pty("example"))
+                .await
+                .is_err()
+        );
+        assert_eq!(fixture.await.expect("fixture finished"), [0x16]);
     }
 }
 

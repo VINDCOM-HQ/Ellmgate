@@ -11,6 +11,7 @@ export type SandboxLayout = {
   roamingAppData: string
   managed: string
   keys: string
+  temp: string
 }
 
 const ALLOWED_INHERITED_KEYS = new Set([
@@ -20,9 +21,6 @@ const ALLOWED_INHERITED_KEYS = new Set([
   "WINDIR",
   "COMSPEC",
   "SYSTEMDRIVE",
-  "TEMP",
-  "TMP",
-  "TMPDIR",
   "LANG",
   "LC_ALL",
   "TZ",
@@ -33,6 +31,7 @@ const ALLOWED_INHERITED_KEYS = new Set([
 ])
 
 const INSECURE_STORAGE_WARNING = "insecure test storage is active"
+const ISOLATED_MACHINE_WARNING = "isolated test machine is active"
 
 export function sandboxLayout(sandbox: string): SandboxLayout {
   const at = (name: string) => path.join(sandbox, name)
@@ -46,6 +45,7 @@ export function sandboxLayout(sandbox: string): SandboxLayout {
     roamingAppData: at("roaming-app-data"),
     managed: at("managed"),
     keys: at("storage-keys"),
+    temp: at("temp"),
   }
 }
 
@@ -69,10 +69,14 @@ export function engineEnvironment(
     XDG_CACHE_HOME: layout.cache,
     XDG_CONFIG_HOME: layout.config,
     XDG_STATE_HOME: layout.state,
+    TEMP: layout.temp,
+    TMP: layout.temp,
+    TMPDIR: layout.temp,
     ELLMGATE_MANAGED_CONFIG_DIR: layout.managed,
     ELLMGATE_INSECURE_TEST_STORAGE_KEY_DIR: layout.keys,
     ELLMGATE_REQUIRE_INSECURE_TEST_STORAGE: "1",
     ELLMGATE_ENTERPRISE: "false",
+    ELLMGATE_ENV: "development",
     ELLMGATE_DIRECTORY: projectDir,
   }
 }
@@ -115,6 +119,6 @@ export function insecureStorageProbeArgs(): string[] {
   return ["serve", "--hostname", "192.0.2.1", "--port", "0"]
 }
 
-export function reportsInsecureTestStorage(output: string): boolean {
-  return output.includes(INSECURE_STORAGE_WARNING)
+export function reportsIsolatedTestEngine(output: string): boolean {
+  return output.includes(INSECURE_STORAGE_WARNING) && output.includes(ISOLATED_MACHINE_WARNING)
 }

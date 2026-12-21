@@ -169,6 +169,10 @@ fn apply_env(
     command.envs(managed_network_env(launch_env));
     command.envs(launch_env.iter().map(|(key, value)| (key, value)));
     command.envs(request.extra_env.iter().map(|(key, value)| (key, value)));
+    let read_only = request
+        .stop_session
+        .is_some_and(crate::delegation::is_read_only);
+    command.envs(crate::capability::gate::read_only_environment(read_only));
 }
 
 fn netproxy_in_front(launch_env: &[(String, String)]) -> bool {
@@ -216,6 +220,31 @@ fn wait(
 }
 
 pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
+    let launch = authorised(request)?;
+    let call = crate::resources::heavy_shell::HeavyCall {
+        command: request.command,
+        shell: request.shell,
+        cwd: request.cwd,
+        session_id: request.stop_session,
+        cancel: request.cancel,
+    };
+    let Ok(_heavy_place) = crate::resources::heavy_shell::place_for(&call) else {
+        return Ok(ShellOutcome {
+            cancelled: true,
+            ..ShellOutcome::default()
+        });
+    };
+    run_authorised(request, launch)
+}
+
+struct Launch {
+    command: std::process::Command,
+    prepared: Option<crate::sandbox::Prepared>,
+    probe: CwdProbe,
+    gate_reported: Vec<EgressEvent>,
+}
+
+fn authorised(request: &ShellRun) -> Result<Launch, RunError> {
     if crate::elevated_execution::refuses_now() {
         return Err(RunError::Elevated(
             crate::tool_refusal::elevated_person_text(),
@@ -227,8 +256,22 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
         .and_then(super::web_policy::web_policy_value);
     let gate_reported = gate(request, policy.as_ref()).map_err(gate_refused)?;
     let probe = CwdProbe::new().map_err(refused)?;
+    let (command, prepared) = wrapped(request, &probe, policy.as_ref())?;
+    Ok(Launch {
+        command,
+        prepared,
+        probe,
+        gate_reported,
+    })
+}
+
+fn wrapped(
+    request: &ShellRun,
+    probe: &CwdProbe,
+    policy: Option<&serde_json::Value>,
+) -> Result<(std::process::Command, Option<crate::sandbox::Prepared>), RunError> {
     let options = ShellOptions {
-        probe: Some(&probe),
+        probe: Some(probe),
         positional: request.positional,
     };
     let raw = shell_invocation::build(request.shell, request.command, request.profile, options)
@@ -240,17 +283,9 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
         workspace: std::path::Path::new(request.workspace),
         cwd: std::path::Path::new(request.cwd),
     };
-    let decision = crate::sandbox::wrap_with_web_policy(
-        request.shell,
-        &sandbox_command,
-        &raw,
-        paths,
-        policy.as_ref(),
-    );
-    let (mut command, mut prepared) = match decision {
-        crate::sandbox::WrapDecision::Blocked(reason) => {
-            return Err(RunError::SandboxBlocked(reason));
-        }
+    match crate::sandbox::wrap_with_web_policy(request.shell, &sandbox_command, &raw, paths, policy)
+    {
+        crate::sandbox::WrapDecision::Blocked(reason) => Err(RunError::SandboxBlocked(reason)),
         crate::sandbox::WrapDecision::Wrapped(prepared) => {
             let mut command = prepared.std_command();
             let mut launch_env = prepared.env.clone();
@@ -258,14 +293,27 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
                 launch_env.extend(shell_invocation::positional_env(request.positional));
             }
             apply_env(&mut command, request, &launch_env);
-            (command, Some(prepared))
+            Ok((command, Some(prepared)))
         }
         crate::sandbox::WrapDecision::Raw => {
             let mut command = raw.std_command();
             apply_env(&mut command, request, &raw.env);
-            (command, None)
+            Ok((command, None))
         }
-    };
+    }
+}
+
+struct Finished {
+    ending: Ending,
+    stdout: String,
+    stderr: String,
+    background_note: String,
+}
+
+fn spawn_and_wait(
+    request: &ShellRun,
+    mut command: std::process::Command,
+) -> Result<Finished, RunError> {
     super::process_tree::own_group(&mut command);
     if crate::elevated_execution::escalation_denied() {
         super::process_tree::no_new_privileges(&mut command);
@@ -289,17 +337,38 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
         (Ending::Exited(_), None) => None,
         _ => Some(OUTPUT_GRACE_AFTER_KILL),
     };
-    let mut stdout = String::from_utf8_lossy(&out_capture.collect(grace)).into_owned();
+    let stdout = String::from_utf8_lossy(&out_capture.collect(grace)).into_owned();
     let stderr = String::from_utf8_lossy(&err_capture.collect(grace)).into_owned();
     let background_note = survivors
         .map(|survivors| record_background(request.background_owner, survivors))
         .unwrap_or_default();
+    Ok(Finished {
+        ending,
+        stdout,
+        stderr,
+        background_note,
+    })
+}
+
+fn run_authorised(request: &ShellRun, launch: Launch) -> Result<ShellOutcome, RunError> {
+    let Launch {
+        command,
+        mut prepared,
+        probe,
+        gate_reported,
+    } = launch;
+    let Finished {
+        ending,
+        mut stdout,
+        stderr,
+        background_note,
+    } = spawn_and_wait(request, command)?;
+    let exit_code = match &ending {
+        Ending::Exited(code) => *code,
+        _ => None,
+    };
     if prepared.as_ref().is_some_and(|prepared| prepared.sandboxed) {
-        let code = match &ending {
-            Ending::Exited(code) => *code,
-            _ => None,
-        };
-        crate::sandbox::note_sandboxed_exit(&stderr, code);
+        crate::sandbox::note_sandboxed_exit(&stderr, exit_code);
     }
     let probed_cwd = match ending {
         Ending::Exited(Some(_)) => probe.extract(&mut stdout),
@@ -312,10 +381,7 @@ pub fn run(request: &ShellRun) -> Result<ShellOutcome, RunError> {
     Ok(ShellOutcome {
         stdout,
         stderr,
-        exit_code: match ending {
-            Ending::Exited(code) => code,
-            _ => None,
-        },
+        exit_code,
         timed_out: matches!(ending, Ending::TimedOut),
         cancelled: matches!(ending, Ending::Cancelled),
         probed_cwd,

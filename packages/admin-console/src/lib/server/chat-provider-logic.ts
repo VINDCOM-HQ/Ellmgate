@@ -3,6 +3,7 @@ import { db } from "#db"
 import { llmConfigTable, roleTable } from "#schema"
 import { filterAgentCatalogModels } from "#lib/agent-catalog-model-utils.ts"
 import { readTenantField } from "#lib/server/secret-fields.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 import { getModelsDevData, findModelInfo, findModelLimit, findProviderInfo } from "#lib/server/models-dev.ts"
 import { inCreationOrder, providerDefaultModelId } from "#lib/server/provider-default-model.ts"
 import { FALLBACK_GATEWAY_MODEL_LIMIT } from "#lib/server/model-limits.ts"
@@ -31,8 +32,10 @@ export async function buildChatProviders(
   })
   const matchedRoleIds = matchedRoles.map((r) => r.id)
 
+  const effectiveConfigs = await EditionLimitState.withoutPausedModels(tenantId, llmConfigs)
+
   const llmConfigsDecrypted = await Promise.all(
-    inCreationOrder(llmConfigs).map(async (m) => ({
+    inCreationOrder(effectiveConfigs).map(async (m) => ({
       ...m,
       providerConfig: await readTenantField<Record<string, unknown>>(
         m.providerConfigEnc,

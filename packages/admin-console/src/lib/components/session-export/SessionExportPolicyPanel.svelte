@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { onMount } from "svelte"
@@ -107,16 +108,16 @@
     <div>
       <div class="text-xs font-semibold uppercase tracking-widest text-[var(--ellmgate-text-secondary)]">Session Exports</div>
       <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Controls how people share sealed session snapshots with named colleagues. Changes reach desktop, terminal and
-        VS Code apps on their next configuration refresh.
+        How people share sealed session snapshots with named colleagues. Apps pick up changes at their next configuration
+        refresh.
       </p>
     </div>
 
     {#if readOnly}
-      <div class="alert-warning text-sm">Only administrators can change this policy. You are viewing the current values.</div>
+      <SettingsNotice tone="warning">Only administrators can change this policy. You are viewing the current values.</SettingsNotice>
     {/if}
     {#if errorMessage}
-      <div class="alert-error text-sm" role="alert">{errorMessage}</div>
+      <SettingsNotice tone="error" role="alert">{errorMessage}</SettingsNotice>
     {/if}
 
     <div class="grid gap-4 sm:grid-cols-2">
@@ -316,5 +317,5 @@
     {/if}
   </div>
 {:else}
-  <div class="alert-error text-sm" role="alert">{errorMessage || "Could not load the policy"}</div>
+  <SettingsNotice tone="error" role="alert">{errorMessage || "Could not load the policy"}</SettingsNotice>
 {/if}

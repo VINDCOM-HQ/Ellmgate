@@ -8,59 +8,32 @@
   {#snippet content()}
     <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
       <p>
-        The model catalog defines which LLM providers and models are available to agents. API keys configured here are encrypted at rest and distributed via enterprise config &mdash; developers cannot add their own providers or credentials in a managed environment.
+        The model catalog defines which AI providers and models Ellmgate can use. API keys configured here are encrypted at rest and distributed via enterprise config &mdash; developers cannot add their own providers or credentials in a managed environment.
       </p>
+
+      <div data-testid="models-help-model-types">
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Chat and embeddings models</h3>
+        <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-3 text-[var(--ellmgate-text-secondary)]">
+          <p><strong class="text-[var(--ellmgate-text)]">Chat</strong> &mdash; writes replies. Agents in the TUI, Desktop app and VS Code, the WebUI and integration keys send it a conversation and it answers. Every deployment needs at least one.</p>
+          <p><strong class="text-[var(--ellmgate-text)]">Embeddings</strong> &mdash; turns text into a list of numbers that captures its meaning, so similar text can be found even when the words differ. It never writes a reply, so it is never offered in a model picker and agents never use it.</p>
+          <p>What uses an embeddings model:</p>
+          <ul class="list-disc space-y-1 pl-5">
+            <li>The Enterprise wiki&rsquo;s semantic search, which finds relevant wiki pages by meaning. It is off until an admin turns it on under Retrieval &amp; Embeddings, and the wiki service names the model it uses; that model must also be configured here. Without one, the wiki searches by keywords.</li>
+            <li>Apps that call the gateway&rsquo;s <code>/v1/embeddings</code> endpoint with an integration key, for example to build their own document search. A key limited to chosen models can only choose chat models.</li>
+          </ul>
+          <p class="text-xs text-[var(--muted-foreground)] pt-2 border-t border-[var(--ellmgate-border)]">You only need an embeddings model if you use one of these. Otherwise, add chat models only.</p>
+        </div>
+      </div>
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Filter Bar</h3>
         <p class="text-[var(--ellmgate-text-secondary)]">When models exist, a filter bar appears above the table. Search by provider or model ID, narrow by provider dropdown, and use <strong class="text-[var(--ellmgate-text)]">Clear</strong> to reset. The footer shows how many models match.</p>
       </div>
 
-      <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Column Reference</h3>
-        <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-[var(--ellmgate-background)]">
-              <tr>
-                <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)] w-[100px]">Column</th>
-                <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Description</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-[var(--ellmgate-border)]">
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Provider</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Canonical provider ID (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">anthropic</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">openai</code>). Immutable after creation.</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Model</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Provider model identifier (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">claude-sonnet-4-5-20250929</code>).</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">API Key</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">
-                  Authentication status badge: <span class="badge badge-green text-[10px]">Configured</span> (stored API key) or
-                  <span class="badge badge-gray text-[10px]">Not set</span>. Stored keys are never returned to this page.
-                </td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Status</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Click to enable or disable. Disabled models are hidden from developer model pickers.</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Pricing</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Effective input/output cost per million tokens, tagged <em>catalogue</em> (from the model catalogue), <em>override</em> (your own rates) or <em>unpriced</em> (no cost is recorded).</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Allowed Roles</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Role restrictions, or &ldquo;All roles&rdquo; when unrestricted.</td>
-              </tr>
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Options</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Count of admin-enforced model options (temperature, safety settings, etc.).</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+      <div class="space-y-3">
+        <h3 class="font-semibold">Configured models</h3>
+        <p class="text-[var(--muted-foreground)]">Each row groups the model ID, provider and model type. Status shows whether the model is enabled and whether an API key is stored; stored keys are never displayed. Access shows allowed roles and configured options. Pricing shows effective input and output rates in USD per million tokens with their source.</p>
+        <p class="text-[var(--muted-foreground)]">Use the labelled Edit, Enable/Disable and Delete actions. Changing models requires Manage AI permission. Model distribution shows counts by type and provider for all configured models, including disabled models. Select a type to filter the list.</p>
       </div>
 
       <div>
@@ -68,7 +41,7 @@
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2">
           <div><span class="badge badge-gray text-[10px]">API Key</span> Standard provider API key. Encrypted on save and distributed to agents.</div>
           <div><span class="badge badge-gray text-[10px]">Provider credentials</span> Azure, AWS Bedrock, Google Vertex, custom base URLs and local runtimes use their own provider-specific settings.</div>
-          <div class="text-xs text-slate-400">Subscription OAuth sign-in (such as Claude Pro/Max or ChatGPT Plus/Pro) is not supported. A model saved with it is not offered to anyone until you enter a new API key and save; any key stored before is not used, even if a sibling model of the same provider has a key.</div>
+          <div class="text-xs text-[var(--ellmgate-text-secondary)]">Subscription OAuth sign-in (such as Claude Pro/Max or ChatGPT Plus/Pro) is not supported. A model saved with it is not offered to anyone until you enter a new API key and save; any key stored before is not used, even if a sibling model of the same provider has a key.</div>
         </div>
       </div>
 
@@ -85,7 +58,7 @@
         <p class="text-[var(--ellmgate-text-secondary)] mb-3">
           Curated providers include Anthropic, OpenAI, Google AI, Google Vertex, AWS Bedrock, Azure, Ollama, Mistral, Cohere, xAI, Groq, DeepSeek, OpenRouter, Perplexity, Together AI, DeepInfra, Fireworks AI, Cerebras and Vercel AI Gateway. Use Custom (OpenAI-compatible) for other OpenAI-compatible endpoints.
         </p>
-        <p class="text-xs text-slate-400">
+        <p class="text-xs text-[var(--ellmgate-text-secondary)]">
           Use <strong class="text-[var(--ellmgate-text-secondary)]">Custom (OpenAI-compatible)</strong> for any other provider &mdash; set the provider ID and Base URL to its OpenAI-compatible endpoint.
         </p>
       </div>
@@ -93,7 +66,7 @@
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Role Restrictions</h3>
         <p class="text-[var(--ellmgate-text-secondary)]">
-          Leave role scope empty to make a model available to all users. Select specific roles to restrict access. Role-level model whitelists on the <a href="/roles" class="text-blue-600 dark:text-blue-400 hover:underline">Roles</a> page provide an additional layer &mdash; a user must both see the model here and be permitted by their role.
+          Leave role scope empty to make a model available to all users. Select specific roles to restrict access. Role-level model whitelists on the <a href="/roles" class="text-[var(--ellmgate-info)] hover:underline">Roles</a> page provide an additional layer &mdash; a user must both see the model here and be permitted by their role.
         </p>
       </div>
 
@@ -116,7 +89,7 @@
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Security</h3>
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <p>API keys are encrypted at rest and never returned to this page after initial save. To update a key, click <strong class="text-[var(--ellmgate-text)]">Replace key</strong> when editing.</p>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">
             Local model runtimes must require authentication. Put Ollama behind a reverse proxy with bearer token enforcement.
           </p>
         </div>

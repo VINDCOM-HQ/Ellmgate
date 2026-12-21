@@ -2,7 +2,7 @@ import { createMemo, Show, type JSX } from "solid-js"
 import { useConversations } from "@/context/conversation/conversation-store"
 import { homeRelative } from "./session-status-path"
 
-export function SessionStatusBar(): JSX.Element {
+export function SessionStatusBar(props: { cost?: JSX.Element }): JSX.Element {
   const chats = useConversations()
 
   const directory = createMemo(() => homeRelative(chats.data.path?.workspacePath, chats.data.path?.homePath))
@@ -24,6 +24,7 @@ export function SessionStatusBar(): JSX.Element {
         </Show>
       </div>
       <span class="flex-1" />
+      {props.cost}
       <Show when={sessionCount() > 0}>
         <span>{sessionCount()} sessions</span>
       </Show>

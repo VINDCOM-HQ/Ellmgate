@@ -1,14 +1,29 @@
 import { describe, expect, test } from "bun:test"
-import { agentAccent } from "./agent-accent"
+import { agentAccent, agentRoleAccent } from "./agent-accent"
 import { tryDecodeBase64 } from "./safe-base64"
 import { itemsMatch } from "./list-equality"
 import { getRelativeTime } from "./time"
 
 describe("agentAccent", () => {
   test("prefers a custom colour, then the built-in role token", () => {
-    expect(agentAccent("build", "#123")).toBe("#123")
+    expect(agentAccent("build", "#12aB3c")).toBe("#12aB3c")
     expect(agentAccent("Plan")).toBe("var(--agent-plan)")
     expect(agentAccent("custom-agent")).toBeUndefined()
+  })
+
+  test("ignores a custom colour that is not a six digit hex colour", () => {
+    expect(agentAccent("build", "#123")).toBe("var(--agent-build)")
+    expect(agentAccent("build", "red;background:url(x)")).toBe("var(--agent-build)")
+    expect(agentAccent("custom-agent", "#123456;color:red")).toBeUndefined()
+    expect(agentAccent("custom-agent", null)).toBeUndefined()
+  })
+})
+
+describe("agentRoleAccent", () => {
+  test("maps only the built-in roles to their theme tokens", () => {
+    expect(agentRoleAccent("ASK")).toBe("var(--agent-ask)")
+    expect(agentRoleAccent("docs")).toBe("var(--agent-docs)")
+    expect(agentRoleAccent("reviewer")).toBeUndefined()
   })
 })
 

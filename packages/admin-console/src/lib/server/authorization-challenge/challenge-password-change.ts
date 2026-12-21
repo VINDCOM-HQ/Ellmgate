@@ -6,12 +6,12 @@ import { auditAuthEvent } from "../auth"
 import { assertCallerNotSuspended } from "../account-suspension"
 import { CredentialEpoch } from "../credential-epoch"
 import { LocalAdmin, type LocalIdentity } from "../local-admin"
-import { LocalAuth } from "../local-auth"
 import { LocalPasswordChange } from "../local-password-change"
 import { ChallengeCode } from "./challenge-code"
 import { ChallengeSession } from "./challenge-session"
 import { ChallengeSignIn } from "./challenge-sign-in"
 import { CONSOLE_SUBJECT_SPACE } from "#lib/server/subject-space.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace ChallengePasswordChange {
   export type Outcome =
@@ -56,7 +56,7 @@ export namespace ChallengePasswordChange {
         userId: identity.userUuid,
         subjectSpace: CONSOLE_SUBJECT_SPACE,
         email: identity.email,
-        roles: identity.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : [],
+        roles: ReservedGroups.forSubject({ isOwner: identity.isOwner, externalGroups: [] }),
         session: null,
       },
       input.request,

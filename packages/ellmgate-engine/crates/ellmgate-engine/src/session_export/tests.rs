@@ -222,6 +222,14 @@ fn export_requests_are_checked_against_the_policy() {
     let too_long = request(serde_json::json!({ "previewId": "x", "ttlDays": 91 }));
     assert!(validate_request(&too_long, &policy).is_err());
 
+    let subtree = request(
+        serde_json::json!({ "previewId": "x", "audience": { "departments": [{ "id": USER, "includeSubDepartments": true }] } }),
+    );
+    assert!(validate_request(&subtree, &policy).is_ok());
+    let mut exact_only = policy.clone();
+    exact_only.audience.include_sub_departments = false;
+    assert!(validate_request(&subtree, &exact_only).is_err());
+
     let bad_id =
         request(serde_json::json!({ "previewId": "x", "audience": { "users": ["not-a-uuid"] } }));
     assert!(validate_request(&bad_id, &policy).is_err());

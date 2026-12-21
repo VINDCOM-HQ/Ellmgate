@@ -54,14 +54,32 @@ function parseAllowlistFile(source: string, raw: unknown, expectedRule: string):
   return result.data.entries.map((entry, index) => ({ ...entry, rule, id: `${source}#${index}` }))
 }
 
+export type AllowlistText = { readonly name: string; readonly text: string }
+
+function parseAllowlistJson(source: string, text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw new Error(`${source} is not valid JSON`)
+  }
+}
+
+export function parseAllowlistTexts(files: readonly AllowlistText[], label: string): AllowEntry[] {
+  const names = files.filter((file) => file.name.endsWith(".json"))
+  return [...names]
+    .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0))
+    .flatMap((file) => {
+      const source = `${label}/${file.name}`
+      return parseAllowlistFile(source, parseAllowlistJson(source, file.text), file.name.slice(0, -5))
+    })
+}
+
 export function loadAllowlistDir(dir: string, label: string): AllowEntry[] {
   if (!existsSync(dir)) return []
-  return readdirSync(dir)
+  const files = readdirSync(dir)
     .filter((name) => name.endsWith(".json"))
-    .sort()
-    .flatMap((name) =>
-      parseAllowlistFile(`${label}/${name}`, JSON.parse(readFileSync(join(dir, name), "utf8")), name.slice(0, -5)),
-    )
+    .map((name) => ({ name, text: readFileSync(join(dir, name), "utf8") }))
+  return parseAllowlistTexts(files, label)
 }
 
 export function groupAllowlists(entries: readonly AllowEntry[]): Allowlists {

@@ -1,3 +1,4 @@
+import { HARNESS_AUDIT_LABELS, isHarnessAuditAction } from "#lib/harness-audit-actions.ts"
 export interface AuditActorView {
   id: string | null
   label: string
@@ -159,7 +160,7 @@ const DEVICE_AUDIT_SECURITY_ACTIONS: ReadonlySet<string> = new Set([
 ])
 
 export function auditActionLabel(action: string): string | undefined {
-  const exact = ACTION_TITLES[action]
+  const exact = ACTION_TITLES[action] ?? HARNESS_AUDIT_LABELS[action]
   if (exact) return exact
   if (!action.startsWith(TOOL_APPROVAL_PREFIX)) return undefined
   return TOOL_APPROVAL_TITLES[action.slice(TOOL_APPROVAL_PREFIX.length)] ?? "Tool approval"
@@ -226,8 +227,16 @@ export function formatAuditActor(entry: AuditActivityEntry): string {
   return `User ${entry.actorId.slice(0, 8)}…`
 }
 
+function harnessDetail(entry: AuditActivityEntry): string[] {
+  if (!isHarnessAuditAction(entry.action)) return []
+  const event = entry.details?.eventDetails
+  if (typeof event !== "object" || event === null) return []
+  const { toolName, class: outcome } = event as Record<string, unknown>
+  return [toolName, outcome].filter((value): value is string => typeof value === "string" && value.length > 0)
+}
+
 export function formatAuditDetail(entry: AuditActivityEntry): string | undefined {
-  const parts: string[] = []
+  const parts: string[] = [...harnessDetail(entry)]
 
   if (
     (entry.action === "auth_failure" || entry.action === "local.app_sign_in") &&
@@ -334,14 +343,14 @@ export function auditVisualKind(entry: AuditActivityEntry): AuditVisualKind {
 
 export function auditBadgeClasses(kind: AuditVisualKind): string {
   const styles: Record<AuditVisualKind, string> = {
-    auth: "bg-[color-mix(in_srgb,var(--ellmgate-accent)_10%,transparent)] text-[var(--ellmgate-accent)]",
-    create: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    update: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
-    delete: "bg-red-500/10 text-red-600 dark:text-red-400",
-    read: "bg-slate-500/10 text-slate-600 dark:text-slate-400",
-    security: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    chat: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
-    default: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-400",
+    auth: "badge-cyan",
+    create: "badge-green",
+    update: "badge-blue",
+    delete: "badge-red",
+    read: "badge-gray",
+    security: "badge-amber",
+    chat: "badge-cyan",
+    default: "badge-gray",
   }
   return styles[kind]
 }

@@ -120,7 +120,7 @@ async fn dispatch_bash_tool_still_enforces_the_default_protected_path_safety_net
     let (result, halt) = dispatch_bash_tool(
         directory,
         session_id,
-        &json!({ "command": "rm .env" }),
+        &json!({ "command": "rm .pypirc" }),
         &ruleset,
         &[],
         test_ctx(),

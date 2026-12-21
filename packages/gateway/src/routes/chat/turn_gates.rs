@@ -209,14 +209,22 @@ pub(crate) async fn audit_deny(
         completion_tokens: 0,
         outcome,
         duration_ms: start.elapsed().as_millis() as u64,
-        actor_email: authed.actor_email().map(|s| s.to_string()),
-        ip_address: caller.ip.clone(),
-        user_agent: caller.user_agent.clone(),
+        actor_email: (!authed.is_integration())
+            .then(|| authed.actor_email().map(str::to_string))
+            .flatten(),
+        ip_address: (!authed.is_integration())
+            .then(|| caller.ip.clone())
+            .flatten(),
+        user_agent: (!authed.is_integration())
+            .then(|| caller.user_agent.clone())
+            .flatten(),
         attachment_count: 0,
         attachment_bytes: 0,
         integration_key_id,
         auth_method,
-        wire_user_hash,
+        wire_user_hash: (!authed.is_integration())
+            .then_some(wire_user_hash)
+            .flatten(),
         session_id: session_id.map(|id| id.to_string()),
         llm_tool_call_count: 0,
         record_metrics: false,

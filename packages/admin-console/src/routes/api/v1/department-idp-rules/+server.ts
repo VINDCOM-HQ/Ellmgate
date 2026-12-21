@@ -2,7 +2,7 @@ import { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
-import { createdResponse, parseBody, handleError } from "#lib/server/api-utils.ts"
+import { NO_STORE_HEADERS, createdResponse, parseBody, handleError } from "#lib/server/api-utils.ts"
 import { createIdpRule, listIdpRules } from "#lib/server/department-utils.ts"
 import type { RequestHandler } from "./$types"
 import { createdOnce } from "#lib/server/created-once.ts"
@@ -10,8 +10,9 @@ import { createdOnce } from "#lib/server/created-once.ts"
 export const GET: RequestHandler = async ({ request }) => {
   try {
     const auth = await requireAnyPermission(request, ["manage_departments", "view_configuration"])
+    await requireIdentityProviderLicence()
     const rules = await listIdpRules(auth.tenantId)
-    return Response.json({ data: rules })
+    return Response.json({ data: rules }, { headers: NO_STORE_HEADERS })
   } catch (e) {
     return handleError(e)
   }

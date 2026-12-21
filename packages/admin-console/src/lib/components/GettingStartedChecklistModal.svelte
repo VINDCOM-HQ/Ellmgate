@@ -47,7 +47,7 @@
   {#snippet content()}
     <div class="px-6 py-4 space-y-6">
       {#if summary && summary.requiredTotal > 0}
-        <div class="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700/60">
+        <div class="h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)]">
           <div
             class="h-full rounded-full bg-[var(--ellmgate-primary)] transition-all duration-300"
             style="width: {progressPercent}%"
@@ -86,23 +86,23 @@
   {#snippet footer()}
     <div class="flex flex-wrap items-center justify-end gap-3 px-6 py-4">
       <button type="button" class="btn-ghost" onclick={handleDismiss}>Remind me later</button>
-      {#if setupComplete}
-        <a href="/" class="btn-primary inline-flex items-center justify-center" onclick={handleContinue}>
-          Continue to dashboard
-        </a>
-      {:else}
-        <button type="button" class="btn-secondary" disabled>Continue to dashboard</button>
-      {/if}
+      <a
+        href="/"
+        class="{setupComplete ? 'btn-primary' : 'btn-secondary'} inline-flex items-center justify-center"
+        onclick={handleContinue}
+      >
+        Continue to dashboard
+      </a>
     </div>
   {/snippet}
 </Sheet>
 
 {#snippet taskRow(task: GettingStartedTask)}
-  <li class="rounded-lg border border-slate-200 p-3 dark:border-slate-700/80">
+  <li class="rounded-lg border border-[var(--ellmgate-border)] p-3">
     <div class="flex items-start gap-3">
       <span class="mt-0.5 shrink-0" aria-hidden="true">
         {#if task.status === "complete"}
-          <CheckCircle2 class="h-5 w-5 text-emerald-500" />
+          <CheckCircle2 class="h-5 w-5 text-[var(--ellmgate-success)]" />
         {:else}
           <Circle class="h-5 w-5 text-[var(--ellmgate-text-secondary)]" />
         {/if}

@@ -95,6 +95,7 @@ describe("answerGatewayRequest", () => {
 describe("fakeModelEnvironment", () => {
   test("points the debug engine at the fake gateway and offers the test models", () => {
     const env = fakeModelEnvironment({ url: "http://127.0.0.1:9", token: "t" })
+    expect(env.ELLMGATE_ALLOW_LOCAL_HTTP).toBe("true")
     expect(env.ELLMGATE_GATEWAY_URL).toBe("http://127.0.0.1:9")
     expect(env.ELLMGATE_GATEWAY_TOKEN).toBe("t")
     expect(JSON.parse(env.ELLMGATE_DEV_PROVIDERS ?? "")).toEqual(developerProviders())

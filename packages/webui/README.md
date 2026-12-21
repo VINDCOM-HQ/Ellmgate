@@ -236,10 +236,13 @@ The app defaults to `${window.location.origin}/auth/callback` unless you set `VI
 
 For development, copy [`.env.example`](./.env.example) to `.env.local` and adjust. The production image reads the same variables from the container environment at start-up (see Container image); nothing is baked in at build time.
 
+`VITE_ELLMGATE_ALLOW_LOCAL_HTTP=true` is a development switch. Vite reads `.env`, `.env.local` and `.env.<mode>` itself, so `bun run dev:webui` needs no launcher. The dev server puts the switch into its `/runtime-config.js` (`WebuiRuntimeConfig.developmentValues` in [`deploy/runtime-config.ts`](./deploy/runtime-config.ts), used only by the `apply: "serve"` plugin in [`vite.config.ts`](./vite.config.ts)), because once that script has loaded the WebUI reads every setting from it. The container writes its runtime config with `WebuiRuntimeConfig.values`, which never includes the switch, and `WebuiSettings.allowsLoopbackHttp` ([`src/config/runtime-settings.ts`](./src/config/runtime-settings.ts)) also requires `import.meta.env.DEV`, which a production build replaces with `false`. With the switch, the gateway URL must be a numeric loopback address such as `http://127.0.0.1:8787`; `http://localhost` is refused.
+
 | Variable                               | Purpose                                                                                               |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `VITE_ELLMGATE_GATEWAY_URL`            | **Required.** Gateway base URL for chat: `https`, or `http` on a loopback address in development only |
 | `VITE_ELLMGATE_ADMIN_CONSOLE_URL`      | Admin Console base URL for bootstrap, models, personas                                                |
+| `VITE_ELLMGATE_ALLOW_LOCAL_HTTP`       | `true` lets the dev server use `http` to a loopback gateway and console; builds and images ignore it  |
 | `VITE_ELLMGATE_SSO_DISCOVERY_URL`      | OIDC discovery document URL                                                                           |
 | `VITE_ELLMGATE_SSO_CLIENT_ID`          | Client ID of the WebUI's own SPA app registration (the console's **WebUI client ID**)                 |
 | `VITE_ELLMGATE_SSO_SCOPES`             | Space-separated scopes                                                                                |

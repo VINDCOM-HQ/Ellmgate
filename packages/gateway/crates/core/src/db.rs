@@ -1,6 +1,4 @@
-use std::str::FromStr;
-
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::postgres::PgPoolOptions;
 use sqlx::{Connection, PgPool, Postgres, Transaction};
 use tracing::info;
 
@@ -28,7 +26,8 @@ const PROVISIONING_HINT: &str = "the gateway connects as a dedicated NON-SUPERUS
 pub async fn ensure_database(url: &str) -> anyhow::Result<()> {
     use anyhow::Context as _;
 
-    let opts = PgConnectOptions::from_str(url)?;
+    let opts =
+        crate::transport_policy::postgres_options(url, crate::transport_policy::development())?;
     let db_name = opts
         .get_database()
         .unwrap_or("ellmgate_gateway")
@@ -80,7 +79,10 @@ impl Db {
     pub async fn connect(url: &str, max_connections: u32) -> Result<Self> {
         let pool = PgPoolOptions::new()
             .max_connections(max_connections)
-            .connect(url)
+            .connect_with(crate::transport_policy::postgres_options(
+                url,
+                crate::transport_policy::development(),
+            )?)
             .await?;
         Ok(Self { pool })
     }

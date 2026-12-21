@@ -70,8 +70,8 @@
         <h3 class="font-semibold">Filters</h3>
         <p class="text-[var(--ellmgate-text-secondary)]">
           Search matches user name, email, hostname, machine UPN or integration label. Narrow the list by client type or
-          by whether the user has usage this month, sort it, or show only UPN mismatches. Active filters appear under the
-          toolbar; remove one with its button or use Clear all.
+          by whether the user has usage this month, sort it, or show only UPN mismatches. An active filter shows its value
+          on its pill; clear one with the × beside it or use Clear all.
         </p>
       </section>
 

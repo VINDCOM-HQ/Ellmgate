@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import z from "zod"
 import { readCappedText } from "@vindcom/platform-core/http/capped-body"
 import { OIDC_USER_AGENT } from "./user-agent"
@@ -78,6 +79,7 @@ export namespace OidcTokenEndpoint {
   }
 
   export async function postFor<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
+    requireHttpTransport(request.endpoint)
     const response = await fetch(request.endpoint, {
       method: "POST",
       headers: {

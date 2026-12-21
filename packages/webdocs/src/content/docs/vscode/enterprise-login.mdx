@@ -110,8 +110,8 @@ The extension also registers an account with VS Code, named **Ellmgate Community
 
 ## While You Are Signed In
 
-- Tokens are kept in VS Code's secret storage, which uses the operating system's credential store (Windows Credential Manager, macOS Keychain, Secret Service on Linux). They are refreshed in the background. The engine holds the bearer token in memory only and never passes it to the terminal.
-- Stored tokens belong to the current VS Code session. When VS Code starts again after being closed, the extension discards them and asks you to sign in.
+- You sign in each time you open a new VS Code window. Your sign-in belongs to that window only: it is kept in memory while the window is open, refreshed in the background, and never saved to disk or to the operating system's credential store. Signing in or out in one window does not change another.
+- The engine holds the bearer token in memory only and never passes it to the terminal. A TUI terminal you open from VS Code asks you to sign in itself.
 - Your name or email appears in the status bar. See [Editor, Terminal and Sharing](/vscode/features-overview#status-bar-and-notifications).
 
 ### When your sign-in ends
@@ -128,9 +128,9 @@ If the gateway still refuses your sign-in straight after you signed in again, a 
 
 ## Sign Out
 
-Run **Ellmgate: Sign Out** from the Command Palette, or choose **Sign Out** in the chat view's **...** menu. The engine drops your sign-in, the stored tokens are deleted, the chat clears and shows the sign-in screen, and any TUI terminals the extension opened are closed. A notification says `You are signed out of Ellmgate.`
+Run **Ellmgate: Sign Out** from the Command Palette, or choose **Sign Out** in the chat view's **...** menu. The engine drops your sign-in, the extension forgets it and, on a Community Edition console, tells the console to cancel it, the chat clears and shows the sign-in screen, and any TUI terminals the extension opened are closed. A notification says `You are signed out of Ellmgate.`
 
-Closing VS Code also ends your sign-in, because the next start asks you to sign in again. When you sign in as a different person, the extension clears the chat and closes any TUI terminals it opened.
+Closing the VS Code window also ends your sign-in, and the next window you open asks you to sign in again. When you sign in as a different person, the extension clears the chat and closes any TUI terminals it opened.
 
 ---
 

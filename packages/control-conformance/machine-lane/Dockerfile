@@ -7,3 +7,6 @@ RUN apt-get update \
 
 RUN groupadd --system --gid 1001 ellmgate \
     && useradd --system --uid 1001 --gid 1001 --no-create-home --home-dir /home/ellmgate --shell /usr/sbin/nologin ellmgate
+
+ARG ELLMGATE_VERSION
+LABEL org.opencontainers.image.version="${ELLMGATE_VERSION}"

@@ -49,6 +49,7 @@ fn openai_chat_completion_json_matches_spec_shape() {
     let json = json_of(openai_chat_completion(
         &meta,
         "hello",
+        None,
         &[],
         &usage(3, 2),
         "stop",
@@ -355,6 +356,7 @@ fn openai_chat_completion_json_tool_calls_finish_reason() {
     let json = json_of(openai_chat_completion(
         &meta,
         "",
+        None,
         &tools,
         &usage(5, 0),
         "tool_calls",
@@ -480,6 +482,7 @@ fn openai_json_omits_system_fingerprint() {
     let completion = json_of(openai_chat_completion(
         &meta,
         "hi",
+        None,
         &[],
         &usage(1, 1),
         "stop",

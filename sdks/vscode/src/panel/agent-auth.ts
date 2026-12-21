@@ -12,6 +12,7 @@ import {
   type BearerRequest,
   type HostClientIdentity,
 } from "./agent-auth-runtime"
+import { enrolmentRefusalText } from "./enrolment-refusal"
 
 export function serverAuthEnv(adminConsoleUrl: string): Record<string, string> {
   return { ELLMGATE_ADMIN_CONSOLE_URL: adminConsoleUrl }
@@ -22,12 +23,14 @@ export class AgentAuth implements vscode.Disposable {
   private _refusalSub: vscode.Disposable | undefined
   private _connection: AgentConnection | undefined
   private _disposed = false
+  private _explained: string | null = null
 
   constructor(
     private readonly request?: BearerRequest,
     private readonly identityChanged: () => void = () => undefined,
     private readonly client: HostClientIdentity = { agentType: "vscode", agentVersion: EXTENSION_VERSION },
     private readonly reauthenticate: (code: Reauthentication.Code) => void = () => undefined,
+    private readonly explain: (message: string) => void = () => undefined,
   ) {}
 
   async activate(connection: AgentConnection): Promise<void> {
@@ -51,7 +54,7 @@ export class AgentAuth implements vscode.Disposable {
     try {
       await this.syncReportingRefusal(await gate.getRuntimeHandOff())
     } catch (error) {
-      if (error instanceof RuntimeBearerError && error.status === 409) this.identityChanged()
+      if (error instanceof RuntimeBearerError && error.status === 409 && !error.enrolment) this.identityChanged()
     }
   }
 
@@ -59,9 +62,17 @@ export class AgentAuth implements vscode.Disposable {
     try {
       await this.sync(handOff)
     } catch (error) {
+      if (error instanceof RuntimeBearerError && error.enrolment)
+        this.explainOnce(enrolmentRefusalText(error.enrolment))
       if (!(error instanceof RuntimeBearerError) || !error.code) throw error
       this.reauthenticate(error.code)
     }
+  }
+
+  private explainOnce(message: string): void {
+    if (this._explained === message) return
+    this._explained = message
+    this.explain(message)
   }
 
   private async sync(handOff: gate.RuntimeHandOff | undefined): Promise<void> {

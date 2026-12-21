@@ -1,12 +1,16 @@
 <script lang="ts">
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
+  import PageHeader from "#lib/components/PageHeader.svelte"
   import PanelSkeleton from "#lib/components/PanelSkeleton.svelte"
-  import Sheet from "#lib/components/Sheet.svelte"
   import Toggle from "#lib/components/Toggle.svelte"
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte"
-  import WorkspaceMemoryCard from "#lib/components/context-sessions/WorkspaceMemoryCard.svelte"
+  import SettingRow from "#lib/components/settings/SettingRow.svelte"
+  import SettingsSaveBar from "#lib/components/settings/SettingsSaveBar.svelte"
+  import ContextSessionsHelpSheet from "#lib/components/context-sessions/ContextSessionsHelpSheet.svelte"
+  import WorkspaceMemorySection from "#lib/components/context-sessions/WorkspaceMemorySection.svelte"
   import { onMount } from "svelte"
+  import { beforeNavigate } from "$app/navigation"
   import { page } from "$app/state"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { CircleHelp } from "@lucide/svelte"
@@ -25,10 +29,20 @@
     modelOptions,
     type CatalogueModel,
     type ContextSessionsForm,
-    type SettingKey,
   } from "#lib/components/context-sessions/context-sessions-form.ts"
+  import {
+    CONTEXT_SECTIONS,
+    SAVE_GROUP_NOTE,
+    invalidContextSections,
+    isSaveGroupDirty,
+    saveBlockedMessage,
+    sectionById,
+    unsavedSections,
+    type ContextSectionId,
+  } from "#lib/components/context-sessions/context-sessions-sections.ts"
 
   let form: ContextSessionsForm = $state(INITIAL_FORM)
+  let savedForm: ContextSessionsForm = $state(INITIAL_FORM)
   let savedModel: MemoryConfig.ModelRef | null = $state(null)
   let savedGatewayRetention: number | null = $state(null)
   let confirmRetentionOpen = $state(false)
@@ -36,14 +50,27 @@
   let loading = $state(true)
   let saving = $state(false)
   let showHelp = $state(false)
+  let section: ContextSectionId = $state("compaction")
+  let workspaceMemoryDirty = $state(false)
 
   const errors = $derived(formErrors(form))
   const canSave = $derived(!saving && isFormValid(form))
   const options = $derived(modelOptions(catalogue, savedModel ?? modelFromKey(form.modelKey)))
+  const active = $derived(sectionById(section))
+  const unsaved = $derived(unsavedSections({ saved: savedForm, current: form }, workspaceMemoryDirty))
+  const contextDirty = $derived(isSaveGroupDirty(unsaved, "context"))
+  const invalidSections = $derived(invalidContextSections(errors))
+
+  beforeNavigate((navigation) => {
+    if (navigation.to?.url.pathname === page.url.pathname && !navigation.willUnload) return
+    if (!contextDirty && !workspaceMemoryDirty) return
+    if (navigation.type === "leave" || !window.confirm("Discard unsaved context and session settings?")) navigation.cancel()
+  })
 
   function applySettings(data: unknown) {
     const settings = MemoryConfig.Settings.parse(data)
     form = formFromSettings(settings)
+    savedForm = form
     savedModel = settings.compactionModel
     savedGatewayRetention = settings.gatewaySessionRetentionDays
   }
@@ -115,152 +142,199 @@
   }
 </script>
 
-{#snippet scopeChip(key: SettingKey)}
-  <span class="badge badge-blue whitespace-nowrap" data-testid="applies-to-{key}">{SETTING_COPY[key].appliesTo}</span>
+{#snippet contextSaveBar()}
+  <SettingsSaveBar
+    note={SAVE_GROUP_NOTE.context}
+    problem={saveBlockedMessage(invalidSections)}
+    label="Save settings"
+    dirty={contextDirty}
+    {saving}
+    disabled={!canSave}
+    testId="context-sessions-save"
+    onsave={handleSave}
+  />
 {/snippet}
 
-{#snippet settingHeading(key: SettingKey, forId?: string)}
-  <div class="flex flex-wrap items-center gap-2">
-    {#if forId}
-      <label for={forId} class="text-sm font-medium text-[var(--ellmgate-text)]">{SETTING_COPY[key].label}</label>
-    {:else}
-      <span class="text-sm font-medium text-[var(--ellmgate-text)]">{SETTING_COPY[key].label}</span>
-    {/if}
-    {@render scopeChip(key)}
+{#snippet daysInput(id: string, value: string, invalid: boolean, describedBy: string, oninput: (value: string) => void)}
+  <div class="flex items-center gap-2">
+    <input
+      {id}
+      class="input-field w-28"
+      inputmode="numeric"
+      placeholder="Keep"
+      {value}
+      oninput={(event) => oninput(event.currentTarget.value)}
+      aria-invalid={invalid}
+      aria-describedby={describedBy}
+    />
+    <span class="text-sm text-[var(--ellmgate-text-secondary)]">days</span>
   </div>
-  <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-1 max-w-3xl">{SETTING_COPY[key].help}</p>
-{/snippet}
-
-{#snippet fieldError(message: string | null, id: string)}
-  {#if message}
-    <p id={id} class="text-xs text-[var(--ellmgate-error)] mt-1">{message}</p>
-  {/if}
 {/snippet}
 
 <svelte:head>
   <title>Context and sessions - {page.data.branding?.appName ?? "Admin Console"}</title>
 </svelte:head>
 
-<div class="space-y-6">
-  <div class="flex items-start justify-between gap-4">
-    <div>
-      <h1 class="text-2xl font-semibold text-[var(--ellmgate-text)]">Context and sessions</h1>
-      <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Decide how conversations stay within each model's context window and how long finished conversations are kept.
-      </p>
-    </div>
-    <button class="icon-btn" onclick={() => { showHelp = true }} aria-label="Help" title="How context and session settings work">
-      <CircleHelp class="h-4 w-4" />
-    </button>
-  </div>
+<div class="w-full space-y-6 pb-6">
+  <PageHeader
+    title="Context and sessions"
+    description="How conversations stay within each model's context window, how long they are kept, and what agents may remember."
+  >
+    {#snippet actions()}
+      <button class="icon-btn" onclick={() => { showHelp = true }} aria-label="Help" title="How context and session settings work">
+        <CircleHelp class="h-4 w-4" />
+      </button>
+    {/snippet}
+  </PageHeader>
 
   {#if loading}
     <PanelSkeleton />
   {:else}
-    <section class="card p-6 space-y-6" aria-labelledby="context-compaction-heading">
-      <h2 id="context-compaction-heading" class="text-lg font-medium text-[var(--ellmgate-text)]">Compaction</h2>
+    <div class="grid items-start gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] animate-fade-in">
+      <nav aria-label="Context and session sections" class="section-nav">
+        {#each CONTEXT_SECTIONS as item (item.id)}
+          <button
+            type="button"
+            class="section-nav-item flex items-center justify-between gap-3"
+            aria-current={section === item.id ? "page" : undefined}
+            onclick={() => { section = item.id }}
+          >
+            {item.label}
+            {#if invalidSections.includes(item.id)}
+              <span class="status-dot" data-tone="red" aria-hidden="true"></span>
+              <span class="sr-only">(has a setting to fix)</span>
+            {:else if unsaved[item.id]}
+              <span class="status-dot" data-tone="amber" aria-hidden="true"></span>
+              <span class="sr-only">(unsaved changes)</span>
+            {/if}
+          </button>
+        {/each}
+      </nav>
 
-      <div class="flex items-start justify-between gap-6">
-        <div>{@render settingHeading("autoCompaction")}</div>
-        <Toggle
-          checked={form.autoCompaction}
-          label={SETTING_COPY.autoCompaction.label}
-          onchange={(checked) => update({ autoCompaction: checked })}
-        />
-      </div>
+      <div class="min-w-0 space-y-4">
+        <div>
+          <h2 class="text-lg font-semibold text-[var(--ellmgate-text)]">{active.label}</h2>
+          <p class="mt-1 max-w-3xl text-sm text-[var(--ellmgate-text-secondary)]">{active.description}</p>
+        </div>
 
-      <div>
-        {@render settingHeading("compactionThresholdPercent", "context-threshold")}
-        <div class="mt-2 flex items-center gap-2">
-          <input
+        <section class="card" aria-label="Compaction" hidden={section !== "compaction"}>
+          <SettingRow
+            id="context-auto-compaction"
+            layout="inline"
+            copy={SETTING_COPY.autoCompaction}
+            scope={SETTING_COPY.autoCompaction.appliesTo}
+            scopeTestId="applies-to-autoCompaction"
+          >
+            {#snippet control(describedBy)}
+              <Toggle
+                id="context-auto-compaction"
+                describedby={describedBy}
+                checked={form.autoCompaction}
+                label={SETTING_COPY.autoCompaction.label}
+                onchange={(checked) => update({ autoCompaction: checked })}
+              />
+            {/snippet}
+          </SettingRow>
+
+          <SettingRow
             id="context-threshold"
-            class="input-field w-28"
-            inputmode="numeric"
-            placeholder="Built-in"
-            value={form.thresholdInput}
-            oninput={(event) => update({ thresholdInput: event.currentTarget.value })}
-            aria-invalid={errors.threshold !== null}
-            aria-describedby={errors.threshold ? "context-threshold-error" : undefined}
-          />
-          <span class="text-sm text-[var(--ellmgate-text-secondary)]">%</span>
-        </div>
-        {@render fieldError(errors.threshold, "context-threshold-error")}
-      </div>
+            copy={SETTING_COPY.compactionThresholdPercent}
+            scope={SETTING_COPY.compactionThresholdPercent.appliesTo}
+            scopeTestId="applies-to-compactionThresholdPercent"
+            error={errors.threshold}
+          >
+            {#snippet control(describedBy)}
+              <div class="flex items-center gap-2">
+                <input
+                  id="context-threshold"
+                  class="input-field w-28"
+                  inputmode="numeric"
+                  placeholder="Built-in"
+                  value={form.thresholdInput}
+                  oninput={(event) => update({ thresholdInput: event.currentTarget.value })}
+                  aria-invalid={errors.threshold !== null}
+                  aria-describedby={describedBy}
+                />
+                <span class="text-sm text-[var(--ellmgate-text-secondary)]">%</span>
+              </div>
+            {/snippet}
+          </SettingRow>
 
-      <div>
-        {@render settingHeading("compactionModel", "context-compaction-model")}
-        <select
-          id="context-compaction-model"
-          class="select-field mt-2 w-full max-w-md"
-          value={form.modelKey}
-          onchange={(event) => update({ modelKey: event.currentTarget.value })}
-        >
-          {#each options as option (option.key)}
-            <option value={option.key}>{option.label}</option>
-          {/each}
-        </select>
-      </div>
+          <SettingRow
+            id="context-compaction-model"
+            copy={SETTING_COPY.compactionModel}
+            scope={SETTING_COPY.compactionModel.appliesTo}
+            scopeTestId="applies-to-compactionModel"
+          >
+            {#snippet control(describedBy)}
+              <select
+                id="context-compaction-model"
+                class="select-field w-full max-w-md"
+                value={form.modelKey}
+                onchange={(event) => update({ modelKey: event.currentTarget.value })}
+                aria-describedby={describedBy}
+              >
+                {#each options as option (option.key)}
+                  <option value={option.key}>{option.label}</option>
+                {/each}
+              </select>
+            {/snippet}
+          </SettingRow>
 
-      <div class="flex items-start justify-between gap-6">
-        <div>{@render settingHeading("outputPruning")}</div>
-        <Toggle
-          checked={form.outputPruning}
-          label={SETTING_COPY.outputPruning.label}
-          onchange={(checked) => update({ outputPruning: checked })}
-        />
-      </div>
-    </section>
+          <SettingRow
+            id="context-output-pruning"
+            layout="inline"
+            copy={SETTING_COPY.outputPruning}
+            scope={SETTING_COPY.outputPruning.appliesTo}
+            scopeTestId="applies-to-outputPruning"
+          >
+            {#snippet control(describedBy)}
+              <Toggle
+                id="context-output-pruning"
+                describedby={describedBy}
+                checked={form.outputPruning}
+                label={SETTING_COPY.outputPruning.label}
+                onchange={(checked) => update({ outputPruning: checked })}
+              />
+            {/snippet}
+          </SettingRow>
 
-    <section class="card p-6 space-y-6" aria-labelledby="context-lifecycle-heading">
-      <div>
-        <h2 id="context-lifecycle-heading" class="text-lg font-medium text-[var(--ellmgate-text)]">Session lifecycle</h2>
-        <p class="text-sm text-[var(--ellmgate-text-secondary)] mt-0.5">Both are off until you enter a number of days.</p>
-      </div>
+          {@render contextSaveBar()}
+        </section>
 
-      <div>
-        {@render settingHeading("localSessionRetentionDays", "context-local-retention")}
-        <div class="mt-2 flex items-center gap-2">
-          <input
+        <section class="card" aria-label="Session lifecycle" hidden={section !== "lifecycle"}>
+          <SettingRow
             id="context-local-retention"
-            class="input-field w-28"
-            inputmode="numeric"
-            placeholder="Keep"
-            value={form.localRetentionInput}
-            oninput={(event) => update({ localRetentionInput: event.currentTarget.value })}
-            aria-invalid={errors.localRetention !== null}
-            aria-describedby={errors.localRetention ? "context-local-retention-error" : undefined}
-          />
-          <span class="text-sm text-[var(--ellmgate-text-secondary)]">days</span>
-        </div>
-        {@render fieldError(errors.localRetention, "context-local-retention-error")}
-      </div>
+            copy={SETTING_COPY.localSessionRetentionDays}
+            scope={SETTING_COPY.localSessionRetentionDays.appliesTo}
+            scopeTestId="applies-to-localSessionRetentionDays"
+            error={errors.localRetention}
+          >
+            {#snippet control(describedBy)}
+              {@render daysInput("context-local-retention", form.localRetentionInput, errors.localRetention !== null, describedBy, (value) => update({ localRetentionInput: value }))}
+            {/snippet}
+          </SettingRow>
 
-      <div>
-        {@render settingHeading("gatewaySessionRetentionDays", "context-gateway-retention")}
-        <div class="mt-2 flex items-center gap-2">
-          <input
+          <SettingRow
             id="context-gateway-retention"
-            class="input-field w-28"
-            inputmode="numeric"
-            placeholder="Keep"
-            value={form.gatewayRetentionInput}
-            oninput={(event) => update({ gatewayRetentionInput: event.currentTarget.value })}
-            aria-invalid={errors.gatewayRetention !== null}
-            aria-describedby={errors.gatewayRetention ? "context-gateway-retention-error" : undefined}
-          />
-          <span class="text-sm text-[var(--ellmgate-text-secondary)]">days</span>
-        </div>
-        {@render fieldError(errors.gatewayRetention, "context-gateway-retention-error")}
+            copy={SETTING_COPY.gatewaySessionRetentionDays}
+            scope={SETTING_COPY.gatewaySessionRetentionDays.appliesTo}
+            scopeTestId="applies-to-gatewaySessionRetentionDays"
+            error={errors.gatewayRetention}
+          >
+            {#snippet control(describedBy)}
+              {@render daysInput("context-gateway-retention", form.gatewayRetentionInput, errors.gatewayRetention !== null, describedBy, (value) => update({ gatewayRetentionInput: value }))}
+            {/snippet}
+          </SettingRow>
+
+          {@render contextSaveBar()}
+        </section>
+
+        <section class="space-y-4" aria-label="Workspace memory" hidden={section !== "workspace-memory"}>
+          <WorkspaceMemorySection bind:dirty={workspaceMemoryDirty} />
+        </section>
       </div>
-    </section>
-
-    <div class="flex justify-end">
-      <button class="btn-primary" onclick={handleSave} disabled={!canSave}>
-        {saving ? "Saving..." : "Save settings"}
-      </button>
     </div>
-
-    <WorkspaceMemoryCard />
   {/if}
 </div>
 
@@ -273,49 +347,4 @@
   onconfirm={() => void saveSettings(true)}
 />
 
-<Sheet bind:open={showHelp} title="Context and sessions" width="2xl">
-  {#snippet content()}
-    <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
-      <p>
-        Every model can only read a certain amount of conversation at once, called its context window. These settings decide what
-        happens when a conversation gets close to that limit, and how long conversations are kept afterwards.
-      </p>
-      <p>
-        Each setting shows where it applies. <strong>All apps</strong> means the desktop app, terminal, VS Code, web app and console
-        assistant.
-      </p>
-      <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-[var(--ellmgate-background)]">
-            <tr>
-              <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)] w-[200px]">Setting</th>
-              <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">What it does</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-[var(--ellmgate-border)]">
-            {#each Object.values(SETTING_COPY) as copy (copy.label)}
-              <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">
-                  {copy.label}
-                  <div class="mt-1"><span class="badge badge-blue">{copy.appliesTo}</span></div>
-                </td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">{copy.help}</td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
-      </div>
-      <p class="text-[var(--ellmgate-text-secondary)]">
-        When a conversation is too long for the model, people see a clear message asking them to compact it or start a new
-        session, rather than an error from the provider. After a compaction every app shows "Earlier messages were summarised to
-        make room."
-      </p>
-      <p class="text-[var(--ellmgate-text-secondary)]">
-        The custom system prompt setting has been removed. Repository instruction files such as AGENTS.md always load.
-      </p>
-    </div>
-  {/snippet}
-  {#snippet footer()}
-    <div class="px-6 py-4 flex justify-end"><button class="btn-primary" onclick={() => { showHelp = false }}>Got it</button></div>
-  {/snippet}
-</Sheet>
+<ContextSessionsHelpSheet bind:open={showHelp} />

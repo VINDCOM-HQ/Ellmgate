@@ -367,6 +367,25 @@ pub(super) fn draw_picker(
     picker: &PickerState,
     theme: &Theme,
 ) {
+    draw_picker_rows(frame, area, picker, theme, false);
+}
+
+pub(super) fn draw_todos_picker(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    picker: &PickerState,
+    theme: &Theme,
+) {
+    draw_picker_rows(frame, area, picker, theme, true);
+}
+
+fn draw_picker_rows(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    picker: &PickerState,
+    theme: &Theme,
+    wrap_labels: bool,
+) {
     if area.height == 0 || area.width == 0 {
         return;
     }
@@ -390,6 +409,7 @@ pub(super) fn draw_picker(
         rows[0],
     );
 
+    let accented = picker.items.iter().any(|item| item.accent.is_some());
     let mut selected = 0usize;
     let items: Vec<ListItem> = picker
         .visible()
@@ -404,7 +424,23 @@ pub(super) fn draw_picker(
                     theme.accent,
                 )));
             }
-            let mut spans = vec![Span::raw(format!("  {}", item.label))];
+            if wrap_labels {
+                let width = usize::from(rows[1].width).max(1);
+                let bold = Span::styled(item.detail.clone(), theme.dim);
+                let mut lines = vec![Line::from(bold)];
+                lines.extend(
+                    ellmgate_app_core::render::wrap_words(&item.label, width)
+                        .into_iter()
+                        .map(Line::from),
+                );
+                return ListItem::new(lines);
+            }
+            let mut spans = vec![Span::raw("  ")];
+            if accented {
+                spans.push(persona_marker(item.accent));
+                spans.push(Span::raw(" "));
+            }
+            spans.push(Span::raw(item.label.clone()));
             if !item.detail.is_empty() {
                 spans.push(Span::styled(format!("   {}", item.detail), theme.dim));
             }

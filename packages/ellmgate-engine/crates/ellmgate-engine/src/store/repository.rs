@@ -88,6 +88,7 @@ pub(crate) trait Transcripts: Send + Sync {
     fn part(&self, workspace: &str, id: &str) -> RepoResult<Option<Value>>;
     fn parts(&self, workspace: &str, message_id: &str) -> RepoResult<Vec<Value>>;
     fn transcript(&self, workspace: &str, session_id: &str) -> RepoResult<Vec<Value>>;
+    fn message_infos(&self, workspace: &str, session_id: &str) -> RepoResult<Vec<Value>>;
     fn id_in_use(&self, id: &str) -> RepoResult<bool>;
     fn remove_part(&self, workspace: &str, message_id: &str, id: &str) -> RepoResult<bool>;
     fn fork(&self, workspace: &str, request: ForkRequest<'_>) -> RepoResult<Vec<Value>>;
@@ -124,6 +125,19 @@ pub(crate) trait WorkspaceRecords: Send + Sync {
     fn remove_memory_fact(&self, workspace: &str, id: &str) -> RepoResult<bool>;
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct StoredLesson {
+    pub persona: String,
+    pub record: Value,
+}
+
+pub(crate) trait LessonRecords: Send + Sync {
+    fn lessons(&self, workspace: &str, persona: Option<&str>) -> RepoResult<Vec<StoredLesson>>;
+    fn put_lesson(&self, workspace: &str, persona: &str, lesson: &Value) -> RepoResult<()>;
+    fn remove_lesson(&self, workspace: &str, id: &str) -> RepoResult<bool>;
+    fn purge_lessons(&self, workspace: Option<&str>, persona: Option<&str>) -> RepoResult<u64>;
+}
+
 pub(crate) trait TurnLeases: Send + Sync {
     fn acquire_turn(&self, workspace: &str, session_id: &str) -> RepoResult<()>;
     fn renew_turn(&self, session_id: &str) -> RepoResult<LeaseState>;
@@ -134,11 +148,11 @@ pub(crate) trait TurnLeases: Send + Sync {
 }
 
 pub(crate) trait Repository:
-    SessionRecords + Transcripts + SessionState + WorkspaceRecords + TurnLeases
+    SessionRecords + Transcripts + SessionState + WorkspaceRecords + LessonRecords + TurnLeases
 {
 }
 
 impl<T> Repository for T where
-    T: SessionRecords + Transcripts + SessionState + WorkspaceRecords + TurnLeases
+    T: SessionRecords + Transcripts + SessionState + WorkspaceRecords + LessonRecords + TurnLeases
 {
 }

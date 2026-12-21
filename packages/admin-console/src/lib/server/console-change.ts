@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import type { ConsoleChangeHistory } from "@vindcom/platform-core/enterprise-contracts/console-change-history"
+import { runWithRlsScope } from "@vindcom/admin-console-core/rls-scope-storage"
 import { auditLog } from "./audit"
 import { deriveAuditTarget } from "./audit-target"
 import type { AuthContext } from "./auth"
@@ -65,7 +66,9 @@ function changeAction(request: Request, change: ConsoleChange): string {
 }
 
 function withoutLegacyValues(details: Record<string, unknown> | undefined): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(details ?? {}).filter(([key]) => !LEGACY_VALUE_KEYS.has(key) && key !== "change"))
+  return Object.fromEntries(
+    Object.entries(details ?? {}).filter(([key]) => !LEGACY_VALUE_KEYS.has(key) && key !== "change"),
+  )
 }
 
 async function valueRecorder(tenantId: string): Promise<ConsoleChangeHistory.Module | null> {
@@ -142,7 +145,7 @@ async function withoutResealing(tenantId: string, resource: string, change: Cons
   }
 }
 
-type ValueStorage = "best_effort" | "required"
+type ValueStorage = "best_effort" | "required" | "omit"
 
 async function storeRequiredValues(
   history: ConsoleChangeHistory.Module,
@@ -182,6 +185,32 @@ export async function recordConsoleChangeAtomically(
   await withTenantDbTransaction(auth.tenantId, () => writeConsoleChange(auth, request, status, recorded, "required"))
 }
 
+export async function recordCredentialChange(
+  auth: AuthContext,
+  request: Request,
+  status: number,
+  recorded: ConsoleChange,
+): Promise<void> {
+  const { withTenantDbTransaction } = await import("#db")
+  await withTenantDbTransaction(auth.tenantId, async (tx) => {
+    try {
+      await tx.transaction((savepoint) =>
+        runWithRlsScope({ tx: savepoint, mode: "tenant", tenantId: auth.tenantId }, () =>
+          writeConsoleChange(auth, request, status, recorded, "required"),
+        ),
+      )
+    } catch (error) {
+      logger.warn("credential change audit retried without history values", {
+        security: true,
+        event: "credential_change_history_unavailable",
+        tenantId: auth.tenantId,
+        errorName: errorNameOf(error),
+      })
+      await writeConsoleChange(auth, request, status, recorded, "omit")
+    }
+  })
+}
+
 async function writeConsoleChange(
   auth: AuthContext,
   request: Request,
@@ -201,7 +230,7 @@ async function writeConsoleChange(
     forceLog: true,
   }
   const details = withoutLegacyValues(change.details)
-  const history = await valueRecorder(auth.tenantId)
+  const history = storage === "omit" ? null : await valueRecorder(auth.tenantId)
   if (!history) {
     await auditLog(auth, request, status, { ...base, details: { ...details, change: detail } })
     return
@@ -209,7 +238,11 @@ async function writeConsoleChange(
   const capture = captureOf(auth.tenantId, target, action, detail, change)
   const valuesDigest = await history.digest(capture)
   const auditId = randomUUID()
-  await auditLog(auth, request, status, { ...base, id: auditId, details: { ...details, change: { ...detail, valuesDigest } } })
+  await auditLog(auth, request, status, {
+    ...base,
+    id: auditId,
+    details: { ...details, change: { ...detail, valuesDigest } },
+  })
   const values = { ...capture, auditId, valuesDigest }
   if (storage === "required") await storeRequiredValues(history, values)
   else await storeValues(history, values)
@@ -231,7 +264,12 @@ export async function recordAuditEntryChange(
   entry?: ConsoleAuditEntry,
 ): Promise<void> {
   if (READ_METHODS.has(request.method)) {
-    await auditLog(auth, request, status, entry?.details ? { ...entry, details: withoutLegacyValues(entry.details) } : entry)
+    await auditLog(
+      auth,
+      request,
+      status,
+      entry?.details ? { ...entry, details: withoutLegacyValues(entry.details) } : entry,
+    )
     return
   }
   const details = entry?.details

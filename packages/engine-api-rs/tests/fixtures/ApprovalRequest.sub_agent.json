@@ -1,0 +1,17 @@
+{
+  "id": "ap_02",
+  "sessionId": "sn_child",
+  "rootSessionId": "sn_root",
+  "agent": "explore",
+  "permission": "bash",
+  "patterns": [
+    "git log"
+  ],
+  "metadata": {
+    "mcp": false,
+    "severity": "normal",
+    "sessionApproval": false
+  },
+  "alwaysPatterns": [],
+  "allowForSession": false
+}

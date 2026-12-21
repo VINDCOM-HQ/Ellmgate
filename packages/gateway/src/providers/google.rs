@@ -30,6 +30,10 @@ impl GoogleGeminiProvider {
 
 #[async_trait]
 impl ChatProvider for GoogleGeminiProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -88,7 +92,8 @@ impl ChatProvider for GoogleGeminiProvider {
                             vec![]
                         } else {
                             match serde_json::from_str::<GeminiChunk>(data) {
-                                Ok(chunk) => state.collect(chunk),
+                                Ok(chunk) if chunk.unambiguous(data) => state.collect(chunk),
+                                Ok(_) => vec![Err(crate::client_tools::invalid_call())],
                                 Err(_) => {
                                     debug!("gemini chunk could not be parsed");
                                     vec![Err(ProviderError::Upstream(
@@ -183,7 +188,7 @@ pub(super) struct StreamState {
     last_tool_use_prompt: u32,
     done_emitted: bool,
     saw_tool_call: bool,
-    tool_call_seq: u32,
+    limits: crate::client_tools::Limits,
 }
 
 impl StreamState {
@@ -210,6 +215,9 @@ impl StreamState {
                 .unwrap_or(self.last_tool_use_prompt);
         }
 
+        if chunk.candidates.as_ref().is_some_and(|c| c.len() > 1) {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
         let Some(candidate) = chunk.candidates.as_ref().and_then(|c| c.first()) else {
             return events;
         };
@@ -217,14 +225,24 @@ impl StreamState {
         if let Some(parts) = candidate.content.as_ref().and_then(|c| c.parts.as_ref()) {
             for part in parts {
                 if let Some(fc) = part.function_call.as_ref() {
-                    let id = fc.id.clone().unwrap_or_else(|| {
-                        self.tool_call_seq += 1;
-                        format!("call_{}", self.tool_call_seq)
-                    });
+                    let id = fc
+                        .id
+                        .clone()
+                        .unwrap_or_else(|| format!("call_{}", uuid::Uuid::new_v4().simple()));
                     let arguments = match fc.args.as_ref() {
                         Some(v) => serde_json::to_string(v).unwrap_or_else(|_| "{}".to_string()),
                         None => "{}".to_string(),
                     };
+                    if !self.limits.begin()
+                        || id.len() > 256
+                        || fc.name.len() > 128
+                        || arguments.len() > crate::client_tools::MAX_ARGUMENTS
+                        || !self
+                            .limits
+                            .charge(id.len() + fc.name.len() + arguments.len())
+                    {
+                        return vec![Err(crate::client_tools::invalid_call())];
+                    }
                     self.saw_tool_call = true;
                     events.push(Ok(ChatEvent::ToolCall {
                         id,
@@ -251,6 +269,9 @@ impl StreamState {
         if let Some(reason) = candidate.finish_reason.as_ref()
             && !self.done_emitted
         {
+            if self.saw_tool_call && reason != "STOP" {
+                return vec![Err(crate::client_tools::invalid_call())];
+            }
             let finish_reason = if self.saw_tool_call {
                 "tool_calls".to_string()
             } else {
@@ -268,6 +289,17 @@ impl StreamState {
 fn map_finish_reason(reason: &str) -> String {
     match reason {
         "MAX_TOKENS" => "length",
+        "SAFETY"
+        | "RECITATION"
+        | "LANGUAGE"
+        | "ESCALATION"
+        | "PUP_LIMITED_DISABLED"
+        | "BLOCKLIST"
+        | "PROHIBITED_CONTENT"
+        | "SPII"
+        | "IMAGE_SAFETY"
+        | "IMAGE_PROHIBITED_CONTENT"
+        | "IMAGE_RECITATION" => "content_filter",
         _ => "stop",
     }
     .to_string()
@@ -366,6 +398,19 @@ pub(super) struct GeminiChunk {
     candidates: Option<Vec<Candidate>>,
     #[serde(default, rename = "usageMetadata")]
     usage_metadata: Option<UsageMetadata>,
+}
+
+impl GeminiChunk {
+    pub(super) fn unambiguous(&self, data: &str) -> bool {
+        !self
+            .candidates
+            .iter()
+            .flatten()
+            .filter_map(|c| c.content.as_ref())
+            .flat_map(|c| c.parts.iter().flatten())
+            .any(|p| p.function_call.is_some())
+            || crate::client_tools::unambiguous(data)
+    }
 }
 
 #[derive(Deserialize)]

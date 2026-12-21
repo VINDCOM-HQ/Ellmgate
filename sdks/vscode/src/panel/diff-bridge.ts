@@ -1,7 +1,9 @@
 import * as vscode from "vscode"
 import type { AgentBridge, FileDiff } from "./agent-bridge"
+import type { ModelChange } from "./model-changes"
 import type { PermissionReply } from "./protocol"
 import { sendDecision } from "./approval-decision"
+import { approvalAsk } from "./harness-labels"
 import {
   REJECT_CHOICE,
   approvalChoices,
@@ -33,8 +35,8 @@ class DiffContentProvider implements vscode.TextDocumentContentProvider {
     return this.documents.get(uri.path) ?? ""
   }
 
-  clear(): void {
-    this.documents.clear()
+  delete(uri: vscode.Uri): void {
+    this.documents.delete(uri.path)
   }
 
   dispose(): void {
@@ -46,20 +48,25 @@ class DiffContentProvider implements vscode.TextDocumentContentProvider {
 export class DiffBridge implements vscode.Disposable {
   private readonly provider = new DiffContentProvider()
   private readonly registration: vscode.Disposable
+  private readonly closeListener: vscode.Disposable
   private _counter = 0
 
   constructor() {
     this.registration = vscode.workspace.registerTextDocumentContentProvider(SCHEME, this.provider)
+    this.closeListener = vscode.workspace.onDidCloseTextDocument(({ uri }) => {
+      if (uri.scheme === SCHEME) this.provider.delete(uri)
+    })
   }
 
   async handle(request: PermissionRequest, bridge: AgentBridge): Promise<void> {
     const diff = request.permission === EDIT_PERMISSION ? await this.resolveDiff(request, bridge) : undefined
-    if (diff) await this.openDiff(diff)
+    if (diff) await this.openDiff(diff, "Ellmgate proposes: " + diff.path, true)
     const ask =
       request.permission === EDIT_PERMISSION
         ? describeTargets(diff ? [diff.path] : request.patterns)
         : describeAsk(request)
-    const prompt = (offerSession: boolean) => this.prompt(ask, request.permission, offerSession)
+    const prompt = (offerSession: boolean) =>
+      this.prompt(approvalAsk(request, ask), request.permission, offerSession)
     await sendDecision(await prompt(offersSession(request)), {
       send: (next) => bridge.replyPermission(request.id, next.reply, next.message),
       reprompt: () => prompt(false),
@@ -74,16 +81,38 @@ export class DiffBridge implements vscode.Disposable {
     return diffForApproval(diffs, request.patterns)
   }
 
-  private async openDiff(diff: FileDiff): Promise<void> {
+  async openModelChange({ summary, contents }: ModelChange): Promise<void> {
+    const title = "Ellmgate change: " + summary.label
+    const filename = summary.path.split(/[\\/]/).pop() || "Change"
+    if ("patch" in contents) {
+      const uri = vscode.Uri.from({ scheme: SCHEME, path: "/patch/" + this._counter++ + "/" + filename + ".diff" })
+      this.provider.set(uri, contents.patch)
+      try {
+        await vscode.window.showTextDocument(uri, { preview: true })
+      } catch (error) {
+        this.provider.delete(uri)
+        throw error
+      }
+      return
+    }
+    await this.openDiff({ path: filename, ...contents }, title, false)
+  }
+
+  private async openDiff(
+    diff: Pick<FileDiff, "path" | "before" | "after">, title: string, preserveFocus: boolean,
+  ): Promise<void> {
     const id = String(this._counter++)
     const before = vscode.Uri.from({ scheme: SCHEME, path: `/before/${id}/${diff.path}` })
     const after = vscode.Uri.from({ scheme: SCHEME, path: `/after/${id}/${diff.path}` })
     this.provider.set(before, diff.before)
     this.provider.set(after, diff.after)
-    await vscode.commands.executeCommand("vscode.diff", before, after, `Ellmgate proposes: ${diff.path}`, {
-      preview: true,
-      preserveFocus: true,
-    })
+    try {
+      await vscode.commands.executeCommand("vscode.diff", before, after, title, { preview: true, preserveFocus })
+    } catch (error) {
+      this.provider.delete(before)
+      this.provider.delete(after)
+      throw error
+    }
   }
 
   private async prompt(
@@ -92,7 +121,7 @@ export class DiffBridge implements vscode.Disposable {
     offerSession: boolean,
   ): Promise<{ reply: PermissionReply; message?: string }> {
     const choice = await vscode.window.showInformationMessage(
-      approvalMessage(`Ellmgate wants to ${ask}.`, permission, offerSession),
+      approvalMessage(ask, permission, offerSession),
       ...approvalChoices(offerSession),
     )
     return this.resolveChoice(choice)
@@ -109,6 +138,7 @@ export class DiffBridge implements vscode.Disposable {
   }
 
   dispose(): void {
+    this.closeListener.dispose()
     this.registration.dispose()
     this.provider.dispose()
   }

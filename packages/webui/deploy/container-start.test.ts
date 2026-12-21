@@ -8,6 +8,8 @@ import { WebuiContainer } from "./container-start"
 const ENV = {
   VITE_ELLMGATE_GATEWAY_URL: "https://gateway.corp.example",
   VITE_ELLMGATE_ADMIN_CONSOLE_URL: "https://console.corp.example",
+  ELLMGATE_WEBUI_TLS_CERT_FILE: "/run/ellmgate/webui/chain.pem",
+  ELLMGATE_WEBUI_TLS_KEY_FILE: "/run/ellmgate/webui/key.pem",
 }
 
 const INDEX_FIXTURE = join(import.meta.dir, "..", "test", "fixtures", "container-index.html")
@@ -26,6 +28,23 @@ function layout(label: string): WebuiContainer.Paths {
 }
 
 describe("WebuiContainer.prepare", () => {
+  it.each([undefined, "production", "test", "invalid"])(
+    "requires native TLS outside explicit development: %s",
+    (mode) => {
+      expect(() =>
+        WebuiNginx.render({
+          VITE_ELLMGATE_GATEWAY_URL: ENV.VITE_ELLMGATE_GATEWAY_URL,
+          ELLMGATE_ENV: mode,
+        }),
+      ).toThrow("TLS")
+    },
+  )
+
+  it("allows a plaintext listener only in explicit development with no production veto", () => {
+    const env = { VITE_ELLMGATE_GATEWAY_URL: ENV.VITE_ELLMGATE_GATEWAY_URL, ELLMGATE_ENV: "development" }
+    expect(WebuiNginx.render(env)).toContain("listen 8080;")
+    expect(() => WebuiNginx.render({ ...env, NODE_ENV: "production" })).toThrow("TLS")
+  })
   it("writes the nginx config, the runtime config and index.html with the policy for this environment", () => {
     const paths = layout("complete")
     WebuiContainer.prepare(ENV, paths)
@@ -45,6 +64,31 @@ describe("WebuiContainer.prepare", () => {
     expect(existsSync(join(paths.runtimeDir, "nginx.conf"))).toBe(false)
     expect(existsSync(join(paths.runtimeDir, "runtime-config.js"))).toBe(false)
     expect(existsSync(join(paths.runtimeDir, "index.html"))).toBe(false)
+  })
+
+  it("renders one TLS-only listener with both PEM paths and no plaintext listener", () => {
+    const config = WebuiNginx.render({
+      ...ENV,
+      ELLMGATE_WEBUI_TLS_CERT_FILE: "/run/ellmgate/webui/chain.pem",
+      ELLMGATE_WEBUI_TLS_KEY_FILE: "/run/ellmgate/webui/key.pem",
+    })
+    expect(config).toContain("listen 8080 ssl;")
+    expect(config).not.toContain("listen 8080;")
+    expect(config).toContain("ssl_certificate /run/ellmgate/webui/chain.pem;")
+    expect(config).toContain("ssl_certificate_key /run/ellmgate/webui/key.pem;")
+    expect(config).toContain("ssl_protocols TLSv1.2 TLSv1.3;")
+  })
+
+  it.each([
+    [WebuiNginx.TLS_CERT_SETTING, "/run/cert.pem"],
+    [WebuiNginx.TLS_HEALTH_NAME_SETTING, "webui"],
+    [WebuiNginx.TLS_HEALTH_CA_SETTING, "/run/ca.pem"],
+  ])("refuses %s alone before writing the runtime files", (setting, value) => {
+    const paths = layout("partial-tls")
+    expect(() =>
+      WebuiContainer.prepare({ VITE_ELLMGATE_GATEWAY_URL: ENV.VITE_ELLMGATE_GATEWAY_URL, [setting]: value }, paths),
+    ).toThrow("must both be absolute PEM file paths")
+    expect(existsSync(join(paths.runtimeDir, "nginx.conf"))).toBe(false)
   })
 })
 

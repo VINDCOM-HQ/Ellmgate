@@ -1,8 +1,10 @@
 import type { SessionSummary } from "../panel/protocol"
+import type { OpenedSession } from "../panel/protocol-harness"
 import { post } from "./vscode-api"
 import type { ChatState, ConnectionState } from "./store"
 import { logoMark } from "./logo"
-import { ChevronDownIcon, PlusIcon } from "./icons"
+import { ArrowLeftIcon, BookIcon, ChevronDownIcon, PlusIcon } from "./icons"
+import { CostChip } from "./cost-view"
 
 const CONNECTION_LABELS: Readonly<Record<ConnectionState, string>> = {
   ready: "Connected",
@@ -15,6 +17,36 @@ const CONNECTION_LABELS: Readonly<Record<ConnectionState, string>> = {
 function StatusDot(props: { connection: ConnectionState }) {
   const label = CONNECTION_LABELS[props.connection]
   return <span class={`eg-dot eg-dot--${props.connection}`} title={label} role="img" aria-label={label} />
+}
+
+const UNNAMED_PARENT = "the parent chat"
+
+function SubSession(props: { opened: OpenedSession & { parentId: string }; sessions: SessionSummary[] }) {
+  const { opened } = props
+  const parent = opened.parentTitle ?? props.sessions.find((session) => session.id === opened.parentId)?.title ?? UNNAMED_PARENT
+  return (
+    <span class="eg-subsession">
+      <button
+        type="button"
+        class="eg-icon-btn"
+        title={`Back to ${parent}`}
+        aria-label={`Back to ${parent}`}
+        onClick={() => post({ type: "selectSession", sessionId: opened.parentId })}
+      >
+        <ArrowLeftIcon size={15} />
+      </button>
+      <span class="eg-subsession-text">
+        <span class="eg-subsession-title" title={opened.title}>{opened.title}</span>
+        <span class="eg-subsession-parent">Sub-agent of {parent}</span>
+      </span>
+    </span>
+  )
+}
+
+function openSubSession(state: ChatState): (OpenedSession & { parentId: string }) | undefined {
+  const opened = state.openedSession
+  if (!opened?.parentId || opened.id !== state.activeSessionId) return undefined
+  return { ...opened, parentId: opened.parentId }
 }
 
 function SessionPicker(props: { sessions: SessionSummary[]; activeId?: string }) {
@@ -46,7 +78,13 @@ function SessionPicker(props: { sessions: SessionSummary[]; activeId?: string })
   )
 }
 
-export function Header(props: { state: ChatState }) {
+function SessionSlot(props: { state: ChatState }) {
+  const sub = openSubSession(props.state)
+  if (sub) return <SubSession opened={sub} sessions={props.state.sessions} />
+  return <SessionPicker sessions={props.state.sessions} activeId={props.state.activeSessionId} />
+}
+
+export function Header(props: { state: ChatState; onToggleLessons: () => void }) {
   const { state } = props
   return (
     <header class="eg-header">
@@ -54,8 +92,21 @@ export function Header(props: { state: ChatState }) {
         <img class="eg-brand-logo" src={logoMark} alt="Ellmgate" draggable={false} />
         <StatusDot connection={state.connection} />
       </span>
-      <SessionPicker sessions={state.sessions} activeId={state.activeSessionId} />
-      <span class="eg-mode">{state.mode}</span>
+      <SessionSlot state={state} />
+      <span class="eg-mode" data-edition={state.mode}>
+        {state.mode}
+      </span>
+      <CostChip usage={state.usage} />
+      <button
+        type="button"
+        class="eg-icon-btn"
+        title="Lessons"
+        aria-label="Lessons"
+        aria-pressed={state.lessonsOpen}
+        onClick={props.onToggleLessons}
+      >
+        <BookIcon size={15} />
+      </button>
       <button
         type="button"
         class="eg-icon-btn"

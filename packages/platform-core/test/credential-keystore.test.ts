@@ -1,6 +1,7 @@
 import { test, expect, describe, beforeEach, afterEach, spyOn } from "bun:test"
 import { CredentialKeystore } from "../src/security/credential-keystore"
 import { keychainHelperPath } from "../src/security/keychain-helper-client"
+import { setKeychainHelperTestSeam } from "../src/testing/seams"
 import { TestIsolation } from "../src/security/test-isolation"
 import { createScratchDir, removeScratchDir, type ScratchDir } from "../src/testing/scratch-dir"
 import fs from "fs/promises"
@@ -9,9 +10,11 @@ import path from "path"
 function hostHasRealKeychainHelper(): boolean {
   const saved = process.env.ELLMGATE_KEYCHAIN_HELPER
   delete process.env.ELLMGATE_KEYCHAIN_HELPER
+  setKeychainHelperTestSeam({ managed: false })
   try {
     return keychainHelperPath() !== null
   } finally {
+    setKeychainHelperTestSeam(undefined)
     if (saved === undefined) delete process.env.ELLMGATE_KEYCHAIN_HELPER
     else process.env.ELLMGATE_KEYCHAIN_HELPER = saved
   }
@@ -46,13 +49,18 @@ darwinOnly("CredentialKeystore (macOS, via signed helper)", () => {
       ELLMGATE_KEYCHAIN_HELPER: process.env.ELLMGATE_KEYCHAIN_HELPER,
       ELLMGATE_MANAGED_CONFIG_DIR: process.env.ELLMGATE_MANAGED_CONFIG_DIR,
       MOCK_KEYCHAIN_DIR: process.env.MOCK_KEYCHAIN_DIR,
+      [TestIsolation.REAL_KEYSTORE_OPT_IN]: process.env[TestIsolation.REAL_KEYSTORE_OPT_IN],
     }
+    setKeychainHelperTestSeam({ managed: false })
     process.env.ELLMGATE_KEYCHAIN_HELPER = helperPath
     process.env.ELLMGATE_MANAGED_CONFIG_DIR = tmp
     process.env.MOCK_KEYCHAIN_DIR = path.join(tmp, "items")
+    expect(keychainHelperPath()).toBe(helperPath)
+    process.env[TestIsolation.REAL_KEYSTORE_OPT_IN] = "1"
   })
 
   afterEach(async () => {
+    setKeychainHelperTestSeam(undefined)
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k]
       else process.env[k] = v

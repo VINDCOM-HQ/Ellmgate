@@ -11,7 +11,14 @@ export type StoredDeviceEvent = {
 
 type Details = Readonly<Record<string, unknown>>
 
-const ENTERPRISE_TOOL_CALL_ACTIONS: ReadonlySet<string> = new Set(["allowed", "executed"])
+const ENTERPRISE_TOOL_CALL_ACTIONS: ReadonlySet<string> = new Set([
+  "allowed",
+  "executed",
+  "trigger_fired",
+  "loop_candidate",
+  "lesson_stored",
+  "lesson_retired",
+])
 
 const ENTERPRISE_CATEGORIES: ReadonlySet<string> = new Set(["advisor"])
 

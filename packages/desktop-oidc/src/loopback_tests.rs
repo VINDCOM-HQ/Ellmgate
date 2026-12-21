@@ -1,6 +1,18 @@
 use super::*;
 
 #[test]
+fn only_explicit_development_without_a_certificate_uses_http() {
+    for (development, has_certificate, expected) in [
+        (false, false, "https"),
+        (false, true, "https"),
+        (true, false, "http"),
+        (true, true, "https"),
+    ] {
+        assert_eq!(callback_scheme(development, has_certificate), expected);
+    }
+}
+
+#[test]
 fn the_redirect_always_uses_the_literal_ipv4_loopback_address() {
     for configured in [
         "http://localhost:19284/auth/callback",
@@ -8,30 +20,37 @@ fn the_redirect_always_uses_the_literal_ipv4_loopback_address() {
         "http://[::1]:19284/auth/callback",
         "http://LOCALHOST:19284/auth/callback",
     ] {
-        assert_eq!(
-            loopback_redirect(configured, 19285).as_deref(),
-            Ok("http://127.0.0.1:19285/auth/callback"),
-            "{configured}"
-        );
+        let redirected = loopback_redirect(configured, 19285).unwrap();
+        let url = Url::parse(&redirected).unwrap();
+        assert_eq!(url.host_str(), Some("127.0.0.1"), "{configured}");
+        assert_eq!(url.port(), Some(19285), "{configured}");
+        assert_eq!(url.path(), "/auth/callback", "{configured}");
     }
 }
 
 #[test]
 fn the_configured_redirect_is_normalised_on_its_own_port() {
-    assert_eq!(
-        canonical_redirect("http://localhost:19284/auth/callback").as_deref(),
-        Ok("http://127.0.0.1:19284/auth/callback")
-    );
-    assert_eq!(
-        canonical_redirect("http://127.0.0.1:19286/cb?ignored=1#frag").as_deref(),
-        Ok("http://127.0.0.1:19286/cb")
-    );
+    for (configured, port, path) in [
+        (
+            "http://localhost:19284/auth/callback",
+            19284,
+            "/auth/callback",
+        ),
+        ("http://127.0.0.1:19286/cb?ignored=1#frag", 19286, "/cb"),
+    ] {
+        let canonical = canonical_redirect(configured).unwrap();
+        let url = Url::parse(&canonical).unwrap();
+        assert_eq!(url.host_str(), Some("127.0.0.1"), "{configured}");
+        assert_eq!(url.port(), Some(port), "{configured}");
+        assert_eq!(url.path(), path, "{configured}");
+        assert!(url.query().is_none(), "{configured}");
+        assert!(url.fragment().is_none(), "{configured}");
+    }
 }
 
 #[test]
 fn a_redirect_that_is_not_plain_http_loopback_with_a_port_is_refused() {
     for configured in [
-        "https://127.0.0.1:19284/auth/callback",
         "http://example.com:19284/auth/callback",
         "http://127.0.0.2.example:19284/auth/callback",
         "http://localhost/auth/callback",

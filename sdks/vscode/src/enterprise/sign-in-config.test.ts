@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import type { SignInSettings } from "@vindcom/platform-core/auth/sign-in-settings"
 import { SignInConfig } from "./sign-in-config"
 
@@ -28,6 +28,21 @@ const google: SignInSettings.Document = {
 }
 
 describe("SignInConfig.fromSettings", () => {
+  const originalMode = process.env.ELLMGATE_ENV
+  const originalNodeMode = process.env.NODE_ENV
+
+  beforeEach(() => {
+    process.env.ELLMGATE_ENV = "development"
+    process.env.NODE_ENV = "test"
+  })
+
+  afterEach(() => {
+    if (originalMode === undefined) delete process.env.ELLMGATE_ENV
+    else process.env.ELLMGATE_ENV = originalMode
+    if (originalNodeMode === undefined) delete process.env.NODE_ENV
+    else process.env.NODE_ENV = originalNodeMode
+  })
+
   it("keeps a Community console on localhost as a local password sign-in in a development build", () => {
     const loopback: SignInSettings.Document = {
       consoleUrl: "http://localhost:5000",
@@ -40,6 +55,8 @@ describe("SignInConfig.fromSettings", () => {
       tokenExchange: null,
     }
     expect(SignInConfig.fromSettings(loopback, "development")?.idpType).toBe("local")
+    delete process.env.ELLMGATE_ENV
+    expect(SignInConfig.fromSettings(loopback, "development")).toBeNull()
   })
 
   it("signs in to the console local issuer with the VS Code client", () => {

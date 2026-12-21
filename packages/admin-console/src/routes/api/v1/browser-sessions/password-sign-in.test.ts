@@ -2,6 +2,7 @@ import { bindRequestClientAddress } from "#lib/server/client-address.ts"
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test"
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
 import { AuditFingerprint } from "@vindcom/platform-core/security/audit-fingerprint"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const FINGERPRINT_KEY: AuditFingerprint.Key = { version: 1, material: new Uint8Array(32).fill(9) }
 
@@ -49,7 +50,7 @@ mock.module("#lib/server/local-auth.ts", () => ({
   LocalAuth: {
     MAX_PASSWORD_LENGTH: 128,
     MAX_PASSWORD_INPUT_LENGTH: 1024,
-    LOCAL_ADMIN_GROUP: "local-admin",
+    LOCAL_ADMIN_GROUP: ReservedGroups.LOCAL_ADMIN_GROUP,
     matchPassword: async (stored: unknown) => {
       if (stored === null) dummyHashes += 1
       return false
@@ -169,7 +170,7 @@ describe("POST /api/v1/browser-sessions with the password grant", () => {
     const res = await call()
     expect(res.status).toBe(403)
     expect(sessionsEstablished).toBe(0)
-    expect(consoleAccessSubjects[0]).toMatchObject({ roles: ["local-admin"] })
+    expect(consoleAccessSubjects[0]).toMatchObject({ roles: [ReservedGroups.LOCAL_ADMIN_GROUP] })
   })
 
   it("signs a user with a temporary password into a restricted session and says so", async () => {

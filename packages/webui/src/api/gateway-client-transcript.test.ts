@@ -56,9 +56,36 @@ describe("the WebUI reads a session transcript the gateway pages newest first", 
       "message 5",
     ])
     expect(requested).toEqual([
-      "/api/v1/sessions/sess-1/messages",
-      "/api/v1/sessions/sess-1/messages?cursor=older-1",
-      "/api/v1/sessions/sess-1/messages?cursor=older-2",
+      "/api/v1/sessions/sess-1/messages?includePersonaNames=true",
+      "/api/v1/sessions/sess-1/messages?cursor=older-1&includePersonaNames=true",
+      "/api/v1/sessions/sess-1/messages?cursor=older-2&includePersonaNames=true",
     ])
+  })
+
+  it("retries the first page without optional fields on an older Gateway", async () => {
+    const queries: string[] = []
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      queries.push(url.search)
+      if (url.searchParams.has("includePersonaNames")) return Response.json({}, { status: 400 })
+      return Response.json(pages[url.searchParams.get("cursor") ?? ""])
+    }) as typeof fetch
+    const client = createGatewayClient({ baseUrl: "http://gateway.test/", enterprise: undefined })
+    expect(await client.listMessages("one")).toHaveLength(5)
+    expect(queries).toEqual(["?includePersonaNames=true", "", "?cursor=older-1", "?cursor=older-2"])
+  })
+
+  it("propagates denial and a bad continuation cursor without downgrading", async () => {
+    for (const status of [403, 400]) {
+      let count = 0
+      globalThis.fetch = (async () => {
+        count++
+        if (status === 400 && count === 1) return Response.json(pages[""])
+        return Response.json({}, { status })
+      }) as typeof fetch
+      const client = createGatewayClient({ baseUrl: "http://gateway.test/", enterprise: undefined })
+      await expect(client.listMessages("one")).rejects.toThrow()
+      expect(count).toBe(status === 400 ? 2 : 1)
+    }
   })
 })

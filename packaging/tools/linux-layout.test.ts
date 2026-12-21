@@ -251,7 +251,7 @@ describe("dependencies", () => {
 
   it("need the D-Bus library the engine keyring links and bubblewrap for the sandbox", () => {
     expect(PACKAGES.base.debDepends).toEqual(expect.arrayContaining(["libdbus-1-3", "bubblewrap", "ca-certificates"]))
-    expect(BASE_RPM_REQUIRES).toEqual(expect.arrayContaining(["dbus-libs", "bubblewrap", "ca-certificates"]))
+    expect(BASE_RPM_REQUIRES).toEqual(expect.arrayContaining(["dbus-libs", "bubblewrap", "ca-certificates", "p11-kit-trust"]))
   })
 
   it("tie ellmgate-desktop to the ellmgate package of exactly the same version", () => {

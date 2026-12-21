@@ -225,7 +225,8 @@ describe("the tools and access sheet — it has to fit the window it opens in", 
   })
 
   it("opens wide enough for a catalogue, and the width it asks for exists", () => {
-    expect(access).toContain('width="3xl"')
+    expect(access).toContain("max-w-6xl")
+    expect(access).not.toContain("<Sheet")
     expect(sheet).toContain('"3xl": "max-w-3xl"')
   })
 })
@@ -275,8 +276,7 @@ describe("opening the panel — it either opens or it says why", () => {
       page.indexOf("function handleOpenAccess"),
       page.indexOf("</script>", page.indexOf("function handleOpenAccess")),
     )
-    expect(handler).toContain("addToast(")
-    expect(handler).toContain("void sheet.open(server)")
+    expect(handler).toContain("void goto(`/mcp-servers/${encodeURIComponent(server.id)}/access`)")
   })
 })
 

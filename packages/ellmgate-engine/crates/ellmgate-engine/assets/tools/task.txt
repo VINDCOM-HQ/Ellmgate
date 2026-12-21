@@ -9,7 +9,7 @@ Parameters:
 - prompt: the full brief. The sub-agent sees nothing of this conversation, so include the goal, the relevant files or paths, what you already know or have ruled out, whether it should change code or only investigate, how to check its result, and exactly what it should report.
 - task_id: pass the id from an earlier result to continue that same sub-agent session instead of starting a new one.
 - background: set to true to get a task_id back immediately while the work continues. The user can follow it with /tasks and stop it with /kill.
-- scope: paths or globs, relative to the project root, that the sub-agent is allowed to modify. Any edit it makes elsewhere is reported back to you as scope creep.
+- scope: paths or globs, relative to the project root, that the sub-agent may change. Changes anywhere else are refused. Sub-agents that change files run side by side only when their scopes do not overlap; one with no scope runs alone among them.
 - acceptance_criteria: what counts as done. The sub-agent is told to meet it.
 - command: the slash command that started this task, when there is one. To run a custom slash command through a sub-agent, use the command invocation itself as the prompt.
 

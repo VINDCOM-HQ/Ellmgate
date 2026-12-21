@@ -25,6 +25,22 @@ describe("toChatAgentOptions", () => {
     expect(agents.map((a) => a.name)).toEqual(["general", "plan"])
     expect(agents[0]?.description).toBe("General-purpose agent")
   })
+
+  it("carries a persona colour only when it is a six digit hex colour", () => {
+    const agents = toChatAgentOptions([
+      row({ name: "analyst", color: "#0EA5E9" }),
+      row({ name: "builder", color: "#0ea5e9;background:url(https://example.test/x)" }),
+      row({ name: "critic", color: "#0ea" }),
+      row({ name: "drafter", color: null }),
+    ])
+    expect(agents.map((a) => [a.name, a.color])).toEqual([
+      ["analyst", "#0EA5E9"],
+      ["builder", undefined],
+      ["critic", undefined],
+      ["drafter", undefined],
+    ])
+    expect(agents.slice(1).every((a) => !("color" in a))).toBe(true)
+  })
 })
 
 describe("resolveInitialAgent", () => {

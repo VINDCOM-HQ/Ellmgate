@@ -1,7 +1,15 @@
 import { useEffect, useReducer, useState } from "preact/hooks"
 import { parseHostMessage } from "../panel/protocol"
 import { post } from "./vscode-api"
-import { bootScreen, reduce, initialState, policyRetryOffered, type ChatState } from "./store"
+import {
+  bootScreen,
+  reduce,
+  initialState,
+  hasUnsupportedAttachments,
+  ownQuestionWaits,
+  policyRetryOffered,
+  type ChatState,
+} from "./store"
 import {
   BackgroundProcessList,
   ElevatedBanner,
@@ -17,6 +25,8 @@ import { Transcript } from "./message-view"
 import { shellCommandFrom } from "./shell-command"
 import { Header } from "./header"
 import { Composer } from "./composer"
+import { WorkDock } from "./work-dock"
+import { LessonsPanel } from "./lessons-view"
 import { StandingNotice, Toasts } from "./notices"
 import { StartHero, TranscriptUnavailable } from "./start-view"
 import { useScrollFollow } from "./scroll-follow"
@@ -30,7 +40,7 @@ function useHostMessages() {
   useEffect(() => {
     const listener = (event: MessageEvent) => {
       const message = parseHostMessage(event.data)
-      if (message) dispatch({ kind: "host", message })
+      if (message) dispatch({ kind: "host", message, receivedAt: Date.now() })
     }
     window.addEventListener("message", listener)
     post({ type: "webviewReady" })
@@ -51,12 +61,38 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
   const shellCommand = shellCommandFrom(trimmedInput)
   const starting = state.messages.length === 0 && !state.streaming && !state.transcriptFailed
 
-  const send = () => {
-    if ((!trimmedInput && state.attachments.length === 0) || state.streaming || state.transcriptFailed) return
-    if (state.policyHold) {
-      dispatch({ kind: "sendRefused" })
-      return
+  const canSend = () => {
+    if ((!trimmedInput && state.attachments.length === 0) || state.streaming || state.transcriptFailed) return false
+    if (trimmedInput === "/compact" && (state.attachments.length || state.context.length)) {
+      dispatch({ kind: "refuseAttachments", message: "Remove attached files and context before sending /compact." })
+      return false
     }
+    if (ownQuestionWaits(state) || (!isShellMode && hasUnsupportedAttachments(state))) return false
+    if (!state.policyHold) return true
+    dispatch({ kind: "sendRefused" })
+    return false
+  }
+
+  const sent = (kind: "submit" | "improve") => {
+    dispatch({ kind })
+    setInput("")
+    scroll.jumpToLatest()
+  }
+
+  const improve = () => {
+    if (isShellMode || !canSend()) return
+    post({
+      type: "improvement.start",
+      text: trimmedInput,
+      context: state.context,
+      agent: state.selectedAgent,
+      attachments: state.attachments,
+    })
+    sent("improve")
+  }
+
+  const send = () => {
+    if (!canSend()) return
     if (isShellMode) {
       if (!shellCommand) return
       post({ type: "submitShell", command: shellCommand, agent: state.selectedAgent })
@@ -69,9 +105,7 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
         attachments: state.attachments,
       })
     }
-    dispatch({ kind: "submit" })
-    setInput("")
-    scroll.jumpToLatest()
+    sent("submit")
   }
 
   const onDropFiles = async (event: DragEvent) => {
@@ -81,7 +115,12 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
     const files = Array.from(transfer.files)
     if (files.length === 0) {
       const uris = droppedUris(transfer)
-      if (uris.length > 0) post({ type: "attachUris", uris: uris.slice(0, ATTACHMENT_LIMITS.count + 1) })
+      if (uris.length > 0)
+        post({
+          type: "attachUris",
+          uris: uris.slice(0, ATTACHMENT_LIMITS.count + 1),
+          agent: state.selectedAgent,
+        })
       return
     }
     const dropped = partition(await Promise.all(files.slice(0, ATTACHMENT_LIMITS.count + 1).map(readDroppedFile)))
@@ -118,7 +157,7 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
 
   return (
     <div class="eg-app">
-      {state.loginRequired ? null : <Header state={state} />}
+      {state.loginRequired ? null : <Header state={state} onToggleLessons={() => toggleLessons(state, dispatch)} />}
       {state.loginRequired ? (
         <LoginView state={state} />
       ) : (
@@ -126,11 +165,13 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
           <StandingNotice state={state} />
           <ElevatedBanner execution={state.execution} />
           {state.deviceReport ? <DeviceReportPanel view={state.deviceReport} /> : null}
+          {state.lessonsOpen ? <Lessons state={state} dispatch={dispatch} /> : null}
           <Toasts state={state} onDismiss={() => dispatch({ kind: "dismissError" })} />
           <div class="eg-scroll" ref={scroll.ref} onScroll={scroll.onScroll}>
             <ChatBody state={state} dispatch={dispatch} />
           </div>
           <PolicyDock state={state} dispatch={dispatch} />
+          {state.transcriptFailed || state.updateRequired ? null : <WorkDock state={state} dispatch={dispatch} />}
           {state.updateRequired ? null : (
             <Composer
               input={input}
@@ -141,10 +182,11 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
               onInput={setInput}
               onKeyDown={onKeyDown}
               onSend={send}
+              onImprove={improve}
               onStop={() => post({ type: "abort" })}
               onRemoveContext={(index) => dispatch({ kind: "removeContext", index })}
               onSelectAgent={(agent) => dispatch({ kind: "selectAgent", agent })}
-              onAttach={() => post({ type: "pickAttachments" })}
+              onAttach={() => post({ type: "pickAttachments", agent: state.selectedAgent })}
               onRemoveAttachment={(index) => dispatch({ kind: "removeAttachment", index })}
               onDropFiles={(event) => void onDropFiles(event)}
             />
@@ -155,7 +197,7 @@ export function App(props: { onSigningIn?: (signingIn: boolean) => void }) {
   )
 }
 
-type Dispatch = (action: Parameters<typeof reduce>[1]) => void
+export type Dispatch = (action: Parameters<typeof reduce>[1]) => void
 
 function choosePolicy(state: ChatState, dispatch: Dispatch, choice: PolicyChoice): void {
   dispatch({ kind: "choosePolicy" })
@@ -209,14 +251,41 @@ function PolicyDock(props: { state: ChatState; dispatch: Dispatch }) {
   )
 }
 
+function toggleLessons(state: ChatState, dispatch: Dispatch): void {
+  if (!state.lessonsOpen) post({ type: "lessons.load" })
+  dispatch({ kind: "toggleLessons" })
+}
+
+function Lessons({ state, dispatch }: { state: ChatState; dispatch: Dispatch }) {
+  return (
+    <LessonsPanel
+      lessons={state.lessons}
+      confirming={state.confirmingClear}
+      disabled={state.connection !== "ready" || state.licenseBlocked}
+      onClose={() => dispatch({ kind: "toggleLessons" })}
+      onDelete={(lessonId) => post({ type: "lesson.delete", lessonId })}
+      onAskClear={() => dispatch({ kind: "askClearLessons" })}
+      onCancelClear={() => dispatch({ kind: "cancelClearLessons" })}
+      onClear={() => {
+        dispatch({ kind: "cancelClearLessons" })
+        post({ type: "lessons.clear" })
+      }}
+    />
+  )
+}
+
 function ChatBody(props: { state: ChatState; dispatch: Dispatch }) {
   const { state } = props
   if (state.transcriptFailed) return <TranscriptUnavailable sessionId={state.failedSessionId} />
   if (state.messages.length === 0 && !state.streaming) return <StartHero />
   return (
     <Transcript
+      key={state.transcriptView}
       messages={state.messages}
       streaming={state.streaming}
+      triggerResults={state.triggerResults}
+      openSessionId={state.activeSessionId}
+      liveReasoningMessageId={state.liveReasoningMessageId}
       policyChoice={stoppedTurnOffer(state, props.dispatch)}
     />
   )

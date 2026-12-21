@@ -91,13 +91,13 @@ async fn post_responses_inner(
         ),
     })
     .await?;
-    let stream_params = StartStreamParams {
+    let mut stream_params = StartStreamParams {
         responses_echo: Arc::clone(&responses_echo),
         ..prepared
     };
 
     crate::routes::chat::enforce_mcp_tool_allowlist(
-        &stream_params,
+        &mut stream_params,
         crate::routes::chat::mcp_allowlists::MCP_ALLOWLIST_SURFACE_RESPONSES,
     )
     .await?;
@@ -105,17 +105,21 @@ async fn post_responses_inner(
     let redactions = stream_params.inbound_redactions;
     let compacted = stream_params.compacted;
     let attachments_omitted = stream_params.attachments_omitted;
+    let tools_unavailable = stream_params.tools_unavailable;
     if wire_opts.stream {
         let permit = stream_limit
             .0
             .clone()
             .try_acquire_owned()
             .map_err(|_| GatewayError::ServiceUnavailable)?;
-        return Ok(crate::routes::chat::with_attachment_notice(
-            start_stream(stream_params, Some(permit))
-                .await?
-                .into_response(),
-            attachments_omitted,
+        return Ok(crate::routes::chat::turn_files::with_tools_notice(
+            crate::routes::chat::with_attachment_notice(
+                start_stream(stream_params, Some(permit))
+                    .await?
+                    .into_response(),
+                attachments_omitted,
+            ),
+            tools_unavailable,
         ));
     }
 
@@ -221,14 +225,17 @@ async fn post_responses_inner(
         &outcome.wire_usage(),
     );
 
-    Ok(crate::routes::chat::with_attachment_notice(
-        crate::routes::chat::with_compaction_notice(
-            crate::content_dlp::with_redaction_notice(
-                Json(response_body).into_response(),
-                redactions,
+    Ok(crate::routes::chat::turn_files::with_tools_notice(
+        crate::routes::chat::with_attachment_notice(
+            crate::routes::chat::with_compaction_notice(
+                crate::content_dlp::with_redaction_notice(
+                    Json(response_body).into_response(),
+                    redactions,
+                ),
+                compacted,
             ),
-            compacted,
+            attachments_omitted,
         ),
-        attachments_omitted,
+        tools_unavailable,
     ))
 }

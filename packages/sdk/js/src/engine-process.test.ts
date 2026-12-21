@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import path from "node:path"
 import { connectEngine } from "./engine-client.js"
 import { startEngine } from "./engine-process.js"
@@ -7,8 +7,20 @@ const fakeEngine = path.join(import.meta.dir, "test-fixtures", "fake-engine.ts")
 const fakeCommand = [process.execPath, fakeEngine]
 const opened: Array<{ stop(): void }> = []
 
+const transportVariables = ["ELLMGATE_ENV", "NODE_ENV", "ELLMGATE_ENGINE_TLS_CERT_FILE", "ELLMGATE_ENGINE_TLS_KEY_FILE"] as const
+const originalEnvironment = new Map(transportVariables.map((name) => [name, process.env[name]]))
+
+beforeEach(() => {
+  for (const name of transportVariables) delete process.env[name]
+  process.env.ELLMGATE_ENV = "development"
+})
+
 afterEach(() => {
   for (const engine of opened.splice(0)) engine.stop()
+  for (const [name, value] of originalEnvironment) {
+    if (value === undefined) delete process.env[name]
+    else process.env[name] = value
+  }
   delete process.env.FAKE_ENGINE_MODE
 })
 
@@ -25,6 +37,16 @@ describe("startEngine", () => {
     const body = (await response.json()) as { args: string[]; username: string }
     expect(body.args).toEqual(["serve", "--hostname", "127.0.0.1", "--port", "0"])
     expect(body.username).toBe(engine.username)
+  })
+
+  it.each([
+    ["ELLMGATE_ENV", "production"],
+    ["NODE_ENV", "production"],
+    ["ELLMGATE_ENGINE_TLS_CERT_FILE", "configured-cert"],
+    ["ELLMGATE_ENGINE_TLS_KEY_FILE", "configured-key"],
+  ])("rejects plaintext readiness when %s requires TLS", async (name, value) => {
+    process.env[name] = value
+    await expect(startEngine({ command: fakeCommand })).rejects.toThrow("ellmgate engine must use HTTPS")
   })
 
   it("passes no configuration to the engine through the environment", async () => {

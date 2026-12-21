@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use super::classes::RepositoryCode;
 
-const MAX_INCLUDE_DEPTH: usize = 5;
 const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
 struct GitDirs {
@@ -67,6 +66,8 @@ fn risky_setting(section: &str, subsection: Option<&str>, key: &str, value: &str
         ("remote", true, "uploadpack" | "receivepack") => true,
         ("protocol", _, "allow") => value.eq_ignore_ascii_case("always"),
         ("submodule", true, "update") => value.trim_start().starts_with('!'),
+        ("url", true, "insteadof" | "pushinsteadof") => true,
+        ("include", false, "path") | ("includeif", true, "path") => true,
         _ => false,
     }
 }
@@ -82,34 +83,11 @@ fn section_header(line: &str) -> Option<(String, Option<String>)> {
     }
 }
 
-fn include_target(value: &str, file: &Path) -> PathBuf {
-    let value = unquote(value);
-    if let Some(rest) = value.strip_prefix("~/") {
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        return home.join(rest);
-    }
-    let target = PathBuf::from(&value);
-    if target.is_absolute() {
-        target
-    } else {
-        file.parent()
-            .map(|parent| parent.join(&target))
-            .unwrap_or(target)
-    }
-}
-
-fn file_runs_code(file: &Path, depth: usize) -> bool {
-    let Ok(metadata) = std::fs::metadata(file) else {
-        return false;
-    };
-    if metadata.len() > MAX_CONFIG_BYTES {
-        return true;
-    }
-    let Ok(text) = std::fs::read_to_string(file) else {
-        return true;
+fn file_runs_code(file: &Path) -> bool {
+    let text = match bounded_text(file, MAX_CONFIG_BYTES) {
+        Bounded::Text(text) => text,
+        Bounded::Missing => return false,
+        Bounded::Refused => return true,
     };
     let mut section = String::new();
     let mut subsection: Option<String> = None;
@@ -133,14 +111,7 @@ fn file_runs_code(file: &Path, depth: usize) -> bool {
             None => (line.to_lowercase(), String::new()),
         };
         if matches!(section.as_str(), "include" | "includeif") && key == "path" {
-            if depth >= MAX_INCLUDE_DEPTH {
-                return true;
-            }
-            let target = include_target(&value, file);
-            if !target.is_file() || file_runs_code(&target, depth + 1) {
-                return true;
-            }
-            continue;
+            return true;
         }
         if risky_setting(&section, subsection.as_deref(), &key, &unquote(&value)) {
             return true;
@@ -179,7 +150,7 @@ pub(crate) fn repository_code(directory: &Path) -> RepositoryCode {
         dirs.git_dir.join("config"),
         dirs.git_dir.join("config.worktree"),
     ];
-    if configs.iter().any(|config| file_runs_code(config, 0)) {
+    if configs.iter().any(|config| file_runs_code(config)) {
         return RepositoryCode::Config;
     }
     if has_hooks(&dirs.common_dir.join("hooks")) {
@@ -191,3 +162,82 @@ pub(crate) fn repository_code(directory: &Path) -> RepositoryCode {
 #[cfg(test)]
 #[path = "repo_config_tests.rs"]
 mod tests;
+
+pub(crate) fn risky_key(key: &str, value: &str) -> bool {
+    let parts: Vec<&str> = key.split('.').collect();
+    let (Some(section), Some(name)) = (parts.first(), parts.last()) else {
+        return false;
+    };
+    if parts.len() < 2 {
+        return false;
+    }
+    let subsection = (parts.len() > 2).then(|| parts[1..parts.len() - 1].join("."));
+    risky_setting(
+        &section.to_lowercase(),
+        subsection.as_deref(),
+        &name.to_lowercase(),
+        value,
+    )
+}
+
+pub(crate) enum Bounded {
+    Text(String),
+    Missing,
+    Refused,
+}
+
+const SPECIAL_ROOTS: [&str; 3] = ["/proc", "/sys", "/dev"];
+
+pub(crate) fn special(path: &Path) -> bool {
+    let text = path.to_string_lossy().replace('\\', "/");
+    crate::protected_locations::remote(&text)
+        || SPECIAL_ROOTS
+            .iter()
+            .any(|root| text == *root || text.starts_with(&format!("{root}/")))
+}
+
+#[cfg(unix)]
+fn open_plain(path: &Path) -> Option<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .ok()
+}
+
+#[cfg(not(unix))]
+fn open_plain(path: &Path) -> Option<std::fs::File> {
+    std::fs::File::open(path).ok()
+}
+
+pub(crate) fn bounded_text(path: &Path, limit: u64) -> Bounded {
+    use std::io::Read;
+    if special(path) {
+        return Bounded::Refused;
+    }
+    let metadata = match std::fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Bounded::Missing,
+        Err(_) => return Bounded::Refused,
+    };
+    if !metadata.is_file() || metadata.len() > limit {
+        return Bounded::Refused;
+    }
+    let Some(file) = open_plain(path) else {
+        return Bounded::Refused;
+    };
+    let opened = file.metadata();
+    if !opened.is_ok_and(|opened| opened.is_file() && opened.len() <= limit) {
+        return Bounded::Refused;
+    }
+    let mut text = String::new();
+    match file.take(limit + 1).read_to_string(&mut text) {
+        Ok(read) if (read as u64) <= limit => Bounded::Text(text),
+        _ => Bounded::Refused,
+    }
+}
+
+pub(crate) fn config_dirs(start: &Path) -> Option<(PathBuf, PathBuf)> {
+    git_dirs(start).map(|dirs| (dirs.git_dir, dirs.common_dir))
+}

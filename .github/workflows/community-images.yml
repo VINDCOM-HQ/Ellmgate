@@ -87,6 +87,7 @@ jobs:
     name: Select images
     if: github.repository == 'VINDCOM-HQ/ellmgate' || (inputs.source-artifact != '' && !inputs.push)
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     outputs:
       images: ${{ steps.pick.outputs.images }}
     steps:
@@ -256,12 +257,15 @@ jobs:
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
       - name: Scan the archived image (fails on high or critical)
+        env:
+          SOURCE_ROOT: ${{ steps.source.outputs.root }}
         run: |
           set -euo pipefail
           SCAN_DIR="${RUNNER_TEMP}/image-scan"
           mkdir -p "${SCAN_DIR}"
-          docker run --rm -v "${RUNNER_TEMP}/oci:/oci:ro" -v "${SCAN_DIR}:/scan" "${GRYPE_IMAGE}" \
+          docker run --rm -v "${RUNNER_TEMP}/oci:/oci:ro" -v "${SCAN_DIR}:/scan" -v "${SOURCE_ROOT}/.grype.yaml:/config/grype.yaml:ro" "${GRYPE_IMAGE}" \
             oci-dir:/oci/scan \
+            --config /config/grype.yaml \
             --fail-on high \
             --output table \
             --output sarif=/scan/grype.sarif

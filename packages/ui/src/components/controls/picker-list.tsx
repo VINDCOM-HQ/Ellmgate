@@ -12,7 +12,7 @@ type Maybe<T> = T | undefined
 type PickerSource<T> = ListShaping<T> & {
   items: ListSource<T>
   keyOf(item: T): string
-  matchOn?: string[]
+  matchOn?: string[] | false
   selected?: T
   noInitialHighlight?: boolean
 }

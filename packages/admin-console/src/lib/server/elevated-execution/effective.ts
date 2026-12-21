@@ -4,10 +4,10 @@ import { ElevatedExecution } from "@vindcom/platform-core/schemas/elevated-execu
 import { db } from "#db"
 import { agentRegistrationTable, userTable } from "#schema"
 import { ApiError } from "#lib/server/api-utils.ts"
-import { LocalAuth } from "#lib/server/local-auth.ts"
 import { resolveMatchedRoleIdsForSubject } from "#lib/server/subject-role-resolution.ts"
 import { callerDevice } from "./device"
 import { loadEntries } from "./entries"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export const EFFECTIVE_WARNINGS = [
   "device_not_active",
@@ -39,7 +39,7 @@ async function personOf(tenantId: string, userId: string): Promise<Person> {
     .where(and(eq(userTable.tenantId, tenantId), eq(userTable.id, userId)))
     .limit(1)
   if (!user) throw new ApiError(404, "Person not found")
-  const groups = [...(user.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : []), ...(user.idpGroupsSnapshot ?? [])]
+  const groups = ReservedGroups.forSubject({ isOwner: user.isOwner, externalGroups: user.idpGroupsSnapshot })
   const roleIds = await resolveMatchedRoleIdsForSubject({
     tenantId,
     subjectId: user.idpUserId.trim() || user.id,

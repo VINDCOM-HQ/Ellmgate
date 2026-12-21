@@ -221,7 +221,7 @@ export function gatewayOpsSoftStateGuidance(
         safeToInfer:
           "Aggregate counts are intentionally omitted. Tenant scope remains server-enforced; no hidden counts, keys, or user identifiers are shown.",
         nextAction:
-          "Ask an administrator to grant view_all_usage, view_department_usage, manage_departments, or admin on a role matched to your IdP groups. Open Usage & Limits if you have access there.",
+          "Ask an administrator to grant view_all_usage, view_department_usage, manage_departments, or admin on one of your roles. Open Usage & Limits if you have access there.",
       }
     case "unavailable":
       return {
@@ -366,7 +366,7 @@ export function gatewayOpsEmptyStateDetail(status: GatewayOpsPageAggregate["stat
       if (reasonCode === "invalid_query") {
         return "Clear filters and retry. Aggregate counts are not shown for invalid filter scope."
       }
-      return "Ask an administrator for usage-view permissions on a role matched to your IdP groups, then retry. Aggregate counts are not shown."
+      return "Ask an administrator for usage-view permissions on one of your roles, then retry. Aggregate counts are not shown."
     case "unavailable":
       return "Request-log storage may be disabled. No aggregate counts are shown. Open Usage & Limits for broader analytics, or retry later."
     case "failed_soft":

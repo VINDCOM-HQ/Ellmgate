@@ -12,10 +12,9 @@ import { CommunitySignIn } from "./community-sign-in"
 import { AUTH_PROVIDER_ID, authProviderLabel } from "./auth-provider-identity"
 import { extensionLog } from "./extension-log"
 import { SignInFailure } from "./sign-in-failure"
+import { endHeldSession, processSessionVault, type SessionVault } from "./session-vault"
 
-const SECRETS_TOKEN_KEY = "ellmgate.enterprise.tokens"
-const SESSION_TAG_KEY = "ellmgate.enterprise.sessionTag"
-const DEFAULT_REDIRECT_URI = "http://127.0.0.1:19284/auth/callback"
+const DEFAULT_REDIRECT_URI = "https://127.0.0.1:19284/auth/callback"
 
 export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vscode.Disposable {
   private readonly _onDidChangeSessions =
@@ -29,10 +28,10 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
   private _interactiveHandOffPending = false
 
   constructor(
-    private readonly _context: vscode.ExtensionContext,
     private readonly _authConfig: EnterpriseAuthConfig,
     private readonly _build: ReleasePolicy.Build,
     private readonly _onAccountsSignIn: (tokens: TokenSet) => Promise<void> = async () => undefined,
+    private readonly _vault: SessionVault = processSessionVault,
   ) {
     this._disposables.push(
       vscode.authentication.registerAuthenticationProvider(
@@ -54,7 +53,7 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
   }
 
   async getSessions(): Promise<vscode.AuthenticationSession[]> {
-    const tokens = await this._readStoredTokens()
+    const tokens = this._vault.current()
     if (!tokens) return []
 
     const session = this._tokensToSession(tokens)
@@ -84,19 +83,9 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
 
   async acceptSignIn(tokens: TokenSet): Promise<vscode.AuthenticationSession> {
     this._interactiveHandOffPending = true
-    await this._writeTokens(tokens)
-
-    const isNew = !this._currentSession
-    const session = this._tokensToSession(tokens)
-    this._currentSession = session
-
-    this._onDidChangeSessions.fire({
-      added: isNew ? [session] : [],
-      removed: [],
-      changed: isNew ? [] : [session],
-    })
-
-    return session
+    this._noteKept()
+    this._vault.keep(tokens)
+    return this._announce(tokens)
   }
 
   usesPasswordSignIn(): boolean {
@@ -107,40 +96,33 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
     return this._communityConfig()
   }
 
-  async removeSession(sessionId: string): Promise<void> {
-    await this._context.secrets.delete(SECRETS_TOKEN_KEY)
-
-    if (this._currentSession?.id === sessionId) {
-      const removed = this._currentSession
-      this._currentSession = null
-      this._onDidChangeSessions.fire({
-        added: [],
-        removed: [removed],
-        changed: [],
-      })
-    }
+  async removeSession(_sessionId: string): Promise<void> {
+    await this.endSession()
   }
 
-  async readStoredTokens(): Promise<TokenSet | null> {
-    return this._readStoredTokens()
+  currentTokens(): TokenSet | null {
+    return this._vault.current()
   }
 
-  async clearStoredTokens(): Promise<void> {
-    await this._context.secrets.delete(SECRETS_TOKEN_KEY)
-    const removed = this._currentSession
-    this._currentSession = null
-    if (removed) this._onDidChangeSessions.fire({ added: [], removed: [removed], changed: [] })
+  forgetSession(): void {
+    this._vault.forget()
+    this._announceRemoved()
   }
 
-  async clearIfPreviousLaunch(): Promise<void> {
-    const tag = this._context.globalState.get<string>(SESSION_TAG_KEY)
-    if (tag === vscode.env.sessionId) return
-    await this.clearStoredTokens()
+  async endSession(): Promise<void> {
+    const ending = endHeldSession({ vault: this._vault, revoke: this._revoker() })
+    this._announceRemoved()
+    await ending
   }
 
-  async writeTokens(tokens: TokenSet): Promise<void> {
-    await this._writeTokens(tokens)
+  replaceTokens(previous: TokenSet, next: TokenSet): boolean {
+    if (!this._vault.replace(previous, next)) return false
+    this._noteKept()
+    this._announce(next)
+    return true
+  }
 
+  private _announce(tokens: TokenSet): vscode.AuthenticationSession {
     const session = this._tokensToSession(tokens)
     const isNew = !this._currentSession
     this._currentSession = session
@@ -150,10 +132,11 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
       removed: [],
       changed: isNew ? [] : [session],
     })
+    return session
   }
 
   async silentRefresh(): Promise<TokenSet | null> {
-    const stored = await this._readStoredTokens()
+    const stored = this._vault.current()
     if (!stored?.refreshToken) return null
 
     try {
@@ -163,8 +146,7 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
         ...refreshed,
         idToken: refreshed.idToken ?? stored.idToken,
       }
-      await this.writeTokens(merged)
-      return merged
+      return this.replaceTokens(stored, merged) ? merged : null
     } catch (error) {
       extensionLog().warn("silent token refresh failed", { errorName: SignInFailure.logLabel(error) })
       return null
@@ -178,6 +160,18 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
   refreshTokens(previous: TokenSet): Promise<TokenSet> {
     if (this._isCommunity()) return CommunitySignIn.refresh(this._communityConfig(), previous)
     return OidcAuthProvider.refreshTokens(this._buildConfig(), previous)
+  }
+
+  private _revoker(): ((refreshToken: string) => Promise<boolean>) | null {
+    if (!this._isCommunity()) return null
+    const config = this._communityConfig()
+    return (refreshToken) => CommunitySignIn.revoke(config, refreshToken)
+  }
+
+  private _announceRemoved(): void {
+    const removed = this._currentSession
+    this._currentSession = null
+    if (removed) this._onDidChangeSessions.fire({ added: [], removed: [removed], changed: [] })
   }
 
   private _isCommunity(): boolean {
@@ -252,19 +246,6 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
     }
   }
 
-  private async _readStoredTokens(): Promise<TokenSet | null> {
-    try {
-      const raw = await this._context.secrets.get(SECRETS_TOKEN_KEY)
-      if (!raw) return null
-      const parsed: unknown = JSON.parse(raw)
-      if (!isValidTokenSet(parsed)) return null
-      return parsed
-    } catch (error) {
-      extensionLog().warn("stored token read failed", { errorName: SignInFailure.logLabel(error) })
-      return null
-    }
-  }
-
   requireFreshSignIn(): void {
     this._freshSignIn = true
   }
@@ -283,11 +264,9 @@ export class EllmgateAuthProvider implements vscode.AuthenticationProvider, vsco
     return this._lastSignInWasFresh
   }
 
-  private async _writeTokens(tokens: TokenSet): Promise<void> {
+  private _noteKept(): void {
     this._lastSignInWasFresh = this._freshSignIn
     this._freshSignIn = false
-    await this._context.secrets.store(SECRETS_TOKEN_KEY, JSON.stringify(tokens))
-    await this._context.globalState.update(SESSION_TAG_KEY, vscode.env.sessionId)
   }
 
   private _tokensToSession(tokens: TokenSet): vscode.AuthenticationSession {
@@ -314,15 +293,4 @@ export async function showSignInInput(request: CommunitySignIn.InputRequest): Pr
     ignoreFocusOut: true,
     validateInput: validate ? (value: string) => validate(value) : undefined,
   })
-}
-
-function isValidTokenSet(obj: unknown): obj is TokenSet {
-  if (typeof obj !== "object" || obj === null) return false
-  const t = obj as Record<string, unknown>
-  return (
-    typeof t.accessToken === "string" &&
-    typeof t.refreshToken === "string" &&
-    typeof t.expiresAt === "number" &&
-    (t.idToken === undefined || typeof t.idToken === "string")
-  )
 }

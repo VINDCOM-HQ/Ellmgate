@@ -1,4 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test"
+import { LocalTokens } from "#lib/server/local-issuer-tokens.ts"
+import { DeviceHeartbeat } from "@vindcom/platform-core/device-api/heartbeat"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test"
 import { and, eq, like } from "drizzle-orm"
 import { E2E_WIKI_ENTERPRISE_TENANT_ID } from "#lib/server/e2e-wiki-fixture.ts"
 import { SessionStore } from "#lib/server/session-store.ts"
@@ -53,26 +55,44 @@ const skipReason = (() => {
 
 process.env.REDIS_URL = REDIS_URL
 
-type MintedSession = { id: string; csrfToken: string; subjectId: string }
+type MintedSession = { id: string; csrfToken: string; subjectId: string; accessToken: string }
 
 const mintedSessionIds: string[] = []
+const CONSOLE_GROUP = "role-consumer-route-proof-console"
 
 async function mintSession(subjectId: string, tenantId = TENANT_A): Promise<MintedSession> {
+  const principalId = await ensureUserRow(tenantId, subjectId)
+  const [user] = await db()
+    .select({ credentialVersion: userTable.credentialVersion })
+    .from(userTable)
+    .where(eq(userTable.id, principalId))
+    .limit(1)
   const session = await SessionStore.create({
     tenantId,
     userId: subjectId,
     email: `${subjectId}@route-proof.test`,
     displayName: `Route proof ${subjectId.slice(0, 8)}`,
-    groups: [],
+    groups: [CONSOLE_GROUP],
     directoryId: tenantId,
-    idpType: "oidc",
+    credentialVersion: user!.credentialVersion,
+    idpType: "local",
     idpToken: "route-proof-fixture-token",
     idpTokenExp: Math.floor(Date.now() / 1000) + 3600,
     refreshToken: null,
     clientIp: "127.0.0.1",
   })
   mintedSessionIds.push(session.id)
-  return { id: session.id, csrfToken: session.csrfToken, subjectId }
+  const access = await LocalTokens.issueAccessToken({
+    issuer: new URL(ADMIN_BASE!).origin,
+    subject: principalId,
+    tenantId,
+    groups: [],
+    clientId: "ellmgate-tui",
+    email: session.email,
+    credentialVersion: user!.credentialVersion,
+    authTime: Math.floor(Date.now() / 1000),
+  })
+  return { id: session.id, csrfToken: session.csrfToken, subjectId, accessToken: access.token }
 }
 
 async function ensureTenant(tenantId: string, name: string) {
@@ -188,11 +208,14 @@ async function http(
   extraHeaders: Record<string, string> = {},
 ) {
   const headers: Record<string, string> = { Accept: "application/json", ...extraHeaders }
-  if (session) {
+  if (session && path === "/api/v1/device/heartbeats") {
+    headers.Authorization = `Bearer ${session.accessToken}`
+  } else if (session) {
     headers.Cookie = `__session=${session.id}`
     headers["x-csrf-token"] = session.csrfToken
   }
   if (body !== undefined) headers["content-type"] = "application/json"
+  if (method === "POST") headers.Origin = new URL(ADMIN_BASE!).origin
   const response = await fetch(`${ADMIN_BASE}${path}`, {
     method,
     headers,
@@ -310,6 +333,15 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
     await assignSubject(TENANT_A, authorisedRoleId, REVOCABLE)
     await assignSubject(TENANT_A, opsViewerRoleId, OPS_VIEWER)
 
+    for (const tenantId of [TENANT_A, TENANT_B]) {
+      await upsertRole({
+        tenantId,
+        name: `${FIXTURE_PREFIX} console entry`,
+        permissions: { console_access: true },
+        applicability: "explicit_groups",
+        idpGroupIds: [CONSOLE_GROUP],
+      })
+    }
     authorised = await mintSession(AUTHORISED)
     viewer = await mintSession(VIEWER)
     revocable = await mintSession(REVOCABLE)
@@ -339,7 +371,17 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
   }, 120_000)
 
   describe("agent heartbeat — authentication and role-derived limit resolution", () => {
-    const heartbeatBody = { hostname: "route-proof-host", agentVersion: "0.0.0-proof", agentType: "cli" }
+    const heartbeatBody: DeviceHeartbeat.Request = {
+      hostname: "route-proof-host",
+      agentVersion: "0.0.0-proof",
+      agentType: "tui",
+      sessionCount: 1,
+      uptimeSeconds: 1,
+    }
+
+    afterEach(async () => {
+      await setAssignmentStatus(authorisedRoleId, REVOCABLE, "active")
+    })
 
     it("denies an anonymous heartbeat", async () => {
       const { status, text } = await http("POST", "/api/v1/device/heartbeats", null, heartbeatBody)
@@ -353,10 +395,10 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
       expectNoRoleInternals(text)
     }, 60_000)
 
-    it("auto-provisions an unassigned subject without granting it any role", async () => {
+    it("admits a provisioned device subject without granting an unassigned role", async () => {
       const subject = "c0c50000-0000-4000-8000-00000000e555"
-      const unprovisioned = await mintSession(subject)
-      const { status, text } = await http("POST", "/api/v1/device/heartbeats", unprovisioned, heartbeatBody)
+      const unassigned = await mintSession(subject)
+      const { status, text } = await http("POST", "/api/v1/device/heartbeats", unassigned, heartbeatBody)
       expect(status).toBe(200)
       expectNoRoleInternals(text)
 
@@ -406,8 +448,6 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
       const okAfter = await http("POST", "/api/v1/device/heartbeats", revocable, heartbeatBody)
       expect(okAfter.status).toBe(200)
       expectNoRoleInternals(okAfter.text)
-
-      await setAssignmentStatus(authorisedRoleId, REVOCABLE, "active")
     }, 120_000)
 
     it("stops applying a role-targeted usage limit once the role is revoked", async () => {
@@ -429,19 +469,15 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
       try {
         const granted = await http("POST", "/api/v1/device/heartbeats", revocable, heartbeatBody)
         expect(granted.status).toBe(200)
-        expect(granted.text).toContain("usageLimits")
-        const grantedLimits = JSON.parse(granted.text).usageLimits as unknown[]
-        expect(Array.isArray(grantedLimits)).toBe(true)
-        const grantedCount = grantedLimits.length
+        const grantedLimits = DeviceHeartbeat.ResponseBody.parse(JSON.parse(granted.text)).data.usageLimits
+        expect(grantedLimits.some((entry) => entry.name === `${FIXTURE_PREFIX} role limit`)).toBe(true)
 
         await setAssignmentStatus(authorisedRoleId, REVOCABLE, "revoked")
 
         const revoked = await http("POST", "/api/v1/device/heartbeats", revocable, heartbeatBody)
         expect(revoked.status).toBe(200)
-        const revokedLimits = JSON.parse(revoked.text).usageLimits as unknown[]
-        expect(revokedLimits.length).toBeLessThan(grantedCount)
-
-        await setAssignmentStatus(authorisedRoleId, REVOCABLE, "active")
+        const revokedLimits = DeviceHeartbeat.ResponseBody.parse(JSON.parse(revoked.text)).data.usageLimits
+        expect(revokedLimits.some((entry) => entry.name === `${FIXTURE_PREFIX} role limit`)).toBe(false)
       } finally {
         await db().delete(tokenLimitTable).where(eq(tokenLimitTable.id, limit!.id))
       }
@@ -463,8 +499,6 @@ describe.skipIf(skipReason !== null)("Role consumer route proof — heartbeat, d
       const { status, text } = await http("POST", "/api/v1/device/heartbeats", revocable, heartbeatBody)
       expect(status).toBe(200)
       expect(text).not.toContain(authorisedRoleId)
-
-      await setAssignmentStatus(authorisedRoleId, REVOCABLE, "active")
     }, 120_000)
 
     it("grants no roles, permissions, Admin or department authority", async () => {

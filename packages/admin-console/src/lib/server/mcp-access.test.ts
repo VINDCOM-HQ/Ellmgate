@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import {
   DEPARTMENT_ID,
   HASH,
@@ -149,6 +150,35 @@ describe("resolveMcpAccess — inheritance", () => {
     const withGroup = await resolveMcpAccess({ ...homeSubject, idpGroups: ["group-alpha"] })
     expect(wireNames(withGroup.allowedTools)).toEqual(["srv__create_issue", "srv__delete_repo"])
     expect(withGroup.allowedTools[0]?.decidedByPrincipalType).toBe("role")
+  })
+
+  test("a forwarded group named like the owner group never reaches Global Administrator grants", async () => {
+    setRows("role", [
+      {
+        id: ROLE_ID,
+        idpGroupIds: [ReservedGroups.LOCAL_ADMIN_GROUP],
+        entraGroupIds: [],
+        applicability: "explicit_groups",
+        permissions: { console_access: true, manage_admin_roles: true },
+      },
+    ])
+    setRows("mcp_server_grant", [
+      serverGrant("s-admin", { principalType: "role", principalRoleId: ROLE_ID, effect: "allow" }),
+    ])
+
+    for (const group of [
+      ReservedGroups.LOCAL_ADMIN_GROUP,
+      "LOCAL_ADMIN_GROUP",
+      " local_admin_group ",
+      "local_\u200badmin_group",
+    ]) {
+      const decision = await resolveMcpAccess({ ...homeSubject, idpGroups: [group] })
+      expect(decision.allowedTools).toEqual([])
+    }
+
+    setRows("user", [user({ isOwner: true })])
+    const owner = await resolveMcpAccess({ ...homeSubject, idpGroups: [] })
+    expect(wireNames(owner.allowedTools)).toEqual(["srv__create_issue", "srv__delete_repo"])
   })
 
   test("a role allow reaches a user by explicit subject assignment", async () => {

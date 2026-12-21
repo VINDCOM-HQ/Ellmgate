@@ -124,9 +124,9 @@ fn persist_geometry_when_settled(app: &AppHandle, window: &WebviewWindow) {
     });
 }
 
-pub(crate) fn open_main_window(app: &AppHandle) -> Result<WebviewWindow, MainWindowError> {
-    if let Some(existing) = app.get_webview_window(MAIN_LABEL) {
-        return Ok(existing);
+pub(crate) fn open_main_window(app: &AppHandle) -> Result<(), MainWindowError> {
+    if app.get_window(MAIN_LABEL).is_some() {
+        return Ok(());
     }
     if app
         .try_state::<crate::webview_sandbox::WebviewRefused>()
@@ -149,11 +149,11 @@ pub(crate) fn open_main_window(app: &AppHandle) -> Result<WebviewWindow, MainWin
     #[cfg(target_os = "linux")]
     crate::webview_sandbox::confirm_enforced(app, &window);
     persist_geometry_when_settled(app, &window);
-    Ok(window)
+    Ok(())
 }
 
 pub(crate) fn bring_main_window_forward(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(MAIN_LABEL) {
+    if let Some(window) = app.get_window(MAIN_LABEL) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }

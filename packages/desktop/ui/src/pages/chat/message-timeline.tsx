@@ -1,7 +1,7 @@
 import { For, Match, onCleanup, onMount, Show, Switch, type JSX } from "solid-js"
 import { Button } from "@ellmgate-ai/ui/controls/button"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
-import { ChatTurn } from "@ellmgate-ai/ui/chat/turn"
+import { ChatTurn, type TerminalAction } from "@ellmgate-ai/ui/chat/turn"
 import type { PromptMessage } from "@ellmgate-ai/sdk"
 import { normalizeWheelDelta } from "@/pages/chat/message-gesture"
 import { gestureReachesTimeline } from "./timeline-gesture"
@@ -17,6 +17,7 @@ const CENTERED_COLUMN = "md:max-w-200 3xl:max-w-[1200px]"
 
 export type MessageTimelineProps = {
   sessionId: string
+  terminalAction?: TerminalAction
   showHeader: boolean
   header?: JSX.Element
   centered: boolean
@@ -49,6 +50,7 @@ export type MessageTimelineProps = {
   onToggleExpanded: (id: string) => void
   policyStop?: (turnId: string) => PolicyStop | undefined
   policyChoices?: (turnId: string, stop: PolicyStop) => PolicyChoices | undefined
+  turnResults?: (turnId: string) => JSX.Element
 }
 
 function JumpToLatest(props: { visible: boolean; onJump: () => void }) {
@@ -117,6 +119,7 @@ function TurnSlot(props: { message: PromptMessage; timeline: MessageTimelineProp
       <ChatTurn
         sessionId={timeline.sessionId}
         turnId={turnID}
+        terminalAction={timeline.terminalAction}
         latestTurnId={timeline.lastUserMessageID}
         showSteps={timeline.expanded[turnID] ?? false}
         onToggleSteps={() => timeline.onToggleExpanded(turnID)}
@@ -131,6 +134,7 @@ function TurnSlot(props: { message: PromptMessage; timeline: MessageTimelineProp
           <PolicyBlockNotice stop={stop()} t={timeline.t} choices={timeline.policyChoices?.(turnID, stop())} />
         )}
       </Show>
+      {timeline.turnResults?.(turnID)}
     </div>
   )
 }

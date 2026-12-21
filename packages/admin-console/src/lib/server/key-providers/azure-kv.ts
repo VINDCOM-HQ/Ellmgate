@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { KeyProvider } from "../key-provider"
-import { KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
+import { fetchKeyProvider, KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
 
 const KeyOperationReply = z.object({ value: z.string().min(1).optional() })
 const API_VERSION = "7.4"
@@ -25,7 +25,7 @@ export class AzureKeyVaultProvider implements KeyProvider {
 
   private async call(op: "wrapkey" | "unwrapkey", value: string): Promise<string> {
     const url = `${this.keyUrl.replace(/\/$/, "")}/${op}?api-version=${API_VERSION}`
-    const res = await this.fetchImpl(url, {
+    const res = await fetchKeyProvider(this.fetchImpl, url, {
       method: "POST",
       headers: keyProviderHeaders({ "content-type": "application/json", authorization: `Bearer ${this.token}` }),
       body: JSON.stringify({ alg: "RSA-OAEP-256", value }),

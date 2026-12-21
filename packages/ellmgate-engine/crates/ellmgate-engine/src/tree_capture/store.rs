@@ -17,8 +17,20 @@ const SNAPSHOT_EXCLUDES: &str = "\
 *.key
 *.p12
 *.pfx
+*.ppk
+*.jks
+*.keystore
+*.tfstate
+*.tfstate.*
 id_rsa*
 id_ed25519*
+id_ecdsa*
+id_dsa*
+.npmrc
+.pypirc
+.netrc
+.git-credentials
+.docker/config.json
 node_modules/
 .pnpm-store/
 .yarn/cache/
@@ -226,6 +238,10 @@ impl ShadowStore {
             })
         }
     }
+}
+
+pub(super) fn exclusion_lines() -> impl Iterator<Item = &'static str> {
+    SNAPSHOT_EXCLUDES.lines()
 }
 
 #[cfg(test)]

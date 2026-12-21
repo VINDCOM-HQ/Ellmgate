@@ -3,19 +3,28 @@
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import LoadingSkeleton from "#lib/components/LoadingSkeleton.svelte"
   import { onMount } from "svelte"
+  import { goto } from "$app/navigation"
   import { page } from "$app/state"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { notifyGettingStartedChanged } from "#lib/getting-started/events.ts"
-  import Sheet from "#lib/components/Sheet.svelte"
   import ConfirmDialog from "#lib/components/ConfirmDialog.svelte"
   import { CircleHelp, Drama, Plus } from "@lucide/svelte"
   import EmptyState from "#lib/components/EmptyState.svelte"
-  import { TOOL_ACCESS_CATEGORIES, nestedPermissionToRules, rulesToNestedPermission } from "#lib/permission-rules.ts"
   import type { AppDefaultAgents } from "@vindcom/platform-core/schemas/app-default-agents"
   import AgentDefaultsCard from "./AgentDefaultsCard.svelte"
-  import PersonaEditorFields from "./PersonaEditorFields.svelte"
+  import BuiltInAgentsCard from "./BuiltInAgentsCard.svelte"
+  import ImprovementTargetingCard from "./ImprovementTargetingCard.svelte"
+  import { BuiltInAgents } from "#lib/built-in-agents.ts"
+  import type { AudienceTargets } from "#lib/personas/availability-form.ts"
+  import type { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
+  import type { ImprovementTargeting } from "@vindcom/platform-core/schemas/improvement-targeting"
   import PersonasHelp from "./PersonasHelp.svelte"
-  import { modelKey, modelRef, type ModelEntry, type PersonaForm, type StoredRoutingRule } from "./persona-form"
+  import { modelKey, type ModelEntry, type StoredRoutingRule } from "./persona-form"
+  import EditionLimitNote from "#lib/components/edition/EditionLimitNote.svelte"
+  import PausedBadge from "#lib/components/edition/PausedBadge.svelte"
+  import { loadEditionLimit, pausedSet } from "#lib/edition-limit-client.ts"
+  import { editionLimitView, type EditionLimitUsage } from "#lib/edition-limits.ts"
+  import { PersonaActivityView } from "#lib/personas/persona-activity-view.ts"
 
   interface Permission {
     [key: string]: string | Record<string, string>
@@ -34,6 +43,7 @@
     model: ModelEntry | null
     routingRules: StoredRoutingRule[]
     permission: Permission
+    formerBuiltIn?: boolean
     enabled: boolean
   }
 
@@ -47,41 +57,42 @@
       disabledNativeAgents: string[]
       defaultAgents: AppDefaultAgents.Settings
       enterpriseToolCategories: { id: string; label: string; description: string }[]
+      availability: Record<string, AgentHarness.Availability>
+      improvementPolicy: ImprovementTargeting.Stored | null
+      audience: AudienceTargets
+      spend: Record<string, PersonaActivityView.Totals> | null
+      canManage: boolean
+      canSwitch: boolean
     }
   } = $props()
 
-  const toolAccessCategories = $derived([...TOOL_ACCESS_CATEGORIES, ...(data.enterpriseToolCategories ?? [])])
+  const showSpend = $derived(data.spend !== null)
+  const columnCount = $derived(showSpend ? 8 : 7)
+
+  const editHref = (persona: Persona): string =>
+    BuiltInAgents.hasRow(persona.name)
+      ? `/personas/built-in/${encodeURIComponent(persona.name)}`
+      : `/personas/${encodeURIComponent(persona.id)}`
+
 
   let personas = $state<Persona[]>([])
-  let availableModels: ModelEntry[] = $state([])
+  const agentNames = $derived([...new Set([...BuiltInAgents.NAMES, ...personas.map((persona) => persona.name)])])
   let defaultPersonaName = $state<string | null>(null)
   let consoleAssistantPersonaName = $state<string | null>(null)
   let disabledNativeAgents = $state<string[]>([])
   let defaultAgents = $state<AppDefaultAgents.Settings>({})
   let loading = $state(false)
   let loadError = $state<string | null>(null)
-  let saving = $state(false)
-  let sheetOpen = $state(false)
-  let editingId: string | null = $state(null)
   let confirmDeleteOpen = $state(false)
   let personaPendingDelete: Persona | null = $state(null)
   let showHelp = $state(false)
-  let selectedTools: Set<string> = $state(new Set())
+  let editionLimit = $state<EditionLimitUsage | null>(null)
+  const limitView = $derived(editionLimitView(editionLimit))
+  const pausedPersonaIds = $derived(pausedSet(editionLimit))
 
-  let form: PersonaForm = $state({
-    name: "",
-    description: "",
-    specialty: "",
-    mode: "subagent",
-    prompt: "",
-    color: "#3498DB",
-    hidden: false,
-    modelStrategy: "inherit",
-    model: "",
-    routingRules: [],
-    permissionRules: [],
-    enabled: true,
-  })
+  async function refreshEditionLimit() {
+    editionLimit = await loadEditionLimit(consoleFetch, "customPersonas")
+  }
 
   async function loadPersonas(): Promise<boolean> {
     loading = true
@@ -104,19 +115,6 @@
       return false
     } finally {
       loading = false
-    }
-  }
-
-  async function loadModels() {
-    try {
-      const response = await consoleFetch("/api/v1/models")
-      if (response.ok) {
-        const data = await response.json()
-        availableModels = (data.data ?? [])
-          .filter((m: Record<string, unknown>) => m.enabled)
-          .map((m: Record<string, unknown>) => ({ providerId: m.providerId as string, modelId: m.modelId as string }))
-      }
-    } catch {
     }
   }
 
@@ -144,6 +142,7 @@
       if (response.ok) {
         defaultPersonaName = name
         addToast(`Default persona set to "${name}".`)
+        await refreshEditionLimit()
       } else {
         const err = await response.json().catch(() => ({ error: "Failed to set default persona." }))
         addToast(errorMessageOf(err, "Failed to set default persona."), "error")
@@ -159,7 +158,7 @@
     consoleAssistantPersonaName = data.consoleAssistantPersonaName
     disabledNativeAgents = data.disabledNativeAgents ?? []
     defaultAgents = data.defaultAgents ?? {}
-    await loadModels()
+    await refreshEditionLimit()
   })
 
   $effect(() => {
@@ -170,146 +169,6 @@
     defaultAgents = data.defaultAgents ?? {}
     loadError = null
   })
-
-  function resetForm() {
-    form = {
-      name: "",
-      description: "",
-      specialty: "",
-      mode: "subagent",
-      prompt: "",
-      color: "#3498DB",
-      hidden: false,
-      modelStrategy: "inherit",
-      model: "",
-      routingRules: [],
-      permissionRules: [],
-      enabled: true,
-    }
-    sheetOpen = false
-    editingId = null
-    selectedTools = new Set()
-  }
-
-  function startEdit(persona: Persona) {
-    editingId = persona.id
-    sheetOpen = true
-    form = {
-      name: persona.name,
-      description: persona.description ?? "",
-      specialty: persona.specialty ?? "",
-      mode: persona.mode,
-      prompt: persona.prompt,
-      color: persona.color ?? "#3498DB",
-      hidden: persona.hidden,
-      modelStrategy: persona.modelStrategy ?? "inherit",
-      model: modelKey(persona.model),
-      routingRules: (persona.routingRules ?? []).map((r) => ({
-        ...r,
-        model: modelKey(r.model),
-        label: r.label ?? "",
-        conditions: r.conditions.map((c) => ({ ...c })),
-      })),
-      permissionRules: nestedPermissionToRules(persona.permission),
-      enabled: persona.enabled,
-    }
-    selectedTools = new Set()
-  }
-
-  async function handleSave() {
-    saving = true
-
-    if (!/^[a-z0-9][a-z0-9-]*$/.test(form.name)) {
-      addToast("Name must start with a lowercase letter or digit and contain only lowercase letters, digits, and hyphens.", "error")
-      saving = false
-      return
-    }
-
-    const incompleteRule = form.permissionRules.find((r) => !r.permission.trim() || !r.pattern.trim())
-    if (incompleteRule) {
-      addToast("Every permission rule needs a tool/permission name and a pattern.", "error")
-      saving = false
-      return
-    }
-    const permission = rulesToNestedPermission(form.permissionRules)
-
-    try {
-      const url = editingId ? `/api/v1/personas/${editingId}` : "/api/v1/personas"
-      const method = editingId ? "PATCH" : "POST"
-
-      if (form.modelStrategy === "fixed" && !modelRef(form.model)) {
-        addToast("Model is required when strategy is 'Fixed'.", "error")
-        saving = false
-        return
-      }
-      if (form.modelStrategy === "routed" && form.routingRules.length === 0) {
-        addToast("At least one routing rule is required when strategy is 'Routed'.", "error")
-        saving = false
-        return
-      }
-      if (form.modelStrategy === "routed") {
-        for (const rule of form.routingRules) {
-          if (!modelRef(rule.model)) {
-            addToast(`Model is required for routing rule "${rule.label || "(unlabeled)"}".`, "error")
-            saving = false
-            return
-          }
-          if (rule.conditions.length === 0) {
-            addToast(`At least one condition is required for routing rule "${rule.label || "(unlabeled)"}".`, "error")
-            saving = false
-            return
-          }
-        }
-      }
-
-      const body: Record<string, unknown> = {
-        name: form.name,
-        description: form.description || undefined,
-        specialty: form.specialty || undefined,
-        mode: form.mode,
-        prompt: form.prompt,
-        hidden: form.hidden,
-        modelStrategy: form.modelStrategy,
-        model: form.modelStrategy === "fixed" ? modelRef(form.model) : null,
-        routingRules: form.modelStrategy === "routed"
-          ? form.routingRules.map((r) => ({
-              conditions: r.conditions,
-              model: modelRef(r.model),
-              priority: r.priority,
-              label: r.label || undefined,
-            }))
-          : undefined,
-        permission,
-        enabled: form.enabled,
-      }
-      if (form.color && /^#[0-9a-fA-F]{6}$/.test(form.color)) {
-        body.color = form.color
-      }
-
-      const response = await consoleFetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      })
-
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({ error: "Save failed" }))
-        addToast(errorMessageOf(err, "Save failed"), "error")
-        return
-      }
-
-      const msg = editingId ? "Persona updated." : "Persona created."
-      notifyGettingStartedChanged({ source: "task" })
-      resetForm()
-      loading = true
-      await loadPersonas()
-      addToast(msg)
-    } catch {
-      addToast("Failed to save persona.", "error")
-    } finally {
-      saving = false
-    }
-  }
 
   async function handleDelete() {
     const target = personaPendingDelete
@@ -331,6 +190,7 @@
         addToast("Persona deleted.")
         notifyGettingStartedChanged({ source: "task" })
         await loadTenantDefault()
+        await refreshEditionLimit()
       } else {
         addToast("Failed to delete persona.", "error")
       }
@@ -388,17 +248,14 @@
       <button class="icon-btn order-last" onclick={() => { showHelp = true }} aria-label="Help" title="How to configure personas">
         <CircleHelp class="h-4 w-4" />
       </button>
-      <button class="btn-primary flex items-center gap-2 order-[900]" onclick={() => { resetForm(); sheetOpen = true }}><Plus class="h-4 w-4" /> Add Persona</button>
+      {#if limitView.addLocked}
+        <button type="button" class="btn-primary flex items-center gap-2 order-[900]" disabled title={limitView.lockedLine ?? undefined}><Plus class="h-4 w-4" /> Add Persona</button>
+      {:else}
+        <a href="/personas/new" class="btn-primary flex items-center gap-2 order-[900]"><Plus class="h-4 w-4" /> Add Persona</a>
+      {/if}
     </div>
   </div>
-
-  <AgentDefaultsCard
-    {personas}
-    {defaultPersonaName}
-    {consoleAssistantPersonaName}
-    bind:disabledNativeAgents
-    bind:defaultAgents
-  />
+  <EditionLimitNote usage={editionLimit} />
 
   <div class="card overflow-hidden">
     <div class="overflow-x-auto">
@@ -410,16 +267,17 @@
           <th>Model</th>
           <th>Description</th>
           <th>Default</th>
+          {#if showSpend}<th class="whitespace-nowrap" title="Console assistant and console chat usage in the last 30 days">Spend, 30 days</th>{/if}
           <th>Status</th>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {#if loading}
-          <LoadingSkeleton colspan={7} columns={7} />
+          <LoadingSkeleton colspan={columnCount} columns={columnCount} />
         {:else if loadError}
           <tr>
-            <td colspan="7" class="px-5 py-12 text-center text-sm text-[var(--ellmgate-text-secondary)]">
+            <td colspan={columnCount} class="px-5 py-12 text-center text-sm text-[var(--ellmgate-text-secondary)]">
               <p>{loadError}</p>
               <button type="button" class="btn-ghost mt-3" onclick={() => { void loadPersonas() }}>
                 Retry
@@ -427,18 +285,23 @@
             </td>
           </tr>
         {:else if personas.length === 0}
-          <EmptyState icon={Drama} colspan={7} title="No personas configured" message="Add a persona to define AI agent behaviors for your organization." />
+          <EmptyState icon={Drama} colspan={columnCount} title="No personas configured" message="Add a persona to define AI agent behaviors for your organization." />
         {:else}
           {#each personas as persona (persona.id)}
-            <tr class="cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]" onclick={() => startEdit(persona)}>
+            <tr class="cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]" onclick={() => goto(editHref(persona))}>
               <td>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   {#if persona.color}
                     <span class="inline-block h-3 w-3 rounded-full flex-shrink-0" style="background-color: {persona.color}"></span>
                   {/if}
-                  <span class="font-medium text-[var(--ellmgate-text)]">{persona.name}</span>
+                  <a href={editHref(persona)} onclick={(event) => event.stopPropagation()} class="font-medium text-[var(--ellmgate-text)] hover:underline">{persona.name}</a>
                   {#if persona.hidden}
-                    <span class="text-[10px] text-slate-400">(hidden)</span>
+                    <span class="text-[10px] text-[var(--ellmgate-text-secondary)]">(hidden)</span>
+                  {/if}
+                  {#if BuiltInAgents.hasRow(persona.name)}
+                    <span class="badge badge-blue whitespace-nowrap">Built-in</span>
+                  {:else if persona.formerBuiltIn}
+                    <span class="badge badge-gray whitespace-nowrap" title="Used to be set up by the console; now a built-in agent. This kept copy counts as a custom persona.">Former built-in</span>
                   {/if}
                 </div>
               </td>
@@ -451,11 +314,11 @@
                 {#if persona.modelStrategy === "fixed"}
                   <span class="badge badge-amber" title={modelKey(persona.model)}>Fixed</span>
                   {#if persona.model}
-                    <span class="text-xs text-slate-400 ml-1 font-mono">{modelKey(persona.model)}</span>
+                    <span class="text-xs text-[var(--ellmgate-text-secondary)] ml-1 font-mono">{modelKey(persona.model)}</span>
                   {/if}
                 {:else if persona.modelStrategy === "routed"}
                   <span class="badge badge-purple" title="Routes to different models by message context">Routed</span>
-                  <span class="text-xs text-slate-400 ml-1">{persona.routingRules?.length ?? 0} rule{(persona.routingRules?.length ?? 0) === 1 ? "" : "s"}</span>
+                  <span class="text-xs text-[var(--ellmgate-text-secondary)] ml-1">{persona.routingRules?.length ?? 0} rule{(persona.routingRules?.length ?? 0) === 1 ? "" : "s"}</span>
                 {:else if persona.modelStrategy === "user_choice"}
                   <span class="badge badge-blue">User Choice</span>
                 {:else}
@@ -479,6 +342,17 @@
                   </div>
                 {/if}
               </td>
+              {#if showSpend}
+                {@const spend = PersonaActivityView.spend(data.spend?.[persona.name])}
+                <td class="whitespace-nowrap" data-testid="persona-spend">
+                  {#if spend}
+                    <span class="block font-mono text-sm tabular-nums">{spend.cost}</span>
+                    <span class="block text-xs text-[var(--ellmgate-text-secondary)]">{spend.requests}</span>
+                  {:else}
+                    <span class="text-[var(--ellmgate-text-secondary)]">—</span>
+                  {/if}
+                </td>
+              {/if}
               <td>
                 <button
                   class="badge cursor-pointer {persona.enabled ? 'badge-green' : 'badge-gray'}"
@@ -487,9 +361,14 @@
                 >
                   {persona.enabled ? "Enabled" : "Disabled"}
                 </button>
+                {#if editionLimit?.limit != null && pausedPersonaIds.has(persona.id)}<div class="mt-2"><PausedBadge resource="customPersonas" limit={editionLimit.limit} /></div>{/if}
               </td>
               <td>
-                <button class="btn-ghost-destructive" onclick={(e) => { e.stopPropagation(); personaPendingDelete = persona; confirmDeleteOpen = true }}>Delete</button>
+                {#if BuiltInAgents.hasRow(persona.name)}
+                  <span class="text-xs text-[var(--ellmgate-text-secondary)]" title="Built-in agents cannot be deleted. Switch them off under Built-in agents instead.">Switch off instead</span>
+                {:else}
+                  <button class="btn-ghost-destructive" onclick={(e) => { e.stopPropagation(); personaPendingDelete = persona; confirmDeleteOpen = true }}>Delete</button>
+                {/if}
               </td>
             </tr>
           {/each}
@@ -498,27 +377,20 @@
     </table>
     </div>
   </div>
+
+  <BuiltInAgentsCard {personas} availability={data.availability} canSwitch={data.canSwitch} bind:disabledNativeAgents />
+
+  <AgentDefaultsCard
+    {personas}
+    {defaultPersonaName}
+    {consoleAssistantPersonaName}
+    {disabledNativeAgents}
+    bind:defaultAgents
+  />
+
+  <ImprovementTargetingCard stored={data.improvementPolicy} {agentNames} targets={data.audience} canManage={data.canManage} />
 </div>
 
-<Sheet bind:open={sheetOpen} title={editingId ? "Edit Persona" : "Add Persona"} width="xl">
-  {#snippet content()}
-    <PersonaEditorFields
-      bind:form
-      bind:selectedTools
-      {editingId}
-      {availableModels}
-      {toolAccessCategories}
-    />
-  {/snippet}
-  {#snippet footer()}
-    <div class="flex items-center gap-3 px-6 py-4">
-      <button class="btn-primary" onclick={handleSave} disabled={saving || !form.name || !form.prompt}>
-        {saving ? "Saving..." : editingId ? "Update Persona" : "Create Persona"}
-      </button>
-      <button class="btn-ghost" onclick={resetForm}>Cancel</button>
-    </div>
-  {/snippet}
-</Sheet>
 <PersonasHelp bind:open={showHelp} />
 
 <ConfirmDialog

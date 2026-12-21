@@ -1,5 +1,5 @@
 import { Select as Kobalte } from "@kobalte/core/select"
-import { type ComponentProps, createMemo, type JSX, onCleanup, splitProps } from "solid-js"
+import { type ComponentProps, createMemo, type JSX, onCleanup, Show, splitProps } from "solid-js"
 import { toSections } from "../../primitives/list-model"
 import { mergeClassList } from "../../primitives/class-list"
 import type { Scale } from "../../primitives/scale"
@@ -21,6 +21,7 @@ type SelectChoices<T> = {
   onPreview?(item: T | undefined): Release | void
   onOpenChange?(open: boolean): void
   optionView?(item: T | undefined): JSX.Element
+  anchorLead?(item: T | undefined): JSX.Element
 }
 
 type SelectAppearance = {
@@ -33,6 +34,8 @@ type SelectAppearance = {
   valueClass?: DivAttributes["class"]
   anchorStyle?: JSX.CSSProperties
   "data-action"?: string
+  "aria-labelledby"?: string
+  "aria-describedby"?: string
 }
 
 export type SelectProps<T> = SelectChoices<T> & SelectAppearance
@@ -77,12 +80,13 @@ const CHOICE_KEYS = [
   "onPreview",
   "onOpenChange",
   "optionView",
+  "anchorLead",
 ] as const
 
-function OptionRow<T>(props: { entry: ComponentProps<typeof Kobalte.Item>; item: T; label: JSX.Element }) {
+function OptionRow(props: { entry: ComponentProps<typeof Kobalte.Item>; label: JSX.Element }) {
   return (
     <Kobalte.Item {...props.entry} data-slot="chooser-item">
-      <Kobalte.ItemLabel data-slot="chooser-item-label">{props.label}</Kobalte.ItemLabel>
+      <span data-slot="chooser-item-label">{props.label}</span>
       <Kobalte.ItemIndicator data-slot="chooser-item-check">
         <Icon name="check-small" size="sm" />
       </Kobalte.ItemIndicator>
@@ -132,12 +136,12 @@ export function Select<T>(props: SelectProps<T>) {
           <OptionRow
             entry={{
               item: entry.item,
+              "aria-label": textOf(item),
               classList: classes(),
               onPointerEnter: () => preview.show(item),
               onPointerMove: () => preview.show(item),
               onFocus: () => preview.show(item),
             }}
-            item={item}
             label={optionLabel(item)}
           />
         )
@@ -148,12 +152,17 @@ export function Select<T>(props: SelectProps<T>) {
       <Kobalte.Trigger
         as={Button}
         data-slot="chooser-anchor"
+        aria-labelledby={look["aria-labelledby"]}
+        aria-describedby={look["aria-describedby"]}
         disabled={look.disabled}
         size={look.size}
         look={look.look}
         style={look.anchorStyle}
         classList={classes()}
       >
+        <Show when={choice.anchorLead}>
+          {(lead) => <span data-slot="chooser-anchor-lead">{lead()(choice.selected)}</span>}
+        </Show>
         <Kobalte.Value<T> data-slot="chooser-anchor-value" class={look.valueClass}>
           {(state) => caption(state.selectedOption() ?? choice.selected)}
         </Kobalte.Value>
@@ -161,7 +170,12 @@ export function Select<T>(props: SelectProps<T>) {
           <Icon name={look.compact ? "selector" : "chevron-down"} size="sm" />
         </Kobalte.Icon>
       </Kobalte.Trigger>
-      <Kobalte.Portal>
+      <Kobalte.Portal
+        ref={(portal) => {
+          portal.setAttribute("data-kb-top-layer", "")
+          portal.setAttribute("data-react-aria-top-layer", "true")
+        }}
+      >
         <Kobalte.Content
           data-component="chooser-panel"
           data-compact={look.compact ? "" : undefined}

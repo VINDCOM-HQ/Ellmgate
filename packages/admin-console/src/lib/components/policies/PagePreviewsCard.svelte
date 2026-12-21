@@ -4,7 +4,6 @@
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { canManage } from "#lib/access-permissions.ts"
-  import LicenseFeatureGate from "#lib/components/LicenseFeatureGate.svelte"
   import Toggle from "#lib/components/Toggle.svelte"
   import { isFeatureLicensed, toFeatureAccess } from "#lib/license-feature-ui.ts"
   import {
@@ -43,9 +42,10 @@
     }
   }
 
-  onMount(load)
+  onMount(() => { if (licensed) void load() })
 
   async function save(pagePreviewsToModel: boolean): Promise<void> {
+    if (!licensed) return
     saving = true
     try {
       const response = await consoleFetch(DOCUMENT_SETTINGS_PATH, pagePreviewsRequest(current, pagePreviewsToModel))
@@ -69,6 +69,7 @@
   }
 </script>
 
+{#if licensed}
 <section class="card space-y-4 p-6" data-testid="page-previews" aria-labelledby="page-previews-title">
   <div class="flex items-center gap-2">
     <h2 id="page-previews-title" class="text-lg font-medium text-[var(--ellmgate-text)]">Document page previews</h2>
@@ -79,16 +80,12 @@
     <div class="min-w-0 space-y-2">
       <div class="text-sm font-medium text-[var(--ellmgate-text)]">{PAGE_PREVIEWS_LABEL}</div>
       <p class="max-w-3xl text-sm text-[var(--ellmgate-text-secondary)]">
-        After the agent writes a Word document or PDF, the Enterprise engine renders up to four pages and shows them to
-        the model so it can check the layout. The images go through the gateway like any other attachment and count
-        against the attachment policy, so previews are only sent while attachments are on, PNG is allowed and at least
-        four files are allowed per message.
+        Let image-capable models check the layout of Word documents and PDFs they create, using up to four page images.
       </p>
-      <p class="max-w-3xl text-sm text-[var(--ellmgate-text-secondary)]">
-        The gateway's data-loss checks read text, not images, so an image only ever shows the model content it wrote
-        itself in this session. Models that do not accept images skip the visual check, and the agent checks the
-        document's structure only. The person sees a note saying so.
-      </p>
+      <details class="text-sm text-[var(--ellmgate-text-secondary)]">
+        <summary class="cursor-pointer">Requirements and privacy</summary>
+        <p class="mt-2">Attachments must be enabled, PNG allowed, and at least four files permitted per message. Previews contain only content the model wrote in this session: gateway data-loss checks read text, not images. Models without image support check document structure instead.</p>
+      </details>
     </div>
     <div class="shrink-0">
       {#key current}
@@ -103,8 +100,7 @@
   </div>
 
   <div class="alert-warning rounded-lg border px-3 py-2 text-sm">
-    Upgrade devices first. Engines older than this release refuse a configuration that includes this setting and keep
-    their previous one.
+    Update devices before changing this setting. Older engines may refuse it and keep their previous configuration.
   </div>
 
   {#if failed}
@@ -115,7 +111,6 @@
     </p>
   {/if}
 
-  {#if !licensed}
-    <LicenseFeatureGate {access} featureLabel="Document page previews" compact />
-  {/if}
 </section>
+
+{/if}

@@ -70,7 +70,6 @@ export const FILE_ALLOWLIST: readonly AllowlistEntry[] = [
     pattern: "packages/ellmgate-engine/crates/ellmgate-engine/src/api_errors/codes.rs",
     reason: "error code registry: the InvalidToken arm names the invalid_token error code, not a credential",
   },
-  { pattern: "packages/ellmgate-tui/crates/ellmgate-tui-core/src/tokens.rs", reason: RUST_INLINE_TESTS },
   { pattern: "packages/gateway/src/routes/chat/exact_cache.rs", reason: RUST_INLINE_TESTS },
   { pattern: "packages/gateway/src/routes/mcp_oauth/token.rs", reason: RUST_INLINE_TESTS },
   { pattern: "packages/gateway/src/routes/mcp_oauth/transaction.rs", reason: RUST_INLINE_TESTS },

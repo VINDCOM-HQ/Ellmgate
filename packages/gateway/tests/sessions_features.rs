@@ -23,6 +23,7 @@ fn integration_ctx(tenant: TenantId, user: UserId) -> AuthContext {
         ip_allowlist: Arc::from([]),
         mcp_server_names: Arc::from([]),
         allow_client_declared_tools: false,
+        client_execution_rules: Default::default(),
         plant_canary_tokens: true,
     };
     AuthContext::integration(AuthedUser::from_integration(tenant, user, label), validated)
@@ -269,6 +270,141 @@ async fn folder_is_not_visible_to_other_users() {
         .unwrap();
     scoped.rollback().await.unwrap();
     assert!(found.is_none(), "another user saw a private folder");
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser) + migrations"]
+async fn chat_menu_changes_persist_for_the_owner_and_reject_peer_access() -> anyhow::Result<()> {
+    use axum::{
+        Json,
+        body::to_bytes,
+        extract::{Path, State},
+    };
+    use ellmgate_gateway::admin::{AdminClient, UserStatus};
+    use ellmgate_gateway::routes::{folders, sessions};
+    use ellmgate_gateway::test_support::fake_admin::FakeAdmin;
+    use ellmgate_gateway_api::{
+        common::Data,
+        folders::{FolderRequest, FolderView},
+        sessions::UpdateSessionRequest,
+    };
+
+    let db = connect().await?;
+    let kek = root_kek()?;
+    let admin: Arc<dyn AdminClient> = Arc::new(FakeAdmin {
+        user_status: Some(UserStatus {
+            enabled: true,
+            tenant_enabled: true,
+            suspended: false,
+        }),
+        ..FakeAdmin::default()
+    });
+    let tenant = TenantId::new(Uuid::new_v4());
+    let owner = UserId::new(Uuid::new_v4());
+    let peer = UserId::new(Uuid::new_v4());
+    let session_id = make_session(&db, &kek, tenant, owner).await?;
+    let create = async |user, name: &str| -> anyhow::Result<Uuid> {
+        let res = folders::create(
+            AuthedUser::for_test(tenant, user),
+            State(db.clone()),
+            State(kek.clone()),
+            State(admin.clone()),
+            Json(FolderRequest {
+                name: name.to_string(),
+            }),
+        )
+        .await?;
+        assert_eq!(res.status(), axum::http::StatusCode::CREATED);
+        let row: Data<FolderView> =
+            serde_json::from_slice(&to_bytes(res.into_body(), 4096).await?)?;
+        assert_eq!(row.data.name, name);
+        Ok(row.data.id)
+    };
+    let update = async |user, body| {
+        sessions::update(
+            AuthedUser::for_test(tenant, user),
+            State(db.clone()),
+            State(kek.clone()),
+            State(admin.clone()),
+            Path(session_id),
+            Json(body),
+        )
+        .await
+    };
+    let move_to = |folder| {
+        update(
+            owner,
+            UpdateSessionRequest {
+                folder_id: Some(folder),
+                ..Default::default()
+            },
+        )
+    };
+    let reload = async |user| {
+        sessions::get(
+            AuthedUser::for_test(tenant, user),
+            State(db.clone()),
+            State(kek.clone()),
+            Path(session_id),
+        )
+        .await
+    };
+    let delete = async |user| {
+        sessions::delete_one(
+            AuthContext::oidc(AuthedUser::for_test(tenant, user)),
+            State(db.clone()),
+            State(admin.clone()),
+            State(ellmgate_gateway::audit_outbox::AuditOutboxHandle::default()),
+            Path(session_id),
+        )
+        .await
+    };
+    let first = create(owner, "First folder").await?;
+    let second = create(owner, "Second folder").await?;
+    let foreign = create(peer, "Private folder").await?;
+    for id in [first, second] {
+        assert_eq!(move_to(Some(id)).await?.0.data.folder_id, Some(id));
+        assert_eq!(reload(owner).await?.0.data.folder_id, Some(id));
+    }
+    use ellmgate_gateway::error::GatewayError;
+    assert!(matches!(
+        move_to(Some(foreign)).await,
+        Err(GatewayError::NotFound)
+    ));
+    assert_eq!(reload(owner).await?.0.data.folder_id, Some(second));
+    assert_eq!(move_to(None).await?.0.data.folder_id, None);
+    assert_eq!(reload(owner).await?.0.data.folder_id, None);
+    let rename = |title: &str| UpdateSessionRequest {
+        title: Some(title.to_string()),
+        ..Default::default()
+    };
+    assert!(matches!(reload(peer).await, Err(GatewayError::NotFound)));
+    assert!(matches!(
+        update(peer, rename("Peer title")).await,
+        Err(GatewayError::NotFound)
+    ));
+    assert!(matches!(delete(peer).await, Err(GatewayError::NotFound)));
+    assert_eq!(
+        update(owner, rename("Renamed")).await?.0.data.title,
+        "Renamed"
+    );
+    assert_eq!(reload(owner).await?.0.data.title, "Renamed");
+    for archived in [true, false] {
+        let body = UpdateSessionRequest {
+            archived: Some(archived),
+            ..Default::default()
+        };
+        assert_eq!(
+            update(owner, body).await?.0.data.archived_at.is_some(),
+            archived
+        );
+        let session = reload(owner).await?.0.data;
+        assert_eq!(session.archived_at.is_some(), archived);
+        assert_eq!(session.title, "Renamed");
+    }
+    assert_eq!(delete(owner).await?, axum::http::StatusCode::NO_CONTENT);
+    assert!(matches!(reload(owner).await, Err(GatewayError::NotFound)));
+    Ok(())
 }
 
 #[tokio::test]

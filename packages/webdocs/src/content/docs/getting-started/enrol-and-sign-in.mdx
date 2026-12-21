@@ -93,9 +93,9 @@ Only enter a one-time code that you started yourself, at your organisation's sig
 
 | Client  | Kept in                                                                        |
 | ------- | ------------------------------------------------------------------------------ |
-| TUI     | The operating system's credential store                                        |
-| Desktop | The operating system's credential store                                        |
-| VS Code | VS Code's secret storage, which uses the operating system's credential store   |
+| TUI     | Memory, for the running TUI only. Every start asks you to sign in again        |
+| Desktop | Memory, while the app runs. Every start asks you to sign in again              |
+| VS Code | Memory, for the open window only. A new window asks you to sign in again       |
 | WebUI   | Memory, for the open tab only. A reload or a new tab asks you to sign in again |
 
 ---

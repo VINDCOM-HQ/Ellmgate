@@ -87,7 +87,7 @@ pub async fn stub_gateway(
     });
     StubGateway {
         endpoint: crate::gateway::Endpoint {
-            base_url: format!("http://{address}"),
+            base_url: crate::gateway_device::fixture_url(address),
             token: String::from("test-session-token"),
         },
         targets,

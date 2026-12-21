@@ -42,8 +42,8 @@ export async function fetchTranscriptPage(sessionId: string, fetch: Fetcher, cur
   return { messages: complete(response.data?.data ?? []), older: response.data?.nextCursor ?? null }
 }
 
-function mergeOlder(held: readonly SessionMessage[], older: readonly SessionMessage[]): SessionMessage[] {
-  const merged = new Map<string, SessionMessage>([...older, ...held].map((entry) => [entry.id, entry]))
+function mergeMessages(earlier: readonly SessionMessage[], later: readonly SessionMessage[]): SessionMessage[] {
+  const merged = new Map<string, SessionMessage>([...earlier, ...later].map((entry) => [entry.id, entry]))
   return [...merged.values()].sort(byOrder)
 }
 
@@ -68,7 +68,12 @@ export function createMessageHistory(options: MessageHistoryOptions = {}) {
   }
 
   function commitNewest(request: LoadRequest, page: TranscriptPage) {
-    const messages = page.messages.map(withoutBlocks).sort(byOrder)
+    const newest = page.messages.map(withoutBlocks).sort(byOrder)
+    const first = newest[0]?.order
+    const held = meta.loaded[request.key] ? [] : request.held().filter(
+      (entry) => page.older === null || first === undefined || entry.order >= first,
+    )
+    const messages = mergeMessages(held, newest)
     batch(() => {
       request.setStore("message", request.sessionId, reconcile(messages, { key: "id" }))
       writeBlocks(request, page.messages)
@@ -82,7 +87,7 @@ export function createMessageHistory(options: MessageHistoryOptions = {}) {
     const held = request.held()
     const heldIds = new Set(held.map((entry) => entry.id))
     const added = page.messages.map(withoutBlocks).filter((entry) => !heldIds.has(entry.id))
-    const messages = mergeOlder(held, added)
+    const messages = mergeMessages(added, held)
     const capped = page.older !== null && messages.length >= maxHeld
     batch(() => {
       request.onPrepend?.(added)

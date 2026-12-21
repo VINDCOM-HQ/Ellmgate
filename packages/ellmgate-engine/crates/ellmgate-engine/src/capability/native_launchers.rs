@@ -365,27 +365,38 @@ fn awk_patterns() -> Option<&'static AwkPatterns> {
         .as_ref()
 }
 
-fn awk_program(program: &str, analysis: &mut Analysis) {
+fn awk_program(program: &str, analysis: &mut Analysis) -> bool {
+    analysis.run_code(program);
     let Some(patterns) = awk_patterns() else {
         analysis.cannot_understand();
-        return;
+        return false;
     };
-    if patterns.runs.is_match(program) {
+    let runs = patterns.runs.is_match(program);
+    if runs {
         analysis.add(ArbitraryCode);
         analysis.cannot_understand();
     }
-    if patterns.writes.is_match(program) {
+    let writes = patterns.writes.is_match(program);
+    if writes {
         analysis.write_unknown();
     }
+    !runs && !writes
 }
 
 pub(super) fn awk(args: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) {
-    analysis.class(ExecClass::Interpreter);
+    if !awk_filter(args, scope, analysis) {
+        analysis.class(ExecClass::Interpreter);
+    }
+}
+
+fn awk_filter(args: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) -> bool {
+    let mut plain = true;
     let mut index = 0;
     let mut program_given = false;
     while let Some(word) = args.get(index) {
         match word.text.as_str() {
             "-f" | "--file" | "-i" | "--include" => {
+                plain = false;
                 program_given |= word.text == "-f" || word.text == "--file";
                 match args.get(index + 1) {
                     Some(file) if file.text == "inplace" => analysis.write_unknown(),
@@ -398,28 +409,29 @@ pub(super) fn awk(args: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) {
             }
             "-e" | "--source" => {
                 program_given = true;
+                plain = false;
                 match args.get(index + 1) {
-                    Some(source) if !source.dynamic => awk_program(&source.text, analysis),
+                    Some(source) if !source.dynamic => {
+                        awk_program(&source.text, analysis);
+                    }
                     _ => analysis.cannot_understand(),
                 }
                 index += 2;
             }
             "-l" | "--load" | "-E" | "--exec" => {
+                plain = false;
                 analysis.cannot_understand();
                 index += 2;
             }
             "-v" | "-F" => index += 2,
             text if text.starts_with('-') && !word.quoted && text.len() > 1 => index += 1,
-            _ => {
-                if !program_given {
-                    if word.dynamic {
-                        analysis.cannot_understand();
-                    } else {
-                        awk_program(&word.text, analysis);
-                    }
-                }
-                return;
+            _ if program_given => return false,
+            _ if word.dynamic => {
+                analysis.cannot_understand();
+                return false;
             }
+            _ => return awk_program(&word.text, analysis) && plain,
         }
     }
+    false
 }

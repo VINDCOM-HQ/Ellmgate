@@ -12,6 +12,8 @@ pub(crate) async fn start_stream(
             GatewayError::Refused(gateway_core::service_refusal::PROVIDER_NOT_CONFIGURED)
         })?;
 
+    require_client_tool_support(&params, provider.as_ref()).await?;
+
     let cred = params
         .admin
         .fetch_credential(params.authed.tenant(), &params.selected.provider_id)
@@ -47,12 +49,13 @@ pub(crate) async fn start_stream(
     );
 
     let evidence_history = params.history.clone();
+    let client_tool_policy = ClientToolPolicy::for_request(&params);
     let chat_req = ChatRequest {
         model: params.selected.model_id.clone(),
         messages: request_messages,
         temperature: params.temperature,
         max_tokens: params.max_tokens,
-        tools: params.tools,
+        tools: provider_tools(params.tools, client_tool_policy.as_ref()),
         tool_choice: params.tool_choice.clone(),
         top_p: params.top_p,
         store: params.store,
@@ -88,6 +91,7 @@ pub(crate) async fn start_stream(
             selected: &params.selected,
             session_id: params.session_id,
             request_id: params.request_id,
+            persona_name: params.usage_persona.as_deref(),
             trace: params.caller.trace.as_ref(),
         },
         &provider,
@@ -144,9 +148,12 @@ pub(crate) async fn start_stream(
 
     let lifecycle = params.lifecycle.clone();
     lifecycle.spawn(stream_and_persist(StreamCtx {
+        reply_persona_name: params.reply_persona_name,
+        screened_reasoning: None,
         lifecycle: lifecycle.clone(),
         provisional,
         budget_reservation,
+        client_tool_policy,
         upstream: crate::language_policy::clean_assistant_text(
             upstream,
             params.prose_cleanup.clone(),
@@ -228,6 +235,8 @@ pub(crate) async fn start_step_stream(
             GatewayError::Refused(gateway_core::service_refusal::PROVIDER_NOT_CONFIGURED)
         })?;
 
+    require_client_tool_support(&params, provider.as_ref()).await?;
+
     let cred = params
         .admin
         .fetch_credential(params.authed.tenant(), &params.selected.provider_id)
@@ -263,12 +272,13 @@ pub(crate) async fn start_step_stream(
     );
 
     let evidence_history = params.history.clone();
+    let client_tool_policy = ClientToolPolicy::for_request(&params);
     let chat_req = ChatRequest {
         model: params.selected.model_id.clone(),
         messages: request_messages,
         temperature: params.temperature,
         max_tokens: params.max_tokens,
-        tools: params.tools,
+        tools: provider_tools(params.tools, client_tool_policy.as_ref()),
         tool_choice: params.tool_choice.clone(),
         top_p: params.top_p,
         store: params.store,
@@ -293,6 +303,7 @@ pub(crate) async fn start_step_stream(
             selected: &params.selected,
             session_id: params.session_id,
             request_id: params.request_id,
+            persona_name: params.usage_persona.as_deref(),
             trace: params.caller.trace.as_ref(),
         },
         &provider,
@@ -326,9 +337,12 @@ pub(crate) async fn start_step_stream(
 
     let lifecycle = params.lifecycle.clone();
     lifecycle.spawn(stream_and_persist(StreamCtx {
+        reply_persona_name: params.reply_persona_name,
+        screened_reasoning: None,
         lifecycle: lifecycle.clone(),
         provisional,
         budget_reservation,
+        client_tool_policy,
         upstream: crate::language_policy::clean_assistant_text(
             upstream,
             params.prose_cleanup.clone(),
@@ -386,6 +400,35 @@ pub(crate) async fn start_step_stream(
     buffered_rx
         .await
         .map_err(|_| GatewayError::Internal(anyhow::anyhow!("buffered chat channel closed")))
+}
+
+async fn require_client_tool_support(
+    params: &StartStreamParams,
+    provider: &dyn ChatProvider,
+) -> Result<()> {
+    if params.authed.is_integration()
+        && params.agent_tool_registry.is_none()
+        && params.tools.as_ref().is_some_and(|tools| !tools.is_empty())
+        && !provider.supports_client_tool_batches()
+    {
+        super::pre_dispatch_gates::record_client_tool_policy_denial(
+            &params.admin,
+            &params.authed,
+            params.request_id,
+            params.session_id,
+        )
+        .await?;
+        return Err(GatewayError::Forbidden(ForbiddenReason::ToolNotAllowed));
+    }
+
+    Ok(())
+}
+
+fn provider_tools(
+    tools: Option<Vec<ToolDefinition>>,
+    policy: Option<&ClientToolPolicy>,
+) -> Option<Vec<ToolDefinition>> {
+    tools.filter(|tools| policy.is_none() || !tools.is_empty())
 }
 
 pub(crate) fn turn_usage(

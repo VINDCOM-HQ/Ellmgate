@@ -22,6 +22,7 @@ pub(crate) mod process_tree;
 pub mod question_tool;
 pub mod read;
 pub mod session_search;
+pub(crate) mod session_view;
 pub mod shell_invocation;
 pub mod task_teammate;
 pub mod text_search;
@@ -66,6 +67,12 @@ pub fn tool_ids_list(directory: &str) -> Vec<String> {
     for name in ALWAYS_BEFORE_MEMORY {
         ids.push(name.to_string());
     }
+    if crate::repository_index::available(directory) {
+        ids.push(crate::repository_index::NAME.to_string());
+    }
+    if crate::agent_controls::host_client() == Some(ellmgate_engine_config::ClientApp::Desktop) {
+        ids.push(session_view::NAME.to_string());
+    }
     if crate::memory::is_enabled(&config) {
         ids.push(String::from("remember"));
         ids.push(String::from("recall"));
@@ -87,7 +94,11 @@ pub fn tool_ids_list(directory: &str) -> Vec<String> {
     ] {
         ids.push(name.to_string());
     }
-    ids.extend(crate::declarative::plugins::keys(directory));
+    ids.extend(
+        crate::declarative::plugins::keys(directory)
+            .into_iter()
+            .filter(|name| name != crate::repository_index::NAME && name != session_view::NAME),
+    );
     ids
 }
 
@@ -140,6 +151,7 @@ pub fn dispatch(name: &str, args: &Value, ctx: &ToolContext) -> anyhow::Result<T
         "bash" => bash::execute(args, ctx),
         "todowrite" => todo::execute(args, ctx),
         "session_search" => session_search::execute(args, ctx),
+        session_view::NAME => session_view::execute(args),
         "apply_patch" => apply_patch::execute(args, ctx),
         "invalid" => invalid::execute(args, ctx),
         "websearch" => websearch::execute(args, ctx),
@@ -157,6 +169,24 @@ pub fn edit_pattern(ctx: &ToolContext, file_path: &str) -> String {
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or_else(|_| ctx.worktree.clone());
     relative_to(&worktree, &target)
+}
+
+const INERT_TOOLS: [&str; 1] = ["invalid"];
+
+pub(crate) fn is_inert(name: &str) -> bool {
+    INERT_TOOLS.contains(&name)
+}
+
+pub(crate) fn fallback_request(name: &str) -> (String, Vec<String>, Vec<String>) {
+    let permission = match name {
+        "write" | "apply_patch" | "office_write" => "edit",
+        other => other,
+    };
+    (
+        permission.to_string(),
+        vec![String::from("*")],
+        vec![String::from("*")],
+    )
 }
 
 fn managed_target<'a>(name: &str, args: &'a Value) -> Option<&'a str> {
@@ -185,6 +215,14 @@ pub fn permission_request(
             let file_path = args.get("filePath").and_then(Value::as_str)?;
             let relative = edit_pattern(ctx, file_path);
             Some((String::from("edit"), vec![relative.clone()], vec![relative]))
+        }
+        crate::repository_index::NAME => {
+            let query = crate::repository_index::permission_query(args)?;
+            Some((
+                String::from(crate::repository_index::NAME),
+                vec![query],
+                vec![String::from("*")],
+            ))
         }
         "glob" | "grep" => {
             let pattern = args.get("pattern").and_then(Value::as_str)?;
@@ -215,6 +253,11 @@ pub fn permission_request(
         }
         "remember" => Some(memory_tool::remember_permission(args)),
         "recall" => Some(memory_tool::recall_permission()),
+        session_view::NAME => Some((
+            session_view::NAME.to_string(),
+            vec!["*".to_string()],
+            vec!["*".to_string()],
+        )),
         "todowrite" => Some((
             String::from("todowrite"),
             vec![String::from("*")],
@@ -477,3 +520,7 @@ pub fn definitions() -> Vec<Value> {
         }),
     ]
 }
+
+#[cfg(test)]
+#[path = "governed_shell_heavy_tests.rs"]
+pub(crate) mod governed_shell_heavy_tests;

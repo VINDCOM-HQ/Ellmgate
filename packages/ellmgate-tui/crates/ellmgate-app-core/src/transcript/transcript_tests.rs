@@ -118,12 +118,72 @@ fn latest_todos_feed_the_sidebar() {
     let transcript = Transcript::new("s".into(), messages);
     let todos = transcript.latest_todos();
     assert_eq!(todos.len(), 2);
+    let mut app = crate::state::AppState::new();
+    app.transcript = Some(transcript);
+    app.dispatch_command("todos");
+    let Some(crate::dialog::Overlay::Todos(picker)) = app.overlay else {
+        panic!("expected to-do picker");
+    };
+    assert_eq!(picker.title, "To-do list · 1/2 done");
+    assert_eq!(picker.items[0].detail, "Done");
+    assert_eq!(picker.items[1].detail, "Pending");
     assert_eq!(
         todos
             .iter()
             .filter(|(_, status)| status == "completed")
             .count(),
         1
+    );
+}
+
+#[test]
+fn loaded_turns_keep_their_own_persona_and_leave_missing_identity_unattributed() {
+    let messages = ["plan", "API Reviewer", "  ", "bad\nname"]
+        .into_iter()
+        .enumerate()
+        .map(|(order, agent)| {
+            serde_json::from_value(serde_json::json!({
+                "id": format!("m{order}"), "role": "assistant", "sessionId": "s", "order": order,
+                "createdAt": "1970-01-01T00:00:01.000Z", "completedAt": "1970-01-01T00:00:02.000Z",
+                "parentId": "", "providerId": "gateway", "modelId": "test-model", "mode": "",
+                "agent": agent, "workingDirectory": { "cwd": "", "root": "" }, "cost": 0,
+                "usage": { "inputTokens": 0, "outputTokens": 0, "reasoningTokens": 0, "cacheReadTokens": 0, "cacheWriteTokens": 0 },
+                "blocks": []
+            })).unwrap()
+        })
+        .collect();
+    let mut transcript = Transcript::new("s".into(), messages);
+    let text: Vec<String> = transcript
+        .viewport_lines(80, 80, &Theme::dusk(), &ctx())
+        .iter()
+        .map(|line| line.to_string())
+        .collect();
+    let headers: Vec<_> = text
+        .iter()
+        .filter(|line| line.starts_with("▎ "))
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        headers,
+        [
+            "▎ Plan Agent",
+            "▎ API Reviewer",
+            "▎ Assistant",
+            "▎ Assistant"
+        ]
+    );
+    assert!(
+        text.iter()
+            .any(|line| line.contains("◆ API Reviewer · ⌘ test-model"))
+    );
+    assert!(
+        text.iter()
+            .any(|line| line.trim_start().starts_with("⌘ test-model"))
+    );
+    assert!(
+        !text
+            .iter()
+            .any(|line| line.to_ascii_lowercase().contains("build"))
     );
 }
 

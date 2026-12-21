@@ -95,7 +95,7 @@ fn confirmed_count(body: &str) -> Option<u64> {
     confirmed.accepted.checked_add(confirmed.duplicate)
 }
 
-fn error_code(body: &str) -> Option<String> {
+pub(super) fn error_code(body: &str) -> Option<String> {
     ellmgate_engine_api::errors::ErrorResponse::decode(body.as_bytes())
         .map(|refusal| refusal.error.code)
 }

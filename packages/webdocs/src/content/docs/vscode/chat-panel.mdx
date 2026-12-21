@@ -18,7 +18,7 @@ The **Chat** view is where you work with the agent in VS Code. It talks to the E
 
 The editor tab, titled **Ellmgate**, shows the same chat as the side bar: both follow the same session. Running the command again brings the existing tab forward. You can drag the Ellmgate container to the secondary side bar like any other VS Code view.
 
-The chat follows VS Code's colour theme, including the high contrast themes. The sign-in screen is always dark.
+The chat follows VS Code's colour theme, including the high contrast themes; it has no light or dark switch of its own. The sign-in screen is always dark. When your system asks for reduced motion, the chat turns its animations off.
 
 While the engine starts, the chat shows **Starting Ellmgate** and the current step: starting the engine, then getting the sign-in settings from your admin console. It then shows the sign-in screen or your chat. If start-up fails, it shows a card that says what went wrong and what to do, the engine's own reason when the engine could not start, and buttons such as **Try again**, **Enrolment Status** and **Show Log**. When the device needs enrolling, the card tells you to ask your IT administrator. The messages are listed in [Troubleshooting](/vscode/troubleshooting#the-engine-will-not-start).
 
@@ -33,7 +33,7 @@ The engine works in the first folder of the workspace. In a multi-root workspace
 | Part               | What it does                                                                                                                                     |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Header             | The Ellmgate logo with the connection dot, the session picker, your edition (`community` or `enterprise`) and the **+** (**New session**) button |
-| Start screen       | **What are we working on?** in a new session, before your first message                                                                          |
+| Start screen       | **What are we working on?** in a new session, before your first message, with a **Chat guide** link to this page                                 |
 | Transcript         | Your messages, the agent's replies, its thinking and each tool it runs                                                                           |
 | Banner             | A standing warning, such as a licence problem or **Agent unavailable**                                                                           |
 | Notices            | Short messages above the prompt box, closed with **×**                                                                                           |
@@ -130,7 +130,7 @@ The chat panel has no model picker. Each message uses the model set for the agen
 
 ## Approving Tools and Edits
 
-Your organisation's [permission rules](/configure/permissions) decide which tool calls run without asking. When one needs your approval, VS Code shows a notification.
+Your organisation's [permission rules](/configure/permissions) decide which tool calls run without asking. When one needs your approval, VS Code shows a notification. When a sub-agent needs it, the notification starts with "Ellmgate's explore sub-agent wants to…" instead of "Ellmgate wants to…". When a harness check of the agent asks, the notification starts with what asked, for example "Harness check `lint` after finishing:", "Sub-agent `code-review` started by a harness check after a file changed:" or "Improvement attempt 2:".
 
 **For an edit**, VS Code first opens a diff titled **Ellmgate proposes: _file_**, with the current file on the left and the proposed file on the right. The notification says **Ellmgate wants to edit _file_.**
 
@@ -185,13 +185,41 @@ If your organisation's policy needs a newer version of Ellmgate than the one on 
 
 ## Answering Questions
 
-When the agent asks you something, VS Code shows a list at the top of the window titled **Ellmgate asks**, or **Ellmgate asks:** and a heading. With several questions, the title counts them, for example **(2 of 3)**.
+The **Questions** card appears above the prompt in the active chat. Questions a sub-agent of that chat asks appear there too, with a line such as "Asked by the explore sub-agent", and a line naming a harness check or improvement attempt when one asked. While only a sub-agent's question waits, you can keep writing and sending in the chat; a question from the chat's own agent waits for your answer first. Choose one answer or select several when the question allows it. Choose **Write my own answer** when you want to enter a response in your own words.
 
-- Pick an option, or tick several when the question allows more than one, then press **Enter**.
-- Choose **Type my own answer** to write your own; a box opens for it.
-- Press **Esc** to dismiss. The agent is told you declined, and the remaining questions are dropped.
+For a batch, the card shows your progress. Use **Next** and **Back** to move between questions, then **Review answers** to check or edit your responses before you send them. If sending fails, the card keeps your answers so you can retry. Choose **Dismiss** to tell the agent you declined the batch.
 
 The agent asks this way before it moves into `plan`, `spec` or `harness`, or back to your default agent.
+
+---
+
+## Sub-Agents, Cost and Check Results
+
+When the agent starts sub-agents, the **Sub-agents** card above the prompt counts those running, queued and waiting on you. Expand it to see each sub-agent with its agent, task, status (Queued, Running, Waiting on you, Finished, Failed or Stopped), the files it may change and its cost. Select a sub-agent to open its conversation. While it is open, the top of the panel shows its task and "Sub-agent of" the chat that started it; the back arrow beside them returns to that chat, and **Back to the main chat** on the card returns to the chat you started from when that is further up. The card updates as the sub-agents work.
+
+The amount beside the edition badge is what the chat has cost so far, including its sub-agents. Select it to see the chat's own cost, the cost with sub-agents and the cost per agent.
+
+When your organisation's harness runs a check, the result appears in the conversation, for example "Harness check `run-tests` failed (exit 1) · after a check failed in a sub-agent". Only the check's name, when it ran and how it ended are shown. Results from before you opened the chat are shown too, each after the message it followed. A sub-agent's check follows a message in the sub-agent's own conversation, so in the main chat it appears after the last message written before the check ran. Each result is shown once, and results older than every message loaded in the chat are not shown.
+
+---
+
+## Improving an Answer
+
+Where your organisation offers it for the agent, **Improve** beside the send button runs your prompt through the improvement loop: the agent tries the task more than once, within a spending limit, and applies the best attempt. The **Improving the answer** card shows the step it is on, each attempt with its status and cost, and the spend against the limit. **Improve** shows only for an agent your organisation has set up for it, and not while a sub-agent's conversation is open or an improvement is already running. If the loop cannot run in the chat right now, the chat says so.
+
+The loop may suggest a lesson for later turns. Choose **Keep lesson** to use it in this workspace, or **Discard**. The book button in the header lists the workspace's lessons; delete one, or choose **Clear all** and confirm. Lessons guide the agent's approach only; they never grant permissions.
+
+---
+
+## When Something Waits on You
+
+If the VS Code window is not focused when a question arrives in the chat, the improvement loop suggests a lesson, or your organisation's policy pauses the chat, Ellmgate shows one VS Code notification for it with **Open Chat**. Approvals already arrive as notifications. VS Code's Do Not Disturb mode keeps these notifications quiet.
+
+---
+
+## Viewing the To-Do List
+
+When the model creates a plan, **To-do list** shows its progress above the prompt. Expand the list to see each item's status.
 
 ---
 

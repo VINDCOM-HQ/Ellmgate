@@ -76,6 +76,7 @@ fn the_record_creating_posts_honour_an_idempotency_key() {
             "forkSession",
             "createCheckpoint",
             "startTurn",
+            "startImprovement",
             "runSlashCommand",
             "runShellCommand",
             "compactSession",

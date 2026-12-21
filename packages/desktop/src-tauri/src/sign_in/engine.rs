@@ -61,6 +61,7 @@ fn sign_in_refusal(status: u16, code: &str) -> Option<SignInFailure> {
         (403, "enrollment_revoked") => SignInFailure::EnrollmentRevoked,
         (403, "enrolled_device_required") => SignInFailure::EnrolledDeviceRequired,
         (409, "deployment_mismatch") => SignInFailure::DeploymentMismatch,
+        (409, "device_not_recognised") => SignInFailure::DeviceNotRecognised,
         _ => return None,
     })
 }
@@ -204,6 +205,11 @@ mod tests {
                 409,
                 "deployment_mismatch",
                 SignInFailure::DeploymentMismatch,
+            ),
+            (
+                409,
+                "device_not_recognised",
+                SignInFailure::DeviceNotRecognised,
             ),
             (409, "identity_changed", SignInFailure::IdentityChanged),
             (

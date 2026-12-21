@@ -6,29 +6,23 @@ import { SIDEBAR_MARK_SRC, sidebarBrandSource } from "./sidebar-brand-source"
 const PUBLIC_DIR = path.join(import.meta.dir, "..", "..", "public")
 
 describe("sidebarBrandSource", () => {
-  it("shows the mark with the dark wordmark on the light theme, like the admin console", () => {
-    expect(sidebarBrandSource(undefined, "light")).toEqual({
+  it("uses the Console wordmark on the shared brand frame", () => {
+    expect(sidebarBrandSource(undefined)).toEqual({
       kind: "wordmark",
       mark: SIDEBAR_MARK_SRC,
-      text: "/assets/branding/text-logo-dark.svg",
+      text: "/assets/branding/text-logo-light.svg",
     })
   })
 
-  it("shows the light wordmark on the dark theme", () => {
-    expect(sidebarBrandSource(null, "dark")).toMatchObject({ text: "/assets/branding/text-logo-light.svg" })
-  })
-
   it("keeps an organisation's own logo and ignores a blank one", () => {
-    expect(sidebarBrandSource("  /brand/acme.svg ", "dark")).toEqual({ kind: "custom", src: "/brand/acme.svg" })
-    expect(sidebarBrandSource("   ", "dark").kind).toBe("wordmark")
+    expect(sidebarBrandSource("  /brand/acme.svg ")).toEqual({ kind: "custom", src: "/brand/acme.svg" })
+    expect(sidebarBrandSource("   ").kind).toBe("wordmark")
   })
 
   it("points at assets the WebUI ships", () => {
-    for (const theme of ["light", "dark"] as const) {
-      const source = sidebarBrandSource(undefined, theme)
-      if (source.kind !== "wordmark") throw new Error("expected the wordmark")
-      expect(existsSync(path.join(PUBLIC_DIR, source.mark))).toBe(true)
-      expect(existsSync(path.join(PUBLIC_DIR, source.text))).toBe(true)
-    }
+    const source = sidebarBrandSource(undefined)
+    if (source.kind !== "wordmark") throw new Error("expected the wordmark")
+    expect(existsSync(path.join(PUBLIC_DIR, source.mark))).toBe(true)
+    expect(existsSync(path.join(PUBLIC_DIR, source.text))).toBe(true)
   })
 })

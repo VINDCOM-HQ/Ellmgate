@@ -5,6 +5,7 @@ import { userTable, roleTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { userPublicColumns } from "#lib/server/user-public-columns.ts"
+import { loadMatchedRoleIdsForUser } from "#lib/server/user-role-matches.ts"
 import { USER_DIRECTORY_PERMISSIONS } from "#lib/access-permissions.ts"
 import { isVisibleInDirectory, resolveUserDirectoryUserIds } from "#lib/server/user-directory-scope.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
@@ -53,13 +54,12 @@ export const GET: RequestHandler = async ({ request, params }) => {
       return apiErrorResponse({ status: 404, message: "User not found" })
     }
 
-    const roles = await db().select().from(roleTable).where(eq(roleTable.tenantId, auth.tenantId))
-
-    const matchedRoles = roles.filter((role) => {
-      const groupIds = (role.entraGroupIds ?? []) as string[]
-      if (groupIds.length === 0) return true
-      return false
-    })
+    const [roles, matchedRoleIds] = await Promise.all([
+      db().select().from(roleTable).where(eq(roleTable.tenantId, auth.tenantId)),
+      loadMatchedRoleIdsForUser(auth.tenantId, user.id),
+    ])
+    const matched = new Set(matchedRoleIds)
+    const matchedRoles = roles.filter((role) => matched.has(role.id))
 
     return Response.json({ data: { ...user, matchedRoles } }, { headers: { "Cache-Control": "no-store" } })
   } catch (e) {

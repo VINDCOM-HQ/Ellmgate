@@ -26,6 +26,18 @@ const APP_COMMANDS: &[&str] = &[
     "autostart_is_enabled",
     "set_always_on_top",
     "open_workspace_path",
+    "open_project_preview",
+    "resize_project_preview",
+    "close_project_preview",
+    "capture_project_preview",
+    "inspect_project_preview",
+    "read_chromium_preview_frame",
+    "write_chromium_preview_input",
+    "open_chromium_preview_devtools",
+    "open_project_terminal",
+    "write_project_terminal",
+    "resize_project_terminal",
+    "close_project_terminal",
     "place_snap_target",
 ];
 

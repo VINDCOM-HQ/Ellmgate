@@ -14,10 +14,30 @@ describe("AuditEventList", () => {
   const html = render(AuditEventList, { props: {} }).body
 
   it("offers the time, actor, action and source filters", () => {
-    for (const label of [">From</label>", ">To</label>", ">Actor</label>", ">Action</label>", ">Source</label>"])
+    for (const label of [">From</label>", ">To</label>", ">Actor</label>", ">Action</label>"])
       expect(html).toContain(label)
-    for (const option of [">All sources</option>", ">Console admin</option>", ">Device</option>", ">Gateway</option>"])
-      expect(html).toContain(option)
+    expect(html).toContain('class="filter-bar"')
+    expect(html).toContain('aria-haspopup="listbox"')
+    expect(html).toContain("<span>Source</span>")
+    expect(html).toContain(">Apply</button>")
+    expect(html).not.toContain("<select")
+    const source = readFileSync(join(import.meta.dir, "AuditEventList.svelte"), "utf8")
+    expect(source).toContain('{ value: "", label: "Any source" }')
+    expect(source).toContain("AUDIT_SOURCE_LABELS[source]")
+  })
+
+  it("offers a harness activity filter for triggers, the improvement loop and lessons", () => {
+    expect(html).toContain("<span>Activity</span>")
+    const source = readFileSync(join(import.meta.dir, "AuditEventList.svelte"), "utf8")
+    expect(source).toContain('{ value: "", label: "Any activity" }')
+    expect(source).toContain("HARNESS_AUDIT_ACTIVITY_LABELS[activity]")
+  })
+
+  it("starts from the filters it is given", () => {
+    const filtered = render(AuditEventList, {
+      props: { initialFilters: { from: "", to: "", actor: "", action: "", source: "", activity: "harness_triggers" } },
+    }).body
+    expect(filtered).toContain("Harness triggers")
   })
 
   it("is read-only: it lists events and has no edit or delete control", () => {

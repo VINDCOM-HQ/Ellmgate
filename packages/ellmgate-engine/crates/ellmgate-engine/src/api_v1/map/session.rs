@@ -158,6 +158,7 @@ pub(crate) fn session(record: &Value) -> AgentSession {
         tool_rules: tool_rules(record.get("permission")),
         rewind: rewind(record),
         policy_hold: crate::policy_block::hold_of(record),
+        usage: super::usage::session_usage(record),
     }
 }
 

@@ -114,6 +114,7 @@ impl AdminClient for ProofAdmin {
             ip_allowlist: Arc::from([]),
             mcp_server_names: Arc::from([]),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: true,
         })
     }
@@ -463,6 +464,7 @@ pub(crate) async fn harness(db: Db) -> anyhow::Result<Harness> {
             audience: Some("ellmgate-gateway".into()),
             additional_audiences: vec![],
             identity: IdentityClaimConfig::default(),
+            access_token_profile: Default::default(),
         })
         .context("verifier")?,
         admin,

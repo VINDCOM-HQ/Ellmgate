@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { randomBytes } from "node:crypto"
-import { cpSync, writeFileSync } from "node:fs"
+import { cpSync, mkdirSync, writeFileSync } from "node:fs"
 import { createConnection } from "node:net"
 import { join } from "node:path"
 import { createScratchDir, removeScratchDir, type ScratchDir } from "@vindcom/platform-core/testing/scratch-dir"
@@ -70,6 +70,14 @@ async function prepareAppRoot(): Promise<ScratchDir> {
   const root = await createScratchDir("ellmgate-dotenv-server")
   for (const entry of APP_ROOT_ENTRIES) {
     cpSync(join(PACKAGE_ROOT, entry), join(root.path, entry), { recursive: true })
+  }
+  for (const workspace of ["admin-console-core", "platform-core"]) {
+    const coreSource = join(PACKAGE_ROOT, "..", workspace)
+    const coreRuntime = join(root.path, "node_modules", "@vindcom", workspace)
+    mkdirSync(coreRuntime, { recursive: true })
+    for (const entry of ["package.json", "src"]) {
+      cpSync(join(coreSource, entry), join(coreRuntime, entry), { recursive: true })
+    }
   }
   writeFileSync(join(root.path, ".env"), "ADDRESS_HEADER=X-Forwarded-For\nXFF_DEPTH=1\n")
   return root

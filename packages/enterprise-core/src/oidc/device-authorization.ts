@@ -1,3 +1,4 @@
+import { developmentTransport } from "@vindcom/platform-core/http/transport-policy"
 import z from "zod"
 import { OIDC_USER_AGENT } from "./user-agent"
 
@@ -101,7 +102,9 @@ export namespace DeviceAuthorization {
   export function secureUrl(raw: string, allowLoopbackHttp = false): URL | null {
     try {
       const url = new URL(raw.trim())
-      const secure = url.protocol === "https:" || (url.protocol === "http:" && allowLoopbackHttp && isLoopback(url))
+      const secure =
+        url.protocol === "https:" ||
+        (url.protocol === "http:" && allowLoopbackHttp && developmentTransport() && isLoopback(url))
       return secure && url.hostname !== "" && url.username === "" && url.password === "" ? url : null
     } catch {
       return null

@@ -68,6 +68,14 @@ If someone else changed the policies after your page loaded, the reorder is refu
 
 To change a policy, click its row, make the change and click **Update Policy**.
 
+### Community Limit
+
+Community Edition includes up to **5 policies** on this page (tool access, file, directory, model, custom, content filter and attachment policies together); Enterprise has no limit. A policy can hold any number of rules and controls, so every rule stays available. Sandbox policies and the web search policy are separate pages and are not limited.
+
+In Community the page shows how many policies you use (for example "4 of 5 policies"); at the limit **Create Policy** is disabled with one line explaining why, and the server refuses a new policy (HTTP 403, `license_required`).
+
+If you have more than 5 policies, for example after an Enterprise licence ends, **every policy keeps being enforced**: switching security policies off because of the licence would weaken a control Community already enforces. Only creating a new policy is refused until you are back under the limit; editing, disabling and deleting always work. See [Licensing and Activation](/platform/licensing-and-activation#community-limits).
+
 ### Policy Fields
 
 | Field                                 | Default              | Rules                                                                                                                                                                                                                                                                             |

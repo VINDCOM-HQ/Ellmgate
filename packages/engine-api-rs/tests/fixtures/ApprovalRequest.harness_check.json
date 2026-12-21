@@ -1,0 +1,17 @@
+{
+  "id": "ap_03",
+  "sessionId": "sn_root",
+  "harnessCheck": {
+    "script": "run-tests",
+    "event": "before_finish"
+  },
+  "permission": "bash",
+  "patterns": ["sh run-tests.sh"],
+  "metadata": {
+    "mcp": false,
+    "severity": "normal",
+    "sessionApproval": true
+  },
+  "alwaysPatterns": ["sh run-tests.sh"],
+  "allowForSession": true
+}

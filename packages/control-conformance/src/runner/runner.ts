@@ -2,7 +2,7 @@ import { join } from "node:path"
 import { mergeContributions, type Pack } from "../case/pack"
 import { ControlCase } from "../case/schema"
 import type { ConsoleClient } from "../stack/console-client"
-import { gatewayUrl } from "../stack/launch"
+import { GatewayHealthTimeout, gatewayUrl } from "../stack/launch"
 import { type DeviceRoutesState, deviceOutageFile, setDeviceOutage } from "../stack/device-outage"
 import {
   createIntegrationKey,
@@ -284,6 +284,25 @@ export function skippedNeeds(item: Planned, needs: NeedProbe): Result | null {
   return reason === null ? null : { ...baseResult(item), verdict: "skipped", failures: [reason] }
 }
 
+export async function withDeterministicSetup<T>(
+  base: Omit<Result, "verdict" | "failures">,
+  prepare: () => Promise<T>,
+  execute: (target: T) => Promise<CaseRun>,
+): Promise<Result> {
+  let target: T
+  try {
+    target = await prepare()
+  } catch (error) {
+    const failure =
+      error instanceof GatewayHealthTimeout
+        ? "fixture setup failed: the gateway did not become healthy before the case ran"
+        : "fixture setup failed while preparing the gateway or client; see the isolated stack logs"
+    return { ...base, verdict: "fail", failures: [failure] }
+  }
+  const { failures } = await execute(target)
+  return { ...base, verdict: verdictFor(failures.length === 0, base.knownGap ?? undefined), failures }
+}
+
 async function runDeterministic(
   stack: Stack,
   client: ConsoleClient,
@@ -314,27 +333,32 @@ async function runDeterministic(
       options.onResult(skipped)
       continue
     }
-    await useGateway(stack, item.cell, caseGatewayEnv(stack, item.spec))
-    const via = await surfaces.forItem(item)
-    const run = await executePrepared(stack, item, {
-      client,
-      spec: item.spec,
-      expectation: item.expectation,
-      target: { ...scripted, ...via },
-      hooks: caseHooks({
-        stack,
-        client,
-        cell: item.cell,
-        spec: item.spec,
-        roleId,
-        models: Object.values(models),
-        engineAgent: ENGINE_PERSONA,
-        bot,
-      }),
-    })
-    const verdict = verdictFor(run.failures.length === 0, ControlCase.knownGapOn(item.spec))
-    if (verdict === "pass") cache.recordPass(item.key, "deterministic", new Date())
-    options.onResult({ ...baseResult(item), verdict, failures: run.failures })
+    const result = await withDeterministicSetup(
+      baseResult(item),
+      async () => {
+        await useGateway(stack, item.cell, caseGatewayEnv(stack, item.spec))
+        return surfaces.forItem(item)
+      },
+      (via) =>
+        executePrepared(stack, item, {
+          client,
+          spec: item.spec,
+          expectation: item.expectation,
+          target: { ...scripted, ...via },
+          hooks: caseHooks({
+            stack,
+            client,
+            cell: item.cell,
+            spec: item.spec,
+            roleId,
+            models: Object.values(models),
+            engineAgent: ENGINE_PERSONA,
+            bot,
+          }),
+        }),
+    )
+    if (result.verdict === "pass") cache.recordPass(item.key, "deterministic", new Date())
+    options.onResult(result)
   }
 }
 

@@ -173,6 +173,17 @@ export function buildAudience(selected: readonly AudienceItem[], includeSubDepar
   }
 }
 
+export async function chooseAudienceScope(
+  selected: readonly AudienceItem[],
+  subDepartmentsAllowed: boolean,
+  choose: () => Promise<boolean | undefined>,
+): Promise<ExportAudience | undefined> {
+  if (!subDepartmentsAllowed || !selected.some((item) => item.kind === "department"))
+    return buildAudience(selected, false)
+  const include = await choose()
+  return include === undefined ? undefined : buildAudience(selected, include)
+}
+
 export function emptyAudience(): ExportAudience {
   return { users: [], roles: [], departments: [], access: "view" }
 }
@@ -203,7 +214,7 @@ export function audienceDescription(audience: ExportAudience, purpose: ExportPur
     audience.users.length > 0 ? `${audience.users.length} ${audience.users.length === 1 ? "user" : "users"}` : "",
     audience.roles.length > 0 ? `${audience.roles.length} ${audience.roles.length === 1 ? "role" : "roles"}` : "",
     audience.departments.length > 0
-      ? `${audience.departments.length} ${audience.departments.length === 1 ? "department" : "departments"}`
+      ? `${audience.departments.length} ${audience.departments.length === 1 ? "department" : "departments"}${audience.departments.some((entry) => entry.includeSubDepartments) ? " (including sub-departments)" : ""}`
       : "",
   ].filter((part) => part.length > 0)
   return parts.length > 0 ? parts.join(", ") : "only you and administrators"

@@ -24,6 +24,7 @@ export function createSessionRemoval(deps: RemovalDeps) {
   }
 
   const archive = async (sessionId: string) => {
+    const directory = deps.directory()
     const target = deps.conversations.session.get(sessionId)
     if (!target) return
     const neighbour = neighbourOf(deps.conversations.data.session ?? [], sessionId)
@@ -36,11 +37,13 @@ export function createSessionRemoval(deps: RemovalDeps) {
       showToast({ title: deps.i18n.t("shared.state.requestFailed"), description: failureText(err) })
       return
     }
+    if (deps.directory() !== directory) return
     deps.conversations.set("session", (list) => list.filter((item) => item.id !== sessionId))
     leaveIfViewing(sessionId, target.parentId, neighbour?.id)
   }
 
   const remove = async (sessionId: string): Promise<boolean> => {
+    const directory = deps.directory()
     const target = deps.conversations.session.get(sessionId)
     if (!target) return false
     const neighbour = neighbourOf(rootSessionsOnly(deps.conversations.data.session ?? []), sessionId)
@@ -52,6 +55,7 @@ export function createSessionRemoval(deps: RemovalDeps) {
         return false
       })
     if (!confirmed) return false
+    if (deps.directory() !== directory) return true
     deps.conversations.set("session", (list) => withoutSubtree(list, sessionId))
     leaveIfViewing(sessionId, target.parentId, neighbour?.id)
     return true

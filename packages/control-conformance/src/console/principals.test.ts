@@ -20,6 +20,19 @@ function fakeConsole(): FakeConsole {
   return fake
 }
 
+it("posts Wiki extension operations and named licence actions to their respective handlers", async () => {
+  const fake = fakeConsole()
+  const client = new ConsoleClient(fake.url)
+  await client.action("/wiki/policy", "createDepartment", {})
+  await client.action("/wiki/operations/runtime", "setGraph", {})
+  await client.action("/license", "activate", {})
+  expect(fake.seen.map((request) => request.path)).toEqual([
+    "/wiki/policy?op=createDepartment",
+    "/wiki/operations/runtime?op=setGraph",
+    "/license?/activate",
+  ])
+})
+
 describe("principal credentials", () => {
   it("derives strong, distinct, repeatable passwords per case, name and stage", () => {
     const final = principalPassword(TOKEN, "case.a", "viewer", "final")

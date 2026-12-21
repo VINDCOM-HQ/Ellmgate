@@ -1,3 +1,5 @@
+import type { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
+
 export interface IntegrationKey {
   id: string
   label: string
@@ -16,7 +18,9 @@ export interface IntegrationKey {
   selfRotationEnabled?: boolean
   rotationIntervalHours?: number | null
   mcpServerNames?: string[]
+  serviceAccountId?: string
   allowClientDeclaredTools?: boolean
+  clientExecutionRules?: IntegrationAccessKey.ClientExecutionRules
   plantCanaryTokens?: boolean
 }
 

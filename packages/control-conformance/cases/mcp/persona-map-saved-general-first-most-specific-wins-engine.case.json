@@ -194,7 +194,7 @@
   },
   "cells": {
     "*": {
-      "replyIncludes": ["One lookup ran and one was refused."],
+      "upstreamRequests": 1,
       "mcpCalls": [
         {
           "tool": "find",

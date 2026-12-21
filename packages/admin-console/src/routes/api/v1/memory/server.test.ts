@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { MemoryConfig } from "@vindcom/platform-core/schemas/memory-config"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 import * as __actualEnv from "#runtime-env"
 mock.module("#runtime-env", () => ({ ...__actualEnv, env: () => ({}) }))

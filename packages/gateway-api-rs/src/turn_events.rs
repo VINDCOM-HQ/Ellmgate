@@ -54,6 +54,8 @@ pub struct RateLimitSnapshot {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct TurnFinished {
     pub finish_reason: TurnFinishReason,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant_message_id: Option<uuid::Uuid>,
     pub refusal_class: Option<String>,
     pub policy_hold: Option<crate::sessions::PolicyHold>,
 }
@@ -63,6 +65,7 @@ impl TurnFinished {
     pub const fn with_reason(finish_reason: TurnFinishReason) -> Self {
         Self {
             finish_reason,
+            assistant_message_id: None,
             refusal_class: None,
             policy_hold: None,
         }

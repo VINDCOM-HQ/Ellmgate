@@ -185,9 +185,12 @@ pub fn store_key(auth: &AuthContext, key: &str) -> String {
 }
 
 #[must_use]
-pub fn fingerprint(method: &str, target: &str, body: &[u8]) -> String {
+pub fn fingerprint(method: &str, target: &str, body: &[u8], variant: Option<&[u8]>) -> String {
     let mut digest = Sha256::new();
-    for part in [method.as_bytes(), target.as_bytes(), body] {
+    for part in [method.as_bytes(), target.as_bytes(), body]
+        .into_iter()
+        .chain(variant)
+    {
         digest.update((part.len() as u64).to_be_bytes());
         digest.update(part);
     }
@@ -342,7 +345,7 @@ pub async fn honour_with(
         .extensions()
         .get::<MatchedPath>()
         .map(|matched| matched.as_str().to_string());
-    let Some(_route) = path
+    let Some(route) = path
         .as_deref()
         .and_then(|path| optional_route(request.method(), path))
     else {
@@ -365,7 +368,14 @@ pub async fn honour_with(
         .uri
         .path_and_query()
         .map_or_else(|| parts.uri.path().to_string(), |target| target.to_string());
-    let fingerprint = fingerprint(parts.method.as_str(), &target, &bytes);
+    let negotiated_id = route.reply == ellmgate_gateway_api::routes::Reply::TurnStream
+        && super::chat::wants_assistant_message_id(&parts.headers);
+    let fingerprint = fingerprint(
+        parts.method.as_str(),
+        &target,
+        &bytes,
+        negotiated_id.then_some(b"assistant-message-id=1"),
+    );
     let store_key = store_key(&auth, &key);
     let running = Slot {
         fingerprint: fingerprint.clone(),

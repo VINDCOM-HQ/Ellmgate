@@ -1,4 +1,4 @@
-import { Show } from "solid-js"
+import { Show, type JSX } from "solid-js"
 import { GlyphButton } from "@ellmgate-ai/ui/controls/glyph-button"
 import { DropdownMenu } from "@ellmgate-ai/ui/overlays/dropdown-menu"
 import { InlineField } from "@ellmgate-ai/ui/controls/inline-field"
@@ -24,6 +24,7 @@ export type SessionTitleBarProps = {
   onBack: () => void
   onArchive: (sessionId: string) => void
   onDelete: (sessionId: string) => void
+  extra?: JSX.Element
 }
 
 export function SessionTitleBar(props: SessionTitleBarProps) {
@@ -81,6 +82,7 @@ export function SessionTitleBar(props: SessionTitleBarProps) {
             />
           </Show>
         </div>
+        {props.extra}
         <Show when={props.sessionId}>
           {(id) => (
             <div class="shrink-0 flex">

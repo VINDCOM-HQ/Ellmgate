@@ -6,6 +6,9 @@ import type {
   SecurityConfigPackInput,
   SecurityPoliciesConsoleModule,
 } from "@vindcom/platform-core/enterprise-contracts/security-policies"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 const dialect = new PgDialect()
 

@@ -1,7 +1,9 @@
-import { createMemo, createSignal, onCleanup } from "solid-js"
-import { useNavigate, useParams } from "@solidjs/router"
+import { createMemo, createSignal, onCleanup, Show } from "solid-js"
+import { useLocation, useNavigate, useParams } from "@solidjs/router"
 import { useModalStack } from "@ellmgate-ai/ui/providers/modal-stack"
 import { Dialog } from "@ellmgate-ai/ui/overlays/dialog"
+import { Button } from "@ellmgate-ai/ui/controls/button"
+import { matchItems } from "@ellmgate-ai/ui/primitives/list-model"
 import { PickerList } from "@ellmgate-ai/ui/controls/picker-list"
 import { toBase64Url } from "@ellmgate-ai/util/base64url"
 import { useActions } from "@/context/actions/actions"
@@ -22,6 +24,7 @@ import {
 } from "@/components/command-palette/entries"
 import { useWorkspaceSessionSearch } from "@/components/command-palette/workspace-sessions"
 import { PaletteRow } from "@/components/command-palette/palette-rows"
+import { CHAT_SEARCH_RESELECT, chatSearchHash } from "@/pages/chat/use-session-hash-scroll"
 
 type PaletteMode = "all" | "files"
 
@@ -81,28 +84,60 @@ export function PaletteDialog(props: { mode?: PaletteMode; onOpenFile?: (path: s
   const { t } = useLocale()
   const dialogs = useModalStack()
   const go = useNavigate()
+  const route = useLocation()
   const scope = useSessionScope()
   const sources = useFileSources(scope.tabs)
   const sessionSearch = useWorkspaceSessionSearch()
   const guard = usePreviewGuard()
   const [grouped, setGrouped] = createSignal(false)
+  const [hasMore, setHasMore] = createSignal(false)
+  const [loadingMore, setLoadingMore] = createSignal(false)
+  const [revision, setRevision] = createSignal(0)
+  let activeQuery = ""
 
   const filesOnly = () => props.mode === "files"
   const commands = createMemo(() => (filesOnly() ? [] : paletteCommands(registry.options)))
   const asCommand = (option: Parameters<typeof commandEntry>[0]) => commandEntry(option, t("finder.section.commands"))
 
   const searchAll = async (query: string): Promise<PaletteEntry[]> => {
-    const [fileHits, sessionHits] = await Promise.all([sources.matching(query), sessionSearch(query)])
+    const [fileHits, sessions] = await Promise.all([
+      sources.matching(query).catch(() => []),
+      sessionSearch.search(query),
+    ])
+    if (query === activeQuery) setHasMore(sessions.hasMore)
     const sessionGroup = t("run.group.chat")
-    return [...commands().map(asCommand), ...sessionHits.map((hit) => sessionEntry(hit, sessionGroup)), ...fileHits]
+    return [
+      ...matchItems(commands().map(asCommand), query, ["title", "description", "category"]),
+      ...sessions.hits.map((hit) => sessionEntry(hit, sessionGroup)),
+      ...matchItems(fileHits, query, ["title", "category"]),
+    ]
   }
 
   const resolve = async (typed: string): Promise<PaletteEntry[]> => {
+    revision()
     const query = typed.trim()
+    if (query !== activeQuery) setHasMore(false)
+    activeQuery = query
     setGrouped(query !== "")
-    if (filesOnly()) return query ? sources.matching(query) : sources.initial()
+    if (filesOnly()) {
+      const files = query ? await sources.matching(query) : await sources.initial()
+      return matchItems(files, query, ["title", "category"])
+    }
     if (query) return searchAll(query)
+    sessionSearch.cancel()
     return [...shortlistCommands(commands()).map(asCommand), ...sources.recent()]
+  }
+
+  const loadMore = async () => {
+    if (!hasMore() || loadingMore()) return
+    const query = activeQuery
+    setLoadingMore(true)
+    try {
+      await sessionSearch.more()
+      if (query === activeQuery) setRevision((value) => value + 1)
+    } finally {
+      setLoadingMore(false)
+    }
   }
 
   const activate = (entry: PaletteEntry | undefined) => {
@@ -110,15 +145,23 @@ export function PaletteDialog(props: { mode?: PaletteMode; onOpenFile?: (path: s
     guard.commit()
     dialogs.dismiss()
     if (entry.kind === "command") entry.option.onSelect?.("palette")
-    else if (entry.kind === "session") go(sessionPath(entry.directory, entry.sessionId, toBase64Url))
-    else props.onOpenFile?.(entry.path)
+    else if (entry.kind === "session") {
+      const path = sessionPath(entry.directory, entry.sessionId, toBase64Url)
+      const hit = entry.textMatch
+      const hash = hit ? chatSearchHash(hit.messageId, hit.blockId) : ""
+      if (hit && path === route.pathname && hash === route.hash) {
+        window.dispatchEvent(new Event(CHAT_SEARCH_RESELECT))
+      } else {
+        go(path + hash)
+      }
+    } else props.onOpenFile?.(entry.path)
   }
 
   return (
     <Dialog class="pt-3 pb-0 !max-h-[480px]" transition>
       <PickerList
         searchBar={{
-          placeholder: t(filesOnly() ? "header.findFile" : "finder.input"),
+          placeholder: t("finder.input"),
           autofocus: true,
           noGlyph: true,
         }}
@@ -126,7 +169,18 @@ export function PaletteDialog(props: { mode?: PaletteMode; onOpenFile?: (path: s
         loadingText={t("shared.state.loading")}
         items={resolve}
         keyOf={(entry) => entry.id}
-        matchOn={["title", "description", "category"]}
+        matchOn={false}
+        footer={
+          hasMore()
+            ? {
+                render: () => (
+                  <Button size="sm" look="quiet" disabled={loadingMore()} onClick={() => void loadMore()}>
+                    {t("projects.chats.more")}
+                  </Button>
+                ),
+              }
+            : undefined
+        }
         groupOf={(entry) => (grouped() ? entry.category : "")}
         onHighlight={guard.preview}
         onChoose={activate}

@@ -189,3 +189,57 @@ describe("reduceToolApprovalDetails", () => {
     expect(reduceToolApprovalDetails(details, true)).toEqual(details)
   })
 })
+
+describe("harness audit actions", () => {
+  const harnessDetails = {
+    sessionId: "ses_1",
+    toolName: "check-tests",
+    ruleSource: "default" as const,
+    class: "digest_mismatch",
+    index: 2,
+    costMicroUsd: 1250,
+    tokens: 900,
+  }
+  const communityActions = [
+    "trigger_refused",
+    "loop_started",
+    "loop_selected",
+    "loop_finished",
+    "lesson_refused",
+  ] as const
+  const enterpriseActions = ["trigger_fired", "loop_candidate", "lesson_stored", "lesson_retired"] as const
+
+  it("numbers the nine harness actions 2008 to 2016", () => {
+    const ids = [
+      "trigger_fired",
+      "trigger_refused",
+      "loop_started",
+      "loop_candidate",
+      "loop_selected",
+      "loop_finished",
+      "lesson_stored",
+      "lesson_refused",
+      "lesson_retired",
+    ].map((action) => AuditEvent.resolveEventId("tool_call", action))
+    expect(ids).toEqual([2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016])
+  })
+
+  it("keeps every harness action whole, cost and tokens included, with the auditTrail licence", () => {
+    for (const action of [...communityActions, ...enterpriseActions]) {
+      const whole = event({ category: "tool_call", action, details: harnessDetails })
+      expect(reduceDeviceEvent(whole, true)?.details).toEqual(harnessDetails)
+    }
+  })
+
+  it("keeps only the decisions without the licence", () => {
+    for (const action of communityActions) {
+      const reduced = reduceDeviceEvent(event({ category: "tool_call", action, details: harnessDetails }), false)
+      expect(reduced?.details).toEqual({ sessionId: "ses_1", toolName: "check-tests", ruleSource: "default" })
+      expect(reduced?.machine).toBe(null)
+    }
+    for (const action of enterpriseActions) {
+      expect(reduceDeviceEvent(event({ category: "tool_call", action, details: harnessDetails }), false)).toBe(null)
+      expect(isEnterpriseDeviceEvent({ category: "tool_call", action })).toBe(true)
+    }
+  })
+})

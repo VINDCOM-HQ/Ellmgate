@@ -13,6 +13,7 @@ use secrecy::SecretString;
 
 use crate::admin::ModelInfo;
 use crate::session_title;
+use crate::trusted_issuers::registry::AccessTokenProfile;
 use crate::trusted_issuers::source::TrustVerification;
 
 #[path = "config_cors.rs"]
@@ -58,6 +59,7 @@ pub struct Config {
     pub allow_superuser_db: bool,
     pub title_model: Option<ModelInfo>,
     pub web_search_url: Option<String>,
+    pub(crate) web_search_transport: crate::web::searxng::SearchTransport,
     pub web_category_pack_dir: Option<std::path::PathBuf>,
     pub device_refusal_audit_max_windows: usize,
     pub outbound: crate::outbound::OutboundNetwork,
@@ -194,6 +196,7 @@ pub struct OidcConfig {
     pub audience: Option<String>,
     pub additional_audiences: Vec<String>,
     pub identity: IdentityClaimConfig,
+    pub access_token_profile: AccessTokenProfile,
 }
 
 impl OidcConfig {
@@ -228,6 +231,7 @@ pub fn resolve_oidc_config(
             ),
             additional_audiences,
             identity: IdentityClaimConfig::default().with_issuer(Some(base)),
+            access_token_profile: AccessTokenProfile::default(),
         };
     }
 
@@ -238,12 +242,13 @@ pub fn resolve_oidc_config(
         audience: explicit_audience,
         additional_audiences,
         identity,
+        access_token_profile: AccessTokenProfile::default(),
     }
 }
 
 impl Config {
     pub fn from_env() -> Result<Self> {
-        let _ = dotenvy::dotenv();
+        crate::dev_dotenv::load_development_dotenv();
 
         let bind_addr = env_or("GATEWAY_BIND_ADDR", "0.0.0.0:8787");
         let bind_addr = SocketAddr::from_str(&bind_addr)
@@ -252,6 +257,11 @@ impl Config {
             metrics_bind_addr(bind_addr, env_optional(METRICS_BIND_ADDR_ENV).as_deref())?;
 
         let database_url = SecretString::from(env_required("GATEWAY_DATABASE_URL")?);
+        gateway_core::transport_policy::postgres_options(
+            secrecy::ExposeSecret::expose_secret(&database_url),
+            gateway_core::transport_policy::development(),
+        )
+        .context("Gateway database transport")?;
         let redis_url = SecretString::from(env_required("GATEWAY_REDIS_URL")?);
 
         let allow_insecure_oidc = env_bool(ALLOW_INSECURE_OIDC_ENV, false);
@@ -343,7 +353,19 @@ impl Config {
             env_optional(ENV_OIDC_TENANT_DIRECTORY_ID).as_deref(),
             oidc.issuer.as_deref(),
         )?;
-        let oidc = OidcConfig { identity, ..oidc };
+        let access_token_profile =
+            match env_optional("GATEWAY_OIDC_ACCESS_TOKEN_PROFILE").as_deref() {
+                None | Some("jwt") => AccessTokenProfile::Jwt,
+                Some(provider @ ("entra" | "keycloak" | "okta" | "auth0")) => {
+                    AccessTokenProfile::for_provider(provider)
+                }
+                Some(_) => return Err(anyhow!("invalid GATEWAY_OIDC_ACCESS_TOKEN_PROFILE")),
+            };
+        let oidc = OidcConfig {
+            identity,
+            access_token_profile,
+            ..oidc
+        };
 
         let encryption_key = decode_encryption_key(&env_required("GATEWAY_ENCRYPTION_KEY")?)
             .context("GATEWAY_ENCRYPTION_KEY")?;
@@ -359,8 +381,10 @@ impl Config {
             .parse()
             .context("GATEWAY_MAX_STREAMS_PER_POD must be a positive integer")?;
 
-        let trusted_proxy_cidrs =
-            parse_trusted_proxies(env_optional("GATEWAY_TRUSTED_PROXY_CIDRS").as_deref())?;
+        let trusted_proxy_cidrs = parse_trusted_proxies(
+            env_optional("GATEWAY_TRUSTED_PROXY_CIDRS").as_deref(),
+            std::env::var_os(crate::inbound_tls::CERT_FILE).is_some(),
+        )?;
 
         let rate_limit_fail_open = env_bool("GATEWAY_RATE_LIMIT_FAIL_OPEN", false);
         let requests_per_user_per_minute =
@@ -386,9 +410,9 @@ impl Config {
             .context("GATEWAY_TITLE_MODEL")?;
 
         let web_search_url = env_optional("GATEWAY_WEB_SEARCH_URL");
-        if let Some(url) = &web_search_url {
-            validate_search_index_url(url).context("GATEWAY_WEB_SEARCH_URL")?;
-        }
+        let web_search_transport =
+            crate::web::searxng::SearchTransport::from_env(web_search_url.as_deref())
+                .context("search index transport settings")?;
 
         let web_category_pack_dir = crate::web::category_pack::pack_dir(
             env_optional(crate::web::category_pack::CATEGORY_PACK_DIR_ENV).as_deref(),
@@ -429,6 +453,7 @@ impl Config {
             allow_superuser_db,
             title_model,
             web_search_url,
+            web_search_transport,
             web_category_pack_dir,
             device_refusal_audit_max_windows,
             outbound,
@@ -474,15 +499,7 @@ fn decode_encryption_key(raw: &str) -> Result<SecretString> {
     ))
 }
 
-fn validate_search_index_url(url: &str) -> Result<()> {
-    let parsed = url::Url::parse(url).with_context(|| format!("invalid URL: {url}"))?;
-    match parsed.scheme() {
-        "http" | "https" => Ok(()),
-        other => Err(anyhow!("{url} uses unsupported scheme {other}")),
-    }
-}
-
-fn parse_trusted_proxies(raw: Option<&str>) -> Result<Vec<IpNet>> {
+fn parse_trusted_proxies(raw: Option<&str>, direct_tls: bool) -> Result<Vec<IpNet>> {
     let default = [
         "10.0.0.0/8",
         "172.16.0.0/12",
@@ -491,8 +508,11 @@ fn parse_trusted_proxies(raw: Option<&str>) -> Result<Vec<IpNet>> {
         "::1/128",
         "fd00::/8",
     ];
-    let input = raw.unwrap_or("");
-    if input.trim().is_empty() {
+    let input = raw.unwrap_or("").trim();
+    if input.eq_ignore_ascii_case("none") || (direct_tls && input.is_empty()) {
+        return Ok(Vec::new());
+    }
+    if input.is_empty() {
         return default
             .iter()
             .map(|c| {

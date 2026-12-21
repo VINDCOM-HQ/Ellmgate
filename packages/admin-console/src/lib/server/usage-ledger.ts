@@ -25,6 +25,7 @@ export interface UsageLedgerEntry {
   userId: string
   agentId: string | null
   usageSource: TokenUsageSource | null
+  personaName?: string | null
   sessionId: string | null
   traceId: string | null
   idempotencyKey?: string | null
@@ -66,6 +67,7 @@ async function recordedUsage(tenantId: string, key: UsageDedupeKey): Promise<Rec
       userId: tokenUsageEventTable.userId,
       agentId: tokenUsageEventTable.agentId,
       usageSource: tokenUsageEventTable.usageSource,
+      personaName: tokenUsageEventTable.personaName,
       sessionId: tokenUsageEventTable.sessionId,
       traceId: tokenUsageEventTable.traceId,
       model: tokenUsageEventTable.model,
@@ -90,6 +92,7 @@ function replayOf(entry: UsageLedgerEntry): RecordedUsage {
     userId: entry.userId,
     agentId: entry.agentId,
     usageSource: entry.usageSource,
+    personaName: entry.personaName ?? null,
     sessionId: entry.sessionId,
     traceId: entry.traceId,
     model: entry.model,
@@ -193,6 +196,7 @@ export async function recordUsageEntry(entry: UsageLedgerEntry): Promise<UsageLe
         membershipId: attribution.membershipId,
         sessionId: entry.sessionId,
         usageSource: entry.usageSource,
+        personaName: entry.personaName ?? null,
         traceId: entry.traceId,
         idempotencyKey: entry.idempotencyKey ?? null,
         model: entry.model,

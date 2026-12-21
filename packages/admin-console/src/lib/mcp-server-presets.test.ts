@@ -10,12 +10,11 @@ import {
 
 describe("mcp-server-presets", () => {
   it("lists all popular integration presets", () => {
-    expect(MCP_SERVER_PRESETS).toHaveLength(44)
+    expect(MCP_SERVER_PRESETS).toHaveLength(43)
     expect(MCP_SERVER_PRESETS.map((preset) => preset.id)).toContain("asana")
     expect(MCP_SERVER_PRESETS.map((preset) => preset.id)).toContain("zapier")
     expect(MCP_SERVER_PRESETS.map((preset) => preset.id)).toContain("neon")
     expect(MCP_SERVER_PRESETS.map((preset) => preset.id)).toContain("canva")
-    expect(MCP_SERVER_PRESETS.map((preset) => preset.id)).toContain("pricepertoken")
   })
 
   it("is remote-only — local and sse MCP servers were retired", () => {
@@ -124,13 +123,6 @@ describe("mcp-server-presets", () => {
   it("maps canva preset to hosted MCP endpoint", () => {
     const form = presetToMcpServerForm(getMcpServerPresetById("canva"))
     expect(form.url).toBe("https://mcp.canva.com/mcp")
-  })
-
-  it("maps pricepertoken preset to hosted MCP endpoint", () => {
-    const form = presetToMcpServerForm(getMcpServerPresetById("pricepertoken"))
-    expect(form.name).toBe("pricepertoken")
-    expect(form.type).toBe("remote")
-    expect(form.url).toBe("https://api.pricepertoken.com/mcp/mcp")
   })
 
   it("maps hubspot preset to hosted MCP endpoint", () => {

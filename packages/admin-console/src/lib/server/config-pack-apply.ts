@@ -20,6 +20,12 @@ export interface CollectionAdapter<Values> {
   deleteAll(tx: PackTransaction, tenantId: string): Promise<void>
   existingNames(tx: PackTransaction, tenantId: string): Promise<string[]>
   insert(tx: PackTransaction, tenantId: string, values: Values): Promise<boolean>
+  limitRefusal?(
+    tx: PackTransaction,
+    tenantId: string,
+    names: readonly string[],
+    replacing: boolean,
+  ): Promise<string | null>
 }
 
 export interface SingletonAdapter<Values> {
@@ -113,19 +119,26 @@ export async function applyCollectionRows<Values>(
 
   try {
     await db().transaction(async (tx) => {
-      if (strategy === "overwrite") {
-        await adapter.deleteAll(tx, tenantId)
-        for (const item of validItems) await insertCounted(tx, tenantId, adapter, item, result)
+      const replacing = strategy === "overwrite"
+      const existing = replacing
+        ? new Set<string>()
+        : new Set((await adapter.existingNames(tx, tenantId)).map(adapter.nameKey))
+      const fresh = validItems.filter((item) => !existing.has(adapter.nameKey(item.name)))
+      const refusal = adapter.limitRefusal
+        ? await adapter.limitRefusal(
+            tx,
+            tenantId,
+            fresh.map((item) => item.name),
+            replacing,
+          )
+        : null
+      if (refusal !== null) {
+        result.errors.push(refusal)
         return
       }
-      const existing = new Set((await adapter.existingNames(tx, tenantId)).map(adapter.nameKey))
-      for (const item of validItems) {
-        if (existing.has(adapter.nameKey(item.name))) {
-          result.skipped++
-        } else {
-          await insertCounted(tx, tenantId, adapter, item, result)
-        }
-      }
+      if (replacing) await adapter.deleteAll(tx, tenantId)
+      result.skipped += validItems.length - fresh.length
+      for (const item of fresh) await insertCounted(tx, tenantId, adapter, item, result)
     })
   } catch {
     logger.error("config pack collection import failed", { tenantId, nameField: adapter.nameField })

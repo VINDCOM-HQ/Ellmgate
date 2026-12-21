@@ -94,8 +94,8 @@ describe("getting-started tasks", () => {
       mcp: true,
     })
     expect(payload.tasks.map((task) => task.id)).toEqual(["models", "personas", "mcp"])
-    expect(payload.summary).toEqual({ total: 3, complete: 2, requiredTotal: 2, requiredComplete: 1 })
-    expect(payload.setupComplete).toBe(false)
+    expect(payload.summary).toEqual({ total: 3, complete: 2, requiredTotal: 1, requiredComplete: 1 })
+    expect(payload.setupComplete).toBe(true)
   })
 
   it("treats setup as complete for a caller with no visible required task, so nothing redirects them to the checklist", () => {
@@ -105,10 +105,13 @@ describe("getting-started tasks", () => {
     expect(payload.setupComplete).toBe(true)
   })
 
-  it("marks console assistant as required", () => {
-    const task = GETTING_STARTED_TASK_DEFINITIONS.find((entry) => entry.id === "console-assistant")
-    expect(task?.required).toBe(true)
-    expect(task?.href).toBe("/console-assistant")
+  it("requires only the licence, a model, roles, a policy and the first agent", () => {
+    const required = GETTING_STARTED_TASK_DEFINITIONS.filter((entry) => entry.required).map((entry) => entry.id)
+    expect(required.sort()).toEqual(["agents", "community-license", "models", "policies", "roles"])
+    const assistant = GETTING_STARTED_TASK_DEFINITIONS.find((entry) => entry.id === "console-assistant")
+    expect(assistant?.required).toBe(false)
+    expect(assistant?.href).toBe("/console-assistant")
+    expect(GETTING_STARTED_TASK_DEFINITIONS.find((entry) => entry.id === "personas")?.required).toBe(false)
   })
 
   it("marks setup complete only when required tasks are done", () => {
@@ -125,7 +128,7 @@ describe("getting-started tasks", () => {
     })
     expect(incomplete.setupComplete).toBe(false)
     expect(incomplete.summary.requiredComplete).toBe(4)
-    expect(incomplete.summary.requiredTotal).toBe(7)
+    expect(incomplete.summary.requiredTotal).toBe(5)
 
     const complete = buildGettingStartedPayload(visible, {
       "community-license": true,

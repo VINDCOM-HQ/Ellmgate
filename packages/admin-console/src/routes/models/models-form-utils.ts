@@ -188,6 +188,7 @@ export const PROVIDER_ACCENTS: Record<string, string> = {
   togetherai: "#3E63DD",
   deepinfra: "#14B8A6",
   "fireworks-ai": "#6720FF",
+  cerebras: "#F15A29",
 }
 
 export function providerAccent(id: string): string {
@@ -218,7 +219,15 @@ const PROVIDER_ICON_IDS = new Set<string>([
   "perplexity",
   "togetherai",
   "deepinfra",
+  "fireworks-ai",
+  "cerebras",
+  "ollama",
+  "vercel",
 ])
+
+export function providerInitial(id: string): string {
+  return providerLabel(id).trim().charAt(0).toUpperCase() || "?"
+}
 
 export function providerIconUrl(id: string): string | null {
   return PROVIDER_ICON_IDS.has(id) ? `/assets/providers/${id}.svg` : null

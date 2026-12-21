@@ -14,7 +14,7 @@ use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use tokio::sync::mpsc;
 
 use super::output::{Frame, OUTPUT_QUEUE_FRAMES};
-use super::{exists, not_found, registry};
+use super::{exists, not_found, policy, registry};
 use crate::AppState;
 
 pub(super) const FRAME_BYTES: usize = 64 * 1024;
@@ -72,6 +72,9 @@ pub async fn pty_connect(
     Path(id): Path<String>,
     State(state): State<AppState>,
 ) -> Response {
+    if !policy::allows_raw_shell() {
+        return policy::refusal();
+    }
     if !exists(&id) {
         return not_found();
     }
@@ -98,16 +101,40 @@ async fn handle_socket(socket: WebSocket, id: String, state: AppState) {
         return;
     };
     let writer = attachment.writer;
-    serve(
-        &mut sink,
-        &mut stream,
-        attachment.scrollback,
-        attachment.link,
-        move || crate::session_timeout::terminal_input(&state, crate::clock::now_ms()),
-        move |data| write_to_pty(Arc::clone(&writer), data),
-    )
-    .await;
+    tokio::select! {
+        () = watch_policy() => {
+            let _ = sink.send(close(TERMINAL_CLOSE_POLICY, "terminal restricted")).await;
+        }
+        () = serve(
+            &mut sink,
+            &mut stream,
+            attachment.scrollback,
+            attachment.link,
+            move || policy::allows_raw_shell() && crate::session_timeout::terminal_input(&state, crate::clock::now_ms()),
+            move |data| write_to_pty(Arc::clone(&writer), data),
+        ) => {}
+    }
+    if !policy::allows_raw_shell() {
+        let removed = registry()
+            .lock()
+            .ok()
+            .and_then(|mut sessions| sessions.remove(&id));
+        if let Some(mut session) = removed {
+            let _ = session.child.kill();
+            session.output.close_all();
+        }
+    }
     prune_subscribers(&id);
+}
+
+async fn watch_policy() {
+    let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
+    loop {
+        interval.tick().await;
+        if !policy::allows_raw_shell() {
+            return;
+        }
+    }
 }
 
 pub(super) async fn serve<S, R, A, W, F>(

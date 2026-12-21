@@ -30,10 +30,10 @@ async fn send(
     read: &GatewayRead<'_>,
 ) -> Result<reqwest::Response, GatewayReadError> {
     let url = format!("{}{}", endpoint.base_url, read.path);
-    crate::house_headers::house(client.get(&url))
+    crate::gateway_device::request(client, reqwest::Method::GET, &url, &endpoint.token)
+        .map_err(|_| GatewayReadError::NoGateway)?
         .query(read.query)
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers("GET", &url, &endpoint.token))
         .timeout(read.timeout)
         .send()
         .await
@@ -54,12 +54,13 @@ async fn read_capped(response: reqwest::Response) -> Result<Vec<u8>, GatewayRead
 }
 
 pub(crate) async fn get_data_with<Reply: DeserializeOwned>(
-    resolve: &dyn Fn() -> Option<Endpoint>,
+    resolve: &(impl Fn() -> Option<Endpoint> + ?Sized),
     read: GatewayRead<'_>,
 ) -> Result<Reply, GatewayReadError> {
     let endpoint = resolve().ok_or(GatewayReadError::NoGateway)?;
-    let client = crate::gateway_device::client(crate::network_proxy::builder())
-        .map_err(|_| GatewayReadError::Unreachable)?;
+    let builder = crate::network_proxy::builder().map_err(|_| GatewayReadError::Unreachable)?;
+    let client =
+        crate::gateway_device::client(builder).map_err(|_| GatewayReadError::Unreachable)?;
     let first = send(&client, &endpoint, &read).await?;
     if let Some(refusal) = crate::gateway_device::observe(first.status().as_u16(), first.headers())
     {

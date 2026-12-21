@@ -18,6 +18,7 @@ pub struct ValidatedIntegrationKey {
     pub ip_allowlist: Arc<[String]>,
     pub mcp_server_names: Arc<[String]>,
     pub allow_client_declared_tools: bool,
+    pub client_execution_rules: super::ClientExecutionRules,
     pub plant_canary_tokens: bool,
 }
 

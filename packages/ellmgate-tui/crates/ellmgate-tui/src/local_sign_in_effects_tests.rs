@@ -3,7 +3,7 @@ use ellmgate_tui_core::local_sign_in::Secret;
 use super::*;
 
 #[test]
-fn only_a_signed_in_outcome_reaches_the_credential_store() {
+fn only_a_signed_in_outcome_becomes_the_session() {
     let tokens = UserTokens {
         access_token: String::from("at"),
         refresh_token: Some(String::from("rt")),

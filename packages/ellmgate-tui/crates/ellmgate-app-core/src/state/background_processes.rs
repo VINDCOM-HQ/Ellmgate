@@ -18,12 +18,11 @@ fn description_of(process: &BackgroundProcess) -> String {
 }
 
 fn item_for(process: &BackgroundProcess) -> PickerItem {
-    PickerItem {
-        id: process.id.clone(),
-        label: description_of(process),
-        detail: format!("pid {}", process.pid),
-        selectable: true,
-    }
+    PickerItem::new(
+        process.id.clone(),
+        description_of(process),
+        format!("pid {}", process.pid),
+    )
 }
 
 impl AppState {

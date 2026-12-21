@@ -23,7 +23,7 @@ mod bindings_tests {
     }
 
     #[test]
-    fn every_command_is_in_the_app_acl_and_allowed_only_for_the_main_window() {
+    fn every_command_is_in_the_app_acl_and_allowed_only_for_the_main_webview() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let bindings = std::fs::read_to_string(root.join("../src/bindings.ts")).expect("bindings");
         let build = std::fs::read_to_string(root.join("build.rs")).expect("build.rs");
@@ -52,7 +52,9 @@ mod bindings_tests {
                 "{command} missing from the main window capability"
             );
         }
-        assert_eq!(capability["windows"], serde_json::json!(["main"]));
+        assert_eq!(capability["webviews"], serde_json::json!(["main"]));
+        assert!(capability.get("windows").is_none());
+        assert!(capability.get("remote").is_none());
     }
 
     #[test]

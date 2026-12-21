@@ -37,17 +37,12 @@
 </script>
 
 {#if visible}
-  <div
-    class="mx-6 mt-2 flex flex-col gap-3 rounded-lg border border-red-400 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-red-500/50 dark:bg-red-900/25"
-    role="alert"
-  >
-    <div class="flex items-start gap-2 text-sm text-red-900 dark:text-red-100">
-      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0" />
-      <span>
-        <strong>RLS break-glass is active.</strong> Row-level security is bypassed for your session — reads and writes
-        are not filtered by row-level access policies. Auto-expires in <span class="font-mono font-semibold">{countdown}</span>.
-      </span>
-    </div>
+  <div class="alert alert-error mx-6 mt-2 flex-wrap sm:items-center" role="alert">
+    <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 sm:mt-0" aria-hidden="true" />
+    <p class="min-w-[16rem] flex-1 text-[var(--ellmgate-text)]">
+      <strong>RLS break-glass is active.</strong> Row-level security is bypassed for your session — reads and writes
+      are not filtered by row-level access policies. Auto-expires in <span class="font-mono font-semibold">{countdown}</span>.
+    </p>
     <button
       type="button"
       class="btn-secondary shrink-0"

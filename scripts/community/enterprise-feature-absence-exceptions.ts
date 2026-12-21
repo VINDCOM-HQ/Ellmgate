@@ -60,6 +60,16 @@ const MARKETING: readonly AbsenceException[] = [
 
 const LICENCE_WIRE: readonly AbsenceException[] = [
   [
+    "packages/admin-console/src/lib/license-summary.ts",
+    "licence-wire",
+    "licence page groups every signed licence feature key, including the wiki key, which it shows as coming soon",
+  ],
+  [
+    "packages/admin-console/src/lib/license-summary.test.ts",
+    "licence-wire",
+    "asserts the licence page shows the signed wiki feature key as coming soon",
+  ],
+  [
     "packages/platform-core/src/schemas/license.ts",
     "licence-wire",
     "licence feature key issued in signed licences by the activation server; renaming it needs an activation server change",

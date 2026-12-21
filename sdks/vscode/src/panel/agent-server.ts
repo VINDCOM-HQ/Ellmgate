@@ -3,12 +3,13 @@ import { spawn, type ChildProcess } from "child_process"
 import crypto from "crypto"
 import * as fs from "fs"
 import * as path from "path"
-import { Agent, fetch } from "undici"
+import { Agent } from "undici"
 import { ReleasePolicy } from "../enterprise/release-policy"
 import { socketBase } from "./socket-folder"
 import { EngineListening } from "./engine-listening"
 import { EngineStart } from "./engine-start"
 import { DevEngineCredential } from "./dev-engine-credential"
+import { fetchEngine } from "./engine-fetch"
 import { probeEngine, type ProbeOutcome } from "./engine-probe"
 import {
   ENGINE_PASSWORD_BYTES,
@@ -49,10 +50,6 @@ const RESTART_BACKOFF_MS = 1_500
 
 function basicAuthHeader(username: string, password: string): string {
   return "Basic " + Buffer.from(`${username}:${password}`).toString("base64")
-}
-
-function normalizeBaseUrl(url: string): string {
-  return url.replace(/\/+$/, "")
 }
 
 function readyOrThrow(outcome: ProbeOutcome): boolean {
@@ -115,13 +112,14 @@ export class AgentServer implements vscode.Disposable {
     if (typeof ELLMGATE_RELEASE_BUILD !== "undefined" && ELLMGATE_RELEASE_BUILD === true) {
       throw new Error("A release build cannot attach to a developer engine.")
     }
+    const baseUrl = DevEngineCredential.baseUrl(devServerUrl)
     this.setStatus({ state: "starting" })
-    const basicAuth = DevEngineCredential.resolve(devServerUrl, {
+    const basicAuth = DevEngineCredential.resolve(baseUrl, {
       username: process.env.ELLMGATE_DEV_SERVER_USERNAME,
       password: process.env.ELLMGATE_DEV_SERVER_PASSWORD,
     })
     const connection: AgentConnection = {
-      baseUrl: normalizeBaseUrl(devServerUrl),
+      baseUrl,
       authHeader: basicAuth ? basicAuthHeader(basicAuth.username, basicAuth.password) : undefined,
       directory: this.options.directory,
       basicAuth,
@@ -247,7 +245,11 @@ export class AgentServer implements vscode.Disposable {
 
     let baseUrl: string
     try {
-      baseUrl = await this.waitForListening(child)
+      const allowDevelopmentHttp =
+        ReleasePolicy.allowsLoopbackHttp(this.options.build) &&
+        env.ELLMGATE_ENGINE_TLS_CERT_FILE === undefined &&
+        env.ELLMGATE_ENGINE_TLS_KEY_FILE === undefined
+      baseUrl = await this.waitForListening(child, allowDevelopmentHttp)
     } catch (error) {
       child.kill()
       this._process = undefined
@@ -272,7 +274,7 @@ export class AgentServer implements vscode.Disposable {
     return connection
   }
 
-  private waitForListening(child: ChildProcess): Promise<string> {
+  private waitForListening(child: ChildProcess, allowDevelopmentHttp: boolean): Promise<string> {
     return new Promise<string>((resolve, reject) => {
       let settled = false
       let stderrBuffer = ""
@@ -292,10 +294,10 @@ export class AgentServer implements vscode.Disposable {
         fn()
       }
 
-      const listening = EngineListening.reader()
+      const listening = EngineListening.reader(allowDevelopmentHttp)
       child.stdout?.on("data", (chunk: Buffer) => {
-        const port = listening.push(chunk.toString())
-        if (port !== undefined) finish(() => resolve(EngineListening.baseUrl(port)))
+        const url = listening.push(chunk.toString())
+        if (url !== undefined) finish(() => resolve(url))
       })
 
       child.stderr?.on("data", (chunk: Buffer) => {
@@ -325,7 +327,7 @@ export class AgentServer implements vscode.Disposable {
 
   private probeOnce(connection: AgentConnection): Promise<ProbeOutcome> {
     return probeEngine(connection, async (url, headers) => {
-      const response = await fetch(url, { headers, dispatcher: connection.dispatcher })
+      const response = await fetchEngine(url, { headers, dispatcher: connection.dispatcher })
       return { status: response.status, json: () => response.json() }
     })
   }

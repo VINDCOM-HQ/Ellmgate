@@ -1,19 +1,11 @@
-import { engineListeningPort, engineLoopbackUrl } from "@ellmgate-ai/sdk/engine-launch"
+import { engineListeningUrl } from "@ellmgate-ai/sdk/engine-launch"
 
 export namespace EngineListening {
   const MAX_LINE_BYTES = 64 * 1024
 
-  export function port(line: string): number | undefined {
-    return engineListeningPort(line)
-  }
+  export type Reader = { readonly push: (chunk: string) => string | undefined }
 
-  export function baseUrl(listeningPort: number): string {
-    return engineLoopbackUrl(listeningPort)
-  }
-
-  export type Reader = { readonly push: (chunk: string) => number | undefined }
-
-  export function reader(): Reader {
+  export function reader(allowDevelopmentHttp = false): Reader {
     const state = { pending: "", discarding: false }
     return {
       push: (chunk) => {
@@ -23,7 +15,11 @@ export namespace EngineListening {
         if (lines.length > 0) state.discarding = false
         state.discarding = state.discarding || rest.length > MAX_LINE_BYTES
         state.pending = state.discarding ? "" : rest
-        return complete.map(port).find((found) => found !== undefined)
+        for (const line of complete) {
+          const url = engineListeningUrl(line, allowDevelopmentHttp)
+          if (url !== undefined) return url
+        }
+        return undefined
       },
     }
   }

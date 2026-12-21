@@ -2,6 +2,7 @@ import z from "zod"
 import { SessionExport } from "../schemas/session-export"
 import { InternalRoute } from "./route"
 import { HouseTimestamp } from "../schemas/house-timestamp"
+import { AgentHarness } from "../schemas/agent-harness"
 
 export namespace GatewayUsageApi {
   const MAX_RECORDED_DURATION_MS = 24 * 60 * 60 * 1000
@@ -46,6 +47,7 @@ export namespace GatewayUsageApi {
     clientId: z.string().min(1).max(255).nullable().optional(),
     clientType: z.string().max(32).nullable().optional(),
     usageSource: z.enum(GATEWAY_SUPPLIED_USAGE_SOURCES).optional(),
+    personaName: AgentHarness.AgentName.optional(),
     occurredAt: HouseTimestamp.Schema.optional(),
     measurementSource: z.enum(["reported", "estimated", "unavailable"]).default("unavailable"),
     reservationId: absentWhenNull(z.string().uuid()),

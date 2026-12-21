@@ -25,7 +25,9 @@ pub fn parse_loopback(redirect_uri: &str) -> Result<(u16, String), String> {
     desktop_oidc::loopback::parse_loopback_redirect(redirect_uri)
 }
 
-async fn read_request_target(stream: &mut tokio::net::TcpStream) -> Result<String, String> {
+async fn read_request_target(
+    stream: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin),
+) -> Result<String, String> {
     let mut buf = vec![0u8; 8192];
     let mut filled = 0usize;
 
@@ -102,6 +104,7 @@ pub const PORTS_BUSY: &str = "Every local sign-in port (19284 to 19286) is in us
 
 pub struct BoundCallback {
     listener: TcpListener,
+    tls: Option<ellmgate_engine_api::transport_tls::TlsAcceptor>,
     pub redirect_uri: String,
     expected_path: String,
 }
@@ -111,6 +114,7 @@ pub fn redirect_on_port(redirect_uri: &str, port: u16) -> Result<String, String>
 }
 
 pub async fn bind_callback_on(redirect_uri: &str, ports: &[u16]) -> Result<BoundCallback, String> {
+    let tls = ellmgate_engine_api::transport_tls::from_env().map_err(|error| error.to_string())?;
     let (_port, expected_path) = parse_loopback(redirect_uri)?;
     for candidate in ports {
         let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, *candidate)).await else {
@@ -122,6 +126,7 @@ pub async fn bind_callback_on(redirect_uri: &str, ports: &[u16]) -> Result<Bound
             .map_err(|_| String::from(PORTS_BUSY))?;
         return Ok(BoundCallback {
             listener,
+            tls,
             redirect_uri: redirect_on_port(redirect_uri, port)?,
             expected_path,
         });
@@ -132,17 +137,23 @@ pub async fn bind_callback_on(redirect_uri: &str, ports: &[u16]) -> Result<Bound
 pub async fn wait_for_callback(bound: BoundCallback) -> Result<Callback, String> {
     let BoundCallback {
         listener,
+        tls,
         expected_path,
         ..
     } = bound;
     let result = timeout(CALLBACK_TIMEOUT, async {
         loop {
             let accepted = listener.accept().await;
-            let mut stream = match accepted {
+            let stream = match accepted {
                 Ok((stream, _addr)) => stream,
                 Err(_) => continue,
             };
 
+            let Ok(mut stream) =
+                ellmgate_engine_api::transport_tls::accept(stream, tls.as_ref()).await
+            else {
+                continue;
+            };
             let target =
                 match timeout(CONNECTION_READ_TIMEOUT, read_request_target(&mut stream)).await {
                     Ok(Ok(target)) => target,
@@ -169,7 +180,7 @@ pub async fn wait_for_callback(bound: BoundCallback) -> Result<Callback, String>
 }
 
 async fn write_html(
-    stream: &mut tokio::net::TcpStream,
+    stream: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin),
     status: u16,
     body: &str,
 ) -> std::io::Result<()> {

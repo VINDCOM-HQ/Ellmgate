@@ -12,7 +12,7 @@ function TextBlockDisplay(props: { block: TextBlock }) {
   const shown = createThrottledValue(fullText)
   return (
     <Show when={shown()}>
-      <div data-component="reply-text">
+      <div data-component="reply-text" data-chat-block={props.block.id}>
         <div data-slot="reply-text-body">
           <Markdown text={shown()} cacheKey={props.block.id} />
           <div data-slot="reply-text-copy">

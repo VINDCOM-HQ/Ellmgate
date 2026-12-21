@@ -6,13 +6,13 @@ const GATEWAY = "https://gateway.corp.example"
 const PAGE = "https://webui.corp.example/chat"
 const TOKEN = "access.token.value"
 
-type Sent = { readonly url: string; readonly headers: Headers }
+type Sent = { readonly url: string; readonly headers: Headers; readonly redirect?: RequestRedirect }
 
 function harness(bearer: string | null = TOKEN) {
   const sent: Sent[] = []
   const base = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input)
-    sent.push({ url, headers: new Headers(init?.headers) })
+    sent.push({ url, headers: new Headers(init?.headers), redirect: init?.redirect })
     return new Response("{}", { status: 200 })
   }) as typeof fetch
   const authed = authenticatedFetchWith({
@@ -31,6 +31,13 @@ describe("authenticatedFetchWith", () => {
     await authed(`${GATEWAY}/api/v1/sessions`, { method: "GET" })
     expect(sent[0]?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`)
     expect(sent[0]?.headers.get("x-ellmgate-device-proof")).toBe("proof")
+  })
+
+  it("refuses to follow redirects for Gateway requests even when the caller opts in", async () => {
+    const { authed, sent } = harness()
+    await authed(`${GATEWAY}/api/v1/sessions`, { redirect: "follow" })
+    await authed(new Request(`${GATEWAY}/api/v1/sessions`, { redirect: "follow" }))
+    expect(sent.map((request) => request.redirect)).toEqual(["error", "error"])
   })
 
   it.each([

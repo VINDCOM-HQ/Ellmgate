@@ -1,10 +1,11 @@
 import { fileNameOf } from "@ellmgate-ai/util/file-path"
 import { type AgentSession, engineRefusalOf, timestampMillis } from "@ellmgate-ai/sdk"
 
-const RECENT_WINDOW_MS = 60 * 1000
-const TRAILING_SEPARATORS = /[\\/]+$/
+import { workspaceKey } from "@/utils/project-path"
 
-export const workspaceKey = (directory: string) => directory.replace(TRAILING_SEPARATORS, "")
+export { workspaceKey, projectPathKey as projectChatPath } from "@/utils/project-path"
+
+const RECENT_WINDOW_MS = 60 * 1000
 
 const lastActivity = (session: AgentSession) => timestampMillis(session.updatedAt ?? session.createdAt)
 
@@ -60,10 +61,4 @@ export function syncWorkspaceOrder(local: string, dirs: string[], existing?: str
   const kept = existing.filter((directory) => isSandbox(directory) && dirs.includes(directory))
   const added = dirs.filter((directory) => isSandbox(directory) && !existing.includes(directory))
   return [local, ...added, ...kept]
-}
-
-export function filterSessionsByTitle<T extends { title?: string }>(sessions: T[], query: string) {
-  const needle = query.toLowerCase().trim()
-  if (!needle) return sessions
-  return sessions.filter((session) => session.title?.toLowerCase().includes(needle))
 }

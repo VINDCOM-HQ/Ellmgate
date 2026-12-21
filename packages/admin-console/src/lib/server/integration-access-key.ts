@@ -1,8 +1,16 @@
 import { nowMs } from "@vindcom/admin-console-core/clock"
-import { and, eq, inArray, or } from "drizzle-orm"
+import { and, eq, inArray, isNotNull, isNull, lte, or } from "drizzle-orm"
 import { isIP } from "node:net"
 import { db, withTenantDbTransaction } from "#db"
-import { integrationAccessKeyTable, llmConfigTable, mcpServerTable, roleTable, tenantTable, userTable } from "#schema"
+import {
+  integrationAccessKeyTable,
+  integrationServiceAccountTable,
+  llmConfigTable,
+  mcpServerTable,
+  roleTable,
+  tenantTable,
+  userTable,
+} from "#schema"
 import {
   INTEGRATION_AUTH_SOURCE,
   INTEGRATION_IDP_PREFIX,
@@ -13,6 +21,10 @@ import { CredentialStateStore } from "#lib/server/credential-state-store.ts"
 import { encryptTenantField, readTenantField } from "#lib/server/secret-fields.ts"
 import { mcpCredentialModeIsHeadlessCapable } from "@vindcom/platform-core/schemas/mcp-server"
 import { validationError } from "@vindcom/platform-core/http/api-error"
+import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
+import { findActiveIntegrationKeyApproval } from "./integration-key-approval"
+import { INTEGRATION_SERVICE_AUTH_SOURCE } from "./service-principal"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 const TOKEN_PREFIX = "igk_"
 const TOKEN_BYTE_LENGTH = 64
@@ -60,6 +72,7 @@ export async function createSyntheticIntegrationUser(
     tenantId: string
     keyId: string
     label: string
+    durable?: boolean
   },
 ): Promise<string> {
   const [tenant] = await tx
@@ -83,7 +96,7 @@ export async function createSyntheticIntegrationUser(
       idpUserId: idpRef,
       email,
       displayName: `Integration: ${params.label}`,
-      authSource: INTEGRATION_AUTH_SOURCE,
+      authSource: params.durable ? INTEGRATION_SERVICE_AUTH_SOURCE : INTEGRATION_AUTH_SOURCE,
       enabled: true,
     })
     .returning({ id: userTable.id })
@@ -154,7 +167,7 @@ export async function loadAssignedUserSummaries(userIds: readonly string[]): Pro
   return new Map(rows.map((row) => [row.id, row]))
 }
 
-export function enrichIntegrationKeyInfo(row: IntegrationKeyRecord, assignedUsers: Map<string, AssignedUserSummary>) {
+export function enrichIntegrationKeyInfo(row: IntegrationKeyMetadata, assignedUsers: Map<string, AssignedUserSummary>) {
   const base = toIntegrationKeyInfo(row)
   const assignedUserId = row.assignedUserId ?? null
   return {
@@ -164,6 +177,37 @@ export function enrichIntegrationKeyInfo(row: IntegrationKeyRecord, assignedUser
 }
 
 export type IntegrationKeyRecord = typeof integrationAccessKeyTable.$inferSelect
+
+export const integrationKeyMetadataColumns = {
+  id: integrationAccessKeyTable.id,
+  tenantId: integrationAccessKeyTable.tenantId,
+  actingUserId: integrationAccessKeyTable.actingUserId,
+  assignedUserId: integrationAccessKeyTable.assignedUserId,
+  serviceAccountId: integrationAccessKeyTable.serviceAccountId,
+  approvalId: integrationAccessKeyTable.approvalId,
+  agentRegistrationId: integrationAccessKeyTable.agentRegistrationId,
+  label: integrationAccessKeyTable.label,
+  roleIds: integrationAccessKeyTable.roleIds,
+  allowedModelIds: integrationAccessKeyTable.allowedModelIds,
+  expiresAt: integrationAccessKeyTable.expiresAt,
+  revoked: integrationAccessKeyTable.revoked,
+  ipAllowlist: integrationAccessKeyTable.ipAllowlist,
+  rateLimitRpm: integrationAccessKeyTable.rateLimitRpm,
+  createdBy: integrationAccessKeyTable.createdBy,
+  createdByEmail: integrationAccessKeyTable.createdByEmail,
+  createdAt: integrationAccessKeyTable.createdAt,
+  updatedAt: integrationAccessKeyTable.updatedAt,
+  rotatedAt: integrationAccessKeyTable.rotatedAt,
+  previousTokenExpiresAt: integrationAccessKeyTable.previousTokenExpiresAt,
+  selfRotationEnabled: integrationAccessKeyTable.selfRotationEnabled,
+  rotationIntervalHours: integrationAccessKeyTable.rotationIntervalHours,
+  mcpServerNames: integrationAccessKeyTable.mcpServerNames,
+  clientExecutionRules: integrationAccessKeyTable.clientExecutionRules,
+  allowClientDeclaredTools: integrationAccessKeyTable.allowClientDeclaredTools,
+  plantCanaryTokens: integrationAccessKeyTable.plantCanaryTokens,
+}
+
+type IntegrationKeyMetadata = Pick<IntegrationKeyRecord, keyof typeof integrationKeyMetadataColumns>
 
 const integrationModelRef = /^[a-z0-9_-]+:[^:,\u0000-\u001f\u007f]+$/
 
@@ -192,23 +236,27 @@ export interface SelectableModel {
 }
 
 export async function listSelectableModels(tenantId: string): Promise<SelectableModel[]> {
-  const rows = await withTenantDbTransaction(tenantId, async (tx) =>
-    tx
-      .select({
-        providerId: llmConfigTable.providerId,
-        modelId: llmConfigTable.modelId,
-        allowedRoleIds: llmConfigTable.allowedRoleIds,
-      })
-      .from(llmConfigTable)
-      .where(
-        and(
-          eq(llmConfigTable.tenantId, tenantId),
-          eq(llmConfigTable.enabled, true),
-          eq(llmConfigTable.modelType, "llm"),
+  const [rows, paused] = await Promise.all([
+    withTenantDbTransaction(tenantId, async (tx) =>
+      tx
+        .select({
+          id: llmConfigTable.id,
+          providerId: llmConfigTable.providerId,
+          modelId: llmConfigTable.modelId,
+          allowedRoleIds: llmConfigTable.allowedRoleIds,
+        })
+        .from(llmConfigTable)
+        .where(
+          and(
+            eq(llmConfigTable.tenantId, tenantId),
+            eq(llmConfigTable.enabled, true),
+            eq(llmConfigTable.modelType, "llm"),
+          ),
         ),
-      ),
-  )
-  return rows
+    ),
+    EditionLimitState.pausedModelIds(tenantId),
+  ])
+  return EditionLimitState.withoutPaused(rows, paused)
     .map((row) => ({
       ref: `${row.providerId}:${row.modelId}`,
       providerId: row.providerId,
@@ -276,6 +324,8 @@ export async function purgeExpiredRotationReceipt(row: {
   if (!rotationReceiptIsPurgeable(row)) {
     return
   }
+  const { rotationReceiptTokenEnc, rotationReceiptExpiresAt } = row
+  if (!rotationReceiptTokenEnc) return
   await withTenantDbTransaction(row.tenantId, async (tx) => {
     await tx
       .update(integrationAccessKeyTable)
@@ -285,7 +335,66 @@ export async function purgeExpiredRotationReceipt(row: {
         rotationReceiptTokenEnc: null,
         rotationReceiptExpiresAt: null,
       })
-      .where(and(eq(integrationAccessKeyTable.id, row.id), eq(integrationAccessKeyTable.tenantId, row.tenantId)))
+      .where(
+        and(
+          eq(integrationAccessKeyTable.id, row.id),
+          eq(integrationAccessKeyTable.tenantId, row.tenantId),
+          eq(integrationAccessKeyTable.rotationReceiptTokenEnc, rotationReceiptTokenEnc),
+          rotationReceiptExpiresAt
+            ? eq(integrationAccessKeyTable.rotationReceiptExpiresAt, rotationReceiptExpiresAt)
+            : isNull(integrationAccessKeyTable.rotationReceiptExpiresAt),
+        ),
+      )
+  })
+}
+
+export async function purgeExpiredIntegrationKeyArtifacts(tenantId: string): Promise<number> {
+  const table = integrationAccessKeyTable
+  const cutoff = new Date(nowMs())
+  return withTenantDbTransaction(tenantId, async (tx) => {
+    const revokedOrExpired = or(eq(table.revoked, true), lte(table.expiresAt, cutoff))
+    const receipts = tx
+      .select({ id: table.id })
+      .from(table)
+      .where(
+        and(
+          eq(table.tenantId, tenantId),
+          isNotNull(table.rotationReceiptTokenEnc),
+          or(revokedOrExpired, isNull(table.rotationReceiptExpiresAt), lte(table.rotationReceiptExpiresAt, cutoff)),
+        ),
+      )
+      .orderBy(table.id)
+      .limit(256)
+      .for("update", { skipLocked: true })
+    const removedReceipts = await tx
+      .update(table)
+      .set({
+        rotationReceiptIdempotencyKey: null,
+        rotationReceiptOverlapSeconds: null,
+        rotationReceiptTokenEnc: null,
+        rotationReceiptExpiresAt: null,
+      })
+      .where(and(eq(table.tenantId, tenantId), inArray(table.id, receipts)))
+      .returning({ id: table.id })
+    const predecessors = tx
+      .select({ id: table.id })
+      .from(table)
+      .where(
+        and(
+          eq(table.tenantId, tenantId),
+          isNotNull(table.previousTokenHash),
+          or(revokedOrExpired, isNull(table.previousTokenExpiresAt), lte(table.previousTokenExpiresAt, cutoff)),
+        ),
+      )
+      .orderBy(table.id)
+      .limit(256)
+      .for("update", { skipLocked: true })
+    const removedPredecessors = await tx
+      .update(table)
+      .set({ previousTokenHash: null, previousTokenExpiresAt: null })
+      .where(and(eq(table.tenantId, tenantId), inArray(table.id, predecessors)))
+      .returning({ id: table.id })
+    return removedReceipts.length + removedPredecessors.length
   })
 }
 
@@ -315,6 +424,14 @@ export async function integrationKeyHasEnabledAssignedUser(row: IntegrationKeyRe
   if (row.assignedUserId && row.actingUserId !== row.assignedUserId) {
     return false
   }
+  if (row.approvalId && !(await integrationKeyHasActiveApproval(row))) return false
+  const { serviceAccountId } = row
+  if (serviceAccountId) {
+    const account = await withTenantDbTransaction(row.tenantId, (tx) =>
+      findEnabledIntegrationServiceAccount(tx, row.tenantId, serviceAccountId),
+    )
+    if (!account || account.actingUserId !== row.actingUserId || row.assignedUserId) return false
+  }
 
   const subjectId = row.assignedUserId ?? row.actingUserId
   const subject = await withTenantDbTransaction(row.tenantId, async (tx) => {
@@ -338,6 +455,33 @@ export async function integrationKeyHasEnabledAssignedUser(row: IntegrationKeyRe
   return row.assignedUserId ? !isIntegrationServiceUser(subject) : isIntegrationServiceUser(subject)
 }
 
+async function integrationKeyHasActiveApproval(row: IntegrationKeyRecord, lock?: "share"): Promise<boolean> {
+  const { approvalId, assignedUserId } = row
+  if (!approvalId) return true
+  if (!assignedUserId || row.serviceAccountId || assignedUserId !== row.actingUserId) return false
+  return Boolean(
+    await withTenantDbTransaction(row.tenantId, (tx) =>
+      findActiveIntegrationKeyApproval(tx, row.tenantId, assignedUserId, approvalId, lock),
+    ),
+  )
+}
+
+export async function findEnabledIntegrationServiceAccount(tx: TenantTransaction, tenantId: string, id: string) {
+  const [account] = await tx
+    .select({ actingUserId: integrationServiceAccountTable.actingUserId })
+    .from(integrationServiceAccountTable)
+    .where(
+      and(
+        eq(integrationServiceAccountTable.tenantId, tenantId),
+        eq(integrationServiceAccountTable.id, id),
+        eq(integrationServiceAccountTable.enabled, true),
+      ),
+    )
+    .limit(1)
+    .for("share")
+  return account
+}
+
 export async function integrationKeyAssignedPersonDisabled(row: IntegrationKeyRecord): Promise<boolean> {
   const assignedUserId = row.assignedUserId
   if (!assignedUserId || row.actingUserId !== assignedUserId) return false
@@ -353,7 +497,11 @@ export async function integrationKeyAssignedPersonDisabled(row: IntegrationKeyRe
 }
 
 export async function integrationKeyRolesBelongToTenant(row: IntegrationKeyRecord): Promise<boolean> {
-  if (!Array.isArray(row.roleIds) || row.roleIds.length === 0) {
+  if (
+    !Array.isArray(row.roleIds) ||
+    row.roleIds.length === 0 ||
+    row.roleIds.length > IntegrationAccessKey.MAX_ROLE_IDS
+  ) {
     return false
   }
 
@@ -391,6 +539,16 @@ export async function rotateIntegrationKeyToken(params: {
     }
     if (existing.revoked) {
       throw new ApiError(409, "cannot rotate a revoked integration access key")
+    }
+    if (
+      existing.approvalId &&
+      (!integrationKeyIsUsable(existing) || !(await integrationKeyHasActiveApproval(existing, "share")))
+    ) {
+      throw new ApiError(409, "integration access key is inactive")
+    }
+    if (existing.serviceAccountId) {
+      const account = await findEnabledIntegrationServiceAccount(tx, params.tenantId, existing.serviceAccountId)
+      if (!account || !integrationKeyIsUsable(existing)) throw new ApiError(409, "integration access key is inactive")
     }
 
     const overlapSeconds = params.overlapSeconds ?? 0
@@ -462,6 +620,11 @@ export async function rotateIntegrationKeyTokenByCurrentHash(params: {
       .limit(1)
       .for("update")
     if (!existing || !integrationKeyIsUsable(existing)) throw selfRotationKeyNotFound()
+    if (!(await integrationKeyHasActiveApproval(existing, "share"))) throw selfRotationKeyNotFound()
+    if (existing.serviceAccountId) {
+      const account = await findEnabledIntegrationServiceAccount(tx, params.tenantId, existing.serviceAccountId)
+      if (!account) throw selfRotationKeyNotFound()
+    }
     if (!existing.selfRotationEnabled) throw selfRotationNotEnabled()
     if (integrationKeyMayReplayRotationReceipt(existing, params.tokenHash, params.idempotencyKey)) {
       if (existing.rotationReceiptOverlapSeconds !== params.overlapSeconds) {
@@ -479,8 +642,13 @@ export async function rotateIntegrationKeyTokenByCurrentHash(params: {
         },
         "integration_access_key.rotation_receipt_token",
       )
-      if (receipt.token.startsWith(TOKEN_PREFIX))
+      if (
+        typeof receipt.token === "string" &&
+        receipt.token.startsWith(TOKEN_PREFIX) &&
+        (await hashIntegrationToken(receipt.token)) === existing.tokenHash
+      ) {
         return { row: existing, plaintextToken: receipt.token, replayed: true }
+      }
       throw new ApiError(409, "rotation receipt is invalid")
     }
     if (existing.tokenHash !== params.tokenHash) throw selfRotationNotEnabled()
@@ -552,6 +720,11 @@ export async function getIntegrationKeyRotationDueByCurrentHash(params: {
       )
       .limit(1)
     if (!row || !integrationKeyIsUsable(row)) throw selfRotationKeyNotFound()
+    if (!(await integrationKeyHasActiveApproval(row))) throw selfRotationKeyNotFound()
+    if (row.serviceAccountId) {
+      const account = await findEnabledIntegrationServiceAccount(tx, params.tenantId, row.serviceAccountId)
+      if (!account) throw selfRotationKeyNotFound()
+    }
     if (!row.selfRotationEnabled) throw selfRotationNotEnabled()
     if (!row.rotationIntervalHours) return { dueAt: null, due: false }
     const base = (row.rotatedAt ?? row.createdAt).getTime()
@@ -577,12 +750,14 @@ export function integrationKeyTokenIsUsable(row: IntegrationKeyRecord, tokenHash
   return Number.isFinite(previousExpiresAt) && previousExpiresAt > nowMs()
 }
 
-export function toIntegrationKeyInfo(row: IntegrationKeyRecord) {
+export function toIntegrationKeyInfo(row: IntegrationKeyMetadata) {
   return {
     id: row.id,
     tenantId: row.tenantId,
     actingUserId: row.actingUserId,
     assignedUserId: row.assignedUserId ?? null,
+    ...(row.serviceAccountId ? { serviceAccountId: row.serviceAccountId } : {}),
+    ...(row.approvalId ? { approvalId: row.approvalId } : {}),
     agentRegistrationId: row.agentRegistrationId,
     label: row.label,
     roleIds: row.roleIds,
@@ -600,6 +775,7 @@ export function toIntegrationKeyInfo(row: IntegrationKeyRecord) {
     selfRotationEnabled: row.selfRotationEnabled,
     rotationIntervalHours: row.rotationIntervalHours,
     mcpServerNames: row.mcpServerNames ?? [],
+    clientExecutionRules: row.clientExecutionRules,
     allowClientDeclaredTools: row.allowClientDeclaredTools ?? false,
     plantCanaryTokens: row.plantCanaryTokens ?? true,
   }

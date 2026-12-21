@@ -22,6 +22,7 @@ const SIGNED_IN = {
   refreshToken: null,
   normalized: { tenantDirectoryId: "dir", userId: "u1", email: "u1@example.com", displayName: "U1", groups: [] },
 }
+let exchangeNormalized: Record<string, unknown> = SIGNED_IN.normalized
 const realEnterpriseLoader = await import("#lib/server/enterprise-loader.ts")
 
 const actualEnv = await import("#runtime-env")
@@ -47,12 +48,25 @@ mock.module("#lib/server/enterprise-loader.ts", () => ({
     OidcLoginError,
     completeOidcCodeExchange: async (input: Record<string, unknown>) => {
       exchangeInputs.push(input)
-      if (exchangeSucceeds) return SIGNED_IN
+      if (exchangeSucceeds) return { ...SIGNED_IN, normalized: exchangeNormalized }
       throw exchangeFailure
     },
   }),
 }))
-mock.module("#lib/server/auto-provision.ts", () => ({ ensureTenant: async () => "t", ensureUser: async () => {} }))
+let ensuredUsers: Record<string, unknown>[] = []
+mock.module("#lib/server/auto-provision.ts", () => ({
+  ensureTenant: async () => "t",
+  ensureUser: async (input: Record<string, unknown>) => {
+    ensuredUsers.push(input)
+    return { id: "user-row", created: false }
+  },
+  applyProvisioningDepartmentRules: async (input: Record<string, unknown>, user: Record<string, unknown>) => {
+    rulesApplied.push({ input, user })
+  },
+}))
+let rulesApplied: Array<{ input: Record<string, unknown>; user: Record<string, unknown> }> = []
+let callerSuspended = false
+let credentialsEnabled = true
 let sessionsEstablished = 0
 mock.module("#lib/server/session-cookies.ts", () => ({
   establishBrowserSession: async () => {
@@ -60,8 +74,16 @@ mock.module("#lib/server/session-cookies.ts", () => ({
   },
 }))
 mock.module("#lib/server/auth.ts", () => ({ auditAuthEvent: async () => {} }))
-mock.module("#lib/server/account-suspension.ts", () => ({ assertCallerNotSuspended: async () => {} }))
-mock.module("#lib/server/credential-state-store.ts", () => ({ CredentialStateStore: { read: async () => null } }))
+mock.module("#lib/server/account-suspension.ts", () => ({
+  assertCallerNotSuspended: async () => {
+    if (callerSuspended) throw Object.assign(new Error("suspended"), { status: 403 })
+  },
+}))
+mock.module("#lib/server/credential-state-store.ts", () => ({
+  CredentialStateStore: {
+    read: async () => (credentialsEnabled ? null : { enabled: false, credentialVersion: 0, tokensValidAfter: null }),
+  },
+}))
 mock.module("#lib/server/application-log-sink.ts", () => ({
   enqueueApplicationLog: () => {},
   drainApplicationLogs: async () => true,
@@ -86,7 +108,12 @@ let spies: ReturnType<typeof spyOn>[] = []
 beforeEach(() => {
   logged = []
   exchangeInputs = []
+  ensuredUsers = []
   exchangeSucceeds = false
+  exchangeNormalized = SIGNED_IN.normalized
+  rulesApplied = []
+  callerSuspended = false
+  credentialsEnabled = true
   sessionsEstablished = 0
   spies = (["info", "warn", "error"] as const).map((level) =>
     spyOn(logger, level).mockImplementation((message: string, context?: Record<string, unknown>) => {
@@ -163,6 +190,44 @@ describe("POST /api/v1/browser-sessions authorization code success", () => {
     expect(response.headers.get("Location")).toBe("/api/v1/browser-sessions/current")
     expect(await response.json()).toEqual({ data: { passwordChangeRequired: false } })
     expect(sessionsEstablished).toBe(1)
+    expect(ensuredUsers).toEqual([
+      expect.objectContaining({ userId: "u1", interactiveSignIn: true, groupsClaimComplete: false }),
+    ])
+  })
+
+  it("tells the department rules the groups claim was complete only when the provider said so", async () => {
+    exchangeSucceeds = true
+    exchangeNormalized = { ...SIGNED_IN.normalized, groups: [], groupsClaimComplete: true }
+    const response = await postToken({ code: "abc", codeVerifier: "v".repeat(43), nonce: NONCE })
+    expect(response.status).toBe(201)
+    expect(ensuredUsers.at(-1)).toMatchObject({ interactiveSignIn: true, groupsClaimComplete: true })
+  })
+
+  it("applies department rules only once the person passed the account and console access checks", async () => {
+    exchangeSucceeds = true
+    const response = await postToken({ code: "abc", codeVerifier: "v".repeat(43), nonce: NONCE })
+    expect(response.status).toBe(201)
+    expect(ensuredUsers.at(-1)).toMatchObject({ deferDepartmentRules: true })
+    expect(rulesApplied).toEqual([
+      {
+        input: { tenantId: "t", idpGroupIds: [], interactiveSignIn: true, groupsClaimComplete: false },
+        user: { id: "user-row", created: false },
+      },
+    ])
+  })
+
+  it("applies no department rules to a person refused at sign-in", async () => {
+    exchangeSucceeds = true
+    idpConsoleAccess = false
+    await postToken({ code: "abc", codeVerifier: "v".repeat(43), nonce: NONCE })
+    idpConsoleAccess = true
+    credentialsEnabled = false
+    await postToken({ code: "abc", codeVerifier: "v".repeat(43), nonce: NONCE })
+    credentialsEnabled = true
+    callerSuspended = true
+    await postToken({ code: "abc", codeVerifier: "v".repeat(43), nonce: NONCE }).catch(() => null)
+    expect(sessionsEstablished).toBe(0)
+    expect(rulesApplied).toEqual([])
   })
 
   it("refuses an identity provider user whose roles carry no console_access, with no session", async () => {

@@ -1,6 +1,15 @@
-import { afterEach, describe, expect, it } from "bun:test"
+import { afterEach, beforeEach, describe, expect, it } from "bun:test"
 import path from "node:path"
 import { DeviceAuthorization } from "./device-authorization"
+
+const savedTransportEnvironment = process.env.ELLMGATE_ENV
+beforeEach(() => {
+  process.env.ELLMGATE_ENV = "development"
+})
+afterEach(() => {
+  if (savedTransportEnvironment === undefined) delete process.env.ELLMGATE_ENV
+  else process.env.ELLMGATE_ENV = savedTransportEnvironment
+})
 
 type AuthorizationCase = { name: string; body: unknown; expected: "malformed" | Record<string, unknown> }
 type PollCase = { name: string; status: number; body: string; expected: string }

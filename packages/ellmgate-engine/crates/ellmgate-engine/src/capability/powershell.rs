@@ -3,9 +3,10 @@ use std::sync::OnceLock;
 use regex::Regex;
 
 use super::Capability::{self, *};
+use super::analysis::located::{Located, Reach, Spelled};
 use super::analysis::{Analysis, Dialect, Scope, analyse_simple_redirects};
 use super::classes::ExecClass;
-use super::words::{Simple, Word};
+use super::words::{Simple, Stdin, Word};
 
 #[path = "powershell_lexer.rs"]
 mod lexer;
@@ -154,13 +155,82 @@ pub(super) fn analyse(text: &str, scope: &Scope<'_>) -> Analysis {
     scan_dotnet(&code, &mut analysis);
     super::readonly::powershell_code(&code, &mut analysis);
     let parsed = lexer::lex(&code);
+    let mut handled = Vec::new();
+    let mut previous: Option<&Simple> = None;
     for simple in &parsed.commands {
+        analysis.listing_feed = match previous {
+            Some(before) if simple.stdin == Stdin::Piped => {
+                super::located::feeds::powershell_roots(without_assignment(&before.words))
+            }
+            _ => Vec::new(),
+        };
+        super::located::grammar::powershell_simple(simple, &mut analysis);
+        let blocks = analysis.blocks;
+        super::located::changes::powershell(simple, &blocks, &mut analysis);
+        super::destinations::hidden_code(&simple.words, &mut analysis);
         classify(simple, scope, &mut analysis);
+        handled.extend(fed_block(simple, scope, &mut analysis));
+        previous = Some(simple);
     }
+    analysis.listing_feed = Vec::new();
     for body in &parsed.nested {
+        if let Some(at) = handled.iter().position(|done| done == body) {
+            handled.swap_remove(at);
+            continue;
+        }
         analysis.absorb(scope.nested(body, Dialect::PowerShell));
     }
     analysis
+}
+
+const PIPED_ITEMS: [&str; 6] = [
+    "$_",
+    "$_.fullname",
+    "$_.pspath",
+    "$psitem",
+    "$psitem.fullname",
+    "$psitem.pspath",
+];
+
+fn piped_item(located: Located, roots: &[Spelled]) -> Vec<Located> {
+    let item =
+        located.word.dynamic && PIPED_ITEMS.contains(&located.word.text.to_lowercase().as_str());
+    if !item {
+        return vec![located];
+    }
+    roots
+        .iter()
+        .map(|root| Located {
+            word: root.clone(),
+            reach: Reach::Fill,
+            ..located.clone()
+        })
+        .collect()
+}
+
+fn fed_block(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) -> Option<String> {
+    if analysis.listing_feed.is_empty() {
+        return None;
+    }
+    let words = without_assignment(&simple.words);
+    let [first, block] = words else {
+        return None;
+    };
+    let loops = matches!(first.lower().as_str(), "foreach-object" | "%" | "foreach");
+    let body = block
+        .text
+        .strip_prefix('{')
+        .and_then(|rest| rest.strip_suffix('}'))
+        .filter(|_| loops && !first.quoted)?
+        .to_string();
+    let mut inner = scope.nested(&body, Dialect::PowerShell);
+    let roots = analysis.listing_feed.clone();
+    inner.locations.located = std::mem::take(&mut inner.locations.located)
+        .into_iter()
+        .flat_map(|located| piped_item(located, &roots))
+        .collect();
+    analysis.absorb(inner);
+    Some(body)
 }
 
 fn is_value(word: &Word) -> bool {
@@ -193,19 +263,37 @@ const DEFINITIONS: &[&str] = &[
     "sequence",
 ];
 
-fn environment_assignment(words: &[Word], analysis: &mut Analysis) {
-    let assigns = words.len() >= 2 && ASSIGNMENT_OPERATORS.contains(&words[1].text.as_str());
-    let Some(name) = words
-        .first()
-        .filter(|_| assigns)
-        .and_then(|first| first.lower().strip_prefix("$env:").map(str::to_string))
-    else {
+fn assigned_environment(words: &[Word]) -> Option<(String, Word)> {
+    let first = words.first()?;
+    let lower = first.lower();
+    let name = lower.strip_prefix("$env:")?;
+    if words.len() >= 2 && ASSIGNMENT_OPERATORS.contains(&words[1].text.as_str()) {
+        return Some((name.to_string(), words.get(2).cloned().unwrap_or_default()));
+    }
+    let (name, _) = name.split_once('=')?;
+    let (_, value) = first.text.split_once('=')?;
+    let value = Word {
+        text: value.to_string(),
+        dynamic: value.contains(['$', '`']),
+        quoted: first.quoted,
+        split: false,
+    };
+    Some((name.to_string(), value))
+}
+
+fn environment_assignment(words: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) {
+    let Some((name, value)) = assigned_environment(words) else {
         return;
     };
     if super::known::loads_code(&name) {
         analysis.class(ExecClass::CodeLoading);
         analysis.refuse_read_only(format!("code-loading assignment {name}"));
     }
+    let assignment = Word {
+        text: format!("{name}={}", value.text),
+        ..value
+    };
+    super::code::transport_assignment(&assignment, Some(scope), analysis);
 }
 
 fn keyword(words: &[Word], analysis: &mut Analysis) {
@@ -221,12 +309,16 @@ fn keyword(words: &[Word], analysis: &mut Analysis) {
 }
 
 fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
+    if !scope.spend(analysis) {
+        return;
+    }
+    super::located::mentions::record(simple, without_assignment(&simple.words), analysis);
     analyse_simple_redirects(simple, analysis);
     if simple.background {
         analysis.class(ExecClass::Detached);
         analysis.refuse_read_only("background launch");
     }
-    environment_assignment(&simple.words, analysis);
+    environment_assignment(&simple.words, scope, analysis);
     let words = without_assignment(&simple.words);
     let Some(first) = words.first() else {
         return;
@@ -243,6 +335,10 @@ fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
             analysis.cannot_understand();
             return;
         }
+        if first.text == "." && Dialect::of_script(&target.text).is_some() {
+            analysis.absorb(scope.sourced_script(&target.text, None));
+            return;
+        }
         cmdlets::classify(&words[1..], &simple.stdin, scope, analysis);
         return;
     }
@@ -254,5 +350,7 @@ fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
         return;
     }
     super::readonly::check(Dialect::PowerShell, words, analysis);
+    super::credentials::record(&first.text, &words[1..], analysis);
+    super::located::zones::record(&first.lower(), &words[1..], analysis);
     cmdlets::classify(words, &simple.stdin, scope, analysis);
 }

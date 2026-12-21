@@ -296,6 +296,7 @@ fn nothing_allowed_means_no_organisation_default() {
 fn the_routing_text_is_the_last_user_message() {
     let messages = vec![
         ClientMessage {
+            reasoning_content: None,
             role: "user".into(),
             content: Some("first deploy".into()),
             tool_calls: None,
@@ -304,6 +305,7 @@ fn the_routing_text_is_the_last_user_message() {
             remote_image_urls: Vec::new(),
         },
         ClientMessage {
+            reasoning_content: None,
             role: "assistant".into(),
             content: Some("ok".into()),
             tool_calls: None,
@@ -312,6 +314,7 @@ fn the_routing_text_is_the_last_user_message() {
             remote_image_urls: Vec::new(),
         },
         ClientMessage {
+            reasoning_content: None,
             role: "user".into(),
             content: Some("second".into()),
             tool_calls: None,
@@ -320,6 +323,7 @@ fn the_routing_text_is_the_last_user_message() {
             remote_image_urls: Vec::new(),
         },
         ClientMessage {
+            reasoning_content: None,
             role: "tool".into(),
             content: Some("tool output deploy".into()),
             tool_calls: None,

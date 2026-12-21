@@ -32,6 +32,7 @@ fn integration_key() -> AuthContext {
             ip_allowlist: Arc::from([]),
             mcp_server_names: Arc::from([]),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: true,
         },
     )

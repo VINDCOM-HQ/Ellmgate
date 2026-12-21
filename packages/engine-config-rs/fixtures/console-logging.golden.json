@@ -91,6 +91,70 @@
         "personas": [
           {
             "name": "reviewer",
+            "harness": {
+              "version": 3,
+              "workingRules": "Read the whole diff before you comment.",
+              "toolSet": ["read", "grep", "glob", "bash", "task", "skill"],
+              "toolGuidance": {
+                "bash": "Run the project's tests only.",
+                "read": "Open whole files."
+              },
+              "delegation": {
+                "targets": ["researcher"],
+                "maxDepth": 1,
+                "maxParallel": 2,
+                "mode": "read_only",
+                "requireScope": false
+              },
+              "skills": ["security-review"],
+              "checkScripts": [
+                {
+                  "name": "lint",
+                  "interpreter": "sh",
+                  "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                  "content": "bun run lint\n"
+                }
+              ],
+              "triggers": [
+                {
+                  "event": "before_finish",
+                  "action": {
+                    "kind": "run_script",
+                    "script": "lint"
+                  }
+                },
+                {
+                  "event": "subagent_finished",
+                  "action": {
+                    "kind": "delegate_check",
+                    "persona": "researcher",
+                    "prompt": "Check the facts it reported."
+                  }
+                },
+                {
+                  "event": "check_failed",
+                  "action": {
+                    "kind": "remind",
+                    "text": "Fix the lint errors before you finish."
+                  }
+                }
+              ],
+              "limits": {
+                "maxSteps": 60,
+                "wallTimeMinutes": 30,
+                "maxRetries": 2
+              },
+              "improvement": {
+                "mode": "offer",
+                "candidates": 2,
+                "spendCeilingUsd": 2.5
+              },
+              "lessons": {
+                "enabled": true,
+                "maxKept": 20
+              }
+            },
+            "apps": ["desktop", "tui"],
             "description": "Reviews changes",
             "role": "primary",
             "prompt": "Review the change set.",
@@ -412,6 +476,21 @@
         "trustedCaCertificates": ["-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----"],
         "documents": {
           "pagePreviewsToModel": true
+        },
+        "agentAvailability": {
+          "build": ["desktop", "tui", "vscode"],
+          "explore": ["desktop"]
+        },
+        "subagentPolicy": {
+          "maxDepth": 2,
+          "maxRunning": 4,
+          "maxQueued": 16,
+          "maxHeavyShell": 2,
+          "resourceBufferPercent": 25
+        },
+        "improvementPolicy": {
+          "agents": ["reviewer", "build"],
+          "lessons": true
         },
         "extensions": {
           "exampleExtension": {
@@ -512,6 +591,70 @@
         "personas": [
           {
             "name": "reviewer",
+            "harness": {
+              "version": 3,
+              "workingRules": "Read the whole diff before you comment.",
+              "toolSet": ["read", "grep", "glob", "bash", "task", "skill"],
+              "toolGuidance": {
+                "bash": "Run the project's tests only.",
+                "read": "Open whole files."
+              },
+              "delegation": {
+                "targets": ["researcher"],
+                "maxDepth": 1,
+                "maxParallel": 2,
+                "mode": "read_only",
+                "requireScope": false
+              },
+              "skills": ["security-review"],
+              "checkScripts": [
+                {
+                  "name": "lint",
+                  "interpreter": "sh",
+                  "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                  "content": "bun run lint\n"
+                }
+              ],
+              "triggers": [
+                {
+                  "event": "before_finish",
+                  "action": {
+                    "kind": "run_script",
+                    "script": "lint"
+                  }
+                },
+                {
+                  "event": "subagent_finished",
+                  "action": {
+                    "kind": "delegate_check",
+                    "persona": "researcher",
+                    "prompt": "Check the facts it reported."
+                  }
+                },
+                {
+                  "event": "check_failed",
+                  "action": {
+                    "kind": "remind",
+                    "text": "Fix the lint errors before you finish."
+                  }
+                }
+              ],
+              "limits": {
+                "maxSteps": 60,
+                "wallTimeMinutes": 30,
+                "maxRetries": 2
+              },
+              "improvement": {
+                "mode": "offer",
+                "candidates": 2,
+                "spendCeilingUsd": 2.5
+              },
+              "lessons": {
+                "enabled": true,
+                "maxKept": 20
+              }
+            },
+            "apps": ["desktop", "tui"],
             "description": "Reviews changes",
             "role": "primary",
             "prompt": "Review the change set.",
@@ -833,6 +976,21 @@
         "trustedCaCertificates": ["-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----"],
         "documents": {
           "pagePreviewsToModel": true
+        },
+        "agentAvailability": {
+          "build": ["desktop", "tui", "vscode"],
+          "explore": ["desktop"]
+        },
+        "subagentPolicy": {
+          "maxDepth": 2,
+          "maxRunning": 4,
+          "maxQueued": 16,
+          "maxHeavyShell": 2,
+          "resourceBufferPercent": 25
+        },
+        "improvementPolicy": {
+          "agents": ["reviewer", "build"],
+          "lessons": true
         },
         "extensions": {
           "exampleExtension": {
@@ -936,6 +1094,70 @@
         "personas": [
           {
             "name": "reviewer",
+            "harness": {
+              "version": 3,
+              "workingRules": "Read the whole diff before you comment.",
+              "toolSet": ["read", "grep", "glob", "bash", "task", "skill"],
+              "toolGuidance": {
+                "bash": "Run the project's tests only.",
+                "read": "Open whole files."
+              },
+              "delegation": {
+                "targets": ["researcher"],
+                "maxDepth": 1,
+                "maxParallel": 2,
+                "mode": "read_only",
+                "requireScope": false
+              },
+              "skills": ["security-review"],
+              "checkScripts": [
+                {
+                  "name": "lint",
+                  "interpreter": "sh",
+                  "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                  "content": "bun run lint\n"
+                }
+              ],
+              "triggers": [
+                {
+                  "event": "before_finish",
+                  "action": {
+                    "kind": "run_script",
+                    "script": "lint"
+                  }
+                },
+                {
+                  "event": "subagent_finished",
+                  "action": {
+                    "kind": "delegate_check",
+                    "persona": "researcher",
+                    "prompt": "Check the facts it reported."
+                  }
+                },
+                {
+                  "event": "check_failed",
+                  "action": {
+                    "kind": "remind",
+                    "text": "Fix the lint errors before you finish."
+                  }
+                }
+              ],
+              "limits": {
+                "maxSteps": 60,
+                "wallTimeMinutes": 30,
+                "maxRetries": 2
+              },
+              "improvement": {
+                "mode": "offer",
+                "candidates": 2,
+                "spendCeilingUsd": 2.5
+              },
+              "lessons": {
+                "enabled": true,
+                "maxKept": 20
+              }
+            },
+            "apps": ["desktop", "tui"],
             "description": "Reviews changes",
             "role": "primary",
             "prompt": "Review the change set.",
@@ -1257,6 +1479,21 @@
         "trustedCaCertificates": ["-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----"],
         "documents": {
           "pagePreviewsToModel": true
+        },
+        "agentAvailability": {
+          "build": ["desktop", "tui", "vscode"],
+          "explore": ["desktop"]
+        },
+        "subagentPolicy": {
+          "maxDepth": 2,
+          "maxRunning": 4,
+          "maxQueued": 16,
+          "maxHeavyShell": 2,
+          "resourceBufferPercent": 25
+        },
+        "improvementPolicy": {
+          "agents": ["reviewer", "build"],
+          "lessons": true
         },
         "extensions": {
           "exampleExtension": {
@@ -1364,6 +1601,70 @@
         "personas": [
           {
             "name": "reviewer",
+            "harness": {
+              "version": 3,
+              "workingRules": "Read the whole diff before you comment.",
+              "toolSet": ["read", "grep", "glob", "bash", "task", "skill"],
+              "toolGuidance": {
+                "bash": "Run the project's tests only.",
+                "read": "Open whole files."
+              },
+              "delegation": {
+                "targets": ["researcher"],
+                "maxDepth": 1,
+                "maxParallel": 2,
+                "mode": "read_only",
+                "requireScope": false
+              },
+              "skills": ["security-review"],
+              "checkScripts": [
+                {
+                  "name": "lint",
+                  "interpreter": "sh",
+                  "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                  "content": "bun run lint\n"
+                }
+              ],
+              "triggers": [
+                {
+                  "event": "before_finish",
+                  "action": {
+                    "kind": "run_script",
+                    "script": "lint"
+                  }
+                },
+                {
+                  "event": "subagent_finished",
+                  "action": {
+                    "kind": "delegate_check",
+                    "persona": "researcher",
+                    "prompt": "Check the facts it reported."
+                  }
+                },
+                {
+                  "event": "check_failed",
+                  "action": {
+                    "kind": "remind",
+                    "text": "Fix the lint errors before you finish."
+                  }
+                }
+              ],
+              "limits": {
+                "maxSteps": 60,
+                "wallTimeMinutes": 30,
+                "maxRetries": 2
+              },
+              "improvement": {
+                "mode": "offer",
+                "candidates": 2,
+                "spendCeilingUsd": 2.5
+              },
+              "lessons": {
+                "enabled": true,
+                "maxKept": 20
+              }
+            },
+            "apps": ["desktop", "tui"],
             "description": "Reviews changes",
             "role": "primary",
             "prompt": "Review the change set.",
@@ -1685,6 +1986,21 @@
         "trustedCaCertificates": ["-----BEGIN CERTIFICATE-----\nFIXTURE\n-----END CERTIFICATE-----"],
         "documents": {
           "pagePreviewsToModel": true
+        },
+        "agentAvailability": {
+          "build": ["desktop", "tui", "vscode"],
+          "explore": ["desktop"]
+        },
+        "subagentPolicy": {
+          "maxDepth": 2,
+          "maxRunning": 4,
+          "maxQueued": 16,
+          "maxHeavyShell": 2,
+          "resourceBufferPercent": 25
+        },
+        "improvementPolicy": {
+          "agents": ["reviewer", "build"],
+          "lessons": true
         },
         "extensions": {
           "exampleExtension": {

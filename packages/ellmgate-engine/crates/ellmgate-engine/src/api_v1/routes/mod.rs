@@ -3,6 +3,7 @@ use axum::routing::{MethodFilter, MethodRouter, on};
 use crate::AppState;
 
 mod catalog;
+mod improvements;
 mod interactions;
 mod messages;
 mod outcome;
@@ -10,8 +11,11 @@ mod policy;
 mod providers;
 mod recovery_notices;
 mod rewind;
+mod sub_agent_status;
+mod sub_agents;
 mod system;
 mod terminals;
+mod trigger_results;
 mod turns;
 mod workspaces;
 
@@ -66,12 +70,15 @@ fn session_routes(operation: &str, filter: MethodFilter) -> Option<MethodRouter<
     use crate::session as sessions;
     Some(match operation {
         "listSessions" => on(filter, sessions::list_sessions),
+        "searchSessions" => on(filter, sessions::search_sessions),
         "createSession" => on(filter, sessions::create_session_handler),
         "listSessionActivity" => on(filter, sessions::list_session_activity),
         "getSession" => on(filter, sessions::get_session),
         "updateSession" => on(filter, sessions::update_session),
         "deleteSession" => on(filter, sessions::delete_session),
         "listChildSessions" => on(filter, sessions::list_child_sessions),
+        "listSubAgents" => on(filter, sub_agents::list_sub_agents),
+        "listTriggerResults" => on(filter, trigger_results::list_trigger_results),
         "forkSession" => on(filter, sessions::fork_session),
         "cancelTurn" => on(filter, sessions::cancel_turn),
         "getSessionPlan" => on(filter, sessions::get_session_plan),
@@ -97,6 +104,7 @@ fn session_routes(operation: &str, filter: MethodFilter) -> Option<MethodRouter<
 fn turn_routes(operation: &str, filter: MethodFilter) -> Option<MethodRouter<AppState>> {
     Some(match operation {
         "startTurn" => on(filter, turns::start_turn),
+        "startImprovement" => on(filter, improvements::start_improvement),
         "steerTurn" => on(filter, turns::steer_turn),
         "runSlashCommand" => on(filter, turns::run_slash_command),
         "runShellCommand" => on(filter, turns::run_shell_command),
@@ -124,6 +132,11 @@ fn device_routes(operation: &str, filter: MethodFilter) -> Option<MethodRouter<A
         "getMemoryStatus" => on(filter, crate::memory::get_memory_status),
         "recallMemories" => on(filter, crate::memory::recall_memories),
         "forgetMemory" => on(filter, crate::memory::forget_memory),
+        "listLessons" => on(filter, crate::lessons::routes::list_lessons),
+        "clearLessons" => on(filter, crate::lessons::routes::clear_lessons),
+        "deleteLesson" => on(filter, crate::lessons::routes::delete_lesson),
+        "keepLesson" => on(filter, crate::lessons::routes::keep_lesson),
+        "discardLesson" => on(filter, crate::lessons::routes::discard_lesson),
         "listTerminals" => on(filter, terminals::list_terminals),
         "createTerminal" => on(filter, terminals::create_terminal),
         "getTerminal" => on(filter, terminals::get_terminal),

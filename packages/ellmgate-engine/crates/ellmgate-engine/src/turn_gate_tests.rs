@@ -835,7 +835,7 @@ fn an_enrolled_device_is_ready_once_its_verified_provisioned_config_is_applied()
 }
 
 #[test]
-fn a_cached_config_past_its_offline_ttl_refuses_turns_until_the_console_confirms_it() {
+fn only_a_fresh_signed_config_lifts_the_offline_ttl_refusal() {
     let fixture = ManagedFixture::new("e2e-offline-expired", true);
     let managed = fixture.root.join("managed");
     let project = fixture.root.join("project");
@@ -859,10 +859,13 @@ fn a_cached_config_past_its_offline_ttl_refuses_turns_until_the_console_confirms
             "configTtlHours": 1
         }),
     );
-    let confirmed = with_enrolled_anchor(|| check_turn(&directory, &requested));
+    let unsigned_confirmation = with_enrolled_anchor(|| check_turn(&directory, &requested));
+    write_enrolled_meta(&managed, now, 1);
+    let signed_refresh = with_enrolled_anchor(|| check_turn(&directory, &requested));
     assert_eq!(expired, Some(Refusal::ConfigOfflineExpired));
     assert_eq!(within_ttl, None);
-    assert_eq!(confirmed, None, "a console confirmation lifts the block");
+    assert_eq!(unsigned_confirmation, Some(Refusal::ConfigOfflineExpired));
+    assert_eq!(signed_refresh, None);
 }
 
 #[test]

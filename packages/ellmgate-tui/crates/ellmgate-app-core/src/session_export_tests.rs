@@ -145,7 +145,7 @@ fn colleague_flow_runs_purpose_audience_expiry_preview_confirm() {
     assert_eq!(audience.users, Some(vec![String::from("u1")]));
     let departments = audience.departments.unwrap_or_default();
     assert_eq!(departments.len(), 1);
-    assert!(departments[0].include_sub_departments);
+    assert!(!departments[0].include_sub_departments);
     assert_eq!(audience.access, Some(ExportAccess::View));
 
     state.apply_receipt(Ok(receipt()));
@@ -155,6 +155,23 @@ fn colleague_flow_runs_purpose_audience_expiry_preview_confirm() {
         ShareCommand::Copy(String::from("0f8fad5b-d9cb-469f-a165-70867728950e"))
     );
     assert_eq!(state.handle_key(KeyCode::Enter), ShareCommand::Close);
+}
+
+#[test]
+fn extending_a_department_audience_requires_a_choice_and_current_permission() {
+    let mut state = dialog(vec![ExportPurpose::Colleague]);
+    state.handle_key(KeyCode::Enter);
+    state.apply_search("", Ok(search()));
+    state.cursor = 2;
+    state.handle_key(KeyCode::Char(' '));
+    assert!(state.can_include_sub_departments());
+    state.handle_key(KeyCode::Tab);
+    assert!(state.build_audience().departments.unwrap_or_default()[0].include_sub_departments);
+    let mut restricted = search();
+    restricted.audience.include_sub_departments = false;
+    state.apply_search("", Ok(restricted));
+    state.handle_key(KeyCode::Tab);
+    assert!(!state.build_audience().departments.unwrap_or_default()[0].include_sub_departments);
 }
 
 #[test]

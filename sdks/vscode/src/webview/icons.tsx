@@ -28,6 +28,15 @@ export function ArrowUpIcon(props: { size?: number }) {
   )
 }
 
+export function ArrowLeftIcon(props: { size?: number }) {
+  return (
+    <Icon size={props.size}>
+      <path d="m12 19-7-7 7-7" />
+      <path d="M19 12H5" />
+    </Icon>
+  )
+}
+
 export function SquareIcon(props: { size?: number }) {
   return (
     <Icon size={props.size}>
@@ -153,6 +162,15 @@ export function PaperclipIcon(props: { size?: number }) {
   return (
     <Icon size={props.size}>
       <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+    </Icon>
+  )
+}
+
+export function BookIcon(props: { size?: number }) {
+  return (
+    <Icon size={props.size}>
+      <path d="M12 7v14" />
+      <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
     </Icon>
   )
 }

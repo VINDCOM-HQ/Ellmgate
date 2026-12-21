@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { OidcDiscovery } from "./discovery"
 import type { DiscoveryDocument } from "./types"
 import {
@@ -15,7 +16,7 @@ export namespace OidcAuthProvider {
   export const Config = z.object({
     discoveryUrl: z.string().url(),
     clientId: z.string(),
-    redirectUri: z.string().url().default("http://127.0.0.1:19284/auth/callback"),
+    redirectUri: z.string().url().default("https://127.0.0.1:19284/auth/callback"),
     scopes: z.array(z.string()).default(["openid", "profile", "email", "offline_access"]),
     adminConsoleUrl: z.string().url(),
     tenantId: z.string().optional(),
@@ -33,6 +34,11 @@ export namespace OidcAuthProvider {
     scope: z.string().optional(),
   })
   export type TokenSet = z.infer<typeof TokenSet>
+
+  export function requireRedirectTransport(uri: string): void {
+    if (uri === "tauri://localhost/auth/callback") return
+    requireHttpTransport(uri)
+  }
 
   function getDiscovery(discoveryUrl: string): Promise<DiscoveryDocument> {
     return OidcDiscovery.fetch(discoveryUrl)
@@ -77,6 +83,7 @@ export namespace OidcAuthProvider {
     state: string,
     nonce?: string,
   ): Promise<string> {
+    requireRedirectTransport(config.redirectUri)
     const discovery = await getDiscovery(config.discoveryUrl)
     const codeChallenge = await generateCodeChallenge(codeVerifier)
     const params = new URLSearchParams({
@@ -191,6 +198,7 @@ export namespace OidcAuthProvider {
   }
 
   export async function exchangeCode(config: Config, code: string, codeVerifier: string): Promise<TokenSet> {
+    requireRedirectTransport(config.redirectUri)
     const discovery = await getDiscovery(config.discoveryUrl)
     const token = await OidcTokenEndpoint.post({
       endpoint: discovery.token_endpoint,

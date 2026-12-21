@@ -2,7 +2,7 @@ import { z } from "zod"
 import { requireAnyPermission } from "#lib/server/department-auth.ts"
 import { requireIdentityProviderLicence } from "#lib/server/identity-provider-licence.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
-import { ApiError, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
+import { ApiError, NO_STORE_HEADERS, handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
 import { deleteIdpRule, getIdpRule, updateIdpRule } from "#lib/server/department-utils.ts"
 import { DepartmentIdpRules } from "#lib/department-idp-rules.ts"
 import type { RequestHandler } from "./$types"
@@ -23,8 +23,9 @@ async function existingRule(tenantId: string, params: unknown) {
 export const GET: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireAnyPermission(request, ["manage_departments", "view_configuration"])
+    await requireIdentityProviderLicence()
     const rule = await existingRule(auth.tenantId, params)
-    return Response.json({ data: rule })
+    return Response.json({ data: rule }, { headers: NO_STORE_HEADERS })
   } catch (e) {
     return handleError(e)
   }

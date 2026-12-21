@@ -4,6 +4,7 @@ use std::sync::PoisonError;
 use std::time::Duration;
 
 use crate::enterprise::{LoginFreshness, SignInPrompt};
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 
 use super::*;
@@ -58,6 +59,23 @@ fn opens(result: bool) -> impl Fn(&str) -> bool + Send + Sync {
     move |_| result
 }
 
+fn browser_callback(port: u16, opened: bool) -> impl Fn(&str) -> bool + Send + Sync {
+    move |_| {
+        tokio::spawn(async move {
+            let mut stream = tokio::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port))
+                .await
+                .expect("bound callback listener");
+            stream
+                .write_all(
+                    b"GET /auth/callback?error=access_denied HTTP/1.1\r\nHost: localhost\r\n\r\n",
+                )
+                .await
+                .expect("deliver browser callback");
+        });
+        opened
+    }
+}
+
 async fn sign_in(
     idp: &FakeIdp,
     setting: Option<&str>,
@@ -77,11 +95,11 @@ async fn sign_in(
         open_browser: open,
     };
     let outcome = tokio::time::timeout(
-        Duration::from_millis(1500),
+        Duration::from_secs(15),
         login_with(&settings, LoginFreshness::Standard, callback, environment),
     )
     .await
-    .unwrap_or_else(|_| Err(String::from("still waiting for the browser")));
+    .expect("sign-in fixture must complete");
     let prompts = seen.lock().unwrap_or_else(PoisonError::into_inner).clone();
     (outcome, prompts)
 }
@@ -165,10 +183,11 @@ async fn auto_falls_back_to_a_device_code_when_the_browser_cannot_be_launched() 
 async fn auto_on_a_local_desktop_opens_the_browser_on_the_bound_port() {
     let idp = approving_idp().await;
     let port = free_port().await;
-    let (outcome, prompts) = sign_in(&idp, None, LOCAL, &[port], &opens(true)).await;
+    let (outcome, prompts) =
+        sign_in(&idp, None, LOCAL, &[port], &browser_callback(port, true)).await;
     assert_eq!(
         outcome.err(),
-        Some(String::from("still waiting for the browser"))
+        Some(String::from("sign-in was rejected: access_denied"))
     );
     let [SignInPrompt::Browser { url }] = prompts.as_slice() else {
         panic!("expected one browser prompt, got {prompts:?}");
@@ -206,10 +225,17 @@ async fn explicit_loopback_reports_busy_ports_instead_of_falling_back() {
 async fn explicit_loopback_keeps_waiting_when_the_browser_cannot_be_launched() {
     let idp = approving_idp().await;
     let port = free_port().await;
-    let (outcome, prompts) = sign_in(&idp, Some("loopback"), LOCAL, &[port], &opens(false)).await;
+    let (outcome, prompts) = sign_in(
+        &idp,
+        Some("loopback"),
+        LOCAL,
+        &[port],
+        &browser_callback(port, false),
+    )
+    .await;
     assert_eq!(
         outcome.err(),
-        Some(String::from("still waiting for the browser"))
+        Some(String::from("sign-in was rejected: access_denied"))
     );
     assert!(matches!(prompts.as_slice(), [SignInPrompt::Browser { .. }]));
     assert!(idp.requests("/device").is_empty());

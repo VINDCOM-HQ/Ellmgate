@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import { fetch } from "undici"
+import { fetchEngine } from "../panel/engine-fetch"
 import { EngineEnrollment } from "@vindcom/platform-core/enrollment/engine-enrollment"
 import type { AgentConnection } from "../panel/agent-server"
 import {
@@ -15,7 +15,7 @@ export type EngineHost = {
 }
 
 const engineFetch: EngineFetch = async (url, init) => {
-  const response = await fetch(url, init)
+  const response = await fetchEngine(url, init)
   return { status: response.status, body: response.body }
 }
 

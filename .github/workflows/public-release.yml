@@ -119,9 +119,33 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       release: false
 
+  catalogue-key:
+    name: Validate the Community catalogue signing key
+    needs: resolve
+    if: needs.resolve.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: release-publish
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/prepare-toolchain
+        with:
+          bun-cache: "false"
+
+      - name: Validate the private key matches the configured public key
+        env:
+          RELEASE_CATALOG_PRIVATE_KEY: ${{ secrets.RELEASE_CATALOG_PRIVATE_KEY }}
+          UPDATE_CATALOG_PUBLIC_JWKS: ${{ vars.UPDATE_CATALOG_PUBLIC_JWKS }}
+        run: bun packaging/tools/community-release-catalog.ts --check-key
+
   images:
     name: Community images
-    needs: [resolve, desktop, vscode]
+    needs: [resolve, desktop, vscode, catalogue-key]
     if: needs.resolve.outputs.publish == 'true'
     permissions:
       contents: read
@@ -132,7 +156,7 @@ jobs:
       image: all
       push: true
       tag: ${{ needs.resolve.outputs.version }}
-      latest: true
+      latest: false
     secrets:
       DOCKERHUB_COMMUNITY_USERNAME: ${{ secrets.DOCKERHUB_COMMUNITY_USERNAME }}
       DOCKERHUB_COMMUNITY_TOKEN: ${{ secrets.DOCKERHUB_COMMUNITY_TOKEN }}
@@ -253,6 +277,32 @@ jobs:
             image_row "WebUI" webui "${WEBUI_DIGEST}"
           } > "${NOTES}"
 
+      - name: Check out the catalogue publisher
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: catalogue-publisher
+
+      - name: Set up the catalogue publisher
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: catalogue-publisher/package.json
+
+      - name: Install the catalogue publisher dependencies
+        working-directory: catalogue-publisher
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Sign the Community release catalogue
+        working-directory: catalogue-publisher
+        env:
+          RELEASE_VERSION: ${{ needs.resolve.outputs.version }}
+          RELEASE_CATALOG_PRIVATE_KEY: ${{ secrets.RELEASE_CATALOG_PRIVATE_KEY }}
+          UPDATE_CATALOG_PUBLIC_JWKS: ${{ vars.UPDATE_CATALOG_PUBLIC_JWKS }}
+          ADMIN_CONSOLE_DIGEST: ${{ needs.images.outputs.admin-console-digest }}
+          GATEWAY_DIGEST: ${{ needs.images.outputs.gateway-digest }}
+          WEBUI_DIGEST: ${{ needs.images.outputs.webui-digest }}
+        run: bun packaging/tools/community-release-catalog.ts "$RUNNER_TEMP/assets"
+
       - name: SHA256SUMS over every file
         run: |
           set -euo pipefail
@@ -335,3 +385,56 @@ jobs:
             --notes-file "${RUNNER_TEMP}/notes.md" \
             "${CHANNEL[@]}" \
             "${RUNNER_TEMP}"/assets/*
+
+  promote-images:
+    name: Promote published Community images
+    needs: [resolve, images, release]
+    if: needs.resolve.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: community-images
+    permissions:
+      contents: read
+    steps:
+      - name: Require the matching published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)
+          if [ "$CURRENT" != "$TAG" ]; then
+            echo "::error::the published stable release is not $TAG"
+            exit 1
+          fi
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          username: ${{ secrets.DOCKERHUB_COMMUNITY_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_COMMUNITY_TOKEN }}
+
+      - name: Point latest at the published digests
+        env:
+          CRANE_IMAGE: gcr.io/go-containerregistry/crane:v0.22.1@sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1
+          ADMIN_CONSOLE_DIGEST: ${{ needs.images.outputs.admin-console-digest }}
+          GATEWAY_DIGEST: ${{ needs.images.outputs.gateway-digest }}
+          WEBUI_DIGEST: ${{ needs.images.outputs.webui-digest }}
+        run: |
+          set -euo pipefail
+          promote() {
+            local name=$1 digest=$2 remote
+            local image="docker.io/${IMAGE_NAMESPACE}/ellmgate-${name}-community"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            docker run --rm --user "$(id -u):$(id -g)" \
+              -v "${HOME}/.docker/config.json:/auth/config.json:ro" \
+              -e DOCKER_CONFIG=/auth "$CRANE_IMAGE" tag "$image@$digest" latest
+            remote=$(docker buildx imagetools inspect "$image:latest" --format '{{json .Manifest}}' | jq -r '.digest')
+            if [ "$remote" != "$digest" ]; then
+              echo "::error::$name latest points to $remote instead of $digest"
+              return 1
+            fi
+          }
+          promote admin-console "$ADMIN_CONSOLE_DIGEST"
+          promote gateway "$GATEWAY_DIGEST"
+          promote webui "$WEBUI_DIGEST"

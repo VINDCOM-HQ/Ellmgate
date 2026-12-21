@@ -27,8 +27,8 @@
   } = $props()
 
   const trendColors = {
-    up: "text-emerald-500",
-    down: "text-red-500",
+    up: "text-[var(--ellmgate-success)]",
+    down: "text-[var(--ellmgate-error)]",
     neutral: "text-[var(--ellmgate-text-secondary)]",
   }
 
@@ -68,7 +68,7 @@
       {/if}
     </div>
     {#if icon}
-      <div class="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-slate-100 dark:bg-slate-700/50">
+      <div class="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)]">
         {@render icon()}
       </div>
     {/if}

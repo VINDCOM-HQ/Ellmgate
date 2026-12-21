@@ -220,7 +220,7 @@ pub(crate) struct NewMessage<'a> {
     pub(crate) parent_id: Option<Uuid>,
     pub(crate) tokens_prompt: i32,
     pub(crate) tokens_completion: i32,
-    pub(crate) turn_parameters: Option<&'a super::turn_replay::StoredTurnParameters>,
+    pub(crate) turn_parameters: Option<super::turn_replay::MessageTurnMetadata<'a>>,
 }
 
 pub(crate) async fn persist_message(

@@ -11,6 +11,8 @@ use ellmgate_engine_api::enrollment::*;
 use ellmgate_engine_api::errors::*;
 use ellmgate_engine_api::event_data::*;
 use ellmgate_engine_api::events::*;
+use ellmgate_engine_api::harness::*;
+use ellmgate_engine_api::improvement::*;
 use ellmgate_engine_api::mcp::*;
 use ellmgate_engine_api::memory::*;
 use ellmgate_engine_api::message::*;
@@ -18,6 +20,7 @@ use ellmgate_engine_api::recovery_notice::*;
 use ellmgate_engine_api::session::*;
 use ellmgate_engine_api::session_export::*;
 use ellmgate_engine_api::settings::*;
+use ellmgate_engine_api::sub_agent::*;
 use ellmgate_engine_api::terminal::*;
 use ellmgate_engine_api::tool_metadata::*;
 use ellmgate_engine_api::turn_error::*;
@@ -187,6 +190,34 @@ schema_table! {
     "MemoryFact" => MemoryFact,
     "MemoryList" => MemoryList,
     "MemoryStatus" => MemoryStatus,
+    "HarnessLesson" => HarnessLesson,
+    "HarnessLessonList" => HarnessLessonList,
+    "LessonEvidence" => LessonEvidence,
+    "LessonKind" => LessonKind,
+    "LessonStatus" => LessonStatus,
+    "LessonProvenance" => LessonProvenance,
+    "LessonsCleared" => LessonsCleared,
+    "ImprovementPhase" => ImprovementPhase,
+    "ImprovementProbeStatus" => ImprovementProbeStatus,
+    "ImprovementProgressEvent" => ImprovementProgressEvent,
+    "ImprovementProgressFrame" => TypedFrame,
+    "ProbeLabel" => ProbeLabel,
+    "HarnessTriggerEvent" => HarnessTriggerEvent,
+    "HarnessCheckLabel" => HarnessCheckLabel,
+    "HarnessCheckSubAgentLabel" => HarnessCheckSubAgentLabel,
+    "HarnessTriggerAction" => HarnessTriggerAction,
+    "HarnessTriggerOutcome" => HarnessTriggerOutcome,
+    "HarnessTriggerRanEvent" => HarnessTriggerRanEvent,
+    "HarnessTriggerRanFrame" => TypedFrame,
+    "TriggerResult" => TriggerResult,
+    "TriggerResultList" => TriggerResultList,
+    "UsageTotals" => UsageTotals,
+    "PersonaUsage" => PersonaUsage,
+    "SessionUsage" => SessionUsage,
+    "SubAgentStatus" => SubAgentStatus,
+    "SubAgentRun" => SubAgentRun,
+    "SubAgentRunList" => SubAgentRunList,
+    "ProbeProgress" => ProbeProgress,
     "MessageBlock" => MessageBlock,
     "MessageBlockChangedEvent" => MessageBlockChangedEvent,
     "MessageBlockChangedFrame" => TypedFrame,
@@ -306,6 +337,10 @@ schema_table! {
     "SessionRemovedFrame" => TypedFrame,
     "SessionRetrying" => SessionActivity,
     "SessionRewind" => SessionRewind,
+    "SessionSearchHit" => SessionSearchHit,
+    "SessionSearchMatch" => SessionSearchMatch,
+    "SessionSearchPage" => SessionSearchPage,
+    "SessionSearchRequest" => SessionSearchRequest,
     "SessionSearchToolMetadata" => ToolMetadata,
     "SessionSecretDetectedEvent" => SessionSecretDetectedEvent,
     "SessionSecretDetectedFrame" => TypedFrame,

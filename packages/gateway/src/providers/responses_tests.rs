@@ -126,6 +126,7 @@ fn response_failed_event_without_message_or_param_does_not_panic() {
 
 fn user_msg(text: &str) -> ChatMessage {
     ChatMessage {
+        reasoning: None,
         role: MessageRole::User,
         content: text.into(),
         tool_calls: None,
@@ -347,6 +348,7 @@ fn build_body_maps_tool_call_and_result_turns() {
         model: "gpt-5-codex".into(),
         messages: vec![
             ChatMessage {
+                reasoning: None,
                 role: MessageRole::Assistant,
                 content: String::new(),
                 tool_calls: Some(vec![ToolCall {
@@ -361,6 +363,7 @@ fn build_body_maps_tool_call_and_result_turns() {
                 attachments: Vec::new(),
             },
             ChatMessage {
+                reasoning: None,
                 role: MessageRole::Tool,
                 content: "done".into(),
                 tool_calls: None,
@@ -644,11 +647,13 @@ fn carried_image(name: &str) -> crate::providers::Attachment {
 fn carried_conversation() -> Vec<ChatMessage> {
     vec![
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("earlier-image")],
             ..ChatMessage::text(MessageRole::User, "first question".into())
         },
         ChatMessage::text(MessageRole::Assistant, "first answer".into()),
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("latest-image")],
             ..ChatMessage::text(MessageRole::User, "second question".into())
         },
@@ -683,4 +688,26 @@ fn every_user_message_carries_its_own_attachments() {
     };
     let body = build_responses_body(&request, "gpt-5");
     assert_each_image_follows_its_own_question(&body);
+}
+
+#[test]
+fn incomplete_or_conflicting_response_never_finalizes_a_call() {
+    for frame in [
+        r#"{"type":"response.incomplete","response":{"status":"incomplete"}}"#,
+        r#"{"type":"response.completed","response":{"status":"completed"}}"#,
+        r#"{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{\"n\":1}"}"#,
+        r#"{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","call_id":"other","name":"read","arguments":"{}"}}"#,
+    ] {
+        let mut state = ResponsesStreamState::default();
+        state.handle(r#"{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","call_id":"first","name":"read"}}"#,"fixture");
+        state.handle(
+            r#"{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{}"}"#,
+            "fixture",
+        );
+        assert!(matches!(
+            state.handle(frame, "fixture").as_slice(),
+            [Err(_)]
+        ));
+        assert!(matches!(state.finalize().as_slice(), [Err(_)]));
+    }
 }

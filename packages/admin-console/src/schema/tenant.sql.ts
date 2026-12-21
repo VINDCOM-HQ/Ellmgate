@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 import type { EnrollmentUserKeyAdmin } from "@vindcom/platform-core/schemas/enrollment-user-key-admin"
+import type { ImprovementTargeting } from "@vindcom/platform-core/schemas/improvement-targeting"
 
 export const licenseTierEnum = pgEnum("license_tier", ["community", "enterprise"])
 export const licenseStatusEnum = pgEnum("license_status", ["active", "expired", "grace_period", "suspended"])
@@ -56,6 +57,7 @@ export const tenantTable = pgTable(
       .$type<{ desktop?: string; tui?: string; vscode?: string; webui?: string; bots?: string }>()
       .notNull()
       .default({}),
+    improvementPolicy: jsonb("improvement_policy").$type<ImprovementTargeting.Stored>(),
     policyRevision: bigint("policy_revision", { mode: "number" }).notNull().default(0),
 
     licenseKeyEnc: text("license_key_enc"),

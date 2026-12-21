@@ -1,5 +1,6 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use desktop_oidc::refresh::RefreshRequest;
+use desktop_oidc::revoke::{Revocation, RevokeRequest};
 use desktop_oidc::token_exchange::{ExchangeRequest, exchange_for_api_token};
 use desktop_oidc::{AuthorizationParams, OidcTokens, SignIn, SignInChecks, TokenError};
 use tauri::AppHandle;
@@ -146,6 +147,18 @@ pub(crate) async fn refresh(
     .await
     .map_err(Some)?;
     with_api_token(settings, renewed).await.map_err(Some)
+}
+
+pub(crate) async fn revoke(settings: &SsoSettings, tokens: &OidcTokens) -> Revocation {
+    let Some(refresh_token) = tokens.refresh_token.as_deref() else {
+        return Revocation::NotOffered;
+    };
+    desktop_oidc::revoke::revoke_refresh_token(&RevokeRequest {
+        discovery_url: &settings.discovery_url,
+        client_id: &settings.client_id,
+        refresh_token,
+    })
+    .await
 }
 
 #[cfg(test)]

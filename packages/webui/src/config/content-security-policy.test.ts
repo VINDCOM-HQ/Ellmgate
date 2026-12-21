@@ -53,13 +53,8 @@ describe("WebuiCsp.connectOrigins", () => {
     expect(origins).toEqual([GATEWAY, CONSOLE, "https://tokens.idp.example"])
   })
 
-  it("keeps a loopback http origin exactly", () => {
-    expect(WebuiCsp.connectOrigins({ VITE_ELLMGATE_GATEWAY_URL: "http://127.0.0.1:8080" })).toEqual([
-      "http://127.0.0.1:8080",
-    ])
-  })
-
   it.each([
+    ["VITE_ELLMGATE_GATEWAY_URL", "http://127.0.0.1:8080"],
     ["VITE_ELLMGATE_GATEWAY_URL", "http://gateway.corp.example"],
     ["VITE_ELLMGATE_ADMIN_CONSOLE_URL", "ws://console.corp.example"],
     ["ELLMGATE_WEBUI_CONNECT_SRC", "https:"],

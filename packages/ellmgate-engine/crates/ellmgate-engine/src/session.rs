@@ -12,10 +12,12 @@ use crate::store::{RepoError, RepoResult, Repository, Truncate};
 
 mod handlers;
 mod revert;
+mod search;
 mod shell;
 
 pub use handlers::*;
 pub use revert::{session_revert, session_revert_preview, session_unrevert};
+pub(crate) use search::search_sessions;
 pub use shell::session_shell;
 
 pub(crate) fn warn_store(operation: &'static str, error: &RepoError) {
@@ -64,6 +66,30 @@ pub(crate) fn session_record(state: &AppState, directory: &str, session_id: &str
     )
     .flatten()
     .map(|versioned| versioned.record)
+}
+
+pub(crate) enum StoredRecord {
+    Found(Value),
+    Absent,
+    Unreadable,
+}
+
+pub(crate) fn session_record_checked(
+    state: &AppState,
+    directory: &str,
+    session_id: &str,
+) -> StoredRecord {
+    let Some(repository) = repository(&state.storage, "read_session") else {
+        return StoredRecord::Unreadable;
+    };
+    match repository.session(&workspace(directory), session_id) {
+        Ok(Some(versioned)) => StoredRecord::Found(versioned.record),
+        Ok(None) => StoredRecord::Absent,
+        Err(error) => {
+            warn_store("read_session", &error);
+            StoredRecord::Unreadable
+        }
+    }
 }
 
 pub(crate) fn modify_session(
@@ -618,6 +644,39 @@ pub(crate) fn create_session(
     permission: Option<Value>,
 ) -> Value {
     let record = new_session_record(directory, project, parent_id, title, permission);
+    store_created(state, directory, project, parent_id, record)
+}
+
+pub(crate) fn create_delegated_session(
+    state: &AppState,
+    directory: &str,
+    project: &str,
+    parent_id: &str,
+    title: String,
+    permission: Value,
+    delegation: Value,
+) -> Value {
+    let record = crate::delegation::sealed_child_record(
+        &crate::delegation::seal::key_dir(&state.storage),
+        new_session_record(
+            directory,
+            project,
+            Some(parent_id),
+            Some(title),
+            Some(permission),
+        ),
+        delegation,
+    );
+    store_created(state, directory, project, Some(parent_id), record)
+}
+
+fn store_created(
+    state: &AppState,
+    directory: &str,
+    project: &str,
+    parent_id: Option<&str>,
+    record: Value,
+) -> Value {
     let origin = if parent_id.is_some() {
         ellmgate_engine_store::SessionOrigin::Child
     } else {
@@ -679,11 +738,13 @@ fn remove_tree(repository: &dyn Repository, directory: &str, project: &str, id: 
 }
 
 pub(crate) fn remove_session(state: &AppState, directory: &str, project: &str, id: &str) {
+    crate::abort::trigger(id);
     let Some(repository) = repository(&state.storage, "delete_session") else {
         return;
     };
     remove_tree(repository.as_ref(), directory, project, id);
     crate::permission::revoke_session_approvals(id);
+    crate::delegation::forget(id);
     prune_tree_capture(state, project);
 }
 

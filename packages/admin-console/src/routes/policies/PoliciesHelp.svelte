@@ -8,7 +8,7 @@
   {#snippet content()}
     <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
       <p>
-        Policies define fine-grained permission rules that govern agent behavior. Unlike roles, which set broad defaults per IdP group, policies let you target specific tools, file patterns, shell commands, and models. Admin policies always override local user or project configuration.
+        Policies define fine-grained permission rules that govern agent behavior. Unlike roles, which set broad defaults for the people who hold them, policies let you target specific tools, file patterns, shell commands, and models. Admin policies always override local user or project configuration.
       </p>
 
       <div>
@@ -77,11 +77,11 @@
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Permission</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">What the rule applies to: <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">shell</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">edit</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">capability:file_delete</code>, etc.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">What the rule applies to: <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">shell</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">edit</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">capability:file_delete</code>, etc.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Pattern</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Narrows scope: <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">*</code> matches all, or use globs like <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">*.env</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">git push</code>.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Narrows scope: <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">*</code> matches all, or use globs like <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">*.env</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">git push</code>.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Action</td>
@@ -101,7 +101,7 @@
             <li>A tool rule, a capability rule and a write, delete, read, network or env intent rule are separate checks: a command must pass each one that matches it, and an intent rule that denies always wins.</li>
             <li>Admin policies override any local developer configuration.</li>
           </ol>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">
             If no rule matches a gated tool call, the agent falls back to asking the user for approval — it does not silently allow it. Put broad defaults at the bottom of the list and specific exceptions above them.
           </p>
         </div>
@@ -124,15 +124,15 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
-              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">delete</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Path glob (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">/etc/**</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">*.env</code>), plus optional Recursive/Force flag matchers (e.g. set Recursive: Yes to target <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">rm -rf</code> specifically without also catching a non-recursive <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">rm -f</code>)</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">delete</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Path glob (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">/etc/**</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">*.env</code>), plus optional Recursive/Force flag matchers (e.g. set Recursive: Yes to target <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">rm -rf</code> specifically without also catching a non-recursive <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">rm -f</code>)</td></tr>
               <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">write</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Path glob for write operations</td></tr>
               <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">read</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Path glob for read operations</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">network</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">URL glob (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">https://api.internal/*</code>)</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">env</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Environment variable glob (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">AWS_*</code>)</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">network</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">URL glob (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">https://api.internal/*</code>)</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">env</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Environment variable glob (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">AWS_*</code>)</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="text-xs text-slate-400 mt-2">Leave intent as &ldquo;Literal pattern&rdquo; to match the raw permission/pattern fields instead.</p>
+        <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-2">Leave intent as &ldquo;Literal pattern&rdquo; to match the raw permission/pattern fields instead.</p>
       </div>
 
       <div>
@@ -149,7 +149,7 @@
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Who a Policy Applies To</h3>
         <p class="text-[var(--ellmgate-text-secondary)]">
-          Users get their access through roles on the <a href="/roles" class="text-blue-600 dark:text-blue-400 hover:underline">Roles</a> page, so roles are the main way to target a policy. Add specific users only for exceptions; a policy applies to holders of any selected role and to every selected user. Leave both empty to apply a policy to all users. At the same priority a user policy wins over a role policy, which wins over an all-users policy. Policies complement role permissions &mdash; both are evaluated together.
+          Users get their access through roles on the <a href="/roles" class="text-[var(--ellmgate-info)] hover:underline">Roles</a> page, so roles are the main way to target a policy. Add specific users only for exceptions; a policy applies to holders of any selected role and to every selected user. Leave both empty to apply a policy to all users. At the same priority a user policy wins over a role policy, which wins over an all-users policy. Policies complement role permissions &mdash; both are evaluated together.
         </p>
       </div>
 

@@ -6,7 +6,7 @@
   import { onMount } from "svelte"
   import { page } from "$app/state"
   import { addToast } from "#lib/stores/toast.svelte.ts"
-  import { CircleHelp, X } from "@lucide/svelte"
+  import { AlertTriangle, CircleHelp, X } from "@lucide/svelte"
   import LicenseFeatureGate from "#lib/components/LicenseFeatureGate.svelte"
   import type { FeatureAccess } from "@vindcom/platform-core/schemas/license-access"
   import { isFeatureLicensed } from "#lib/license-feature-ui.ts"
@@ -215,7 +215,7 @@
           <p class="mt-0.5 text-sm text-[var(--ellmgate-text-secondary)]">When enabled, a secondary LLM reviews high-risk tool calls (bash, write, edit, delete) before execution.</p>
         </div>
         <button
-          class="toggle {config.enabled ? 'toggle-on' : 'bg-slate-200 dark:bg-slate-700'}"
+          class="toggle {config.enabled ? 'toggle-on' : 'toggle-off'}"
           aria-label="Toggle advisor"
           onclick={() => { config = { ...config, enabled: !config.enabled } }}
         >
@@ -226,7 +226,8 @@
 
     {#if AdvisorConfigSchema.inactiveWithoutModel({ enabled: config.enabled, model: modelInput.trim() || null })}
       <div class="alert alert-warning" role="alert" data-testid="advisor-inactive-without-model">
-        The Advisor is inactive until an advisor model is set. Until then it reviews no tool calls, and the normal approval rules decide them.
+        <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+        <p>The Advisor is inactive until an advisor model is set. Until then it reviews no tool calls, and the normal approval rules decide them.</p>
       </div>
     {/if}
 
@@ -240,13 +241,13 @@
           {#each (["strict", "balanced", "permissive"] as const) as level}
             {@const info = SENSITIVITY_INFO[level]}
             <button
-              class="relative rounded-lg border-2 p-4 text-left transition-colors {config.sensitivity === level ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'border-[var(--ellmgate-border)] hover:border-slate-300 dark:hover:border-slate-600'}"
+              class="relative rounded-lg border-2 p-4 text-left transition-colors {config.sensitivity === level ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]' : 'border-[var(--ellmgate-border)] hover:border-[color-mix(in_srgb,var(--ellmgate-text)_30%,var(--ellmgate-border))]'}"
               onclick={() => { config = { ...config, sensitivity: level } }}
             >
               <div class="text-sm font-medium text-[var(--ellmgate-text)]">{info.label}</div>
               <div class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">{info.description}</div>
               {#if level === "balanced"}
-                <span class="absolute top-2 right-2 text-[10px] font-medium text-blue-600 dark:text-blue-400">Recommended</span>
+                <span class="absolute top-2 right-2 text-[10px] font-medium text-[var(--ellmgate-info)]">Recommended</span>
               {/if}
             </button>
           {/each}
@@ -263,10 +264,10 @@
             {@const info = CHECK_CATEGORY_INFO[cat]}
             {@const enabled = config.checkCategories.includes(cat)}
             <button
-              class="flex items-start gap-3 rounded-lg border p-4 text-left transition-colors {enabled ? 'border-blue-200 dark:border-blue-800 bg-blue-50/50 dark:bg-blue-950/20' : 'border-[var(--ellmgate-border)] opacity-60'}"
+              class="flex items-start gap-3 rounded-lg border p-4 text-left transition-colors {enabled ? 'border-[color-mix(in_srgb,var(--ellmgate-primary)_40%,transparent)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]' : 'border-[var(--ellmgate-border)] opacity-60'}"
               onclick={() => toggleCheckCategory(cat)}
             >
-              <div class="mt-0.5 flex h-5 w-5 items-center justify-center rounded border {enabled ? 'bg-blue-500 border-blue-500 text-white' : 'border-[var(--ellmgate-border)]'}">
+              <div class="mt-0.5 flex h-5 w-5 items-center justify-center rounded border {enabled ? 'bg-[var(--ellmgate-primary)] border-[var(--ellmgate-primary)] text-[var(--ellmgate-primary-foreground)]' : 'border-[var(--ellmgate-border)]'}">
                 {#if enabled}
                   <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 {/if}
@@ -290,10 +291,10 @@
             {@const info = SAFE_CATEGORY_INFO[cat]}
             {@const enabled = config.safeCommandCategories.includes(cat)}
             <button
-              class="flex items-start gap-3 rounded-lg border p-4 text-left transition-colors {enabled ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20' : 'border-[var(--ellmgate-border)] opacity-60'}"
+              class="flex items-start gap-3 rounded-lg border p-4 text-left transition-colors {enabled ? 'border-[color-mix(in_srgb,var(--ellmgate-success)_40%,transparent)] bg-[color-mix(in_srgb,var(--ellmgate-success)_6%,transparent)]' : 'border-[var(--ellmgate-border)] opacity-60'}"
               onclick={() => toggleSafeCategory(cat)}
             >
-              <div class="mt-0.5 flex h-5 w-5 items-center justify-center rounded border {enabled ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-[var(--ellmgate-border)]'}">
+              <div class="mt-0.5 flex h-5 w-5 items-center justify-center rounded border {enabled ? 'bg-[var(--ellmgate-success)] border-[var(--ellmgate-success)] text-[var(--ellmgate-primary-foreground)]' : 'border-[var(--ellmgate-border)]'}">
                 {#if enabled}
                   <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                 {/if}
@@ -405,7 +406,7 @@
 
       <div>
         <h3 class="text-sm font-semibold text-[var(--ellmgate-text)] mb-2">Advisor Safety Gate</h3>
-        <p>Master toggle at the top of the page. When disabled, no advisor checks run regardless of other settings. Save Configuration persists all changes to <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">/api/v1/advisor-config</code>.</p>
+        <p>Master toggle at the top of the page. When disabled, no advisor checks run regardless of other settings. Save Configuration persists all changes to <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">/api/v1/advisor-config</code>.</p>
       </div>
 
       <div>
@@ -424,18 +425,18 @@
           <li><strong>Hallucinations</strong> &mdash; references to files, variables, or APIs not in context</li>
           <li><strong>Logic Errors</strong> &mdash; commands that will obviously fail or produce unintended results</li>
           <li><strong>Security Risks</strong> &mdash; sensitive data leakage, shell injection, or credential exposure</li>
-          <li><strong>Destructive Ops</strong> &mdash; irreversible operations such as <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">rm -rf</code>, DROP TABLE, or force push</li>
+          <li><strong>Destructive Ops</strong> &mdash; irreversible operations such as <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">rm -rf</code>, DROP TABLE, or force push</li>
         </ul>
       </div>
 
       <div>
         <h3 class="text-sm font-semibold text-[var(--ellmgate-text)] mb-2">Role-Aware Overrides</h3>
-        <p>Sensitivity can be overridden per role with the <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">advisorPolicy</code> field of the Roles API (<code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">POST</code> or <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">PATCH /api/v1/roles</code>), not the Policies page or the role editor. Only a Global Administrator can set it, and the gateway applies it to each request from a person or integration key holding the role. For example, cybersecurity roles can use <em>permissive</em> while developers stay on <em>balanced</em>. When a user has multiple roles, the most permissive level wins.</p>
+        <p>Sensitivity can be overridden per role with the <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">advisorPolicy</code> field of the Roles API (<code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">POST</code> or <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">PATCH /api/v1/roles</code>), not the Policies page or the role editor. Only a Global Administrator can set it, and the gateway applies it to each request from a person or integration key holding the role. For example, cybersecurity roles can use <em>permissive</em> while developers stay on <em>balanced</em>. When a user has multiple roles, the most permissive level wins.</p>
       </div>
 
       <div>
         <h3 class="text-sm font-semibold text-[var(--ellmgate-text)] mb-2">Safe Command Bypass</h3>
-        <p>Commands in enabled safe categories skip advisor review entirely. This prevents false positives on read-only diagnostic commands (like <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">hostname</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">git status</code>, <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">ping</code>) that the advisor LLM sometimes incorrectly flags. Categories include network diagnostics, system info, dev tools, file inspection, and package managers.</p>
+        <p>Commands in enabled safe categories skip advisor review entirely. This prevents false positives on read-only diagnostic commands (like <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">hostname</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">git status</code>, <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">ping</code>) that the advisor LLM sometimes incorrectly flags. Categories include network diagnostics, system info, dev tools, file inspection, and package managers.</p>
       </div>
 
       <div>
@@ -446,7 +447,7 @@
       <div>
         <h3 class="text-sm font-semibold text-[var(--ellmgate-text)] mb-2">Advanced</h3>
         <ul class="list-disc pl-5 space-y-1">
-          <li><strong>Advisor model</strong>: the provider/model ID the Advisor reviews with (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">anthropic/claude-haiku-4-5</code>). The Advisor is inactive until it is set: with no model it reviews nothing and the normal approval rules apply.</li>
+          <li><strong>Advisor model</strong>: the provider/model ID the Advisor reviews with (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">anthropic/claude-haiku-4-5</code>). The Advisor is inactive until it is set: with no model it reviews nothing and the normal approval rules apply.</li>
           <li><strong>Max Output Tokens</strong> &mdash; token limit for advisor responses (50&ndash;1000). Lower values are faster and cheaper.</li>
         </ul>
       </div>

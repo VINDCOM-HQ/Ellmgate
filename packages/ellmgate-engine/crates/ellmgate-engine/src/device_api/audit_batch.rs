@@ -50,6 +50,15 @@ pub(crate) enum ToolCallAction {
     RepeatedBlock,
     ElevatedRefused,
     ElevatedSession,
+    TriggerFired,
+    TriggerRefused,
+    LoopStarted,
+    LoopCandidate,
+    LoopSelected,
+    LoopFinished,
+    LessonStored,
+    LessonRefused,
+    LessonRetired,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +113,12 @@ pub(crate) struct ToolCallDetails {
     pub blocks: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub index: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_micro_usd: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

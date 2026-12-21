@@ -5,7 +5,6 @@ import {
   childMapByParent,
   displayName,
   errorMessage,
-  filterSessionsByTitle,
   getDraggableId,
   sortSessions,
   sortedRootSessions,
@@ -106,12 +105,6 @@ describe("session ordering and filtering", () => {
     ])
     expect(map.get("p")).toEqual(["c1", "c2"])
     expect(map.has("c1")).toBe(false)
-  })
-
-  test("filters sessions by a case-insensitive title match", () => {
-    const sessions = [{ title: "Fix Login" }, { title: "Deploy" }, {}]
-    expect(filterSessionsByTitle(sessions, "  login ")).toEqual([{ title: "Fix Login" }])
-    expect(filterSessionsByTitle(sessions, "")).toBe(sessions)
   })
 })
 

@@ -166,15 +166,13 @@ pub async fn mcp_dispatch(
     let Some(idempotency_key) = crate::house_headers::request_id() else {
         return Err(DispatchFailure::Unavailable);
     };
-    let Ok(response) = crate::house_headers::house(client.post(&url))
+    let request =
+        crate::gateway_device::request(client, reqwest::Method::POST, &url, &endpoint.token)
+            .map_err(|_| DispatchFailure::Unavailable)?;
+    let Ok(response) = request
         .header(header::CONTENT_TYPE, "application/json")
         .header(IDEMPOTENCY_KEY_HEADER, idempotency_key)
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers(
-            "POST",
-            &url,
-            &endpoint.token,
-        ))
         .timeout(Duration::from_millis(DISPATCH_TIMEOUT_MS))
         .body(serde_json::to_vec(&body).unwrap_or_default())
         .send()

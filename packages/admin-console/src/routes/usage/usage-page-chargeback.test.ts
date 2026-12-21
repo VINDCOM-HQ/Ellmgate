@@ -10,13 +10,13 @@ const appPage: { data: Record<string, unknown>; url: URL } = {
 }
 
 mock.module("$app/state", () => ({ page: appPage }))
-mock.module("$app/navigation", () => ({ refreshAll: async () => {}, goto: async () => {} }))
+mock.module("$app/navigation", () => ({ refreshAll: async () => {}, goto: async () => {}, replaceState: () => {}, beforeNavigate: () => {} }))
 mock.module("#lib/stores/toast.svelte.ts", () => ({ addToast: () => {} }))
 mock.module("#lib/dialogs.svelte.ts", () => ({ confirmDialog: async () => false }))
 
 const { default: UsagePage } = await import("./+page.svelte")
 
-const EXPORT_BUTTON = "Export Chargeback CSV"
+const EXPORT_BUTTON = "Export chargeback CSV"
 const CHARGEBACK_ONLY = 'data-testid="usage-chargeback-only"'
 
 function renderFor(permissionFlags: Readonly<Record<string, boolean>>): string {

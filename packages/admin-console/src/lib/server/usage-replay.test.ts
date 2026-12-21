@@ -6,6 +6,7 @@ const recorded: RecordedUsage = {
   userId: "b0000000-0000-4000-8000-0000000000b1",
   agentId: null,
   usageSource: "tui",
+  personaName: "build",
   sessionId: "s-1",
   traceId: "t-1",
   model: "gpt-x",
@@ -44,6 +45,8 @@ describe("usage record replay check", () => {
       { reservationId: "c0000000-0000-4000-8000-0000000000c1" },
       { measurementSource: "estimated" as const },
       { userId: "b0000000-0000-4000-8000-0000000000b2" },
+      { personaName: "code-review" },
+      { personaName: null },
     ]) {
       const error = reused(change)
       expect(error).toBeInstanceOf(ApiError)

@@ -77,6 +77,10 @@ impl AppState {
                     process_id,
                 })
             }
+            ConfirmAction::DeleteLesson { lesson_id } => {
+                Some(Effect::Harness(HarnessEffect::DeleteLesson { lesson_id }))
+            }
+            ConfirmAction::ClearLessons => Some(Effect::Harness(HarnessEffect::ClearLessons)),
         }
     }
 }

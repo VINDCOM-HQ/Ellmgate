@@ -1,0 +1,49 @@
+{
+  "data": [
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00101",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "event": "before_finish",
+      "action": "run_script",
+      "name": "run-tests",
+      "outcome": "failed",
+      "exitCode": 1,
+      "createdAt": "2026-12-18T01:30:00.000Z",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00011"
+    },
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00102",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+      "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "event": "file_changed",
+      "action": "run_script",
+      "name": "lint",
+      "outcome": "passed",
+      "createdAt": "2026-12-18T01:31:00.000Z",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00021"
+    },
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00103",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "event": "file_changed",
+      "action": "delegate_check",
+      "name": "code-review",
+      "outcome": "delegated",
+      "childSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00003",
+      "createdAt": "2026-12-18T01:32:00.000Z",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00012"
+    },
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00104",
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+      "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+      "event": "check_failed",
+      "action": "run_script",
+      "name": "run-tests",
+      "outcome": "failed",
+      "exitCode": 1,
+      "createdAt": "2026-12-18T01:33:00.000Z",
+      "messageId": "mg_01jcz8k3m5n6p7q8r9s0t00021"
+    }
+  ]
+}

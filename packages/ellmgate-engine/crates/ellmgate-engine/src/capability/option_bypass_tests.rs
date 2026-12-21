@@ -208,7 +208,7 @@ fn git_option_abbreviations_cannot_run_programs_or_write() {
         "git config --replace-all core.hooksPath ./hooks",
         "git difftool HEAD~1",
         "git bisect run ./test.sh",
-        "git submodule foreach 'rm -rf x'",
+        "git submodule foreach \"$CMD\"",
         "git fetch \"$OPTION\" origin",
     ] {
         runs_code(command);

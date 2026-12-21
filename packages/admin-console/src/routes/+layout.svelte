@@ -10,6 +10,7 @@
   import type { GettingStartedResponse } from "#lib/getting-started/tasks.ts"
   import AppSidebar from "#lib/components/AppSidebar.svelte"
   import CommandPalette from "#lib/components/CommandPalette.svelte"
+  import ConsoleTopBar from "#lib/components/ConsoleTopBar.svelte"
   import AdminAssistantPanel from "#lib/components/assistant/AdminAssistantPanel.svelte"
   import {
     GETTING_STARTED_CHANGED_EVENT,
@@ -30,10 +31,9 @@
   import ToastContainer from "#lib/components/ToastContainer.svelte"
   import DialogHost from "#lib/components/DialogHost.svelte"
   import GettingStartedChecklistModal from "#lib/components/GettingStartedChecklistModal.svelte"
-  import { getSidebarState, sidebarUi } from "#lib/stores/sidebar.svelte.ts"
+  import { sidebarUi } from "#lib/stores/sidebar.svelte.ts"
   import { applyThemeForPath, initTheme } from "#lib/stores/theme.svelte.ts"
   import { getGettingStartedUiState } from "#lib/stores/getting-started-ui.svelte.ts"
-  import { goto } from "$app/navigation"
   import { AlertTriangle, ShieldAlert } from "@lucide/svelte"
   import type { Snippet } from "svelte"
   import type { LayoutData } from "./$types"
@@ -71,7 +71,6 @@
   let commandPaletteOpen = $state(false)
   let assistantOpen = $state(false)
   let assistantOpenPersistenceReady = $state(false)
-  const sidebar = getSidebarState()
   const mainShellPaddingLeft = $derived(
     sidebarUi.collapsed
       ? "var(--sidebar-collapsed-width)"
@@ -85,11 +84,15 @@
 
   const gettingStartedStatus = $derived(refreshedGettingStarted ?? data.gettingStarted ?? null)
   const showSidebarGettingStartedNav = $derived(gettingStartedStatus === null || !gettingStartedStatus.setupComplete)
-  const setupProgressLabel = $derived(
+  const setupProgress = $derived(
     gettingStartedStatus && !gettingStartedStatus.setupComplete && gettingStartedStatus.summary.requiredTotal > 0
-      ? `Setup ${gettingStartedStatus.summary.requiredComplete}/${gettingStartedStatus.summary.requiredTotal}`
-      : "Getting Started",
+      ? {
+          complete: gettingStartedStatus.summary.requiredComplete,
+          total: gettingStartedStatus.summary.requiredTotal,
+        }
+      : null,
   )
+  const setupProgressLabel = $derived(setupProgress ? "Finish setup" : "Getting Started")
 
   $effect(() => {
     checklistModalOpen = gettingStartedUi.checklistModalOpen
@@ -109,14 +112,6 @@
     if (refreshedChecklistForThisOpen) return
     refreshedChecklistForThisOpen = true
     void refreshGettingStartedStatus(recentGettingStartedStatusRequest())
-  })
-
-  $effect(() => {
-    if (typeof window === "undefined") return
-    if (!authenticated || !gettingStartedStatus) return
-    if (page.url.pathname !== "/") return
-    if (gettingStartedStatus.setupComplete) return
-    void goto("/getting-started", { replace: true })
   })
 
   async function refreshGettingStartedStatus(request: GettingStartedStatusRequest = {}): Promise<void> {
@@ -305,7 +300,7 @@
   <div class="app-shell flex items-center justify-center px-4">
     <div class="w-full max-w-lg">
       <div class="text-center mb-8">
-        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500 text-white text-xl font-bold mb-4">!</div>
+        <div class="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--ellmgate-warning)_16%,transparent)] text-[color-mix(in_srgb,var(--ellmgate-warning)_72%,var(--ellmgate-text))] text-xl font-bold mb-4">!</div>
         <h1 class="text-xl font-semibold text-[var(--ellmgate-text)]">Setup Required</h1>
         <p class="mt-1.5 text-sm text-[var(--ellmgate-text-secondary)]">SSO identity provider is not configured yet.</p>
       </div>
@@ -329,14 +324,14 @@
             <p class="text-xs text-[var(--ellmgate-text-secondary)]">The OAuth client ID from your identity provider.</p>
           </div>
         </div>
-        <div class="rounded-lg bg-slate-900 dark:bg-slate-800 p-4">
-          <p class="text-xs text-slate-400 mb-2 font-medium">Example: Microsoft Entra</p>
-          <pre class="text-sm font-mono text-emerald-400 whitespace-pre-wrap">SSO_PROVIDER=entra
+        <div class="rounded-lg border border-[var(--ellmgate-border)] bg-[color-mix(in_srgb,var(--ellmgate-text)_6%,var(--ellmgate-surface))] p-4">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] mb-2 font-medium">Example: Microsoft Entra</p>
+          <pre class="text-sm font-mono text-[var(--ellmgate-text)] whitespace-pre-wrap">SSO_PROVIDER=entra
 SSO_CLIENT_ID=your-client-id
 SSO_CLIENT_SECRET=your-client-secret
 SSO_TENANT_ID=your-tenant-id</pre>
-          <p class="text-xs text-slate-400 mt-3 mb-2 font-medium">Example: Generic OIDC</p>
-          <pre class="text-sm font-mono text-emerald-400 whitespace-pre-wrap">SSO_PROVIDER=oidc
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-3 mb-2 font-medium">Example: Generic OIDC</p>
+          <pre class="text-sm font-mono text-[var(--ellmgate-text)] whitespace-pre-wrap">SSO_PROVIDER=oidc
 SSO_CLIENT_ID=your-client-id
 SSO_CLIENT_SECRET=your-client-secret
 SSO_DISCOVERY_URL=https://your-idp/.well-known/openid-configuration</pre>
@@ -350,23 +345,16 @@ SSO_DISCOVERY_URL=https://your-idp/.well-known/openid-configuration</pre>
 {:else if PUBLIC_PATHS.some(p => page.url.pathname === p || page.url.pathname.startsWith(p + "/"))}
   {@render children()}
 {:else if authenticated}
-  <div
-    class="app-shell flex h-screen overflow-hidden"
-    style="--topbar-height: {sidebar.effectivelyExpanded
-      ? 'var(--sidebar-brand-height-expanded)'
-      : 'var(--sidebar-brand-height-collapsed)'}"
-  >
+  <div class="app-shell flex h-screen overflow-hidden">
     <AppSidebar
       {branding}
       permissionFlags={data.permissionFlags}
       licenseFeatureAccess={data.licenseFeatureAccess}
       gettingStartedLabel={setupProgressLabel}
       showGettingStartedNav={showSidebarGettingStartedNav}
+      {setupProgress}
       licenseTier={data.licenseTier}
       licenseActivated={data.licenseActivated}
-      {healthStatus}
-      onOpenCommandPalette={() => (commandPaletteOpen = true)}
-      onlogout={handleLogout}
     />
     <CommandPalette bind:open={commandPaletteOpen} permissionFlags={data.permissionFlags} />
 
@@ -375,33 +363,44 @@ SSO_DISCOVERY_URL=https://your-idp/.well-known/openid-configuration</pre>
       style="padding-left: {mainShellPaddingLeft}"
     >
       <div class="app-panel flex min-h-0 flex-1 flex-col overflow-hidden">
-      <UpdateBanner updates={data.updates} canDismiss={data.permissionFlags?.manage_platform === true} />
-
-      <RlsBreakGlassBanner active={data.rlsBypass?.active ?? false} expiresAt={data.rlsBypass?.expiresAt ?? null} />
-
-      {#if page.url.pathname !== "/license" && !page.url.pathname.startsWith("/getting-started")}
-        <DeploymentActivationBanner licenseActivated={data.licenseActivated} />
-      {/if}
-
-      {#if showSessionWarning}
-        <div class="mx-6 mt-2 flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-          <AlertTriangle class="h-4 w-4 flex-shrink-0" />
-          <span>Your session will expire soon due to inactivity. Move your mouse or press any key to stay signed in.</span>
-        </div>
-      {/if}
-
       <div class="flex min-h-0 flex-1">
         <main class="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div class="content-scroll flex min-h-0 flex-1 flex-col overflow-auto p-6 animate-slide-up">
-            {#if showAccessDenied}
-              <EmptyState
-                icon={ShieldAlert}
-                title="You don't have access to this page"
-                message="Your roles don't include the permission this page needs. Ask a Global Administrator if you need it."
-              />
-            {:else}
-              {@render children()}
+          <div class="content-scroll flex min-h-0 flex-1 flex-col overflow-auto">
+            <ConsoleTopBar
+              consoleUser={data.consoleUser}
+              {healthStatus}
+              onOpenCommandPalette={() => (commandPaletteOpen = true)}
+              onlogout={handleLogout}
+            />
+
+            <UpdateBanner updates={data.updates} canDismiss={data.permissionFlags?.manage_platform === true} />
+
+            <RlsBreakGlassBanner active={data.rlsBypass?.active ?? false} expiresAt={data.rlsBypass?.expiresAt ?? null} />
+
+            {#if page.url.pathname !== "/license" && !page.url.pathname.startsWith("/getting-started")}
+              <DeploymentActivationBanner licenseActivated={data.licenseActivated} />
             {/if}
+
+            {#if showSessionWarning}
+              <div class="alert alert-warning mx-6 mt-3" role="status">
+                <AlertTriangle class="h-4 w-4 flex-shrink-0" />
+                <span>Your session will expire soon due to inactivity. Move your mouse or press any key to stay signed in.</span>
+              </div>
+            {/if}
+
+            {#key page.url.pathname}
+              <div class="console-content page-enter flex-1 px-6 pb-10 pt-6 lg:px-8">
+                {#if showAccessDenied}
+                  <EmptyState
+                    icon={ShieldAlert}
+                    title="You don't have access to this page"
+                    message="Your roles don't include the permission this page needs. Ask a Global Administrator if you need it."
+                  />
+                {:else}
+                  {@render children()}
+                {/if}
+              </div>
+            {/key}
           </div>
           {#if gettingStartedStatus && checklistModalOpen}
             <GettingStartedChecklistModal
@@ -428,8 +427,8 @@ SSO_DISCOVERY_URL=https://your-idp/.well-known/openid-configuration</pre>
 {:else}
   <div class="app-shell flex items-center justify-center">
     <div class="flex flex-col items-center gap-3">
-      <div class="h-8 w-8 animate-spin rounded-full border-2 border-slate-300" style="border-top-color:var(--ellmgate-primary, #3b82f6)"></div>
-      <span class="text-sm text-slate-400">Redirecting to login...</span>
+      <div class="h-8 w-8 animate-spin rounded-full border-2 border-[var(--frame-border)]" style="border-top-color:var(--ellmgate-primary)"></div>
+      <span class="text-sm text-[var(--frame-muted)]">Redirecting to sign in</span>
     </div>
   </div>
 {/if}

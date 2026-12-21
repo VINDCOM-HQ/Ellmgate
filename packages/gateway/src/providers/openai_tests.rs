@@ -32,6 +32,7 @@ fn credential(base_url: Option<&str>) -> Credential {
 #[tokio::test]
 async fn an_operator_hosted_id_without_a_base_url_fails_closed() {
     let provider = OpenAiProvider::for_endpoint(OpenAiEndpoint {
+        reasoning_history_field: None,
         default_api_root: None,
         vendor_suffixes: &[],
         output_limit: super::super::openai_endpoints::OutputLimit::MaxTokens,
@@ -50,6 +51,7 @@ async fn an_operator_hosted_id_without_a_base_url_fails_closed() {
 #[tokio::test]
 async fn an_operator_hosted_id_never_falls_back_to_a_vendor_host() {
     let provider = OpenAiProvider::for_endpoint(OpenAiEndpoint {
+        reasoning_history_field: None,
         default_api_root: None,
         vendor_suffixes: &[],
         output_limit: super::super::openai_endpoints::OutputLimit::MaxTokens,
@@ -191,6 +193,7 @@ fn build_body_omits_tools_when_absent() {
 #[test]
 fn build_body_serializes_assistant_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -225,6 +228,7 @@ fn build_body_serializes_assistant_tool_calls() {
 #[test]
 fn build_body_keeps_assistant_text_alongside_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: "Let me check.".into(),
         tool_calls: Some(vec![ToolCall {
@@ -248,6 +252,7 @@ fn build_body_keeps_assistant_text_alongside_tool_calls() {
 #[test]
 fn build_body_translates_tool_result_turn() {
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "18C and sunny".into(),
         tool_calls: None,
@@ -545,11 +550,13 @@ fn carried_image(name: &str) -> crate::providers::Attachment {
 fn carried_conversation() -> Vec<ChatMessage> {
     vec![
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("earlier-image")],
             ..ChatMessage::text(MessageRole::User, "first question".into())
         },
         ChatMessage::text(MessageRole::Assistant, "first answer".into()),
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("latest-image")],
             ..ChatMessage::text(MessageRole::User, "second question".into())
         },

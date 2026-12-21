@@ -13,7 +13,7 @@ RUN mkdir -p /prod && cp package.json bun.lock bunfig.toml /prod/ \
  && bun install --production --frozen-lockfile --linker hoisted --ignore-scripts --filter @vindcom/admin-console
 RUN install -d -m 0755 -o 1001 -g 1001 /rootfs/app /rootfs/app/certs
 
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:3359c6ba6b3bcf3b1d2179849f782365564cb262789e732e2833b25b9a8c00f1 AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 COPY --from=build /rootfs/ /
 COPY --from=build /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
@@ -29,6 +29,10 @@ COPY --from=build --chown=1001:1001 /app/packages/web-categories/safety-net.txt 
 COPY --from=build --chown=1001:1001 /app/packages/admin-console/assets ./assets
 COPY --from=build --chown=1001:1001 /app/packages/admin-console/server.js ./server.js
 COPY --from=build --chown=1001:1001 /prod/node_modules ./node_modules
+COPY --from=build --chown=1001:1001 /app/packages/admin-console-core/package.json ./packages/admin-console-core/package.json
+COPY --from=build --chown=1001:1001 /app/packages/admin-console-core/src ./packages/admin-console-core/src
+COPY --from=build --chown=1001:1001 /app/packages/platform-core/package.json ./packages/platform-core/package.json
+COPY --from=build --chown=1001:1001 /app/packages/platform-core/src ./packages/platform-core/src
 COPY licence.md THIRD_PARTY_LICENSES packages/admin-console/THIRD_PARTY_NOTICES.txt /usr/share/doc/ellmgate-admin-console/
 
 USER 1001:1001

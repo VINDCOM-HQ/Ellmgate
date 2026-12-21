@@ -36,7 +36,7 @@ fn compaction_reaches_the_gateway_from_managed_config_without_the_env_url() {
     let dir = dunce::simplified(scratch.path()).to_path_buf();
     std::fs::write(
         dir.join("ellmgate.json"),
-        r#"{"gateway":{"enabled":true,"url":"http://gateway.test/"}}"#,
+        r#"{"gateway":{"enabled":true,"url":"https://gateway.test/"}}"#,
     )
     .expect("write managed config fixture");
     let _managed = crate::enrollment::console::ManagedDirScope::enter(&dir);
@@ -47,6 +47,6 @@ fn compaction_reaches_the_gateway_from_managed_config_without_the_env_url() {
     let endpoint = gateway_endpoint();
     drop(scratch);
     let (base_url, token) = endpoint.expect("managed gateway url is used");
-    assert_eq!(base_url, "http://gateway.test");
+    assert_eq!(base_url, "https://gateway.test");
     assert_eq!(token, "test-bearer");
 }

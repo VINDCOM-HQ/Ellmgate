@@ -5,6 +5,15 @@ import { OidcDiscovery } from "@vindcom/enterprise-core/oidc/discovery"
 import { IdTokenClaims } from "@vindcom/enterprise-core/oidc/id-token-claims"
 import type { DiscoveryDocument } from "@vindcom/enterprise-core/oidc/types"
 
+const savedTransportEnvironment = process.env.ELLMGATE_ENV
+beforeEach(() => {
+  process.env.ELLMGATE_ENV = "development"
+})
+afterEach(() => {
+  if (savedTransportEnvironment === undefined) delete process.env.ELLMGATE_ENV
+  else process.env.ELLMGATE_ENV = savedTransportEnvironment
+})
+
 type Reply = { status: number; body: string }
 const json = (status: number, body: unknown): Reply => ({ status, body: JSON.stringify(body) })
 const nowSecs = () => Math.floor(Date.now() / 1000)
@@ -78,7 +87,7 @@ const good = (issuer: string, extra: Record<string, unknown> = {}) => ({
 const config = (overrides: Partial<OidcAuthProvider.Config> = {}): OidcAuthProvider.Config => ({
   discoveryUrl: "https://idp.example/.well-known/openid-configuration",
   clientId: "agent",
-  redirectUri: "http://127.0.0.1:19284/auth/callback",
+  redirectUri: "https://127.0.0.1:19284/auth/callback",
   scopes: ["openid", "offline_access"],
   adminConsoleUrl: "https://console.example",
   ...overrides,

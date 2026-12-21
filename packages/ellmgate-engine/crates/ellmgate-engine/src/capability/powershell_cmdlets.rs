@@ -331,6 +331,7 @@ fn remove_item(arguments: &Arguments<'_>, analysis: &mut Analysis) {
     let found = targets(arguments, PATH);
     if found.is_empty() {
         analysis.add(FileDelete);
+        analysis.fill_listed();
     }
     for target in found {
         if is_registry(&target) {
@@ -421,6 +422,29 @@ pub(super) fn classify(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysi
     analysis.settle_targets(snapshot);
 }
 
+fn new_item(arguments: &Arguments<'_>, analysis: &mut Analysis) {
+    write_targets(arguments, PATH, analysis);
+    let kind = arguments
+        .value(&["itemtype", "type"])
+        .map(Word::lower)
+        .unwrap_or_default();
+    if matches!(kind.as_str(), "symboliclink" | "junction" | "hardlink")
+        && let Some(target) = arguments.value(&["target", "value"])
+    {
+        analysis.locate_word(target, crate::capability::analysis::located::Reach::Link);
+    }
+}
+
+fn expand_archive(arguments: &Arguments<'_>, analysis: &mut Analysis) {
+    match arguments.value_or_position(&["destinationpath"], 1) {
+        Some(dest) => {
+            analysis.write(&dest);
+            analysis.locate_word(&dest, crate::capability::analysis::located::Reach::Fill);
+        }
+        None => analysis.write_into_cwd(),
+    }
+}
+
 fn classify_cmdlet(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &mut Analysis) {
     let Some(first) = words.first() else {
         return;
@@ -441,6 +465,9 @@ fn classify_cmdlet(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &
         lower.as_str()
     };
     let args = &words[1..];
+    if crate::capability::destinations::persistence::installs(cmdlet, args) {
+        analysis.installs_persistence();
+    }
     let arguments = parse(args);
     if let Some(capabilities) = simple_capabilities(cmdlet) {
         analysis.add_all(capabilities);
@@ -454,18 +481,24 @@ fn classify_cmdlet(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &
         }
         "set-content" | "add-content" | "clear-content" | "out-file" | "set-item"
         | "set-itemproperty" | "new-itemproperty" => write_targets(&arguments, PATH, analysis),
-        "new-item" => write_targets(&arguments, PATH, analysis),
+        "new-item" => new_item(&arguments, analysis),
         "tee-object" if !arguments.has(&["variable"]) => write_targets(&arguments, PATH, analysis),
         "copy-item" | "move-item" => {
             second_target(&arguments, &["destination"], analysis);
+            crate::capability::destinations::powershell_copy(
+                &targets(&arguments, PATH),
+                arguments.value_or_position(&["destination"], 1).as_ref(),
+                arguments.has(&["recurse"]),
+                cmdlet == "move-item",
+                analysis,
+            );
             if arguments.has(&["tosession", "fromsession"]) {
                 analysis.add(NetworkOutbound);
             }
         }
         "rename-item" => second_target(&arguments, &["newname"], analysis),
-        "expand-archive" | "compress-archive" => {
-            second_target(&arguments, &["destinationpath"], analysis)
-        }
+        "expand-archive" => expand_archive(&arguments, analysis),
+        "compress-archive" => second_target(&arguments, &["destinationpath"], analysis),
         name if name.starts_with("export-")
             || name.starts_with("out-")
                 && name != "out-null"
@@ -486,6 +519,9 @@ fn classify_cmdlet(words: &[Word], stdin: &Stdin, scope: &Scope<'_>, analysis: &
             let script = arguments
                 .value(&["command"])
                 .or_else(|| arguments.positional.first().copied());
+            if let Some(code) = script {
+                analysis.run_code(&code.text);
+            }
             literal_script(script, stdin, scope, analysis);
         }
         "invoke-item" => {

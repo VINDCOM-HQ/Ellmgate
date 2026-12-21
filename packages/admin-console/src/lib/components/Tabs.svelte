@@ -22,7 +22,7 @@
         aria-controls={`tabpanel-${tab.id}`}
         class={cn(
           "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors",
-          "hover:text-slate-900 dark:hover:text-slate-100",
+          "hover:text-[var(--ellmgate-text)]",
           value === tab.id
             ? "text-[var(--ellmgate-text)]"
             : "text-[var(--ellmgate-text-secondary)]",

@@ -6,7 +6,7 @@ import { useKitStrings } from "../../../providers/kit-strings"
 import { Icon } from "../../display/icon"
 import { Lightbox } from "../../overlays/lightbox"
 import { CopyTextButton } from "./copy-button"
-import { isImageFile, mentionsIn, splitAtMentions, typedText, viewerAttachments } from "./user-message-segments"
+import { isImageFile, mentionsIn, splitAtMentions, typedTextBlock, viewerAttachments } from "./user-message-segments"
 
 const OVERFLOW_SLACK_PX = 2
 
@@ -59,7 +59,8 @@ function AttachmentTile(props: { file: AttachmentBlock }) {
 
 export function UserMessageView(props: { message: PromptMessage; blocks: MessageBlock[] }) {
   const i18n = useKitStrings()
-  const text = createMemo(() => typedText(props.blocks))
+  const block = createMemo(() => typedTextBlock(props.blocks))
+  const text = () => block()?.text ?? ""
   const attachments = createMemo(() => viewerAttachments(props.blocks))
   const pieces = createMemo(() => splitAtMentions(text(), mentionsIn(props.blocks)))
   const clamp = createClampToggle(text)
@@ -73,7 +74,7 @@ export function UserMessageView(props: { message: PromptMessage; blocks: Message
         </div>
       </Show>
       <Show when={text()}>
-        <div data-slot="user-turn-text" ref={clamp.setBox} onClick={clamp.flip}>
+        <div data-slot="user-turn-text" data-chat-block={block()?.id} ref={clamp.setBox} onClick={clamp.flip}>
           <For each={pieces()}>{(piece) => <span data-highlight={piece.type}>{piece.text}</span>}</For>
           <button
             type="button"

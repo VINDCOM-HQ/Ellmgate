@@ -1,0 +1,84 @@
+{
+  "operationId": "getSession",
+  "request": {
+    "headers": {
+      "x-ellmgate-client": "desktop/0.1.0; api=1; rev=1",
+      "x-ellmgate-workspace": "%2Fhome%2Fdev%2Fprojects%2Fatlas"
+    },
+    "pathParams": {
+      "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "data": {
+        "id": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+        "workspaceId": "4f1c9a7e2b6d8c0e3a5f7b9d1c3e5a7b9d1f3c5e",
+        "workspacePath": "/home/dev/projects/atlas",
+        "slug": "quiet-heron",
+        "title": "Fix the parser",
+        "engineVersion": "0.1.0",
+        "createdAt": "2026-12-18T01:29:00.000Z",
+        "updatedAt": "2026-12-18T01:33:00.000Z",
+        "usage": {
+          "own": {
+            "costUsd": 0.05,
+            "tokens": {
+              "inputTokens": 5000,
+              "outputTokens": 900,
+              "reasoningTokens": 120,
+              "cacheReadTokens": 3000,
+              "cacheWriteTokens": 0
+            }
+          },
+          "subtree": {
+            "costUsd": 0.07,
+            "tokens": {
+              "inputTokens": 7000,
+              "outputTokens": 1400,
+              "reasoningTokens": 120,
+              "cacheReadTokens": 3000,
+              "cacheWriteTokens": 0
+            }
+          },
+          "byPersona": [
+            {
+              "persona": "build",
+              "costUsd": 0.05,
+              "tokens": {
+                "inputTokens": 5000,
+                "outputTokens": 900,
+                "reasoningTokens": 120,
+                "cacheReadTokens": 3000,
+                "cacheWriteTokens": 0
+              }
+            },
+            {
+              "persona": "explore",
+              "costUsd": 0.008,
+              "tokens": {
+                "inputTokens": 800,
+                "outputTokens": 200,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            },
+            {
+              "persona": "general",
+              "costUsd": 0.012,
+              "tokens": {
+                "inputTokens": 1200,
+                "outputTokens": 300,
+                "reasoningTokens": 0,
+                "cacheReadTokens": 0,
+                "cacheWriteTokens": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

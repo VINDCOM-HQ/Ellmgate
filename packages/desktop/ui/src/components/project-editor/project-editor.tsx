@@ -7,7 +7,7 @@ import { TextField } from "@ellmgate-ai/ui/controls/text-field"
 import { fileNameOf } from "@ellmgate-ai/util/file-path"
 import { useWorkspaceStore } from "@/context/workspace/workspace-store"
 import { useLocale } from "@/context/locale/locale"
-import type { LocalProject } from "@/context/workbench/workbench"
+import { useWorkbench, type LocalProject } from "@/context/workbench/workbench"
 import { ColorField } from "@/components/project-editor/color-field"
 import { IconField } from "@/components/project-editor/icon-field"
 import { draftFromProject, planProjectSave, type ProjectDraft } from "@/components/project-editor/submission"
@@ -15,10 +15,12 @@ import { draftFromProject, planProjectSave, type ProjectDraft } from "@/componen
 function useProjectWriter(project: LocalProject, folderName: string) {
   const workspaces = useWorkspaceStore()
   const store = workspaces.project
+  const projects = useWorkbench().projects
   return async (draft: ProjectDraft) => {
     const plan = planProjectSave(project, folderName, draft)
     if (plan.target === "local") {
-      store.meta(project.worktree, { name: plan.name, icon: plan.icon, commands: plan.commands })
+      await projects.renameLocal(project.worktree, plan.name)
+      store.meta(project.worktree, { icon: plan.icon, commands: plan.commands })
       return
     }
     const { target: _target, localIcon, workspaceId, ...fields } = plan

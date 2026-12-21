@@ -67,6 +67,7 @@ tower = { version = "0.5", features = ["util"] }
 portable-pty = "0.9"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 lopdf = "0.44"
+sysinfo = { version = "=0.38.4", default-features = false, features = ["system"] }
 ellmgate-platform-log = { path = "../../../platform-log-rs" }
 ellmgate-product-version = { path = "../../../product-version-rs" }
 ellmgate-process-self = { path = "../../../process-self-rs", features = ["arguments"] }
@@ -75,10 +76,21 @@ gethostname = "1"
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 tree-sitter = "0.25"
 tree-sitter-bash = "0.25"
+tree-sitter-c = "0.24"
+tree-sitter-c-sharp = "0.23"
+tree-sitter-cpp = "0.23"
+tree-sitter-go = "0.25"
+tree-sitter-java = "0.23"
+tree-sitter-javascript = "0.25"
+tree-sitter-php = "0.24"
+tree-sitter-python = "0.25"
+tree-sitter-ruby = "0.23"
+tree-sitter-rust = "0.24"
+tree-sitter-typescript = "0.23"
 ellmgate-local-storage = { path = "../../../local-storage-rs", default-features = false }
 ellmgate-safe-remove = { path = "../../../safe-remove-rs" }
 ellmgate-web-category-pack = { path = "../../../web-category-pack" }
-ellmgate-engine-api = { path = "../../../engine-api-rs" }
+ellmgate-engine-api = { path = "../../../engine-api-rs", features = ["transport-tls"] }
 ellmgate-gateway-api = { path = "../../../gateway-api-rs" }
 ellmgate-sse = { path = "../../../sse-rs", features = ["stream"] }
 ellmgate-declarative = { path = "../../../declarative-rs" }
@@ -91,8 +103,18 @@ ellmgate-office = { path = "../../../office-rs" }
 rustix = { version = "1.1", features = ["fs", "process", "thread"] }
 libc = "0.2"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10"
+security-framework = { version = "3.7", features = ["macos-12"] }
+security-framework-sys = "2.17"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Storage_FileSystem"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
+cryptoki = "=0.12.1"
 ring = "0.17"
+webpki = { package = "rustls-webpki", version = "0.103.17", default-features = false, features = ["std"] }
 landlock = "=0.4.7"
 seccompiler = "=0.5.0"
 

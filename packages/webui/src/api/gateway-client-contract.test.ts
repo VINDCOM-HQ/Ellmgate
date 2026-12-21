@@ -140,10 +140,10 @@ describe("the gateway client follows pages and updates sessions in one PATCH", (
   })
 
   it("posts a turn to the session's turns collection without a body session id", async () => {
-    const seen: Array<{ url: string; body: string }> = []
+    const seen: Array<{ url: string; body: string; accept: string | null }> = []
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      seen.push({ url: new URL(String(input)).pathname, body: String(init?.body ?? "") })
-      return new Response('event: turn.finished\nid: 1\ndata: {"finishReason":"stop"}\n\n', {
+      seen.push({ url: new URL(String(input)).pathname, body: String(init?.body ?? ""), accept: new Headers(init?.headers).get("accept") })
+      return new Response('event: turn.finished\nid: 1\ndata: {"finishReason":"stop","refusalClass":null,"policyHold":null}\n\n', {
         status: 200,
         headers: { "content-type": "text/event-stream" },
       })
@@ -155,6 +155,7 @@ describe("the gateway client follows pages and updates sessions in one PATCH", (
       () => undefined,
       new AbortController().signal,
     )
+    expect(seen[0]?.accept).toBe("text/event-stream; assistant-message-id=1")
     expect(seen[0]?.url).toBe(`/api/v1/sessions/${id}/turns`)
     expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ model: "m", messages: [{ role: "user", content: "hi" }] })
   })

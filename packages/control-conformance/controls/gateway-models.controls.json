@@ -24,7 +24,6 @@
       "enforcedBy": "gateway",
       "configuredAt": [
         "POST /api/v1/models and PATCH /api/v1/models/{id} (modelOptions.inputModalities override; without it the models.dev catalogue value)",
-        "POST /api/v1/model-catalog/refreshes",
         "/models (Set the accepted inputs)"
       ],
       "surfaces": ["integration", "webui", "engine", "console-api", "console-ui", "vscode"],
@@ -46,7 +45,7 @@
         },
         {
           "surface": "vscode",
-          "test": "sdks/vscode/src/webview/store.test.ts",
+          "test": "sdks/vscode/src/webview/store-attachments.test.ts",
           "name": "shows the engine's refusal when the model does not accept the attachment"
         }
       ]

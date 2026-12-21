@@ -11,6 +11,7 @@ pub enum Protects {
     SandboxScratch,
     EngineProgram,
     SandboxHelper,
+    ProtectedLocation,
 }
 
 impl Protects {
@@ -25,6 +26,7 @@ impl Protects {
             Self::SandboxScratch => "the folder holding the sandbox scratch folders",
             Self::EngineProgram => "the folder holding the Ellmgate engine",
             Self::SandboxHelper => "the folder holding the Windows sandbox helper",
+            Self::ProtectedLocation => "an Ellmgate data folder or a credential store",
         }
     }
 }
@@ -124,6 +126,7 @@ pub struct Locations<'a> {
     pub machine_managed: Option<&'a Path>,
     pub engine_program: Option<&'a Path>,
     pub sandbox_helper: Option<&'a Path>,
+    pub built_in: &'a [PathBuf],
 }
 
 const KNOWN_FOLDERS: [(&str, Protects); 7] = [
@@ -178,7 +181,13 @@ pub fn protected_folders(
         (folder_of(locations.sandbox_helper), Protects::SandboxHelper),
     ]
     .into_iter()
-    .filter_map(|(path, protects)| path.map(|path| (path, protects)));
+    .filter_map(|(path, protects)| path.map(|path| (path, protects)))
+    .chain(
+        locations
+            .built_in
+            .iter()
+            .map(|path| (path.clone(), Protects::ProtectedLocation)),
+    );
     known
         .chain(placed)
         .flat_map(|(path, protects)| {
@@ -195,7 +204,9 @@ pub fn helper_protected_paths(protected: &[Protected]) -> Vec<String> {
         .filter(|entry| {
             matches!(
                 entry.protects,
-                Protects::ManagedConfiguration | Protects::EngineProgram
+                Protects::ManagedConfiguration
+                    | Protects::EngineProgram
+                    | Protects::ProtectedLocation
             )
         })
         .map(|entry| entry.path.clone())

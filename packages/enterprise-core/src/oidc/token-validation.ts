@@ -1,9 +1,10 @@
 import z from "zod"
 import { UrlValidation } from "@vindcom/platform-core/security/url-validation"
 import { readCappedText } from "@vindcom/platform-core/http/capped-body"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import { OIDC_USER_AGENT } from "./user-agent"
 import type { ConsoleLogger } from "@vindcom/platform-core/enterprise-contracts/console-host"
-import type { ValidationConfig, ClaimMapping, NormalizedClaims } from "./types"
+import type { ValidationConfig, ClaimMapping, IdpType, NormalizedClaims } from "./types"
 
 export namespace OidcToken {
   export const Claims = z
@@ -201,6 +202,53 @@ export namespace OidcToken {
     return Claims.parse(payload)
   }
 
+  function hasText(value: unknown): value is string {
+    return typeof value === "string" && value.trim().length > 0
+  }
+
+  function tokenType(token: string): string | undefined | null {
+    const headerPart = token.split(".", 1)[0] ?? ""
+    const header = jsonOrNull(Buffer.from(headerPart, "base64url").toString("utf8"))
+    if (typeof header !== "object" || !header || Array.isArray(header)) return null
+    if (!("typ" in header)) return undefined
+    return typeof header.typ === "string" ? header.typ.toLowerCase() : null
+  }
+
+  function hasProviderAccessMarker(claims: Record<string, unknown>, provider: IdpType): boolean {
+    switch (provider) {
+      case "entra":
+        return hasText(claims.scp)
+      case "keycloak":
+        return claims.typ === "Bearer"
+      case "okta":
+        return Array.isArray(claims.scp) && claims.scp.length > 0 && claims.scp.every(hasText)
+      case "auth0":
+        return hasText(claims.scope)
+      default:
+        return false
+    }
+  }
+
+  export function isAccessToken(token: string, claims: Record<string, unknown>, provider: IdpType): boolean {
+    const type = tokenType(token)
+    if (type === "at+jwt" || type === "application/at+jwt") {
+      return typeof claims.iat === "number" && hasText(claims.client_id) && hasText(claims.jti)
+    }
+    return (type === undefined || type === "jwt") && hasProviderAccessMarker(claims, provider)
+  }
+
+  export function isBrowserIdToken(
+    token: string,
+    claims: Record<string, unknown>,
+    clientId: string,
+    provider: IdpType,
+  ): boolean {
+    const type = tokenType(token)
+    if ((type !== undefined && type !== "jwt") || hasProviderAccessMarker(claims, provider)) return false
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
+    return audiences.length === 1 && audiences[0] === clientId && (claims.azp === undefined || claims.azp === clientId)
+  }
+
   export function validateClaims(
     claims: Claims,
     config: ValidationConfig,
@@ -241,13 +289,8 @@ export namespace OidcToken {
     )
     const displayName = String(rawClaims[mapping.displayName] ?? "")
 
-    let groups: string[] = []
-    if (mapping.groups && rawClaims[mapping.groups]) {
-      const rawGroups = rawClaims[mapping.groups]
-      if (Array.isArray(rawGroups)) {
-        groups = rawGroups.filter((g): g is string => typeof g === "string")
-      }
-    }
+    const rawGroups = mapping.groups ? rawClaims[mapping.groups] : undefined
+    const groups = Array.isArray(rawGroups) ? ReservedGroups.withoutReserved(rawGroups) : []
 
     const tenantDirectoryId = mapping.tenantId
       ? String(rawClaims[mapping.tenantId] ?? fallbackTenantDirectoryId ?? "")
@@ -266,6 +309,8 @@ export namespace OidcToken {
 
     const claimNames = rawClaims._claim_names as Record<string, string> | undefined
     const hasGroupOverage = !!claimNames?.groups
+    const groupsOmittedByProvider = rawClaims.hasgroups === true || rawClaims.hasgroups === "true"
+    const groupsClaimComplete = Array.isArray(rawGroups) && !hasGroupOverage && !groupsOmittedByProvider
 
     return {
       userId,
@@ -274,6 +319,7 @@ export namespace OidcToken {
       groups,
       tenantDirectoryId,
       hasGroupOverage,
+      groupsClaimComplete,
       raw: rawClaims as Record<string, unknown>,
     }
   }

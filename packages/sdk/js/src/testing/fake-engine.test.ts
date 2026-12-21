@@ -114,6 +114,102 @@ describe("recorded-payload fake engine", () => {
     }
   })
 
+  it("replays the pending questions and approvals a sub-agent raised, labelled with the agent", async () => {
+    const engine = createFakeEngine({ cases: { listQuestions: "sub-agent", listApprovalRequests: "sub-agent" } })
+    const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace: "/home/dev/projects/atlas" })
+    const labels = { rootSessionId: "sn_01jcz8k3m5n6p7q8r9s0t00001", agent: "explore" }
+    const questions = await api.listQuestions()
+    const approvals = await api.listApprovalRequests()
+    expect(questions.data?.data[0]).toMatchObject({ sessionId: "sn_01jcz8k3m5n6p7q8r9s0t00002", ...labels })
+    expect(approvals.data?.data[0]).toMatchObject({ sessionId: "sn_01jcz8k3m5n6p7q8r9s0t00002", ...labels })
+  })
+
+  it("replays the sub-agent tree, its cost and the harness labels for the clients", async () => {
+    const engine = createFakeEngine({
+      cases: { listApprovalRequests: "with-harness-check", listQuestions: "with-harness-check", getSession: "usage" },
+    })
+    const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace: "/home/dev/projects/atlas" })
+    const root = "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    const tree = await api.listSubAgents({ sessionId: root })
+    expect(tree.data?.data.map((run) => [run.parentId === root, run.status])).toEqual([
+      [true, "waiting"],
+      [false, "finished"],
+      [true, "queued"],
+    ])
+    expect(tree.data?.data[2]?.probe).toEqual({ loopId: "lp_0123456789abcdef0123", index: 1 })
+    const session = await api.getSession({ sessionId: root })
+    expect(session.data?.data.usage?.subtree.costUsd).toBe(0.07)
+    const approvals = await api.listApprovalRequests()
+    expect(approvals.data?.data[0]?.harnessCheck).toEqual({ script: "run-tests", event: "before_finish" })
+    expect(approvals.data?.data[1]?.harnessCheckSubAgent).toEqual({ persona: "code-review", event: "file_changed" })
+    const questions = await api.listQuestions()
+    expect(questions.data?.data[0]?.probe?.index).toBe(1)
+  })
+
+  it("replays earlier trigger results across the sub-agent tree, and none by default", async () => {
+    const root = "sn_01jcz8k3m5n6p7q8r9s0t00001"
+    const workspace = "/home/dev/projects/atlas"
+    const quiet = createFakeEngine()
+    const none = await connectEngine({ baseUrl: quiet.baseUrl, fetch: quiet.fetch, workspace }).listTriggerResults({
+      sessionId: root,
+    })
+    expect(none.data?.data).toEqual([])
+    const engine = createFakeEngine({ cases: { listTriggerResults: "some" } })
+    const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace })
+    const results = await api.listTriggerResults({ sessionId: root })
+    const rows = results.data?.data ?? []
+    expect(rows.map((row) => [row.sessionId === root, row.outcome])).toEqual([
+      [true, "failed"],
+      [false, "passed"],
+      [true, "delegated"],
+      [false, "failed"],
+    ])
+    const times = rows.map((row) => Date.parse(row.createdAt))
+    expect(times.every(Number.isFinite)).toBe(true)
+    expect(times).toEqual([...times].sort((a, b) => a - b))
+    expect(rows[0]?.createdAt).toBe("2026-12-18T01:30:00.000Z")
+    expect(rows[1]?.rootSessionId).toBe(root)
+    expect(rows[0]?.messageId).toBe("mg_01jcz8k3m5n6p7q8r9s0t00011")
+    expect(new Set(rows.map((row) => row.resultId)).size).toBe(rows.length)
+  })
+
+  it("lists the stored result of a live trigger event under the same result id", async () => {
+    const workspace = "/home/dev/projects/atlas"
+    const live = createFakeEngine({ cases: { streamWorkspaceEvents: "trigger-ran" } })
+    const { stream } = await connectEngine({ baseUrl: live.baseUrl, fetch: live.fetch, workspace }).streamWorkspaceEvents(
+      { sseMaxRetryAttempts: 1 },
+    )
+    const first = await stream.next()
+    const frame = first.value
+    if (!frame || frame.event !== "harness.trigger.ran") throw new Error("the recorded stream lost its trigger event")
+    const listed = createFakeEngine({ cases: { listTriggerResults: "some" } })
+    const results = await connectEngine({ baseUrl: listed.baseUrl, fetch: listed.fetch, workspace }).listTriggerResults({
+      sessionId: "sn_01jcz8k3m5n6p7q8r9s0t00001",
+    })
+    const rows = results.data?.data ?? []
+    const same = rows.filter((row) => row.resultId === frame.data.resultId)
+    expect(same).toHaveLength(1)
+    expect(same[0]).toMatchObject(frame.data)
+  })
+
+  it("lists an agent that offers the improvement loop", async () => {
+    const engine = createFakeEngine()
+    const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace: "/home/dev/projects/atlas" })
+    const agents = await api.listAgentProfiles()
+    expect(agents.data?.data.map((agent) => [agent.name, agent.improvementOffered])).toEqual([
+      ["build", true],
+      ["explore", false],
+    ])
+  })
+
+  it("streams a recorded harness trigger result", async () => {
+    const engine = createFakeEngine({ cases: { streamWorkspaceEvents: "trigger-ran" } })
+    const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace: "/home/dev/projects/atlas" })
+    const { stream } = await api.streamWorkspaceEvents({ sseMaxRetryAttempts: 1 })
+    const first = await stream.next()
+    expect(first.value).toMatchObject({ event: "harness.trigger.ran", data: { outcome: "failed", exitCode: 1 } })
+  })
+
   it("replays a recorded refusal case through the SDK", async () => {
     const engine = createFakeEngine({ cases: { startTurn: "model-not-available" } })
     const api = connectEngine({ baseUrl: engine.baseUrl, fetch: engine.fetch, workspace: "/home/dev/projects/atlas" })

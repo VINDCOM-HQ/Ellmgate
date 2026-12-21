@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test"
 import { AuthorizationChallenge } from "@vindcom/platform-core/auth/authorization-challenge"
-import { parseHostMessage, parseWebviewMessage, SIGN_IN_LIMITS } from "./protocol"
+import { agentColorOf, parseHostMessage, parseWebviewMessage, SIGN_IN_LIMITS } from "./protocol"
 
 describe("parseWebviewMessage", () => {
   it("accepts webviewReady", () => {
@@ -140,6 +140,27 @@ describe("parseHostMessage", () => {
     ).toBeUndefined()
   })
 
+  it("carries an agent colour only as a six digit hex colour", () => {
+    const listed = (color: unknown) =>
+      parseHostMessage({ type: "agent.list.changed", agents: [{ name: "build", color }] })
+    expect(listed("#0fA9c3")).toEqual({ type: "agent.list.changed", agents: [{ name: "build", color: "#0fA9c3" }] })
+    for (const hostile of ["#0fa", "0fa9c3", "#0fa9c3;background:url(x)", "red", "var(--primary)", 0x0fa9c3]) {
+      expect(listed(hostile)).toBeUndefined()
+    }
+  })
+
+  it("reads an agent colour without throwing on hostile input", () => {
+    expect(agentColorOf("#ABCDEF")).toBe("#ABCDEF")
+    expect([undefined, null, "", "#abcdeg", "#abcdef\n", "expression(alert(1))"].map(agentColorOf)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
   it("uses the same sign-in limits as the authorization challenge client", () => {
     expect(SIGN_IN_LIMITS).toEqual({
       email: AuthorizationChallenge.MAX_EMAIL_LENGTH,
@@ -232,5 +253,53 @@ describe("attachment messages", () => {
       type: "attachments.refused",
       message: "Too large.",
     })
+  })
+})
+
+describe("persona harness messages", () => {
+  const LESSON = "lsn_0123456789abcdef"
+  const SESSION = "sn_01jcz8k3m5n6p7q8r9s0t00001"
+
+  it("carries the improve action, lesson decisions and the lessons list from the webview", () => {
+    expect(parseWebviewMessage({ type: "improvement.start", text: "Fix it", agent: "build" })).toEqual({
+      type: "improvement.start", text: "Fix it", agent: "build", context: [], attachments: [],
+    })
+    expect(parseWebviewMessage({ type: "lesson.decide", lessonId: LESSON, decision: "keep" })?.type).toBe("lesson.decide")
+    expect(parseWebviewMessage({ type: "lesson.decide", lessonId: LESSON, decision: "maybe" })).toBeUndefined()
+    expect(parseWebviewMessage({ type: "lesson.decide", lessonId: "../x", decision: "keep" })).toBeUndefined()
+    expect(parseWebviewMessage({ type: "lessons.load" })).toEqual({ type: "lessons.load" })
+    expect(parseWebviewMessage({ type: "lesson.delete", lessonId: LESSON })?.type).toBe("lesson.delete")
+    expect(parseWebviewMessage({ type: "lessons.clear" })).toEqual({ type: "lessons.clear" })
+  })
+
+  it("delivers the sub-agent tree, cost, lesson outcomes and the improvement refusal to the webview", () => {
+    const usage = { own: { costUsd: 0, tokens: { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 } } }
+    expect(parseHostMessage({ type: "session.agents.loaded", sessionId: SESSION, runs: [], usage: null })?.type)
+      .toBe("session.agents.loaded")
+    expect(parseHostMessage({ type: "session.agents.loaded", sessionId: SESSION, usage })).toBeUndefined()
+    const earlier = {
+      resultId: "tr_01jcz8k3m5n6p7q8r9s0t00101", sessionId: SESSION, event: "before_finish", action: "run_script",
+      name: "lint", outcome: "passed", createdAt: "2026-12-18T01:30:00.000Z",
+    }
+    expect(parseHostMessage({ type: "trigger.results.loaded", sessionId: SESSION, results: [earlier] })?.type)
+      .toBe("trigger.results.loaded")
+    expect(parseHostMessage({ type: "trigger.results.loaded", sessionId: SESSION, results: [{ ...earlier, createdAt: 1 }] }))
+      .toBeUndefined()
+    expect(parseHostMessage({ type: "trigger.results.loaded", sessionId: SESSION, results: [{ ...earlier, resultId: undefined }] }))
+      .toBeUndefined()
+    expect(parseHostMessage({ type: "trigger.results.loaded", sessionId: SESSION, results: Array(201).fill(earlier) }))
+      .toBeUndefined()
+    const offered = parseHostMessage({ type: "agent.list.changed", agents: [{ name: "build", improvementOffered: true }] })
+    expect(offered?.type === "agent.list.changed" && offered.agents[0].improvementOffered).toBe(true)
+    const opened = { id: SESSION, title: "Explore", parentId: SESSION, parentTitle: "Fix it" }
+    expect(parseHostMessage({ type: "session.agents.loaded", sessionId: SESSION, opened })?.type).toBe("session.agents.loaded")
+    expect(parseHostMessage({ type: "session.agents.loaded", sessionId: SESSION, opened: { ...opened, parentId: "../x" } }))
+      .toBeUndefined()
+    expect(parseHostMessage({ type: "lesson.decision.finished", lessonId: LESSON, decision: "discard", success: true })?.type)
+      .toBe("lesson.decision.finished")
+    expect(parseHostMessage({ type: "lessons.loaded", lessons: [] })?.type).toBe("lessons.loaded")
+    expect(parseHostMessage({ type: "panel.operation.failed", code: "improvement_unavailable" })?.type)
+      .toBe("panel.operation.failed")
+    expect(parseHostMessage({ type: "panel.operation.failed", code: "lessons_failed" })?.type).toBe("panel.operation.failed")
   })
 })

@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { KeyProvider } from "../key-provider"
-import { KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
+import { fetchKeyProvider, KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
 
 const TransitReply = z.object({
   data: z.object({ ciphertext: z.string().min(1).optional(), plaintext: z.string().min(1).optional() }).optional(),
@@ -19,7 +19,7 @@ export class VaultKeyProvider implements KeyProvider {
   ) {}
 
   private async call(path: string, body: Record<string, unknown>): Promise<TransitReply> {
-    const res = await this.fetchImpl(`${this.addr.replace(/\/$/, "")}${path}`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `${this.addr.replace(/\/$/, "")}${path}`, {
       method: "POST",
       headers: keyProviderHeaders({ "content-type": "application/json", "x-vault-token": this.token }),
       body: JSON.stringify(body),

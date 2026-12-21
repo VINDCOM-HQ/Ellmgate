@@ -60,14 +60,29 @@ describe("ReleasePolicy.acceptsConsoleUrl", () => {
     expect(ReleasePolicy.acceptsConsoleUrl("release", "https://user:pw@console.example")).toBe(false)
   })
 
-  it("allows loopback HTTP only in a development build", () => {
-    expect(ReleasePolicy.allowsLoopbackHttp("release")).toBe(false)
-    expect(ReleasePolicy.allowsLoopbackHttp("development")).toBe(true)
-    expect(ReleasePolicy.acceptsConsoleUrl("development", "http://127.0.0.1:5173")).toBe(true)
-    expect(ReleasePolicy.acceptsConsoleUrl("development", "http://console.example")).toBe(false)
+  it("requires explicit development mode and a development build for loopback HTTP", () => {
+    const saved = process.env.ELLMGATE_ENV
+    const savedNode = process.env.NODE_ENV
+    try {
+      delete process.env.ELLMGATE_ENV
+      expect(ReleasePolicy.allowsLoopbackHttp("development")).toBe(false)
+      process.env.ELLMGATE_ENV = "development"
+      process.env.NODE_ENV = "development"
+      expect(ReleasePolicy.allowsLoopbackHttp("release")).toBe(false)
+      expect(ReleasePolicy.allowsLoopbackHttp("development")).toBe(true)
+      expect(ReleasePolicy.acceptsConsoleUrl("development", "http://127.0.0.1:5173")).toBe(true)
+      expect(ReleasePolicy.acceptsConsoleUrl("development", "http://console.example")).toBe(false)
+      process.env.NODE_ENV = "production"
+      expect(ReleasePolicy.allowsLoopbackHttp("development")).toBe(false)
+    } finally {
+      if (saved === undefined) delete process.env.ELLMGATE_ENV
+      else process.env.ELLMGATE_ENV = saved
+      if (savedNode === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = savedNode
+    }
   })
 
-  it("does not consult NODE_ENV", () => {
+  it("cannot enable release plaintext through NODE_ENV", () => {
     const saved = process.env.NODE_ENV
     process.env.NODE_ENV = "development"
     try {
@@ -189,10 +204,24 @@ describe("ReleasePolicy.sidecarEnv", () => {
     })
   })
 
-  it("never lets an inherited ELLMGATE variable reach the release sidecar", () => {
+  it("does not inherit unapproved ELLMGATE variables in the release sidecar", () => {
     const env = ReleasePolicy.sidecarEnv("release", parent, own)
     const inherited = Object.keys(env).filter((key) => key.startsWith("ELLMGATE_") && !(key in own))
     expect(inherited).toEqual([])
+  })
+
+  it("preserves TLS identity paths without ambient trust or verification overrides", () => {
+    const env = ReleasePolicy.sidecarEnv("release", {
+      ELLMGATE_ENGINE_TLS_CERT_FILE: "/managed/engine.pem",
+      ELLMGATE_ENGINE_TLS_KEY_FILE: "/managed/engine.key",
+      NODE_TLS_REJECT_UNAUTHORIZED: "0",
+      SSL_CERT_FILE: "/unapproved/root.pem",
+      NODE_EXTRA_CA_CERTS: "/unapproved/root.pem",
+    }, {})
+    expect(env).toEqual({
+      ELLMGATE_ENGINE_TLS_CERT_FILE: "/managed/engine.pem",
+      ELLMGATE_ENGINE_TLS_KEY_FILE: "/managed/engine.key",
+    })
   })
 
   it("lets the extension's own value win over an inherited one", () => {

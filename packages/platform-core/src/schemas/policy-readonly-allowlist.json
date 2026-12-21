@@ -527,6 +527,670 @@
           "longTwoValues": ["--arg", "--argjson", "--slurpfile", "--rawfile"]
         },
         "examples": {"allowed": ["jq .name package.json"], "denied": ["jq .name package.json > name.txt"]}
+      },
+      {
+        "name": "basename",
+        "options": {
+          "short": "az",
+          "shortValue": "s",
+          "long": ["--multiple", "--zero", "--help", "--version"],
+          "longValue": ["--suffix"]
+        },
+        "examples": {"allowed": ["basename src/main.rs", "basename -s .rs src/main.rs"], "denied": ["basename src/main.rs > name.txt"]}
+      },
+      {
+        "name": "dirname",
+        "options": {"short": "z", "long": ["--zero", "--help", "--version"]},
+        "examples": {"allowed": ["dirname src/main.rs"], "denied": ["dirname src/main.rs > folder.txt"]}
+      },
+      {
+        "name": "realpath",
+        "options": {
+          "short": "eLmPqsz",
+          "long": [
+            "--canonicalize-existing", "--canonicalize-missing", "--logical", "--physical", "--quiet", "--strip",
+            "--no-symlinks", "--zero", "--help", "--version"
+          ],
+          "longValue": ["--relative-to", "--relative-base"]
+        },
+        "examples": {"allowed": ["realpath src"], "denied": ["realpath src > path.txt"]}
+      },
+      {
+        "name": "nl",
+        "options": {
+          "short": "p",
+          "shortValue": "bdfhilnsvw",
+          "long": ["--no-renumber", "--help", "--version"],
+          "longValue": [
+            "--body-numbering", "--section-delimiter", "--footer-numbering", "--header-numbering", "--line-increment",
+            "--join-blank-lines", "--number-format", "--number-separator", "--starting-line-number", "--number-width"
+          ]
+        },
+        "examples": {"allowed": ["nl src/main.rs"], "denied": ["nl src/main.rs > numbered.txt"]}
+      },
+      {
+        "name": "printenv",
+        "options": {"short": "0", "long": ["--null", "--help", "--version"]},
+        "examples": {"allowed": ["printenv PATH", "printenv"], "denied": ["printenv > environment.txt"]}
+      },
+      {
+        "name": "xxd",
+        "options": {
+          "style": "words",
+          "long": [
+            "-a", "-autoskip", "-b", "-bits", "-C", "-capitalize", "-E", "-EBCDIC", "-e", "-i", "-include", "-p", "-ps",
+            "-postscript", "-plain", "-u", "-uppercase", "-h", "-help", "-v", "-version"
+          ],
+          "longValue": ["-c", "-cols", "-g", "-groupsize", "-l", "-len", "-n", "-name", "-o", "-offset", "-s", "-seek"]
+        },
+        "deniedFlags": ["-r", "-revert"],
+        "maxOperands": 1,
+        "examples": {"allowed": ["xxd README.md", "xxd -l 64 README.md"], "denied": ["xxd -r dump.hex out.bin", "xxd README.md dump.hex"]}
+      },
+      {
+        "name": "sha256sum",
+        "aliases": ["md5sum", "sha1sum", "sha224sum", "sha384sum", "sha512sum", "b2sum", "cksum"],
+        "options": {
+          "short": "bctwz",
+          "shortValue": "l",
+          "long": [
+            "--binary", "--check", "--tag", "--text", "--zero", "--ignore-missing", "--quiet", "--status", "--strict",
+            "--warn", "--untagged", "--raw", "--base64", "--help", "--version"
+          ],
+          "longValue": ["--length", "--algorithm"]
+        },
+        "examples": {"allowed": ["sha256sum README.md", "md5sum a.txt b.txt"], "denied": ["sha256sum README.md > sums.txt"]}
+      },
+      {
+        "name": "yq",
+        "options": {
+          "short": "CeMnPr",
+          "shortValue": "oIp",
+          "long": [
+            "--colors", "--no-colors", "--exit-status", "--null-input", "--prettyPrint", "--unwrapScalar", "--no-doc",
+            "--help", "--version"
+          ],
+          "longValue": ["--output-format", "--input-format", "--indent", "--from-file", "--front-matter"]
+        },
+        "deniedFlags": ["-i", "--inplace", "-s", "--split-exp"],
+        "examples": {"allowed": ["yq .services docker-compose.yml"], "denied": ["yq -i '.a = 1' docker-compose.yml"]}
+      },
+      {
+        "name": "awk",
+        "aliases": ["gawk", "mawk", "nawk"],
+        "options": {
+          "style": "posix",
+          "shortValue": "Fv",
+          "long": ["--posix", "--traditional", "--characters-as-bytes", "--sandbox", "--help", "--version"],
+          "longValue": ["--field-separator", "--assign"]
+        },
+        "deniedFlags": ["-f", "--file", "-i", "--include", "-l", "--load", "-E", "--exec", "-o", "--pretty-print", "-p", "--profile", "-d", "--dump-variables"],
+        "examples": {
+          "allowed": ["awk '{print $1}' words.txt", "awk -F, '{print $2}' a.txt", "awk 'NR > 1' a.txt"],
+          "denied": [
+            "awk '{system(\"rm a.txt\")}' words.txt", "awk '{print > \"out.txt\"}' words.txt",
+            "awk '{\"date\" | getline d}' words.txt", "awk -f prog.awk words.txt"
+          ]
+        }
+      },
+      {
+        "name": "less",
+        "aliases": ["more"],
+        "options": {
+          "short": "aBcCdeEfFgGiIJKLmMnNqQrRsSuUwWXz",
+          "shortValue": "bhjpPxy",
+          "long": [
+            "--LINE-NUMBERS", "--chop-long-lines", "--RAW-CONTROL-CHARS", "--raw-control-chars", "--quit-if-one-screen",
+            "--no-init", "--ignore-case", "--IGNORE-CASE", "--squeeze-blank-lines", "--quit-at-eof", "--QUIT-AT-EOF",
+            "--no-lessopen", "--silent", "--logical", "--no-pause", "--print-over", "--clean-print", "--squeeze",
+            "--plain", "--help", "--version"
+          ],
+          "longValue": ["--lines", "--tabs", "--pattern"]
+        },
+        "deniedFlags": ["-o", "-O", "--log-file", "--LOG-FILE", "-k", "--lesskey-file", "-t", "-T", "--tag", "--tag-file"],
+        "operandRule": "pager_no_commands",
+        "examples": {
+          "allowed": ["less README.md", "more README.md"],
+          "denied": ["less -o copy.txt README.md", "less '+!rm a.txt' README.md", "LESSOPEN='|cat %s' less README.md"]
+        }
+      },
+      {
+        "name": "ps",
+        "options": {"style": "any"},
+        "examples": {"allowed": ["ps aux", "ps -ef"], "denied": ["ps aux > processes.txt"]}
+      },
+      {
+        "name": "lsof",
+        "options": {"style": "any"},
+        "examples": {"allowed": ["lsof -i :3000"], "denied": ["lsof -i :3000 > ports.txt"]}
+      },
+      {
+        "name": "openssl",
+        "options": {"style": "words", "long": ["-help"]},
+        "subcommands": [
+          {
+            "name": "rand",
+            "options": {"style": "words", "long": ["-hex", "-base64", "-help"]},
+            "deniedFlags": ["-out", "-writerand"],
+            "maxOperands": 1,
+            "examples": {"allowed": ["openssl rand -hex 16"], "denied": ["openssl rand -out key.bin 16"]}
+          },
+          {
+            "name": "version",
+            "options": {"style": "words", "long": ["-a", "-v", "-b", "-o", "-f", "-p", "-d"]},
+            "maxOperands": 0,
+            "examples": {"allowed": ["openssl version -a"], "denied": ["openssl version > version.txt"]}
+          }
+        ],
+        "examples": {"allowed": ["openssl rand -hex 16"], "denied": ["openssl enc -in a.txt -out b.txt"]}
+      },
+      {
+        "name": "xargs",
+        "options": {
+          "style": "posix",
+          "short": "0rtx",
+          "shortValue": "aEdILnPs",
+          "long": ["--null", "--no-run-if-empty", "--verbose", "--exit", "--help", "--version"],
+          "longValue": ["--arg-file", "--delimiter", "--max-args", "--max-lines", "--max-procs", "--max-chars", "--eof", "--replace"]
+        },
+        "deniedFlags": ["-p", "--interactive"],
+        "operandRule": "runs_listed_read_command",
+        "examples": {
+          "allowed": ["rg -l TODO | xargs wc -l", "find src -name '*.ts' | xargs grep -n export"],
+          "denied": ["rg -l TODO | xargs rm", "find . -name '*.ts' | xargs sed -i s/a/b/"]
+        }
+      },
+      {
+        "name": "node",
+        "options": {"short": "v", "long": ["--version"]},
+        "requiredAnyFlag": ["-v", "--version"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["node --version"], "denied": ["node script.js"]}
+      },
+      {
+        "name": "rustc",
+        "options": {"short": "vV", "long": ["--version", "--verbose"]},
+        "requiredAnyFlag": ["-V", "--version"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["rustc --version", "rustc -vV"], "denied": ["rustc main.rs"]}
+      },
+      {
+        "name": "python",
+        "aliases": ["python3", "py"],
+        "options": {"short": "V", "long": ["--version"]},
+        "requiredAnyFlag": ["-V", "--version"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["python --version", "python3 -V"], "denied": ["python -c 'print(1)'"]}
+      },
+      {
+        "name": "java",
+        "options": {"style": "words", "long": ["--version", "-version"]},
+        "requiredAnyFlag": ["--version", "-version"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["java --version"], "denied": ["java -jar app.jar"]}
+      },
+      {
+        "name": "dotnet",
+        "options": {"long": ["--version", "--info", "--list-sdks", "--list-runtimes"]},
+        "requiredAnyFlag": ["--version", "--info", "--list-sdks", "--list-runtimes"],
+        "maxOperands": 0,
+        "examples": {"allowed": ["dotnet --version"], "denied": ["dotnet build"]}
+      },
+      {
+        "name": "npm",
+        "options": {"short": "v", "long": ["--version"]},
+        "requiredAnyFlag": ["-v", "--version"],
+        "subcommands": [
+          {
+            "name": "ls",
+            "aliases": ["list", "ll", "la"],
+            "options": {
+              "short": "aglp",
+              "long": ["--all", "--json", "--long", "--parseable", "--global", "--link", "--production", "--dev", "--workspaces", "--include-workspace-root", "--package-lock-only"],
+              "longValue": ["--depth", "--omit", "--include", "--workspace"]
+            },
+            "examples": {"allowed": ["npm ls --depth 0"], "denied": ["npm ls > deps.txt"]}
+          },
+          {
+            "name": "view",
+            "aliases": ["info", "show", "v"],
+            "options": {"long": ["--json"], "longValue": ["--workspace"]},
+            "examples": {"allowed": ["npm view zod version"], "denied": ["npm view zod > zod.json"]}
+          }
+        ],
+        "examples": {"allowed": ["npm --version", "npm ls"], "denied": ["npm install", "npm run build"]}
+      },
+      {
+        "name": "pnpm",
+        "options": {"short": "v", "long": ["--version"]},
+        "requiredAnyFlag": ["-v", "--version"],
+        "subcommands": [
+          {
+            "name": "ls",
+            "aliases": ["list"],
+            "options": {
+              "short": "Pr",
+              "long": ["--json", "--long", "--parseable", "--global", "--recursive", "--prod", "--dev", "--no-optional", "--only-projects"],
+              "longValue": ["--depth", "--filter"]
+            },
+            "examples": {"allowed": ["pnpm ls"], "denied": ["pnpm ls > deps.txt"]}
+          }
+        ],
+        "examples": {"allowed": ["pnpm ls"], "denied": ["pnpm install"]}
+      },
+      {
+        "name": "bun",
+        "options": {"short": "v", "long": ["--version", "--revision"]},
+        "requiredAnyFlag": ["-v", "--version", "--revision"],
+        "subcommands": [
+          {
+            "name": "pm",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {
+                "name": "ls",
+                "options": {"long": ["--all"]},
+                "examples": {"allowed": ["bun pm ls"], "denied": ["bun pm ls > deps.txt"]}
+              }
+            ],
+            "examples": {"allowed": ["bun pm ls --all"], "denied": ["bun pm cache rm"]}
+          }
+        ],
+        "examples": {"allowed": ["bun --version", "bun pm ls"], "denied": ["bun install", "bun run build"]}
+      },
+      {
+        "name": "cargo",
+        "options": {"short": "V", "long": ["--version"]},
+        "requiredAnyFlag": ["-V", "--version"],
+        "subcommands": [
+          {
+            "name": "metadata",
+            "options": {
+              "long": ["--no-deps", "--all-features", "--no-default-features", "--offline", "--locked", "--frozen", "--quiet"],
+              "longValue": ["--format-version", "--manifest-path", "--features", "--filter-platform"]
+            },
+            "examples": {"allowed": ["cargo metadata --format-version 1 --no-deps"], "denied": ["cargo metadata > meta.json"]}
+          },
+          {
+            "name": "tree",
+            "options": {
+              "short": "deiq",
+              "shortValue": "fp",
+              "long": [
+                "--duplicates", "--no-dedupe", "--workspace", "--all-features", "--no-default-features", "--offline",
+                "--locked", "--frozen", "--quiet", "--all-targets"
+              ],
+              "longValue": [
+                "--package", "--exclude", "--edges", "--invert", "--prune", "--depth", "--prefix", "--charset", "--format",
+                "--target", "--features", "--manifest-path"
+              ]
+            },
+            "examples": {"allowed": ["cargo tree", "cargo tree -i serde"], "denied": ["cargo tree > tree.txt"]}
+          }
+        ],
+        "examples": {"allowed": ["cargo --version", "cargo tree"], "denied": ["cargo build"]}
+      },
+      {
+        "name": "go",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {
+            "name": "version",
+            "options": {"style": "words", "long": ["-m", "-v"]},
+            "examples": {"allowed": ["go version"], "denied": ["go version > version.txt"]}
+          },
+          {
+            "name": "list",
+            "options": {
+              "style": "words",
+              "long": ["-m", "-json", "-e", "-deps", "-test", "-find", "-versions", "-retracted"],
+              "longValue": ["-f", "-mod", "-tags"]
+            },
+            "examples": {"allowed": ["go list ./..."], "denied": ["go list -export ./..."]}
+          },
+          {
+            "name": "env",
+            "options": {"style": "words", "long": ["-json", "-changed"]},
+            "deniedFlags": ["-w", "-u"],
+            "examples": {"allowed": ["go env GOPATH"], "denied": ["go env -w GOFLAGS=-mod=mod"]}
+          }
+        ],
+        "examples": {"allowed": ["go version", "go env GOPATH"], "denied": ["go build ./..."]}
+      },
+      {
+        "name": "pip",
+        "aliases": ["pip3"],
+        "options": {"short": "V", "long": ["--version"]},
+        "requiredAnyFlag": ["-V", "--version"],
+        "subcommands": [
+          {
+            "name": "list",
+            "options": {
+              "short": "elo",
+              "long": ["--editable", "--local", "--user", "--outdated", "--uptodate", "--not-required", "--exclude-editable", "--include-editable"],
+              "longValue": ["--format", "--path", "--exclude"]
+            },
+            "examples": {"allowed": ["pip list"], "denied": ["pip list > packages.txt"]}
+          },
+          {
+            "name": "show",
+            "options": {"short": "fv", "long": ["--files", "--verbose"]},
+            "examples": {"allowed": ["pip show requests"], "denied": ["pip show requests > info.txt"]}
+          },
+          {
+            "name": "freeze",
+            "options": {"short": "l", "long": ["--local", "--user", "--all", "--exclude-editable"], "longValue": ["--path", "--exclude"]},
+            "examples": {"allowed": ["pip freeze"], "denied": ["pip freeze > requirements.txt"]}
+          }
+        ],
+        "examples": {"allowed": ["pip --version", "pip list"], "denied": ["pip install requests"]}
+      },
+      {
+        "name": "docker",
+        "options": {"short": "v", "long": ["--version"]},
+        "requiredAnyFlag": ["-v", "--version"],
+        "subcommands": [
+          {"name": "ps", "options": {"style": "any"}, "examples": {"allowed": ["docker ps -a"], "denied": ["docker ps > containers.txt"]}},
+          {"name": "images", "options": {"style": "any"}, "examples": {"allowed": ["docker images"], "denied": ["docker images > images.txt"]}},
+          {"name": "logs", "options": {"style": "any"}, "examples": {"allowed": ["docker logs --tail 50 web"], "denied": ["docker logs web > web.log"]}},
+          {"name": "inspect", "options": {"style": "any"}, "examples": {"allowed": ["docker inspect web"], "denied": ["docker inspect web > web.json"]}},
+          {"name": "version", "options": {"style": "any"}, "examples": {"allowed": ["docker version"], "denied": ["docker version > version.txt"]}},
+          {"name": "info", "options": {"style": "any"}, "examples": {"allowed": ["docker info"], "denied": ["docker info > info.txt"]}},
+          {
+            "name": "compose",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "ps", "options": {"style": "any"}, "examples": {"allowed": ["docker compose ps"], "denied": ["docker compose ps > ps.txt"]}},
+              {"name": "logs", "options": {"style": "any"}, "examples": {"allowed": ["docker compose logs web"], "denied": ["docker compose logs > all.log"]}},
+              {
+                "name": "config",
+                "options": {"style": "any"},
+                "deniedFlags": ["-o", "--output"],
+                "examples": {"allowed": ["docker compose config"], "denied": ["docker compose config -o merged.yml"]}
+              }
+            ],
+            "examples": {"allowed": ["docker compose ps"], "denied": ["docker compose up -d"]}
+          }
+        ],
+        "examples": {"allowed": ["docker --version", "docker ps"], "denied": ["docker run --rm alpine ls", "docker login"]}
+      },
+      {
+        "name": "kubectl",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {"name": "get", "options": {"style": "any"}, "examples": {"allowed": ["kubectl get pods -n app -o wide"], "denied": ["kubectl get pods > pods.txt"]}},
+          {"name": "describe", "options": {"style": "any"}, "examples": {"allowed": ["kubectl describe pod web-1"], "denied": ["kubectl describe pod web-1 > pod.txt"]}},
+          {"name": "logs", "options": {"style": "any"}, "examples": {"allowed": ["kubectl logs web-1"], "denied": ["kubectl logs web-1 > web.log"]}},
+          {"name": "top", "options": {"style": "any"}, "examples": {"allowed": ["kubectl top pods"], "denied": ["kubectl top pods > top.txt"]}},
+          {"name": "explain", "options": {"style": "any"}, "examples": {"allowed": ["kubectl explain deployment"], "denied": ["kubectl explain pod > pod.txt"]}},
+          {"name": "api-resources", "options": {"style": "any"}, "examples": {"allowed": ["kubectl api-resources"], "denied": ["kubectl api-resources > kinds.txt"]}},
+          {"name": "api-versions", "options": {"style": "any"}, "examples": {"allowed": ["kubectl api-versions"], "denied": ["kubectl api-versions > versions.txt"]}},
+          {"name": "version", "options": {"style": "any"}, "examples": {"allowed": ["kubectl version --client"], "denied": ["kubectl version > version.txt"]}},
+          {
+            "name": "rollout",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "status", "options": {"style": "any"}, "examples": {"allowed": ["kubectl rollout status deployment/web"], "denied": ["kubectl rollout status deployment/web > status.txt"]}},
+              {"name": "history", "options": {"style": "any"}, "examples": {"allowed": ["kubectl rollout history deployment/web"], "denied": ["kubectl rollout history deployment/web > history.txt"]}}
+            ],
+            "examples": {"allowed": ["kubectl rollout status deployment/web"], "denied": ["kubectl rollout restart deployment/web"]}
+          },
+          {
+            "name": "config",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "view", "options": {"style": "any"}, "examples": {"allowed": ["kubectl config view"], "denied": ["kubectl config view > config.yaml"]}},
+              {"name": "current-context", "options": {"style": "any"}, "examples": {"allowed": ["kubectl config current-context"], "denied": ["kubectl config current-context > context.txt"]}},
+              {"name": "get-contexts", "options": {"style": "any"}, "examples": {"allowed": ["kubectl config get-contexts"], "denied": ["kubectl config get-contexts > contexts.txt"]}},
+              {"name": "get-clusters", "options": {"style": "any"}, "examples": {"allowed": ["kubectl config get-clusters"], "denied": ["kubectl config get-clusters > clusters.txt"]}},
+              {"name": "get-users", "options": {"style": "any"}, "examples": {"allowed": ["kubectl config get-users"], "denied": ["kubectl config get-users > users.txt"]}}
+            ],
+            "examples": {"allowed": ["kubectl config get-contexts"], "denied": ["kubectl config use-context prod"]}
+          }
+        ],
+        "examples": {"allowed": ["kubectl get pods"], "denied": ["kubectl apply -f k8s/deploy.yaml", "kubectl delete pod web-1"]}
+      },
+      {
+        "name": "helm",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {"name": "list", "aliases": ["ls"], "options": {"style": "any"}, "examples": {"allowed": ["helm list -A"], "denied": ["helm list > releases.txt"]}},
+          {"name": "status", "options": {"style": "any"}, "examples": {"allowed": ["helm status web"], "denied": ["helm status web > status.txt"]}},
+          {
+            "name": "get",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "all", "options": {"style": "any"}, "examples": {"allowed": ["helm get all web"], "denied": ["helm get all web > web.txt"]}},
+              {"name": "values", "options": {"style": "any"}, "examples": {"allowed": ["helm get values web"], "denied": ["helm get values web > values.yaml"]}},
+              {"name": "manifest", "options": {"style": "any"}, "examples": {"allowed": ["helm get manifest web"], "denied": ["helm get manifest web > web.yaml"]}},
+              {"name": "notes", "options": {"style": "any"}, "examples": {"allowed": ["helm get notes web"], "denied": ["helm get notes web > notes.txt"]}},
+              {"name": "hooks", "options": {"style": "any"}, "examples": {"allowed": ["helm get hooks web"], "denied": ["helm get hooks web > hooks.yaml"]}},
+              {"name": "metadata", "options": {"style": "any"}, "examples": {"allowed": ["helm get metadata web"], "denied": ["helm get metadata web > meta.txt"]}}
+            ],
+            "examples": {"allowed": ["helm get values web"], "denied": ["helm get values web > values.yaml"]}
+          },
+          {
+            "name": "template",
+            "options": {"style": "any"},
+            "deniedFlags": ["--output-dir", "--post-renderer", "--post-renderer-args"],
+            "examples": {
+              "allowed": ["helm template web ./chart"],
+              "denied": ["helm template web ./chart --output-dir out", "helm template web ./chart --post-renderer ./render.sh"]
+            }
+          },
+          {
+            "name": "show",
+            "aliases": ["inspect"],
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "all", "options": {"style": "any"}, "examples": {"allowed": ["helm show all ./chart"], "denied": ["helm show all ./chart > all.txt"]}},
+              {"name": "chart", "options": {"style": "any"}, "examples": {"allowed": ["helm show chart ./chart"], "denied": ["helm show chart ./chart > chart.yaml"]}},
+              {"name": "values", "options": {"style": "any"}, "examples": {"allowed": ["helm show values ./chart"], "denied": ["helm show values ./chart > values.yaml"]}},
+              {"name": "readme", "options": {"style": "any"}, "examples": {"allowed": ["helm show readme ./chart"], "denied": ["helm show readme ./chart > README.md"]}},
+              {"name": "crds", "options": {"style": "any"}, "examples": {"allowed": ["helm show crds ./chart"], "denied": ["helm show crds ./chart > crds.yaml"]}}
+            ],
+            "examples": {"allowed": ["helm show values ./chart"], "denied": ["helm show values ./chart > values.yaml"]}
+          },
+          {"name": "version", "options": {"style": "any"}, "examples": {"allowed": ["helm version"], "denied": ["helm version > version.txt"]}}
+        ],
+        "examples": {"allowed": ["helm list"], "denied": ["helm install web ./chart", "helm upgrade web ./chart"]}
+      },
+      {
+        "name": "gh",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {
+            "name": "pr",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "view", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh pr view 123"], "denied": ["gh pr view 123 --web"]}},
+              {"name": "list", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh pr list"], "denied": ["gh pr list --web"]}},
+              {"name": "diff", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh pr diff 123"], "denied": ["gh pr diff 123 > change.patch"]}},
+              {"name": "checks", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh pr checks 123"], "denied": ["gh pr checks 123 --web"]}},
+              {"name": "status", "options": {"style": "any"}, "examples": {"allowed": ["gh pr status"], "denied": ["gh pr status > status.txt"]}}
+            ],
+            "examples": {"allowed": ["gh pr view 123"], "denied": ["gh pr merge 123", "gh pr checkout 123"]}
+          },
+          {
+            "name": "run",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh run list"], "denied": ["gh run list > runs.txt"]}},
+              {"name": "view", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh run view 456"], "denied": ["gh run view 456 --web"]}}
+            ],
+            "examples": {"allowed": ["gh run list"], "denied": ["gh run rerun 456", "gh run download 456"]}
+          },
+          {
+            "name": "issue",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "view", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh issue view 7"], "denied": ["gh issue view 7 --web"]}},
+              {"name": "list", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh issue list"], "denied": ["gh issue list --web"]}},
+              {"name": "status", "options": {"style": "any"}, "examples": {"allowed": ["gh issue status"], "denied": ["gh issue status > status.txt"]}}
+            ],
+            "examples": {"allowed": ["gh issue list"], "denied": ["gh issue create --title x --body y"]}
+          },
+          {
+            "name": "repo",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "view", "options": {"style": "any"}, "deniedFlags": ["-w", "--web"], "examples": {"allowed": ["gh repo view"], "denied": ["gh repo view --web"]}}
+            ],
+            "examples": {"allowed": ["gh repo view"], "denied": ["gh repo clone org/repo"]}
+          }
+        ],
+        "examples": {"allowed": ["gh pr list"], "denied": ["gh pr create --fill", "gh api -X POST repos/org/repo/issues"]}
+      },
+      {
+        "name": "aws",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {
+            "name": "configure",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["aws configure list"], "denied": ["aws configure list > config.txt"]}},
+              {"name": "get", "options": {"style": "any"}, "examples": {"allowed": ["aws configure get region"], "denied": ["aws configure get region > region.txt"]}},
+              {"name": "list-profiles", "options": {"style": "any"}, "examples": {"allowed": ["aws configure list-profiles"], "denied": ["aws configure list-profiles > profiles.txt"]}},
+              {"name": "export-credentials", "options": {"style": "any"}, "examples": {"allowed": ["aws configure export-credentials"], "denied": ["aws configure export-credentials > creds.json"]}}
+            ],
+            "examples": {"allowed": ["aws configure list"], "denied": ["aws configure set region eu-west-1"]}
+          },
+          {
+            "name": "sso",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list-accounts", "options": {"style": "any"}, "examples": {"allowed": ["aws sso list-accounts --access-token t"], "denied": ["aws sso list-accounts > accounts.txt"]}},
+              {"name": "list-account-roles", "options": {"style": "any"}, "examples": {"allowed": ["aws sso list-account-roles --account-id 1"], "denied": ["aws sso list-account-roles > roles.txt"]}}
+            ],
+            "examples": {"allowed": ["aws sso list-accounts --access-token t"], "denied": ["aws sso login"]}
+          },
+          {
+            "name": "sts",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "get-caller-identity", "options": {"style": "any"}, "examples": {"allowed": ["aws sts get-caller-identity"], "denied": ["aws sts get-caller-identity > me.json"]}}
+            ],
+            "examples": {"allowed": ["aws sts get-caller-identity"], "denied": ["aws sts assume-role --role-arn x --role-session-name y"]}
+          },
+          {
+            "name": "s3",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "ls", "options": {"style": "any"}, "examples": {"allowed": ["aws s3 ls"], "denied": ["aws s3 ls > buckets.txt"]}}
+            ],
+            "examples": {"allowed": ["aws s3 ls"], "denied": ["aws s3 cp a.txt s3://bucket/a.txt", "aws s3 sync . s3://bucket"]}
+          },
+          {
+            "name": "s3api",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list-*", "options": {"style": "any"}, "examples": {"allowed": ["aws s3api list-buckets"], "denied": ["aws s3api list-buckets > buckets.json"]}},
+              {"name": "head-*", "options": {"style": "any"}, "examples": {"allowed": ["aws s3api head-object --bucket b --key k"], "denied": ["aws s3api head-object --bucket b --key k > head.json"]}}
+            ],
+            "examples": {"allowed": ["aws s3api list-buckets"], "denied": ["aws s3api get-object --bucket b --key k out.bin"]}
+          },
+          {
+            "name": "*",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "describe-*", "options": {"style": "any"}, "examples": {"allowed": ["aws ec2 describe-instances"], "denied": ["aws ec2 describe-instances > instances.json"]}},
+              {"name": "list-*", "options": {"style": "any"}, "examples": {"allowed": ["aws lambda list-functions"], "denied": ["aws lambda list-functions > functions.json"]}}
+            ],
+            "examples": {"allowed": ["aws ec2 describe-instances"], "denied": ["aws ec2 terminate-instances --instance-ids i-1", "aws eks update-kubeconfig --name prod"]}
+          }
+        ],
+        "examples": {"allowed": ["aws s3 ls", "aws sts get-caller-identity"], "denied": ["aws s3 cp a.txt s3://bucket/a.txt", "aws configure"]}
+      },
+      {
+        "name": "az",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {
+            "name": "account",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "show", "options": {"style": "any"}, "examples": {"allowed": ["az account show"], "denied": ["az account show > account.json"]}},
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["az account list"], "denied": ["az account list > accounts.json"]}},
+              {"name": "list-locations", "options": {"style": "any"}, "examples": {"allowed": ["az account list-locations"], "denied": ["az account list-locations > locations.json"]}},
+              {"name": "get-access-token", "options": {"style": "any"}, "examples": {"allowed": ["az account get-access-token"], "denied": ["az account get-access-token > token.json"]}}
+            ],
+            "examples": {"allowed": ["az account show"], "denied": ["az account set --subscription prod"]}
+          },
+          {
+            "name": "*",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["az group list"], "denied": ["az group list > groups.json"]}},
+              {"name": "show", "options": {"style": "any"}, "examples": {"allowed": ["az group show --name app"], "denied": ["az group show --name app > group.json"]}},
+              {
+                "name": "*",
+                "options": {"long": ["--help"]},
+                "subcommands": [
+                  {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["az storage account list"], "denied": ["az storage account list > accounts.json"]}},
+                  {"name": "show", "options": {"style": "any"}, "examples": {"allowed": ["az storage account show --name app"], "denied": ["az storage account show --name app > account.json"]}}
+                ],
+                "examples": {"allowed": ["az storage account list"], "denied": ["az storage account delete --name app"]}
+              }
+            ],
+            "examples": {"allowed": ["az group list"], "denied": ["az group delete --name app", "az aks get-credentials --name prod"]}
+          }
+        ],
+        "examples": {"allowed": ["az account show", "az group list"], "denied": ["az login", "az group create --name app"]}
+      },
+      {
+        "name": "gcloud",
+        "options": {"long": ["--help"]},
+        "subcommands": [
+          {
+            "name": "config",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["gcloud config list"], "denied": ["gcloud config list > config.txt"]}},
+              {"name": "get-value", "aliases": ["get"], "options": {"style": "any"}, "examples": {"allowed": ["gcloud config get-value project"], "denied": ["gcloud config get-value project > project.txt"]}},
+              {
+                "name": "configurations",
+                "options": {"long": ["--help"]},
+                "subcommands": [
+                  {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["gcloud config configurations list"], "denied": ["gcloud config configurations list > list.txt"]}},
+                  {"name": "describe", "options": {"style": "any"}, "examples": {"allowed": ["gcloud config configurations describe default"], "denied": ["gcloud config configurations describe default > d.txt"]}}
+                ],
+                "examples": {"allowed": ["gcloud config configurations list"], "denied": ["gcloud config configurations activate prod"]}
+              }
+            ],
+            "examples": {"allowed": ["gcloud config list"], "denied": ["gcloud config set project prod"]}
+          },
+          {
+            "name": "auth",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["gcloud auth list"], "denied": ["gcloud auth list > accounts.txt"]}},
+              {"name": "describe", "options": {"style": "any"}, "examples": {"allowed": ["gcloud auth describe me@example.com"], "denied": ["gcloud auth describe me@example.com > me.txt"]}},
+              {"name": "print-access-token", "options": {"style": "any"}, "examples": {"allowed": ["gcloud auth print-access-token"], "denied": ["gcloud auth print-access-token > token.txt"]}},
+              {"name": "print-identity-token", "options": {"style": "any"}, "examples": {"allowed": ["gcloud auth print-identity-token"], "denied": ["gcloud auth print-identity-token > token.txt"]}}
+            ],
+            "examples": {"allowed": ["gcloud auth list"], "denied": ["gcloud auth login"]}
+          },
+          {
+            "name": "*",
+            "options": {"long": ["--help"]},
+            "subcommands": [
+              {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["gcloud projects list"], "denied": ["gcloud projects list > projects.txt"]}},
+              {"name": "describe", "options": {"style": "any"}, "examples": {"allowed": ["gcloud projects describe app"], "denied": ["gcloud projects describe app > app.txt"]}},
+              {
+                "name": "*",
+                "options": {"long": ["--help"]},
+                "subcommands": [
+                  {"name": "list", "options": {"style": "any"}, "examples": {"allowed": ["gcloud compute instances list"], "denied": ["gcloud compute instances list > vms.txt"]}},
+                  {"name": "describe", "options": {"style": "any"}, "examples": {"allowed": ["gcloud compute instances describe vm-1"], "denied": ["gcloud compute instances describe vm-1 > vm.txt"]}}
+                ],
+                "examples": {"allowed": ["gcloud compute instances list"], "denied": ["gcloud compute instances delete vm-1"]}
+              }
+            ],
+            "examples": {"allowed": ["gcloud projects list"], "denied": ["gcloud projects delete app", "gcloud container clusters get-credentials prod"]}
+          }
+        ],
+        "examples": {"allowed": ["gcloud config list", "gcloud projects list"], "denied": ["gcloud auth login", "gcloud compute ssh vm-1"]}
       }
     ],
     "git": {
@@ -568,6 +1232,7 @@
             "shortValue": "nSGLUlO",
             "shortOptional": "MCB",
             "long": [
+              "--show-signature",
               "--patch", "--no-patch", "--raw", "--patch-with-raw", "--patch-with-stat", "--stat", "--compact-summary",
               "--numstat", "--shortstat", "--summary", "--name-only", "--name-status", "--check", "--full-index",
               "--binary", "--minimal", "--patience", "--histogram", "--no-renames", "--rename-empty",
@@ -607,7 +1272,7 @@
             ],
             "numeric": true
           },
-          "deniedFlags": ["--output", "--ext-diff", "--textconv", "--show-signature"],
+          "deniedFlags": ["--output", "--ext-diff", "--textconv"],
           "examples": {
             "allowed": ["git log --oneline -n 20", "git log -5 --format=%h%x09%s"],
             "denied": ["git log --output=log.txt", "git log --outp=log.txt"]
@@ -712,7 +1377,7 @@
             ],
             "numeric": true
           },
-          "deniedFlags": ["--output", "--ext-diff", "--textconv", "--show-signature"],
+          "deniedFlags": ["--output", "--ext-diff", "--textconv"],
           "examples": {"allowed": ["git show HEAD --stat"], "denied": ["git show --output=show.txt HEAD"]}
         },
         {
@@ -882,6 +1547,29 @@
           "examples": {"allowed": ["git stash list"], "denied": ["git stash drop"]}
         },
         {
+          "name": "worktree",
+          "options": {"short": "vz", "long": ["--porcelain", "--verbose"], "longOptional": ["--expire"]},
+          "firstOperand": ["list"],
+          "maxOperands": 1,
+          "examples": {"allowed": ["git worktree list"], "denied": ["git worktree add ../wt feature"]}
+        },
+        {
+          "name": "submodule",
+          "options": {"short": "q", "long": ["--cached", "--recursive", "--quiet"]},
+          "firstOperand": ["status"],
+          "examples": {"allowed": ["git submodule status"], "denied": ["git submodule update --init"]}
+        },
+        {
+          "name": "verify-commit",
+          "options": {"short": "v", "long": ["--verbose", "--raw"]},
+          "examples": {"allowed": ["git verify-commit HEAD"], "denied": ["git verify-commit HEAD > verified.txt"]}
+        },
+        {
+          "name": "verify-tag",
+          "options": {"short": "v", "long": ["--verbose", "--raw"], "longValue": ["--format"]},
+          "examples": {"allowed": ["git verify-tag v1.0.0"], "denied": ["git verify-tag v1.0.0 > verified.txt"]}
+        },
+        {
           "name": "remote",
           "options": {"short": "v", "long": ["--verbose"]},
           "requiredAnyFlag": ["-v", "--verbose"],
@@ -1024,6 +1712,20 @@
             "allowed": ["Get-ChildItem | ForEach-Object { $_.Name.ToUpper() }"],
             "denied": ["Get-ChildItem | ForEach-Object Delete"]
           }
+        },
+        {
+          "name": "Get-Process",
+          "aliases": ["gps", "ps"],
+          "examples": {"allowed": ["Get-Process -Name node"], "denied": ["Get-Process | Stop-Process"]}
+        },
+        {
+          "name": "Get-Command",
+          "aliases": ["gcm"],
+          "examples": {"allowed": ["Get-Command git"], "denied": ["Get-Command git > git.txt"]}
+        },
+        {
+          "name": "Write-Host",
+          "examples": {"allowed": ["Write-Host hello"], "denied": ["Write-Host hello; Remove-Item notes.txt"]}
         }
       ],
       "stringMethods": [
@@ -1051,6 +1753,15 @@
         "name": "set",
         "operandRule": "set_display_only",
         "examples": {"allowed": ["set PATH"], "denied": ["set PATH=C:\\tools"]}
+      },
+      {"name": "tasklist", "examples": {"allowed": ["tasklist /fi \"imagename eq node.exe\""], "denied": ["tasklist > tasks.txt"]}},
+      {
+        "name": "for",
+        "operandRule": "for_body_read_only",
+        "examples": {
+          "allowed": ["for %f in (*.txt) do echo %f"],
+          "denied": ["for %f in (*.txt) do del %f", "for /f %a in ('whoami') do echo %a"]
+        }
       }
     ]
   }

@@ -3,6 +3,7 @@
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import LoadingSkeleton from "#lib/components/LoadingSkeleton.svelte"
   import { onMount } from "svelte"
+  import { goto } from "$app/navigation"
   import { page } from "$app/state"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { CircleHelp, X, Sparkles, Plus } from "@lucide/svelte"
@@ -19,27 +20,9 @@
     createdAt: string
   }
 
-  interface SkillForm {
-    name: string
-    description: string
-    content: string
-    disabled: boolean
-  }
-
-  const NAME_REGEX = /^[a-zA-Z0-9_-]+$/
-
   let skills: Skill[] = $state([])
   const renameReasons = $derived(skillRenameReasons(skills))
   let loading = $state(true)
-  let saving = $state(false)
-  let sheetOpen = $state(false)
-  let editingId: string | null = $state(null)
-  let form: SkillForm = $state({
-    name: "",
-    description: "",
-    content: "",
-    disabled: false,
-  })
   let deleteConfirmId: string | null = $state(null)
   let showHelp = $state(false)
 
@@ -57,100 +40,6 @@
   }
 
   onMount(loadSkills)
-
-  function resetForm() {
-    form = { name: "", description: "", content: "", disabled: false }
-    sheetOpen = false
-    editingId = null
-    deleteConfirmId = null
-  }
-
-  function startEdit(s: Skill) {
-    editingId = s.id
-    sheetOpen = true
-    form = {
-      name: s.name,
-      description: s.description,
-      content: s.content,
-      disabled: s.disabled,
-    }
-  }
-
-  function handleFileUpload(e: Event) {
-    const file = (e.target as HTMLInputElement).files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      const text = reader.result as string
-
-      const fmMatch = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n([\s\S]*)$/)
-      let parsedContent = text
-      let parsedName = ""
-      let parsedDescription = ""
-
-      if (fmMatch) {
-        const frontmatter = fmMatch[1]!
-        parsedContent = fmMatch[2]!.trimStart()
-
-        const nameMatch = frontmatter.match(/name:\s*"?([^"\n]+)"?/)
-        const descMatch = frontmatter.match(/description:\s*"?([^"\n]+)"?/)
-        if (nameMatch) parsedName = nameMatch[1]!.trim()
-        if (descMatch) parsedDescription = descMatch[1]!.trim()
-      }
-
-      const nameFromFile = file.name.replace(/\.(md|txt)$/, "").replace(/\s+/g, "-")
-
-      form = {
-        ...form,
-        content: parsedContent,
-        name: form.name || parsedName || nameFromFile,
-        description: form.description || parsedDescription,
-      }
-    }
-    reader.readAsText(file)
-  }
-
-  function isNameValid(name: string): boolean {
-    return name.length > 0 && NAME_REGEX.test(name)
-  }
-
-  async function handleSave() {
-    saving = true
-    try {
-      const payload: Record<string, unknown> = {
-        name: form.name,
-        description: form.description,
-        content: form.content,
-        disabled: form.disabled,
-      }
-
-      const url = editingId ? `/api/v1/skills/${editingId}` : "/api/v1/skills"
-      const method = editingId ? "PATCH" : "POST"
-
-      const response = await consoleFetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      })
-
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({ error: "Save failed" }))
-        addToast(errorMessageOf(err, "Save failed"), "error")
-        return
-      }
-
-      addToast(editingId ? "Skill updated." : "Skill created.")
-      resetForm()
-      loading = true
-      await loadSkills()
-    } catch {
-      addToast("Failed to save skill.", "error")
-    } finally {
-      saving = false
-    }
-  }
 
   async function handleDelete(id: string) {
     if (deleteConfirmId !== id) {
@@ -192,10 +81,7 @@
       </button>
       <button
         class="btn-primary flex items-center gap-2 order-[900]"
-        onclick={() => {
-          resetForm()
-          sheetOpen = true
-        }}><Plus class="h-4 w-4" /> Add Skill</button
+        onclick={() => goto("/skills/new")}><Plus class="h-4 w-4" /> Add Skill</button
       >
     </div>
   </div>
@@ -219,9 +105,9 @@
           <EmptyState icon={Sparkles} colspan={5} title="No skills configured" message="Add a skill to make it available to enterprise agents as a slash command." />
         {:else}
           {#each skills as s}
-            <tr onclick={() => startEdit(s)} class="cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]">
+            <tr onclick={() => goto(`/skills/${encodeURIComponent(s.id)}`)} class="cursor-pointer transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]">
               <td>
-                <span class="font-mono text-sm font-medium text-[var(--ellmgate-text)]">/{s.name}</span>
+                <a href={`/skills/${encodeURIComponent(s.id)}`} onclick={(event) => event.stopPropagation()} class="font-mono text-sm font-medium text-[var(--ellmgate-text)] hover:underline">/{s.name}</a>
               </td>
               <td class="text-sm text-[var(--ellmgate-text-secondary)]">{s.description}</td>
               <td class="font-mono text-xs text-[var(--ellmgate-text-secondary)] max-w-[300px] truncate">{truncate(s.content, 100)}</td>
@@ -258,100 +144,6 @@
   </div>
 </div>
 
-<Sheet bind:open={sheetOpen} title={editingId ? "Edit Skill" : "Add Skill"} width="xl">
-  {#snippet content()}
-    <div class="px-6 py-5 space-y-4">
-      <div class="rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-4">
-        <h3 class="text-sm font-medium text-blue-800 dark:text-blue-300">What are skills?</h3>
-        <p class="mt-1 text-xs text-blue-700 dark:text-blue-400">
-          Skills are reusable prompt templates (SKILL.md files) that users invoke with slash commands (e.g. <code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">/review</code>).
-          Upload a Markdown file or paste content directly. The skill content is sent to all enterprise agents and written as <code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">SKILL.md</code> files on disk.
-          If your file has YAML frontmatter (<code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">name</code>, <code class="bg-blue-100 dark:bg-blue-900 px-1 rounded">description</code>), those fields will be auto-populated.
-        </p>
-      </div>
-
-      <div>
-        <label for="skill-file" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Upload Skill File (optional)</label>
-        <input
-          id="skill-file"
-          type="file"
-          accept=".md,.txt"
-          class="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 dark:file:bg-blue-950 dark:file:text-blue-300"
-          onchange={handleFileUpload}
-        />
-        <p class="mt-1 text-xs text-slate-400">Upload a .md or .txt file to auto-populate the fields below.</p>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label for="skill-name" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Name</label>
-          <input
-            id="skill-name"
-            type="text"
-            value={form.name}
-            placeholder="e.g. review, deploy-check, test-plan"
-            class="input-field font-mono"
-            oninput={(e) => { form = { ...form, name: e.currentTarget.value } }}
-          />
-          <p class="mt-1 text-xs text-slate-400">
-            Filesystem-safe identifier (letters, numbers, hyphens, underscores). Becomes the slash command name.
-            {#if form.name && !isNameValid(form.name)}
-              <span class="text-red-500 font-medium">Invalid: only a-z, 0-9, hyphens, and underscores allowed.</span>
-            {/if}
-          </p>
-        </div>
-        <div>
-          <label for="skill-description" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Description</label>
-          <input
-            id="skill-description"
-            type="text"
-            value={form.description}
-            placeholder="Brief description shown in skill listings"
-            class="input-field"
-            oninput={(e) => { form = { ...form, description: e.currentTarget.value } }}
-          />
-        </div>
-      </div>
-
-      <div>
-        <label for="skill-content" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Content</label>
-        <textarea
-          id="skill-content"
-          value={form.content}
-          placeholder="Markdown content for the skill prompt template.&#10;&#10;Use $ARGUMENTS to reference user-provided arguments.&#10;&#10;Example:&#10;Review the following code for security vulnerabilities:&#10;$ARGUMENTS"
-          rows="12"
-          class="input-field font-mono text-sm"
-          oninput={(e) => { form = { ...form, content: e.currentTarget.value } }}
-        ></textarea>
-        <p class="mt-1 text-xs text-slate-400">Markdown body of the SKILL.md file. Frontmatter is reconstructed automatically from the name and description fields above.</p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={form.disabled}
-          id="skill-disabled"
-          onchange={() => { form = { ...form, disabled: !form.disabled } }}
-        />
-        <label for="skill-disabled" class="text-sm text-[var(--ellmgate-text)]">Disabled</label>
-        <span class="text-xs text-slate-400">(skill will not be sent to agents)</span>
-      </div>
-    </div>
-  {/snippet}
-  {#snippet footer()}
-    <div class="flex items-center gap-3 px-6 py-4">
-      <button
-        class="btn-primary"
-        onclick={handleSave}
-        disabled={saving || !isNameValid(form.name) || !form.description.trim() || !form.content.trim()}
-      >
-        {saving ? "Saving..." : editingId ? "Update" : "Create"}
-      </button>
-      <button class="btn-ghost" onclick={resetForm}>Cancel</button>
-    </div>
-  {/snippet}
-</Sheet>
-
 <Sheet bind:open={showHelp} title="Configuring Skills" width="2xl">
   {#snippet content()}
     <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
@@ -384,7 +176,7 @@
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Status</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]"><span class="badge badge-green text-[10px]">Active</span> or <span class="badge badge-red text-[10px]">Disabled</span>. Toggle via the <strong>Disabled</strong> checkbox in the edit sheet.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]"><span class="badge badge-green text-[10px]">Active</span> or <span class="badge badge-red text-[10px]">Disabled</span>. Toggle via the <strong>Disabled</strong> checkbox in the configuration page.</td>
               </tr>
             </tbody>
           </table>
@@ -395,7 +187,7 @@
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Skills vs Commands</h3>
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <p><strong class="text-[var(--ellmgate-text)]">Skills</strong> are SKILL.md prompt templates following the Agent Skills standard. Upload a <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-surface)_70%,var(--ellmgate-background))] px-1 rounded">.md</code> file with optional YAML frontmatter to auto-populate fields.</p>
-          <p><strong class="text-[var(--ellmgate-text)]">Commands</strong> (on the <a href="/commands" class="text-blue-600 dark:text-blue-400 hover:underline">Commands</a> page) are simpler slash-command templates with optional agent/model overrides and subtask mode. Use skills for reusable SKILL.md workflows; use commands for lightweight prompt shortcuts.</p>
+          <p><strong class="text-[var(--ellmgate-text)]">Commands</strong> (on the <a href="/commands" class="text-[var(--ellmgate-info)] hover:underline">Commands</a> page) are simpler slash-command templates with optional agent/model overrides and subtask mode. Use skills for reusable SKILL.md workflows; use commands for lightweight prompt shortcuts.</p>
         </div>
       </div>
 
@@ -475,8 +267,8 @@ $ARGUMENTS</pre>
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Resources</h3>
         <ul class="space-y-1.5">
-          <li><a href="https://docs.ellmgate.ai/configure/skills/" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Ellmgate Skills Documentation</a> &mdash; Official guide to creating and using skills</li>
-          <li><a href="https://github.com/skillmatic-ai/awesome-agent-skills" target="_blank" rel="noopener noreferrer" class="text-blue-600 dark:text-blue-400 hover:underline">Awesome Agent Skills</a> &mdash; Community curated list of skills and resources</li>
+          <li><a href="https://docs.ellmgate.ai/configure/skills/" target="_blank" rel="noopener noreferrer" class="text-[var(--ellmgate-info)] hover:underline">Ellmgate Skills Documentation</a> &mdash; Official guide to creating and using skills</li>
+          <li><a href="https://github.com/skillmatic-ai/awesome-agent-skills" target="_blank" rel="noopener noreferrer" class="text-[var(--ellmgate-info)] hover:underline">Awesome Agent Skills</a> &mdash; Community curated list of skills and resources</li>
         </ul>
       </div>
     </div>

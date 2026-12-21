@@ -90,6 +90,7 @@ fn session_listing(
 ) -> ApiResult<Json<Page<AgentSession>>> {
     let repository = state.storage.repository()?;
     crate::snapshot_queue::warm(state, workspace.as_str());
+    crate::repository_index::warm(workspace.as_str());
     let term = query.query.as_ref().map(|search| search.to_lowercase());
     let mut sessions: Vec<Value> = repository
         .sessions(&workspace.project())?
@@ -135,6 +136,7 @@ pub async fn create_session_handler(
     state.storage.repository()?;
     crate::agents_md::sync_in_background(workspace.as_str());
     crate::snapshot_queue::warm(&state, workspace.as_str());
+    crate::repository_index::warm(workspace.as_str());
     let record = create_session(
         &state,
         workspace.as_str(),

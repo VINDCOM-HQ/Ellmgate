@@ -499,6 +499,7 @@ async fn the_shared_transcript_pages_newest_first() {
     let Some(f) = fixture().await else { return };
     let info = share_with_colleague(&f).await;
     let first_query = MessageListQuery {
+        include_persona_names: false,
         cursor: None,
         limit: Some(1),
     };
@@ -515,6 +516,7 @@ async fn the_shared_transcript_pages_newest_first() {
     assert_eq!(newest.data.len(), 1);
     assert_eq!(newest.data[0].content, "answer");
     let older_query = MessageListQuery {
+        include_persona_names: false,
         cursor: newest.next_cursor.clone(),
         limit: Some(1),
     };

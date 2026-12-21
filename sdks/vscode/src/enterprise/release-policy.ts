@@ -42,6 +42,8 @@ export namespace ReleasePolicy {
     "TERM",
     "NUMBER_OF_PROCESSORS",
     "PSMODULEPATH",
+    "ELLMGATE_ENGINE_TLS_CERT_FILE",
+    "ELLMGATE_ENGINE_TLS_KEY_FILE",
   ])
 
   export function build(productionMode: boolean): Build {
@@ -64,7 +66,7 @@ export namespace ReleasePolicy {
 
   export function allowsLoopbackHttp(kind: Build): boolean {
     if (typeof ELLMGATE_RELEASE_BUILD !== "undefined" && ELLMGATE_RELEASE_BUILD === true) return false
-    return kind === "development"
+    return kind === "development" && process.env.ELLMGATE_ENV === "development" && process.env.NODE_ENV !== "production"
   }
 
   export function acceptsConsoleUrl(kind: Build, url: string): boolean {

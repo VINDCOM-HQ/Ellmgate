@@ -95,6 +95,12 @@ For a **Single device** token the dialog also shows the deployment fingerprint a
 
 Enrolling and unenrolling a device need administrator rights on it. The engine refuses both for anyone else (`403 elevation_required` for an enrolment, `403 unenroll_forbidden` for an unenrolment), whatever the machine policy says, and release builds have no setting or flag that changes this. Without `--machine` the enrolment belongs to the elevated account that ran the command; to cover every account on a machine, enrol it with `--machine` (see [MDM Deployment](/admin-console/mdm-deployment)).
 
+### Enrolling a device again
+
+You can enrol a device that is already enrolled, with the same admin console or a different one, without unenrolling it first. The device keeps its old enrolment until the new one is accepted and confirmed, so a refused or expired token changes nothing. Once the new enrolment is confirmed, the device removes everything that belonged to the old one for that account: the saved organisation settings, the trust it had for the old console, its sign-in session and timeout state, and its old device key. It then tells the old admin console that the old enrolment is gone, when that console can be reached, and downloads fresh settings from the new console the next time someone signs in. Everyone signs in again after a new enrolment.
+
+A machine enrolment (`--machine`) replaces only the machine's own enrolment; each account's saved settings are replaced the next time that account starts Ellmgate. Re-enrolling never touches other accounts on the device, logs, or audit records that have not been uploaded yet.
+
 The dialog fills in the console address and the fingerprint. `ellmgate-tui` is on the PATH only on Linux, so the Windows and macOS commands give its full, quoted install path:
 
 - Linux: `ellmgate-tui enroll <console> --token-stdin --fingerprint <fingerprint>`

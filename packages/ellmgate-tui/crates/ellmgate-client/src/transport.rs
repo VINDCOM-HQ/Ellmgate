@@ -226,9 +226,51 @@ pub(crate) fn request_id() -> Result<String> {
 pub(crate) fn local_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
         .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(CONNECT_TIMEOUT)
         .build()
         .map_err(|_| String::from("the local engine HTTP client could not be created"))
+}
+
+pub(crate) fn engine_base_url(
+    raw: &str,
+    allow_loopback_http: bool,
+    allow_localhost_alias: bool,
+) -> Option<reqwest::Url> {
+    if raw.contains('\\') || raw.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+        return None;
+    }
+    let (_, destination) = raw.split_once("://")?;
+    let authority = destination.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let mut url = reqwest::Url::parse(raw).ok()?;
+    url.host()?;
+    if url.query().is_some() || url.fragment().is_some() || url.port() == Some(0) {
+        return None;
+    }
+    match url.scheme() {
+        "https" => Some(url),
+        "http" if allow_loopback_http => {
+            let host = match authority.strip_prefix('[') {
+                Some(bracketed) => bracketed.split_once(']')?.0,
+                None => authority.split(':').next()?,
+            };
+            if host
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| ip.is_loopback())
+            {
+                return Some(url);
+            }
+            if allow_localhost_alias && host.eq_ignore_ascii_case("localhost") {
+                url.set_host(Some("127.0.0.1")).ok()?;
+                return Some(url);
+            }
+            None
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn encode_component(input: &str) -> String {

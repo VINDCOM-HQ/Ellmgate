@@ -18,14 +18,23 @@ const ENGINE_USER: &str = "ellmgate";
 pub(crate) type Readiness = JoinHandle<Result<String, String>>;
 
 pub(crate) async fn probe(url: &str, password: Option<&str>) -> Probe {
-    let Ok(base) = reqwest::Url::parse(url) else {
+    let Ok(base) = crate::remote_url::secure_remote_url_for(
+        url,
+        ellmgate_engine_api::launch::development_transport(),
+    ) else {
         return Probe::NotReady;
     };
+    let loopback = crate::remote_url::is_loopback(&base);
+    if password.is_some() && !loopback {
+        return Probe::NotReady;
+    }
     let Ok(target) = base.join(HEALTH_PATH) else {
         return Probe::NotReady;
     };
-    let builder = reqwest::Client::builder().timeout(HEALTH_TIMEOUT);
-    let builder = if crate::remote_url::is_loopback(&base) {
+    let builder = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(HEALTH_TIMEOUT);
+    let builder = if loopback {
         builder.no_proxy()
     } else {
         builder
@@ -62,8 +71,17 @@ fn url_host(hostname: Option<&str>) -> String {
 }
 
 pub(crate) fn endpoint_for(address: &ListenAddress) -> String {
+    let scheme = if ellmgate_engine_api::launch::allow_development_http_listener() {
+        "http"
+    } else {
+        "https"
+    };
+    endpoint_url(address, scheme)
+}
+
+fn endpoint_url(address: &ListenAddress, scheme: &str) -> String {
     format!(
-        "http://{}:{}",
+        "{scheme}://{}:{}",
         url_host(address.hostname.as_deref()),
         address.port
     )
@@ -76,12 +94,26 @@ pub(crate) async fn saved_server_url(app: &AppHandle) -> Option<String> {
     if let Some(url) = crate::server_preference::read_saved_server_url(app.clone())
         .ok()
         .flatten()
+        .filter(|url| {
+            crate::remote_url::secure_remote_url_for(
+                url,
+                ellmgate_engine_api::launch::development_transport(),
+            )
+            .is_ok()
+        })
     {
         return Some(url);
     }
     engine_process::configured_listen_address(app)
         .await
         .map(|address| endpoint_for(&address))
+        .filter(|url| {
+            crate::remote_url::secure_remote_url_for(
+                url,
+                ellmgate_engine_api::launch::development_transport(),
+            )
+            .is_ok()
+        })
 }
 
 fn offer_retry(app: &AppHandle, url: &str) -> bool {
@@ -140,13 +172,18 @@ pub(crate) fn launch_on_port(
 ) -> Result<(CommandChild, Readiness), String> {
     let (child, announced) = engine_process::spawn_on_port(app, port, &password)?;
     let readiness = tokio::spawn(async move {
-        let port = announced
+        let url = announced
             .await
-            .map_err(|_| String::from("The engine did not announce its port"))?;
-        let url = ellmgate_engine_api::launch::loopback_url(port);
+            .map_err(|_| String::from("The engine did not announce a permitted listening URL"))?;
         poll_until_ready(url, password).await
     });
     Ok((child, readiness))
+}
+
+#[cfg(unix)]
+pub(crate) struct EngineSocket {
+    pub(crate) path: std::path::PathBuf,
+    pub(crate) engine_pid: Option<u32>,
 }
 
 #[cfg(unix)]
@@ -156,10 +193,15 @@ pub(crate) async fn launch_on_socket(
 ) -> Result<(CommandChild, Readiness), String> {
     let (child, socket) = engine_process::spawn_on_socket(app)?;
     let guarded_pid = release_build().then(|| child.pid());
-    let port = crate::uds_proxy::start(socket, password.clone(), guarded_pid)
+    let port = crate::uds_proxy::start(socket.clone(), password.clone(), guarded_pid)
         .await
         .map_err(|_| String::from("Failed to start the desktop loopback proxy"))?;
-    let url = format!("http://127.0.0.1:{port}");
+    use tauri::Manager;
+    app.manage(EngineSocket {
+        path: socket,
+        engine_pid: guarded_pid,
+    });
+    let url = ellmgate_engine_api::launch::loopback_url(port);
     let readiness = tokio::spawn(poll_until_ready(url, password));
     Ok((child, readiness))
 }
@@ -177,28 +219,37 @@ mod tests {
 
     #[test]
     fn wildcard_and_missing_hosts_resolve_to_loopback() {
-        assert_eq!(endpoint_for(&address(None, 4096)), "http://127.0.0.1:4096");
         assert_eq!(
-            endpoint_for(&address(Some("0.0.0.0"), 1)),
-            "http://127.0.0.1:1"
+            endpoint_url(&address(None, 4096), "https"),
+            "https://127.0.0.1:4096"
         );
-        assert_eq!(endpoint_for(&address(Some("::"), 2)), "http://[::1]:2");
+        assert_eq!(
+            endpoint_url(&address(Some("0.0.0.0"), 1), "https"),
+            "https://127.0.0.1:1"
+        );
+        assert_eq!(
+            endpoint_url(&address(Some("::"), 2), "https"),
+            "https://[::1]:2"
+        );
     }
 
     #[test]
     fn ipv6_hosts_are_bracketed_once() {
-        assert_eq!(endpoint_for(&address(Some("::1"), 3)), "http://[::1]:3");
         assert_eq!(
-            endpoint_for(&address(Some("[fe80::1]"), 4)),
-            "http://[fe80::1]:4"
+            endpoint_url(&address(Some("::1"), 3), "https"),
+            "https://[::1]:3"
+        );
+        assert_eq!(
+            endpoint_url(&address(Some("[fe80::1]"), 4), "https"),
+            "https://[fe80::1]:4"
         );
     }
 
     #[test]
     fn named_hosts_are_kept() {
         assert_eq!(
-            endpoint_for(&address(Some("engine.internal"), 5)),
-            "http://engine.internal:5"
+            endpoint_url(&address(Some("engine.internal"), 5), "https"),
+            "https://engine.internal:5"
         );
     }
 

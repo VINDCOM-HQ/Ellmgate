@@ -1,5 +1,7 @@
-import type { AgentSummary, ContextRef, PromptAttachment } from "../panel/protocol"
-import type { ChatState } from "./store"
+import { agentColorOf, type AgentSummary, type ContextRef, type PromptAttachment } from "../panel/protocol"
+import { hasUnsupportedAttachments, ownQuestionWaits, selectedFileInput, type ChatState } from "./store"
+import { MODEL_ATTACHMENT_MESSAGE } from "../panel/attachment-rules"
+import { improveOffered } from "./harness-store"
 import {
   ArrowDownIcon,
   ArrowUpIcon,
@@ -19,6 +21,7 @@ export type ComposerProps = {
   onInput: (value: string) => void
   onKeyDown: (event: KeyboardEvent) => void
   onSend: () => void
+  onImprove: () => void
   onStop: () => void
   onRemoveContext: (index: number) => void
   onSelectAgent: (agent: string) => void
@@ -86,15 +89,16 @@ function AttachmentPills(props: { attachments: PromptAttachment[]; onRemove: (in
   )
 }
 
-function AttachButton(props: { onAttach: () => void; disabled: boolean }) {
+function AttachButton(props: { onAttach: () => void; disabled: boolean; textOnly: boolean }) {
+  const label = props.textOnly ? "Attach text files" : "Attach files"
   return (
     <button
       type="button"
       class="eg-attach"
       onClick={props.onAttach}
       disabled={props.disabled}
-      title="Attach files"
-      aria-label="Attach files"
+      title={label}
+      aria-label={label}
     >
       <PaperclipIcon size={15} />
     </button>
@@ -106,8 +110,10 @@ function AgentPicker(props: { agents: AgentSummary[]; selected?: string; onSelec
     const value = (event.target as HTMLSelectElement).value
     if (value) props.onSelect(value)
   }
+  const color = agentColorOf(props.agents.find((a) => a.name === props.selected)?.color)
   return (
-    <span class="eg-select eg-select--chip">
+    <span class={color ? "eg-select eg-select--chip eg-select--agent" : "eg-select eg-select--chip"}>
+      {color ? <span class="eg-agent-dot" style={{ backgroundColor: color }} aria-hidden="true" /> : null}
       <select
         class="eg-select-control"
         value={props.selected ?? ""}
@@ -123,6 +129,26 @@ function AgentPicker(props: { agents: AgentSummary[]; selected?: string; onSelec
       </select>
       <ChevronDownIcon size={12} />
     </span>
+  )
+}
+
+function sendDisabled(props: ComposerProps): boolean {
+  return (props.input.trim().length === 0 && props.state.attachments.length === 0) || props.state.transcriptFailed ||
+    ownQuestionWaits(props.state) || (!props.isShellMode && hasUnsupportedAttachments(props.state))
+}
+
+function ImproveButton(props: ComposerProps) {
+  if (props.isShellMode || props.state.streaming || !improveOffered(props.state)) return null
+  return (
+    <button
+      type="button"
+      class="eg-improve"
+      onClick={props.onImprove}
+      disabled={sendDisabled(props)}
+      title="Send through the improvement loop, where your organisation offers it for this agent"
+    >
+      Improve
+    </button>
   )
 }
 
@@ -142,9 +168,7 @@ function SendButton(props: ComposerProps) {
       onClick={props.onSend}
       title={label}
       aria-label={label}
-      disabled={
-        (props.input.trim().length === 0 && props.state.attachments.length === 0) || props.state.transcriptFailed
-      }
+      disabled={sendDisabled(props)}
     >
       {props.isShellMode ? <ChevronRightIcon size={17} /> : <ArrowUpIcon size={17} />}
     </button>
@@ -153,6 +177,7 @@ function SendButton(props: ComposerProps) {
 
 export function Composer(props: ComposerProps) {
   const { state } = props
+  const fileInput = selectedFileInput(state)
   return (
     <div class="eg-composer">
       {props.showJump ? (
@@ -176,18 +201,28 @@ export function Composer(props: ComposerProps) {
           onInput={(event) => props.onInput((event.target as HTMLTextAreaElement).value)}
           onKeyDown={props.onKeyDown}
         />
+        {!props.isShellMode && hasUnsupportedAttachments(state) ? (
+          <div class="eg-pills" role="status">{MODEL_ATTACHMENT_MESSAGE}</div>
+        ) : null}
         <div class="eg-composer-foot">
           {props.isShellMode ? (
             <span class="eg-shell-badge">Shell · Enter to run</span>
           ) : (
             <span class="eg-composer-tools">
-              <AttachButton onAttach={props.onAttach} disabled={state.streaming || state.transcriptFailed} />
+              <AttachButton
+                onAttach={props.onAttach}
+                disabled={state.streaming || state.transcriptFailed}
+                textOnly={!fileInput?.image && !fileInput?.pdf}
+              />
               {state.agents.length > 0 ? (
                 <AgentPicker agents={state.agents} selected={state.selectedAgent} onSelect={props.onSelectAgent} />
               ) : null}
             </span>
           )}
-          <SendButton {...props} />
+          <span class="eg-composer-send">
+            <ImproveButton {...props} />
+            <SendButton {...props} />
+          </span>
         </div>
       </div>
     </div>

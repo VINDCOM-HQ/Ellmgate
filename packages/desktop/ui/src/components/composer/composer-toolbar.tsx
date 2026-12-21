@@ -11,7 +11,7 @@ import { useLocale } from "@/context/locale/locale"
 import { useTurnSetup } from "@/context/turn-setup/turn-setup"
 import { useComposerFolder } from "./composer-folder"
 import type { WorkspaceLabel } from "./composer-rules"
-import { AgentPickerOption } from "./agent-picker-option"
+import { AgentColorDot, AgentPickerOption } from "./agent-picker-option"
 
 type Kit = {
   t: ReturnType<typeof useLocale>["t"]
@@ -32,8 +32,8 @@ const KeybindHint: Component<{ kit: Kit; title: string; command: string; childre
 
 const ShellModeBadge: Component<{ kit: Kit }> = (props) => (
   <div class="flex h-6 items-center gap-2 px-2">
-    <Icon name="console" size="sm" class="text-primary" />
-    <span class="type-body-sm text-primary">{props.kit.t("compose.shellMode.label")}</span>
+    <Icon name="console" size="sm" class="text-primary-strong" />
+    <span class="type-body-sm text-primary-strong">{props.kit.t("compose.shellMode.label")}</span>
     <span class="type-body-sm text-muted-foreground">{props.kit.t("compose.shellMode.leave")}</span>
   </div>
 )
@@ -80,6 +80,7 @@ const AgentPicker: Component<{ kit: Kit }> = (props) => {
         keyOf={(entry) => entry.name}
         textOf={(entry) => entry.name}
         optionView={(entry) => <AgentPickerOption agent={entry} />}
+        anchorLead={(entry) => <AgentColorDot agent={entry} />}
         onChoose={(entry) => agents().set(entry?.name)}
         class={`capitalize ${width()}`}
         valueClass="truncate"

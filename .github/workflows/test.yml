@@ -19,6 +19,7 @@ jobs:
   suites:
     name: unit (linux)
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -48,6 +49,7 @@ jobs:
     name: e2e (${{ matrix.label }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -107,6 +109,7 @@ jobs:
     if: always()
     needs: [suites, e2e]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Unit must pass; e2e may be skipped
         env:

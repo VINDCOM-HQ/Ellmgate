@@ -1,29 +1,13 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "bun:test"
-import { GlobalRegistrator } from "@happy-dom/global-registrator"
+import { posted, registerHost, resetHost, unregisterHost } from "./host.test-support"
 import type { ChatState } from "./store"
 
-const posted: unknown[] = []
 const EMAIL = "dev@example.test"
 const TYPED = ["typed", "value"].join("-")
 
-beforeAll(() => {
-  GlobalRegistrator.register()
-  Reflect.set(globalThis, "acquireVsCodeApi", () => ({
-    postMessage: (message: unknown) => posted.push(message),
-    getState: () => undefined,
-    setState: () => undefined,
-  }))
-})
-
-afterEach(async () => {
-  const { render } = await import("preact")
-  render(null, document.body)
-  posted.splice(0)
-})
-
-afterAll(async () => {
-  await GlobalRegistrator.unregister()
-})
+beforeAll(registerHost)
+afterEach(resetHost)
+afterAll(unregisterHost)
 
 async function stateAfter(messages: readonly unknown[]): Promise<ChatState> {
   const { parseHostMessage } = await import("../panel/protocol")

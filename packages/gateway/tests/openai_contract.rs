@@ -23,6 +23,7 @@ fn contract_chat_completion_non_stream_shape() {
     let json = serde_json::to_value(openai_chat_completion(
         &meta,
         "answer",
+        None,
         &[],
         &usage(10, 5),
         "stop",
@@ -133,6 +134,7 @@ fn contract_json_omits_system_fingerprint() {
         serde_json::to_value(openai_chat_completion(
             &meta,
             "x",
+            None,
             &[],
             &usage(1, 1),
             "stop"

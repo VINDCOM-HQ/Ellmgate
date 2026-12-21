@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { RoutingRule } from "@vindcom/platform-core/schemas/routing-rule"
 import { AgentPersona } from "@vindcom/platform-core/schemas/agent-persona"
+import { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
 import { PersonaPermissionInput } from "#lib/server/persona-permission.ts"
 
 export namespace PersonaInput {
@@ -12,6 +13,16 @@ export namespace PersonaInput {
   const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
   const Mode = z.enum(["primary", "subagent", "all"])
   const Strategy = AgentPersona.ModelStrategy.unwrap()
+
+  export const Harness = AgentPersona.Harness.superRefine((harness, context) => {
+    for (const index of AgentHarness.mismatchedDigests(harness)) {
+      context.addIssue({
+        code: "custom",
+        path: ["checkScripts", index, "digest"],
+        message: "The digest is not the SHA-256 of the script content",
+      })
+    }
+  })
 
   const Rule = z.strictObject({
     conditions: z.array(RoutingRule.Condition).min(1),
@@ -33,6 +44,8 @@ export namespace PersonaInput {
       model: RoutingRule.ModelRef.nullable().optional(),
       routingRules: z.array(Rule).default([]),
       permission: PersonaPermissionInput.default({}),
+      harness: Harness.optional(),
+      availability: AgentPersona.Availability.optional(),
       enabled: z.boolean().default(true),
     })
     .refine((data) => data.modelStrategy !== "fixed" || Boolean(data.model), {
@@ -52,12 +65,14 @@ export namespace PersonaInput {
       specialty: z.string().max(128).optional(),
       mode: Mode,
       prompt: z.string().min(1),
-      color: Color.optional(),
+      color: Color.nullable(),
       hidden: z.boolean(),
       modelStrategy: Strategy,
       model: RoutingRule.ModelRef.nullable(),
       routingRules: z.array(Rule),
       permission: PersonaPermissionInput,
+      harness: Harness.nullable(),
+      availability: AgentPersona.Availability.nullable(),
       enabled: z.boolean(),
     })
     .partial()

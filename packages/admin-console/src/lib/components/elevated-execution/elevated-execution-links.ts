@@ -6,7 +6,7 @@ export const ELEVATED_SHORTCUT_HINT = "Opens Elevated execution with this device
 export const PRESELECT_DEVICE_PARAM = "device"
 export const PRESELECT_PERSON_PARAM = "person"
 
-const ELEVATED_EXECUTION_PATH = "/elevated-execution"
+const ELEVATED_EXECUTION_PATH = "/elevated-execution/new"
 const Id = z.string().uuid()
 
 export type ReadableParams = Pick<URLSearchParams, "getAll" | "has">

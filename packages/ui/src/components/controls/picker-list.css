@@ -133,7 +133,7 @@
     }
 
     &[data-selected="true"] {
-      color: var(--primary);
+      color: var(--primary-strong);
     }
   }
 

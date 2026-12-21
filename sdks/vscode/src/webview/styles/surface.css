@@ -6,7 +6,22 @@
   --eg-mono-small: 12px;
   --eg-mono-tiny: 11px;
   --eg-column: 46rem;
-  --eg-ease-out: cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  --eg-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --eg-focus: color-mix(in srgb, var(--ring) 65%, var(--foreground));
+  --eg-press: 160ms;
+  --eg-press-in: 80ms;
+  --eg-trace: color-mix(in srgb, var(--primary) 70%, var(--foreground));
+  --eg-trace-glow: 0 0 8px color-mix(in srgb, var(--primary) 50%, transparent);
+  --eg-text-primary: color-mix(in srgb, var(--primary) 60%, var(--foreground));
+  --eg-text-success: color-mix(in srgb, var(--success) 72%, var(--foreground));
+  --eg-text-warning: color-mix(in srgb, var(--warning) 60%, var(--foreground));
+  --eg-text-error: color-mix(in srgb, var(--destructive) 78%, var(--foreground));
+  --eg-text-info: color-mix(in srgb, var(--info) 80%, var(--foreground));
+  --eg-text-accent: color-mix(in srgb, var(--accent) 55%, var(--foreground));
+}
+
+:root[data-palette="contrast"] {
+  --eg-trace-glow: none;
 }
 
 *,
@@ -30,7 +45,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--eg-focus);
   outline-offset: 2px;
 }
 
@@ -55,7 +70,7 @@ body {
   scrollbar-gutter: stable;
 }
 
-:is(.eg-mode, .eg-chip) {
+.eg-mode {
   text-transform: uppercase;
 }
 
@@ -66,9 +81,6 @@ body {
   min-inline-size: 0;
   color: var(--muted-foreground);
   border-radius: var(--radius-pill);
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
 
   &:hover {
     color: var(--foreground);
@@ -98,7 +110,7 @@ body {
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--eg-focus);
     outline-offset: 0;
   }
 
@@ -119,9 +131,6 @@ body {
   border: none;
   border-radius: var(--eg-panel-radius);
   cursor: pointer;
-  transition:
-    background-color 0.12s ease,
-    filter 0.12s ease;
 
   &:disabled {
     cursor: default;
@@ -132,6 +141,15 @@ body {
 .eg-btn--primary {
   color: var(--primary-foreground);
   background: var(--primary);
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+}
+
+.eg-btn--danger {
+  color: var(--destructive-foreground);
+  background: color-mix(in srgb, var(--destructive) 80%, var(--ellmgate-sidebar));
 
   &:hover:not(:disabled) {
     filter: brightness(1.08);
@@ -153,6 +171,19 @@ body {
   block-size: 34px;
 }
 
+.eg-link {
+  color: var(--eg-text-primary);
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 2px;
+  border-radius: var(--eg-tag-radius);
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
 .eg-pill-x {
   display: inline-flex;
   align-items: center;
@@ -167,3 +198,8 @@ body {
   object-fit: contain;
   scale: 1.15;
 }
+
+:root:not(.dark) :is(.eg-brand-logo, .eg-agent-logo, .eg-start-logo) {
+  content: url("../../../images/logo-mark-eg-on-light.svg");
+}
+

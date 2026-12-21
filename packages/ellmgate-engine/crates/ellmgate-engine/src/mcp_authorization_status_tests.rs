@@ -54,7 +54,7 @@ async fn status_gateway(status: StatusCode, body: &str) -> StatusGateway {
         let _ = axum::serve(listener, router).await;
     });
     StatusGateway {
-        base_url: format!("http://{address}"),
+        base_url: crate::gateway_device::fixture_url(address),
         task,
     }
 }

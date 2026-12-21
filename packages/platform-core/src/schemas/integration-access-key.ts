@@ -1,6 +1,21 @@
 import z from "zod"
 
 export namespace IntegrationAccessKey {
+  export const MAX_ROLE_IDS = 50
+  export const ClientExecutionRule = z.strictObject({
+    tool: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+    operation: z.enum(["command", "script", "program", "action"]),
+    path: z.string().max(128).regex(/^[a-zA-Z0-9_-]{1,64}(?:\.[a-zA-Z0-9_-]{1,64}){0,5}$/),
+    value: z.string().max(64).regex(/^[a-zA-Z0-9_+.-]*$/),
+  }).refine((rule) => (rule.operation === "action" || rule.operation === "program") === (rule.value !== ""), {
+    message: "Only a program or action requires an exact name.",
+  })
+  export type ClientExecutionRule = z.infer<typeof ClientExecutionRule>
+  export const ClientExecutionRules = z.array(ClientExecutionRule).max(32).refine(
+    (rules) => new Set(rules.map((rule) => JSON.stringify(rule))).size === rules.length,
+    "Remove duplicate execution rules.",
+  )
+  export type ClientExecutionRules = z.infer<typeof ClientExecutionRules>
   const modelRef = z
     .string()
     .regex(/^[a-z0-9_-]+:[^:,\u0000-\u001f\u007f]+$/, "expected provider_id:model_id")
@@ -22,6 +37,8 @@ export namespace IntegrationAccessKey {
       tenantId: z.string().uuid(),
       actingUserId: z.string().uuid(),
       assignedUserId: z.string().uuid().nullable(),
+      serviceAccountId: z.string().uuid().optional(),
+      approvalId: z.string().uuid().optional(),
       assignedUser: AssignedUserSummary.nullable().optional(),
       agentRegistrationId: z.string().uuid().nullable(),
       label: z.string().min(1).max(255),
@@ -41,6 +58,8 @@ export namespace IntegrationAccessKey {
       rotationIntervalHours: z.number().int().min(24).max(8760).nullable(),
       mcpServerNames: z.array(z.string()),
       allowClientDeclaredTools: z.boolean(),
+      clientExecutionRules: ClientExecutionRules,
+      clientToolPolicyConfigured: z.boolean().optional(),
       plantCanaryTokens: z.boolean(),
     })
     .meta({ ref: "IntegrationAccessKey" })
@@ -54,7 +73,8 @@ export namespace IntegrationAccessKey {
     .object({
       label: z.string().min(1).max(255),
       assignedUserId: z.string().uuid().nullable().default(null),
-      roleIds: z.array(z.string().uuid()).min(1),
+      serviceAccountId: z.string().uuid().optional(),
+      roleIds: z.array(z.string().uuid()).min(1).max(MAX_ROLE_IDS),
       allowedModelIds: z.array(modelRef).default([]),
       expiresInHours: z.number().int().min(1).nullable().default(null),
       ipAllowlist: z.array(z.string().max(64)).default([]),
@@ -62,7 +82,8 @@ export namespace IntegrationAccessKey {
       selfRotationEnabled: z.boolean().default(false),
       rotationIntervalHours: z.number().int().min(24).max(8760).nullable().default(null),
       mcpServerNames: mcpServerNames.default([]),
-      allowClientDeclaredTools: z.boolean().default(false),
+      allowClientDeclaredTools: z.boolean().default(true),
+      clientExecutionRules: ClientExecutionRules.default([]),
       plantCanaryTokens: z.boolean().optional(),
     })
     .meta({ ref: "IntegrationAccessKeyCreate" })
@@ -73,7 +94,7 @@ export namespace IntegrationAccessKey {
     .object({
       label: z.string().min(1).max(255).optional(),
       assignedUserId: z.string().uuid().optional(),
-      roleIds: z.array(z.string().uuid()).min(1).optional(),
+      roleIds: z.array(z.string().uuid()).min(1).max(MAX_ROLE_IDS).optional(),
       allowedModelIds: z.array(modelRef).optional(),
       expiresInHours: z.number().int().min(1).nullable().optional(),
       ipAllowlist: z.array(z.string().max(64)).optional(),
@@ -82,6 +103,7 @@ export namespace IntegrationAccessKey {
       rotationIntervalHours: z.number().int().min(24).max(8760).nullable().optional(),
       mcpServerNames: mcpServerNames.optional(),
       allowClientDeclaredTools: z.boolean().optional(),
+      clientExecutionRules: ClientExecutionRules.optional(),
       plantCanaryTokens: z.boolean().optional(),
     })
     .meta({ ref: "IntegrationAccessKeyUpdate" })
@@ -121,6 +143,7 @@ export namespace IntegrationAccessKey {
       ipAllowlist: z.array(z.string()),
       mcpServerNames: z.array(z.string()),
       allowClientDeclaredTools: z.boolean(),
+      clientExecutionRules: ClientExecutionRules.optional(),
       plantCanaryTokens: z.boolean(),
     })
     .meta({ ref: "IntegrationAccessKeyValidateResponse" })

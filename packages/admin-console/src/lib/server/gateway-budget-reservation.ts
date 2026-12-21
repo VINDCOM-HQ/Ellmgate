@@ -4,6 +4,7 @@ import { withTenantDbTransaction } from "#db"
 import { resolveRatesForPricing } from "#lib/server/usage-pricing.ts"
 import { reserveTokenLimit, settleTokenLimit, type AdditionalCostLimit } from "#lib/server/token-limit-reservation.ts"
 import { conservativeCostMicroCents } from "#lib/server/budget-cost.ts"
+import { readPolicyUsage } from "#lib/server/gateway-budget-usage.ts"
 import { buildLimitSubject } from "#lib/server/token-limit-evaluator.ts"
 import { integrationKeyBudgetRoleIds } from "#lib/server/integration-key-budget-roles.ts"
 import {
@@ -13,11 +14,9 @@ import {
   hardEstimateRefusal,
   judgePolicy,
   policiesRequireOutputBound,
-  policyUsageConditions,
   type BudgetEstimate,
   type BudgetPolicyRow,
   type BudgetSubject,
-  type BudgetUsage,
 } from "#lib/server/gateway-budget-scope.ts"
 import {
   claimSoftBudgetWarnings,
@@ -133,43 +132,6 @@ function idempotencyCondition(subject: BudgetSubject, idempotencyKey: string) {
         eq(gatewayBudgetReservationTable.userId, subject.userId),
         eq(gatewayBudgetReservationTable.idempotencyKey, idempotencyKey),
       )
-}
-
-async function readPolicyUsage(tx: Tx, policy: BudgetPolicyRow, tenantId: string, now: Date): Promise<BudgetUsage> {
-  const table = gatewayBudgetReservationTable
-  const [used] = await tx
-    .select({
-      requests: sql<number>`COUNT(*)::int`.as("requests"),
-      tokens: sql<string>`COALESCE(SUM(CASE
-        WHEN ${table.status} = 'settled'
-          AND ${table.actualInputTokens} IS NOT NULL
-          AND ${table.actualOutputTokens} IS NOT NULL
-          THEN ${table.actualInputTokens} + ${table.actualOutputTokens}
-        ELSE ${table.reservedInputTokens} + ${table.reservedOutputTokens}
-      END), 0)::bigint`.as("tokens"),
-      costs: sql<string>`COALESCE(SUM(CASE
-        WHEN ${table.status} = 'settled'
-          THEN COALESCE(${table.actualCostMicroCents}, ${table.reservedCostMicroCents})
-        ELSE ${table.reservedCostMicroCents}
-      END), 0)::bigint`.as("costs"),
-      unknownTokens: sql<number>`COUNT(*) FILTER (WHERE
-        (${table.status} = 'settled' AND (${table.actualInputTokens} IS NULL OR ${table.actualOutputTokens} IS NULL))
-        OR (${table.status} = 'reserved' AND (${table.reservedInputTokens} IS NULL OR ${table.reservedOutputTokens} IS NULL))
-      )::int`.as("unknown_tokens"),
-      unknownCosts: sql<number>`COUNT(*) FILTER (WHERE
-        (${table.status} = 'settled' AND ${table.actualCostMicroCents} IS NULL AND ${table.reservedCostMicroCents} IS NULL)
-        OR (${table.status} = 'reserved' AND ${table.reservedCostMicroCents} IS NULL)
-      )::int`.as("unknown_costs"),
-    })
-    .from(table)
-    .where(and(...policyUsageConditions(policy, tenantId, budgetPeriodStart(policy.periodType, now))))
-  return {
-    requests: Number(used?.requests ?? 0),
-    tokens: Number(used?.tokens ?? 0),
-    costs: Number(used?.costs ?? 0),
-    unknownTokens: Number(used?.unknownTokens ?? 0),
-    unknownCosts: Number(used?.unknownCosts ?? 0),
-  }
 }
 
 async function resolvePricing(tx: Tx, tenantId: string, provider: string, model: string) {

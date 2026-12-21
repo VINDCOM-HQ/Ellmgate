@@ -1,0 +1,179 @@
+.webui-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0.875rem 1rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--webui-composer-radius);
+  background: var(--webui-composer-bg);
+  container-type: inline-size;
+}
+
+.webui-prompt:has(.webui-prompt-input:focus-visible),
+.webui-prompt.webui-prompt--drag-over,
+.webui-thread-edit:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.webui-prompt-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 64px;
+  max-height: min(70dvh, 36rem);
+  resize: none;
+  overflow: hidden;
+  padding: 0.375rem 0.25rem;
+  background: transparent;
+  color: var(--foreground);
+  border: 0;
+  outline: none;
+  line-height: 1.55;
+}
+
+.webui-prompt-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.webui-prompt-input:disabled {
+  opacity: 0.65;
+}
+
+.webui-prompt-toolbar,
+.webui-prompt-tools,
+.webui-prompt-selectors,
+.webui-prompt-submit,
+.webui-prompt-voice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.25rem;
+}
+
+.webui-prompt-toolbar {
+  gap: 0.375rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.webui-prompt-selectors {
+  margin-inline-start: auto;
+}
+
+.webui-prompt-submit {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.webui-prompt-tools > *,
+.webui-prompt-selectors > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.webui-prompt .webui-composer-pill {
+  max-width: min(100%, 20rem);
+}
+
+.webui-prompt .webui-composer-dropdown-trigger {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.webui-prompt-warning {
+  border-color: color-mix(in srgb, var(--warning) 50%, var(--border));
+  background: var(--warning-soft);
+}
+
+.webui-prompt-warning-action {
+  border-color: var(--warning);
+}
+
+.webui-prompt-warning-action:hover {
+  background: var(--warning-soft);
+}
+
+.webui-thread-author {
+  color: var(--muted-foreground);
+  font-size: var(--type-xs);
+  font-weight: var(--weight-semibold);
+}
+
+.webui-thread-answer {
+  width: 100%;
+  min-width: 0;
+}
+
+.webui-thread-row {
+  overflow-wrap: anywhere;
+}
+
+.webui-thread-row .webui-chat-markdown {
+  overflow-wrap: anywhere;
+}
+
+.webui-thread-answer .webui-chat-markdown > :is(h1, h2, h3, p, ul, ol, blockquote) {
+  max-inline-size: 74ch;
+}
+
+.webui-thread-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  max-width: 100%;
+}
+
+.webui-thread-footer [role="toolbar"] {
+  width: auto;
+}
+
+.webui-thread-usage {
+  color: var(--muted-foreground);
+  font-family: var(--type-mono);
+  font-size: var(--type-xs);
+}
+
+.webui-thread-user-actions {
+  display: flex;
+  max-width: 100%;
+}
+
+.webui-thread-edit {
+  width: 100%;
+  resize: none;
+  padding: 0.75rem 1rem;
+  color: var(--foreground);
+  background: var(--webui-composer-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+@container (max-width: 42rem) {
+  .webui-prompt-tools,
+  .webui-prompt-selectors {
+    display: contents;
+  }
+}
+
+@container (max-width: 28rem) {
+  .webui-prompt-toolbar {
+    column-gap: 0.1875rem;
+  }
+
+  .webui-prompt-toolbar .webui-composer-pill {
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+  }
+}
+
+.webui-prompt .webui-composer-resize-handle:focus-visible,
+.webui-thread-row button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

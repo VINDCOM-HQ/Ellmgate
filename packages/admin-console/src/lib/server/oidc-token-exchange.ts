@@ -8,7 +8,7 @@ import { resolveAuthMode } from "#lib/server/auth-mode.ts"
 import { IdentityProviderStore, type IdentityProviderConfig } from "#lib/server/identity-provider-store.ts"
 import { loadEnterpriseOidcLogin } from "#lib/server/enterprise-loader.ts"
 import { TenantCache } from "#lib/server/tenant-cache.ts"
-import { ensureUser } from "#lib/server/auto-provision.ts"
+import { applyProvisioningDepartmentRules, ensureUser } from "#lib/server/auto-provision.ts"
 import { assertCallerNotSuspended } from "#lib/server/account-suspension.ts"
 import { issueGatewayAccessToken } from "#lib/server/gateway-chat-token.ts"
 import { auditAuthEvent, type AuthContext } from "#lib/server/auth.ts"
@@ -16,6 +16,7 @@ import { OAUTH_NO_STORE, oauthErrorResponse } from "#lib/server/oauth-error-resp
 import { exchangesAtConsole, hostedDomainOf } from "#lib/server/token-exchange-providers.ts"
 import { consoleExchangeClientIds } from "#lib/server/token-exchange-clients.ts"
 import { idpSubjectSpace } from "#lib/server/subject-space.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace TokenExchangeGrant {
   export const GRANT_TYPE = TokenExchange.GRANT_TYPE
@@ -100,23 +101,26 @@ export namespace TokenExchangeGrant {
     verified: Verified,
   ): Promise<AuthContext | null> {
     const normalized = OidcToken.extractClaims(verified.raw, claimMapping(cfg), cfg.tenantDirectoryId ?? undefined)
+    const groups = ReservedGroups.withoutReserved(normalized.groups)
     const tenantId = normalized.userId ? await TenantCache.resolve(normalized.tenantDirectoryId) : null
     if (!tenantId) return null
     const subjectSpace = idpSubjectSpace(cfg.provider)
-    await ensureUser({
+    const provisioned = await ensureUser({
       tenantId,
       userId: normalized.userId,
       email: normalized.email,
       displayName: normalized.displayName ?? "",
-      idpGroupIds: normalized.groups,
+      idpGroupIds: groups,
+      deferDepartmentRules: true,
     })
     await assertCallerNotSuspended(tenantId, normalized.userId, subjectSpace)
+    if (provisioned) await applyProvisioningDepartmentRules({ tenantId, idpGroupIds: groups }, provisioned)
     return {
       tenantId,
       userId: normalized.userId,
       subjectSpace,
       email: normalized.email,
-      roles: normalized.groups,
+      roles: groups,
       clientId: request.clientId,
       session: null,
       bearerIssuedAt: verified.claims.iat,

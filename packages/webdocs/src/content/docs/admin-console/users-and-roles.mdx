@@ -14,7 +14,7 @@ import adminConsoleRolesDark from "../../../assets/screenshots/admin-console/rol
 Two pages under **Identity & Access** control who can use Ellmgate and what they can do:
 
 - **Users** (`/users`): every account in your deployment. In Community Edition you create local accounts here. With an Enterprise identity provider, accounts are created automatically the first time someone signs in through it.
-- **Roles** (`/roles`): bundles of console permissions and an agent thinking-effort cap, applied to everyone, to people you pick, or (with an identity provider) to identity provider groups.
+- **Roles** (`/roles`): bundles of console permissions and an agent thinking-effort cap, applied to everyone, to people you pick, or (with the Enterprise identity provider licence) to identity provider groups. Community Edition shows no group options.
 
 :::caution[Only console users can sign in to the console]
 Being a user does not open the Admin Console. Only people whose roles include **Sign in to the management console** can sign in to it. Everyone else signs in to the Ellmgate apps (terminal, Desktop, VS Code, WebUI) only. The console refuses any change that would leave nobody able to sign in to it, or nobody holding Global Administrator. See [Sign-in and Passwords](/admin-console/sign-in-and-passwords).
@@ -74,16 +74,16 @@ Filters: a search box (name, email or integration key label), **All statuses** (
 | **Last Login** | How long ago the person last signed in, or **Never**.                                                          |
 | **Actions**    | **Disable** or **Enable**, and **Delete** where deleting is allowed. Service accounts show **Manage in Keys**. |
 
-Click a row to open the user's detail panel. It shows the account state, **Suspend user**, **Reset password** (when allowed), the identity (**IdP User ID**, **Internal ID**, **Email**), timestamps (**First seen**, **Last login**, **Updated**), the integration keys assigned to the account, **Matched Roles** and **Primary Department**.
+Click a row to open the user's detail panel. It shows the account state, **Suspend user**, **Reset password** (when allowed), the identity (**Sign-in ID**, shown as **IdP User ID** with the Enterprise identity provider licence, then **Internal ID** and **Email**), timestamps (**First seen**, **Last login**, **Updated**), the integration keys assigned to the account, **Matched Roles** and **Primary Department**.
 
 :::note[Matched Roles]
 **Matched Roles** lists the roles that apply to the person:
 
 - roles they are picked on under **Specific users**
-- roles whose identity provider groups include a group they held at their last sign-in
+- with the Enterprise identity provider licence, roles whose identity provider groups include a group they held at their last sign-in
 - roles that apply to everyone
 
-The owner account also matches roles bound to the built-in owner group (`local_admin_group`), such as Global Administrator. A service account shows the roles on its integration keys. The server works the list out and returns it as `matchedRoleIds` on each user in `GET /api/v1/users`. The **All roles** filter uses the same list.
+The owner account also holds the roles it was given at setup, such as Global Administrator. The console stores this as the built-in owner group `local_admin_group`; Community Edition shows it as **Console owner** and never as a group. A service account shows the roles on its integration keys. The server works the list out and returns it as `matchedRoleIds` on each user in `GET /api/v1/users`. The **All roles** filter uses the same list.
 :::
 
 ### How to Add a User
@@ -220,7 +220,7 @@ Anyone else who tries gets HTTP 403 `admin_role_change_forbidden`, and the attem
 | Column          | Description                                                             |
 | --------------- | ----------------------------------------------------------------------- |
 | **Name**        | The role name. Built-in roles show a one-line description.              |
-| **Applies to**  | `Everyone`, `N users`, `N IdP groups`, or `Nobody yet`                  |
+| **Applies to**  | `Everyone`, `N users`, `Nobody yet`, `Console owner` (Community, for the role the owner holds from setup), or `N IdP groups` (Enterprise identity provider licence) |
 | **Permissions** | Up to two console permissions, then `+N`, or **No console permissions** |
 | **Type**        | **System** for the built-in roles, **Custom** for roles you create      |
 
@@ -254,11 +254,15 @@ Every deployment has these roles, marked **System**. You cannot delete or rename
 | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | **Everyone in the organisation** | Every person who signs in (`tenant_default`)                                                                                     |
 | **Specific users**               | Only the people you pick from the user directory (`explicit_subjects`). The default for a new role.                              |
-| **Identity provider groups**     | People whose sign-in token lists one of the group IDs (`explicit_groups`). Only offered when an identity provider is configured. |
+| **Identity provider groups**     | People whose sign-in token lists one of the group IDs (`explicit_groups`). Enterprise identity provider licence only. Until an identity provider is configured the option is shown disabled with "Configure an identity provider first." |
 
 The user picker searches by name or email and lists enabled people only; integration and service accounts are hidden. A person appears in the directory once an administrator creates their account (Community) or after their first sign-in through the identity provider (Enterprise).
 
-On a deployment without an identity provider the group option is not offered. A role that already uses groups, such as the Global Administrator role bound to the built-in owner group, still shows them so nothing is lost on save.
+Community Edition offers no group option and never shows group IDs. The role the owner holds from setup, normally Global Administrator, shows a read-only **Console owner account (built in)** choice; pick **Specific users** to give the role to named people instead. Any other role that was stored with groups opens on **Specific users**. Saving keeps the stored group IDs, so nothing is dropped.
+
+With the Enterprise identity provider licence, a role that already uses groups keeps its group IDs on screen even before an identity provider is configured, so nothing is lost on save.
+
+Identity provider groups are an Enterprise feature. Without an Enterprise licence that includes single sign-on, the console refuses to make a role apply to groups or to add a group to a role. You can still rename a role that already uses groups, change its permissions or effort policy, remove its groups, or switch it to specific users or everyone. The built-in owner group (`local_admin_group`) is reserved for the console owner account: a group of that name sent by an identity provider is ignored and grants nothing.
 
 A role with administrator permissions (**Sign in to the management console** or any **Manage** permission) or reviewer permissions (**View configuration**, **View all usage**, **Export chargeback reports**, **View the agent fleet**, **View the audit trail**, **View operational logs**, **View observability dashboards**) cannot apply to everyone. Pick specific users instead.
 
@@ -326,7 +330,7 @@ The scope is stored as `department_scope_id` in the role's permissions. Departme
 
 1. Click **Create Role**, or click a role row. **Create Role** is shown only to **Assign end-user roles** and **Manage administrator roles**.
 2. Enter a **Role name** (up to 255 characters). Built-in role names cannot be changed.
-3. Choose who the role applies to. For **Specific users**, pick the people. For **Identity provider groups**, add the group IDs (up to 200).
+3. Choose who the role applies to. For **Specific users**, pick the people. With the Enterprise identity provider licence, **Identity provider groups** takes the group IDs (up to 200).
 4. Tick the console permissions. Built-in roles show their permissions read-only. If the role grants **View department usage** or **Export chargeback reports**, pick a [department usage scope](#department-usage-scope).
 5. Set the thinking effort.
 6. Click **Create Role** or **Save Changes**.
@@ -358,10 +362,10 @@ With an Enterprise identity provider, a Global Administrator can map any built-i
 
 | Message                                                                                                | Fix                                                                                    |
 | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| A role with administrator permissions can't apply to everyone. Pick specific users instead.            | Choose **Specific users** or **Identity provider groups**.                             |
-| A role that can see usage, logs, dashboards, the audit trail or the fleet can't apply to everyone.     | Choose **Specific users** or **Identity provider groups**.                             |
+| A role with administrator permissions can't apply to everyone. Pick specific users instead.            | Choose **Specific users**, or **Identity provider groups** on Enterprise.              |
+| A role that can see usage, logs, dashboards, the audit trail or the fleet can't apply to everyone.     | Choose **Specific users**, or **Identity provider groups** on Enterprise.              |
 | Pick at least one user for this role.                                                                  | Add a person, or choose a different option.                                            |
-| Add at least one identity provider group, or choose a different option.                                | Add a group ID.                                                                        |
+| Add at least one identity provider group, or choose a different option.                                | Enterprise: add a group ID.                                                            |
 | Only a Global Administrator can create, change, assign or remove roles that carry console permissions. | Ask a Global Administrator.                                                            |
 | Built-in roles keep their name and permissions. You can still change who holds them.                   | Create a custom role for different permissions.                                        |
 | The Global Administrator role must keep at least one user, or nobody could manage the console.         | Add another person before removing the last one.                                       |
@@ -374,10 +378,12 @@ With an Enterprise identity provider, a Global Administrator can map any built-i
 | Method and path                             | Auth                                              | Body / response                                                                                                                                                                                                                                                                                         |
 | ------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/roles`                         | Any permission that opens the Roles page          | `{ data: Role[] }`; each role carries `assignedUserCount` (active user assignments)                                                                                                                                                                                                                     |
-| `POST /api/v1/roles`                        | `manage_admin_roles` or `manage_role_assignments` | Strict `{ name, applicability, permissions: Record<string, boolean>, effortPolicy?, departmentScopeId?, advisorPolicy?, idpGroupIds?, entraGroupIds?, assignedUserIds? }`                                                                                                                               |
+| `POST /api/v1/roles`                        | `manage_admin_roles` or `manage_role_assignments` | Strict `{ name, applicability, permissions: Record<string, boolean>, effortPolicy?, departmentScopeId?, advisorPolicy?, idpGroupIds?, assignedUserIds? }`                                                                                                                                               |
 | `PATCH /api/v1/roles/{id}`                  | `manage_admin_roles` or `manage_role_assignments` | Any subset of the POST fields. Fields you leave out keep their stored values. `assignedUserIds` replaces the active user set; `effortPolicy: null`, `departmentScopeId: null` and `advisorPolicy: null` clear the cap, the scope and the [Advisor override](/admin-console/advisor#role-overrides) |
 | `GET /api/v1/roles/{id}/assignments`        | Any permission that opens the Users page          | A page `{ data: [{ id, displayName, email }], nextCursor }` (`cursor`, `limit` up to 500), scoped to the caller's directory view                                                                                                                                                                        |
 | `GET /api/v1/roles/{id}/assignment-summary` | Any permission that opens the Users page          | `{ data: { visibleUserCount, hiddenUserCount, unmatchedSubjectCount } }`                                                                                                                                                                                                                                |
+
+Identity provider group IDs go in `idpGroupIds`. The older `entraGroupIds` field is no longer accepted on create or edit; roles saved with it keep their groups, and the next edit that sends `idpGroupIds` moves them there.
 
 `assignedUserIds` (up to 500 unique user IDs) is only accepted when the role applies to specific users. The console checks every ID is an enabled, non-service user in your deployment and writes the role and its assignments in one transaction. Removed users are marked revoked; re-added users are reactivated. Errors come back as reason codes, which the role panel translates.
 

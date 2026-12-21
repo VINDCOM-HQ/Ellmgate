@@ -2,6 +2,7 @@ import { getSharedHighlighter } from "@pierre/diffs"
 import { type BundledLanguage, bundledLanguages } from "shiki"
 import { SYNTAX_THEME } from "../diff-render/syntax-theme"
 import { escapeAttribute } from "./links"
+import { shellLanguage } from "./enhance"
 
 const HTML_CODE_BLOCK = /<pre><code(?:\s+class="language-([^"]*)")?>([\s\S]*?)<\/code><\/pre>/g
 const ENTITIES: Readonly<Record<string, string>> = {
@@ -26,7 +27,13 @@ export async function highlightCode(code: string, language?: string): Promise<st
   const requested = language ?? ""
   const lang = isBundledLanguage(requested) ? requested : "text"
   if (lang !== "text" && !highlighter.getLoadedLanguages().includes(lang)) await highlighter.loadLanguage(lang)
-  return highlighter.codeToHtml(code, { lang, theme: SYNTAX_THEME, tabindex: false })
+  const shell = shellLanguage(requested)
+  return highlighter.codeToHtml(code, {
+    lang,
+    theme: SYNTAX_THEME,
+    tabindex: false,
+    transformers: shell ? [{ pre: (node) => { node.properties["data-shell-language"] = shell } }] : [],
+  })
 }
 
 export async function highlightHtmlCodeBlocks(html: string): Promise<string> {

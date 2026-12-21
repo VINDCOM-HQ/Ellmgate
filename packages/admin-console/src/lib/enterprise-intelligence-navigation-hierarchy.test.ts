@@ -48,7 +48,7 @@ describe("Enterprise Intelligence navigation is grouped by what the operator is 
   })
 
   it("renders the groups in declared order, independent of which items happen to be visible", () => {
-    expect(sidebarComponent).toContain("{@render subsectionGroup(sectionKey, subs)}")
+    expect(sidebarComponent).toContain("{@render subsectionGroup(section.key, subsections)}")
     for (const positional of ["rendered.has(", "rendered.add(", "new Set<string>()"]) {
       expect(`${positional}:${sidebarComponent.includes(positional)}`).toBe(`${positional}:false`)
     }

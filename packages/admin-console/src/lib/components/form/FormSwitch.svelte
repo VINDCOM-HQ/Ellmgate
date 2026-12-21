@@ -35,7 +35,7 @@
     aria-checked={checked}
     aria-label={label || "Toggle"}
     {disabled}
-    class="toggle {checked ? 'toggle-on' : 'bg-slate-200 dark:bg-slate-600'} {disabled ? 'opacity-50 cursor-not-allowed' : ''}"
+    class="toggle {checked ? 'toggle-on' : 'toggle-off'} {disabled ? 'opacity-50 cursor-not-allowed' : ''}"
     onclick={handleToggle}
   >
     <span

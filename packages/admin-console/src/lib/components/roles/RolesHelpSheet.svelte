@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { page } from "$app/state"
   import Sheet from "#lib/components/Sheet.svelte"
+  import { identityProviderGroupsAvailable } from "#lib/identity-provider-groups.ts"
 
   let { open = $bindable(false), ssoConfigured }: { open?: boolean; ssoConfigured: boolean } = $props()
+
+  const groupsLicensed = $derived(identityProviderGroupsAvailable(page.data))
 
   const cell = "px-4 py-2.5 text-[var(--ellmgate-text-secondary)] align-top"
   const headCell = "px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top"
@@ -29,7 +33,7 @@
                 <td class={headCell}>Specific users</td>
                 <td class={cell}>Only the people you pick. Pick from the <a href="/users" class={link}>Users</a> directory; integration and service accounts are not listed.</td>
               </tr>
-              {#if ssoConfigured}
+              {#if groupsLicensed && ssoConfigured}
                 <tr>
                   <td class={headCell}>Identity provider groups</td>
                   <td class={cell}>People whose sign-in token lists one of the group IDs. Only offered when an identity provider is configured.</td>
@@ -38,9 +42,9 @@
             </tbody>
           </table>
         </div>
-        {#if !ssoConfigured}
+        {#if groupsLicensed && !ssoConfigured}
           <p class="mt-2 text-xs text-[var(--ellmgate-text-secondary)]">
-            Group-based roles appear once an <a href="/identity-provider" class={link}>identity provider</a> is configured.
+            Identity provider groups can be chosen once an <a href="/identity-provider" class={link}>identity provider</a> is configured.
           </p>
         {/if}
       </div>
@@ -63,6 +67,11 @@
           <p class="text-xs pt-2 border-t border-[var(--ellmgate-border)]">
             The Admin role must always keep at least one person, so the last user can't be removed from it.
           </p>
+          {#if !groupsLicensed}
+            <p class="text-xs">
+              The console owner account holds Global Administrator from setup. The roles list shows this as Console owner.
+            </p>
+          {/if}
         </div>
       </div>
 

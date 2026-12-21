@@ -370,3 +370,34 @@ describe("SessionStore concurrent session limit", () => {
 afterAll(() => {
   mock.restore()
 })
+
+describe("SessionStore and the reserved owner group", () => {
+  test("an identity provider session never carries the owner group, on write or on read", async () => {
+    const created = await SessionStore.create({
+      ...baseParams,
+      groups: ["eng", "local_admin_group", "LOCAL_ADMIN_GROUP", " local_admin_group "],
+    })
+    expect(created.groups).toEqual(["eng"])
+    const loaded = await SessionStore.get(created.id)
+    expect(loaded?.groups).toEqual(["eng"])
+  })
+
+  test("a sealed identity provider session that already holds the owner group is cleaned when read", async () => {
+    const created = await SessionStore.create(baseParams)
+    const key = `${SESSION_PREFIX}${created.id}`
+    const sealed = JSON.parse(await Encryption.decrypt(fakeRedis.store.get(key) as string, ENCRYPTION_KEY))
+    const tampered = { ...sealed, groups: ["eng", "local_admin_group"] }
+    fakeRedis.store.set(key, await Encryption.encrypt(JSON.stringify(tampered), ENCRYPTION_KEY))
+    expect((await SessionStore.get(created.id))?.groups).toEqual(["eng"])
+  })
+
+  test("the local owner session set at password sign-in keeps the owner group", async () => {
+    const created = await SessionStore.create({
+      ...baseParams,
+      idpType: "local",
+      directoryId: "local",
+      groups: ["local_admin_group"],
+    })
+    expect((await SessionStore.get(created.id))?.groups).toEqual(["local_admin_group"])
+  })
+})

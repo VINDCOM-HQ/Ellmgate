@@ -93,3 +93,37 @@ describe("matchedRoleIdsByUser for the owner", () => {
     expect(matches.get("u-member")).toEqual([])
   })
 })
+
+describe("matchedRoleIdsByUser and the reserved owner group", () => {
+  const globalAdministrator = {
+    id: "role-global-admin",
+    applicability: "explicit_groups",
+    idpGroupIds: [LocalAuth.LOCAL_ADMIN_GROUP],
+    entraGroupIds: [LocalAuth.LOCAL_ADMIN_GROUP],
+    permissions: { console_access: true, manage_admin_roles: true },
+  }
+
+  it("grants nothing to an identity provider user whose snapshot names the owner group", () => {
+    const matches = matchedRoleIdsByUser(
+      [
+        { id: "u-exact", idpUserId: "sub-exact", idpGroupsSnapshot: ["local_admin_group"], isOwner: false },
+        { id: "u-upper", idpUserId: "sub-upper", idpGroupsSnapshot: ["LOCAL_ADMIN_GROUP"] },
+        { id: "u-padded", idpUserId: "sub-padded", idpGroupsSnapshot: [" local_admin_group​"] },
+      ],
+      [globalAdministrator],
+      [],
+    )
+    expect(matches.get("u-exact")).toEqual([])
+    expect(matches.get("u-upper")).toEqual([])
+    expect(matches.get("u-padded")).toEqual([])
+  })
+
+  it("keeps Global Administrator for the real owner, whose group comes from the owner flag", () => {
+    const matches = matchedRoleIdsByUser(
+      [{ id: "u-owner", idpUserId: "local:owner@corp.example", idpGroupsSnapshot: ["engineering"], isOwner: true }],
+      [globalAdministrator],
+      [],
+    )
+    expect(matches.get("u-owner")).toEqual(["role-global-admin"])
+  })
+})

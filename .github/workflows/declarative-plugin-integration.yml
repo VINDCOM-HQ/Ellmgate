@@ -9,6 +9,7 @@ permissions:
 jobs:
   plugin-contract:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:17@sha256:846a7ddaa67a4b354ae1d21087b683901aa6113a4ed626d3787cfbf6c85e3e07
@@ -53,9 +54,12 @@ jobs:
         run: |
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib declarative
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib command::tests::managed_plugin_commands
-          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests::plugin_dispatch
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib config_get::tests::enterprise_lockdown_pins_plugins
+      - name: Managed plugin dispatch against a loopback fixture
+        env:
+          ELLMGATE_ENV: development
+        run: cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests::plugin_dispatch
       - name: Gateway plugin execution
-        run: cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib declarative
+        run: ELLMGATE_ENV=development cargo test --locked --manifest-path packages/gateway/Cargo.toml --lib declarative
       - name: Rust TUI command catalog
         run: cargo test --locked --manifest-path packages/ellmgate-tui/Cargo.toml -p ellmgate-app-core

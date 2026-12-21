@@ -2,7 +2,8 @@ import { Match, Switch } from "solid-js"
 import { useLocale } from "@/context/locale/locale"
 import { useEnterpriseBranding } from "@/context/enterprise-branding"
 import { useActions } from "@/context/actions/actions"
-import { EnterpriseLogo } from "@ellmgate-ai/ui/brand/logo"
+import { ChatStartHeading } from "@ellmgate-ai/ui/chat/start-heading"
+import { useTheme } from "@ellmgate-ai/ui/theme"
 import { HomeBackdrop } from "@/components/home-backdrop"
 import { useComposerFolder } from "@/components/composer/composer-folder"
 
@@ -58,21 +59,14 @@ function FolderChip() {
 export function StartHero() {
   const i18n = useLocale()
   const branding = useEnterpriseBranding()
+  const { mode } = useTheme()
   return (
     <div class="mb-6 flex flex-col items-center gap-5 px-2 text-center" data-component="start-hero">
-      <div class="flex items-center justify-center gap-3">
-        <EnterpriseLogo
-          logoUrl={branding?.branding()?.logoLight}
-          fallback={<img src="/logo-mark-eg.svg" alt="" class="size-11" draggable={false} />}
-          class="max-h-11"
-        />
-        <h1
-          class="text-balance text-[1.75rem] font-medium leading-tight tracking-tight text-foreground"
-          style={{ "font-family": "var(--type-display)" }}
-        >
-          {i18n.t("start.hero")}
-        </h1>
-      </div>
+      <ChatStartHeading
+        title={i18n.t("start.hero")}
+        logo={branding?.branding()?.logoLight}
+        mark={mode() === "light" ? "/logo-dark.svg" : "/logo-mark-eg.svg"}
+      />
       <FolderChip />
     </div>
   )

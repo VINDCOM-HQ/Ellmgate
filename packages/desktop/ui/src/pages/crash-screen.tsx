@@ -1,68 +1,14 @@
-import { Match, Show, Switch, createSignal, type Component } from "solid-js"
+import { Show, type Component } from "solid-js"
 import { TextField } from "@ellmgate-ai/ui/controls/text-field"
 import { Logo } from "@ellmgate-ai/ui/brand/logo"
 import { Button } from "@ellmgate-ai/ui/controls/button"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
 import { useHost } from "@/context/host/host-bridge"
 import { useLocale } from "@/context/locale/locale"
-import { installAndRestart, runUpdateCheck } from "@/components/settings/update-check"
 import { formatError } from "./error-format"
 import { SUPPORT_FEEDBACK_URL } from "@/utils/support-contact"
 
 export type { InitError } from "./error-format"
-
-type UpdatePhase = { name: "idle" } | { name: "checking" } | { name: "ready"; version: string }
-
-function UpdateButton() {
-  const host = useHost()
-  const { t } = useLocale()
-  const [phase, setPhase] = createSignal<UpdatePhase>({ name: "idle" })
-
-  const probe = async () => {
-    setPhase({ name: "checking" })
-    const outcome = await runUpdateCheck(host)
-    const found = outcome.kind === "available" && outcome.version
-    setPhase(found ? { name: "ready", version: outcome.version } : { name: "idle" })
-  }
-
-  const readyVersion = () => {
-    const current = phase()
-    return current.name === "ready" ? current.version : undefined
-  }
-
-  return (
-    <Switch
-      fallback={
-        <Button size="lg" look="quiet" onClick={probe} disabled={phase().name === "checking"}>
-          {t(phase().name === "checking" ? "crash.checking" : "crash.findUpdate")}
-        </Button>
-      }
-    >
-      <Match when={readyVersion()}>
-        {(version) => (
-          <Button size="lg" onClick={() => void installAndRestart(host)}>
-            {t("crash.installVersion", { version: version() })}
-          </Button>
-        )}
-      </Match>
-    </Switch>
-  )
-}
-
-function RecoveryActions() {
-  const host = useHost()
-  const { t } = useLocale()
-  return (
-    <div class="flex gap-3 items-center">
-      <Button size="lg" onClick={() => void host.restart()}>
-        {t("crash.restart")}
-      </Button>
-      <Show when={Boolean(host.checkUpdate)}>
-        <UpdateButton />
-      </Show>
-    </div>
-  )
-}
 
 function FeedbackFooter() {
   const hostBridge = useHost()
@@ -117,7 +63,9 @@ export const ErrorPage: Component<{ error: unknown }> = (props) => {
           label={t("crash.details")}
           hideLabel
         />
-        <RecoveryActions />
+        <Button size="lg" onClick={() => void host.restart()}>
+          {t("crash.restart")}
+        </Button>
         <FeedbackFooter />
       </main>
     </div>

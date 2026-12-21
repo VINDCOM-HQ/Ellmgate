@@ -20,6 +20,7 @@ import { inCreationOrder } from "#lib/server/provider-default-model.ts"
 import { readTenantField } from "#lib/server/secret-fields.ts"
 import { logger } from "#lib/server/server-logger.ts"
 import { loadPagePreviewsSwitch } from "#lib/server/document-settings-store.ts"
+import { PersonaAvailability } from "./persona-availability"
 
 export type LlmConfigWithProvider = typeof llmConfigTable.$inferSelect & {
   readonly providerConfig: Record<string, unknown>
@@ -40,6 +41,7 @@ export type AgentConfigSources = {
   readonly advisor: typeof advisorConfigTable.$inferSelect | undefined
   readonly declarativePlugins: (typeof declarativePluginTable.$inferSelect)[]
   readonly pagePreviewsToModel: boolean
+  readonly personaAvailability: PersonaAvailability.Row[]
 }
 
 function seedFailed(section: string, error: unknown): never[] {
@@ -112,6 +114,7 @@ export async function loadAgentConfigSources(
     advisor,
     declarativePlugins,
     pagePreviewsToModel,
+    personaAvailability,
   ] = await Promise.all([
     db().select().from(policyTable).where(eq(policyTable.tenantId, tenantId)),
     db().select().from(toolPermissionTable).where(eq(toolPermissionTable.tenantId, tenantId)),
@@ -148,6 +151,7 @@ export async function loadAgentConfigSources(
       tx.select().from(declarativePluginTable).where(eq(declarativePluginTable.tenantId, tenantId)),
     ).catch(safeTableFallback<(typeof declarativePluginTable.$inferSelect)[]>([])),
     loadPagePreviewsSwitch(tenantId),
+    PersonaAvailability.load(tenantId),
   ])
   return {
     policies,
@@ -164,5 +168,6 @@ export async function loadAgentConfigSources(
     advisor: seedDefaults ? await seededAdvisor(tenantId, advisor) : advisor[0],
     declarativePlugins,
     pagePreviewsToModel,
+    personaAvailability,
   }
 }

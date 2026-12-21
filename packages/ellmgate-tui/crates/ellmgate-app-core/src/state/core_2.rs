@@ -5,8 +5,7 @@ impl AppState {
         let transcript_available = self.fatal.is_none()
             && self.shell.is_none()
             && self.overlay.is_none()
-            && self.questions.is_empty()
-            && self.permissions.is_empty()
+            && !self.request_blocks()
             && self.reverse_search.is_none()
             && !self.auth_state.blocks_ui()
             && !self.config_state.blocks_ui();
@@ -83,8 +82,7 @@ impl AppState {
 
         if self.focus == Focus::Sessions
             && self.overlay.is_none()
-            && self.questions.is_empty()
-            && self.permissions.is_empty()
+            && !self.request_blocks()
             && !self.policy_hold_shown()
             && self.reverse_search.is_none()
             && !self.auth_state.blocks_ui()
@@ -128,7 +126,7 @@ impl AppState {
             return None;
         }
 
-        if !self.permissions.is_empty() {
+        if self.blocking_permission().is_some() {
             if let Event::Key(key) = &event
                 && key.kind == KeyEventKind::Press
             {
@@ -137,11 +135,13 @@ impl AppState {
             return None;
         }
 
-        if !self.questions.is_empty() {
-            if let Event::Key(key) = &event
-                && key.kind == KeyEventKind::Press
-            {
-                return self.question_key(key.code);
+        if self.active_question().is_some() {
+            match event {
+                Event::Key(key) if key.kind == KeyEventKind::Press => {
+                    return self.question_key(key.code);
+                }
+                Event::Paste(text) => self.question_paste(&text),
+                _ => {}
             }
             return None;
         }
@@ -260,8 +260,7 @@ impl AppState {
         }
         let composer_reachable = self.fatal.is_none()
             && self.overlay.is_none()
-            && self.questions.is_empty()
-            && self.permissions.is_empty()
+            && !self.request_blocks()
             && self.reverse_search.is_none()
             && !self.auth_state.blocks_ui()
             && !self.config_state.blocks_ui();

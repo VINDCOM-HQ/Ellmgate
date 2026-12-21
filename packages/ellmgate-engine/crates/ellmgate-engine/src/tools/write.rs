@@ -3,7 +3,7 @@ use serde_json::Value;
 use ellmgate_engine_api::tool_metadata::{DiffStats, WriteMetadata};
 
 use super::{ToolContext, ToolResult, relative_to, resolve_path};
-use crate::diff::{PatchRequest, count_changes, create_two_files_patch, trim_diff};
+use crate::diff::{PatchRequest, count_changes, create_two_files_patch};
 
 pub const DESCRIPTION: &str = include_str!("../../assets/tools/write.txt");
 
@@ -26,11 +26,7 @@ pub fn execute(args: &Value, ctx: &ToolContext) -> anyhow::Result<ToolResult> {
 
     let title = relative_to(&ctx.worktree, &path);
     let filepath = path.to_string_lossy().replace('\\', "/");
-    let diff = trim_diff(&create_two_files_patch(&PatchRequest::for_file(
-        &filepath,
-        &content_old,
-        content,
-    )));
+    let diff = create_two_files_patch(&PatchRequest::for_file(&filepath, &content_old, content));
     let (additions, deletions) = count_changes(&content_old, content);
     Ok(ToolResult {
         title,
@@ -54,10 +50,7 @@ mod tests {
 
     #[test]
     fn writes_new_file_and_reports_existence() {
-        let mut dir = std::env::temp_dir();
-        dir.push("ellmgate-engine-write-test");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_workspace_guard::isolated_dir("write-test");
         let target = dir.join("nested/out.txt");
         let ctx = ToolContext {
             session_id: String::new(),
@@ -66,11 +59,17 @@ mod tests {
             cwd: dir.to_string_lossy().to_string(),
             directory: dir.to_string_lossy().to_string(),
         };
-        let args = json!({ "filePath": target.to_string_lossy(), "content": "hello" });
+        let args = json!({ "filePath": target.to_string_lossy(), "content": "    hello\n" });
         let result = execute(&args, &ctx).unwrap();
         assert_eq!(result.output, "Wrote file successfully.");
         assert_eq!(result.metadata_json().get("existed"), Some(&json!(false)));
-        assert_eq!(std::fs::read_to_string(&target).unwrap(), "hello");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "    hello\n");
+        assert!(
+            result.metadata_json()["diff"]
+                .as_str()
+                .unwrap()
+                .contains("+    hello")
+        );
 
         let again = execute(&args, &ctx).unwrap();
         assert_eq!(again.metadata_json().get("existed"), Some(&json!(true)));
@@ -78,10 +77,7 @@ mod tests {
 
     #[test]
     fn writing_a_brand_new_file_reports_a_diff_that_is_all_additions() {
-        let mut dir = std::env::temp_dir();
-        dir.push("ellmgate-engine-write-diff-new-test");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_workspace_guard::isolated_dir("write-diff-new-test");
         let target = dir.join("out.txt");
         let ctx = ToolContext {
             session_id: String::new(),
@@ -111,10 +107,7 @@ mod tests {
 
     #[test]
     fn overwriting_an_existing_file_reports_a_diff_against_the_old_content() {
-        let mut dir = std::env::temp_dir();
-        dir.push("ellmgate-engine-write-diff-overwrite-test");
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = crate::test_workspace_guard::isolated_dir("write-diff-overwrite-test");
         let target = dir.join("out.txt");
         std::fs::write(&target, "old line\n").unwrap();
         let ctx = ToolContext {

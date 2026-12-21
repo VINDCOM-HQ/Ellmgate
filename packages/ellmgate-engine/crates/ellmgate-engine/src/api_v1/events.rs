@@ -389,8 +389,20 @@ fn notice_events(kind: EventKind, properties: &Value) -> Option<EngineEvent> {
     }
 }
 
+fn improvement_events(kind: EventKind, properties: &Value) -> Option<EngineEvent> {
+    match kind {
+        EventKind::ImprovementProgress => crate::improvement::progress::from_properties(properties)
+            .map(EngineEvent::ImprovementProgress),
+        EventKind::HarnessTriggerRan => {
+            super::map::harness::trigger_ran(properties).map(EngineEvent::HarnessTriggerRan)
+        }
+        _ => None,
+    }
+}
+
 pub(crate) fn engine_event(kind: EventKind, properties: &Value) -> Option<EngineEvent> {
     notice_events(kind, properties)
+        .or_else(|| improvement_events(kind, properties))
         .or_else(|| engine_events(kind, properties))
         .or_else(|| session_events(kind, properties))
         .or_else(|| message_events(kind, properties))

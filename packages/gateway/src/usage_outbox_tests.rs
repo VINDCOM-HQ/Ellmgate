@@ -20,6 +20,7 @@ fn record(tenant: TenantId, user: UserId) -> UsageRecord {
         client_id: None,
         client_type: None,
         usage_source: None,
+        persona_name: None,
         occurred_at: chrono::Utc::now(),
         measurement_source: UsageMeasurement::Reported,
         reservation_id: None,

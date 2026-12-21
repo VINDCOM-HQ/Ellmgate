@@ -1,5 +1,6 @@
 import { createEffect, createResource, createSignal, on, onCleanup } from "solid-js"
 import { filterSelectableAgentPersonas } from "@vindcom/platform-core/agent-persona/selectable-personas"
+import { agentHexColor } from "@ellmgate-ai/ui/display/agent-dot"
 import { WebuiBootstrap } from "@vindcom/platform-core/config/managed-config-webui"
 
 import type { EnterpriseConfigContextValue } from "@/context/enterprise-config"
@@ -27,12 +28,17 @@ function persistAgentName(key: string, name: string): void {
   } catch {}
 }
 
+function colorOf(value: string | null): Pick<ChatAgentOption, "color"> {
+  const color = agentHexColor(value)
+  return color ? { color } : {}
+}
+
 export function toChatAgentOptions(rows: SelectablePersona[]): ChatAgentOption[] {
   return filterSelectableAgentPersonas(rows).map((p) => ({
     name: p.name,
     description: p.description ?? undefined,
     ...(p.permission ? { permission: p.permission } : {}),
-    ...(p.color ? { color: p.color } : {}),
+    ...colorOf(p.color),
   }))
 }
 

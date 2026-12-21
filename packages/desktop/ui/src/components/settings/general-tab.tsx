@@ -3,9 +3,9 @@ import { useLocale } from "@/context/locale/locale"
 import { useHost } from "@/context/host/host-bridge"
 import { usePreferences } from "@/context/preferences/preferences"
 import { SettingsGroup, SettingsPanel } from "@/components/settings/layout"
-import { AppearanceGroup } from "@/components/settings/appearance-group"
+import { LanguageRow } from "@/components/settings/appearance-group"
 import { SoundRow, ToggleRow } from "@/components/settings/setting-rows"
-import { DesktopGroup, UpdatesGroup } from "@/components/settings/updates-group"
+import { DesktopGroup } from "@/components/settings/desktop-group"
 
 const SETTER = { agent: "setAgent", permissions: "setPermissions", errors: "setErrors" } as const
 const CHANNELS = Object.keys(SETTER) as (keyof typeof SETTER)[]
@@ -56,14 +56,23 @@ export const GeneralTab: Component = () => {
   const hasDesktopControls = () => Boolean(host.setAlwaysOnTop || host.setAutostart)
 
   return (
-    <SettingsPanel heading={t("preferences.page.general")} wide>
-      <AppearanceGroup />
-      <NotificationGroup />
-      <SoundGroup />
+    <SettingsPanel class="settings-section settings-general" heading={t("preferences.page.general")} wide>
+      <SettingsGroup>
+        <LanguageRow />
+      </SettingsGroup>
       <Show when={hasDesktopControls()}>
         <DesktopGroup />
       </Show>
-      <UpdatesGroup />
+    </SettingsPanel>
+  )
+}
+
+export const NotificationsTab: Component = () => {
+  const { t } = useLocale()
+  return (
+    <SettingsPanel class="settings-section" heading={t("preferences.page.notifications")} wide>
+      <NotificationGroup />
+      <SoundGroup />
     </SettingsPanel>
   )
 }

@@ -3,9 +3,12 @@ set -u
 
 CLI=${ELLMGATE_CLI:-/Library/Application Support/ellmgate/bin/ellmgate-engine}
 
+trusted_path() {
+  [ "$(find "$1" -prune -user "$(id -u)" ! -perm -0020 ! -perm -0002 -print)" = "$1" ]
+}
+
 trusted_cli() {
-  [ -f "$1" ] && [ -x "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] && [ -O "$(dirname "$1")" ] &&
-    [ -z "$(find "$1" "$(dirname "$1")" -prune \( -perm -0020 -o -perm -0002 \) -print)" ]
+  [ -f "$1" ] && [ -x "$1" ] && [ ! -L "$1" ] && trusted_path "$1" && trusted_path "$(dirname "$1")"
 }
 
 [ "$(id -u)" -eq 0 ] || {

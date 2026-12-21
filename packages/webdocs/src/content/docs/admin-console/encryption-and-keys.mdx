@@ -7,9 +7,9 @@ import Screenshot from "../../../components/Screenshot.astro"
 import adminConsoleEncryptionLight from "../../../assets/screenshots/admin-console/encryption-light.webp"
 import adminConsoleEncryptionDark from "../../../assets/screenshots/admin-console/encryption-dark.webp"
 
-The **Encryption & Keys** page shows how the console protects the secrets it stores, lets you rotate the key that encrypts them, and manages the deployment recovery key. It is part of Community Edition.
+The **Encryption & keys** section of Settings shows how the console protects the secrets it stores, lets you rotate the key that encrypts them, and manages the deployment recovery key. It is part of Community Edition.
 
-Open **Operations → Risk & compliance → Encryption & Keys** in the Admin Console (`/encryption`).
+Open **System → Settings → Encryption & keys** in the Admin Console (`/settings#encryption`), or search for "encryption" in the command palette. Older links to `/encryption` open the same section.
 
 <Screenshot
   light={adminConsoleEncryptionLight}
@@ -23,7 +23,7 @@ Open **Operations → Risk & compliance → Encryption & Keys** in the Admin Con
 
 | Action                                         | Permission needed                                                                            |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Open the page and see the key status           | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
+| Open the section and see the key status        | **Manage the platform** (`manage_platform`) or **View configuration** (`view_configuration`) |
 | Rotate the data key                            | **Manage the platform** (`manage_platform`)                                                  |
 | Generate or rotate the deployment recovery key | The deployment **owner** only, after confirming who they are (see below)                     |
 
@@ -67,7 +67,7 @@ The **Tenant data key** card shows when the data key was created and last rotate
 
 ### Rotate the data key
 
-1. Open **Operations → Risk & compliance → Encryption & Keys**.
+1. Open **System → Settings → Encryption & keys**.
 2. Under **Rotate data key**, click **Rotate data key**.
 3. Click **Confirm rotation**, or **Cancel** to stop.
 

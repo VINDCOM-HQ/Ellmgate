@@ -51,9 +51,11 @@ fn signatures(
         let changed = previous_key.as_ref() != Some(&key);
         let is_last = position + 1 == assistant_indices.len();
         if changed || is_last {
-            let agent = entry.agent().unwrap_or("build");
             let model = entry.model_id().unwrap_or("model");
-            let mut label = format!("  ◆ {agent} · ⌘ {model}");
+            let mut label = match entry.agent() {
+                Some(agent) => format!("  ◆ {agent} · ⌘ {model}"),
+                None => format!("  ⌘ {model}"),
+            };
             if let Some(seconds) = entry.duration_seconds() {
                 label.push_str(&format!(" · {seconds:.1}s"));
             }
@@ -256,6 +258,11 @@ impl Transcript {
                 render::error_lines(entry, theme, self.cache.width)
                     .into_iter()
                     .chain(render::policy_stop_lines(entry, theme, self.cache.width))
+                    .chain(
+                        self.trigger_notes(entry.id())
+                            .iter()
+                            .map(|note| note.line(theme)),
+                    )
                     .collect()
             })
             .collect();

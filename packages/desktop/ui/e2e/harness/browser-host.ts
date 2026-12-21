@@ -26,6 +26,12 @@ export function writeStoredServerUrl(storage: KeyValueStore | undefined, url: st
 
 const browserStorage = () => (typeof localStorage === "undefined" ? undefined : localStorage)
 
+declare global {
+  interface Window {
+    ellmgateSettingsTest?: Partial<Host>
+  }
+}
+
 export function createBrowserTestHost(version: string): Host {
   return {
     platform: "web",
@@ -37,5 +43,6 @@ export function createBrowserTestHost(version: string): Host {
     notify: async () => undefined,
     getDefaultServerUrl: () => readStoredServerUrl(browserStorage()),
     setDefaultServerUrl: (url) => writeStoredServerUrl(browserStorage(), url),
+    ...window.ellmgateSettingsTest,
   }
 }

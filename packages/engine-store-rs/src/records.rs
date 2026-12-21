@@ -63,21 +63,21 @@ pub fn session_state_row_id(session_id: &str, kind: SessionStateKind) -> String 
     format!("{session_id}/{}", kind.as_str())
 }
 
-fn constraint_as_conflict(error: StoreError) -> StoreError {
+pub(crate) fn constraint_as_conflict(error: StoreError) -> StoreError {
     match error {
         StoreError::Constraint => StoreError::Conflict,
         other => other,
     }
 }
 
-fn target_rv(expected: Option<u64>) -> StoreResult<(u64, i64)> {
+pub(crate) fn target_rv(expected: Option<u64>) -> StoreResult<(u64, i64)> {
     match expected {
         None => Ok((1, 1)),
         Some(rv) => next_rv(rv),
     }
 }
 
-fn record(
+pub(crate) fn record(
     ctx: &Ctx<'_>,
     table: &str,
     id: String,

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 import { parse } from "yaml"
 import { MemoryConfig } from "@vindcom/platform-core/schemas/memory-config"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 type Row = Record<string, unknown>
 

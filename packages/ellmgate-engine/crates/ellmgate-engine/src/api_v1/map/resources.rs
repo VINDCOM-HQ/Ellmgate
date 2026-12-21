@@ -31,14 +31,30 @@ fn approval_metadata(value: Option<&Value>) -> ApprovalMetadata {
     }
 }
 
+fn sub_agent_label(info: &Value, key: &str) -> Option<String> {
+    opt_text(info, key).filter(|label| !label.is_empty())
+}
+
 fn allow_for_session(info: &Value) -> bool {
     opt_bool(info, "allowForSession").unwrap_or(false)
 }
 
+fn probe_label(info: &Value) -> Option<ellmgate_engine_api::improvement::ProbeLabel> {
+    info.get("probe")
+        .cloned()
+        .and_then(|probe| serde_json::from_value(probe).ok())
+}
+
 pub(crate) fn approval(info: &Value) -> ApprovalRequest {
+    let checks = super::harness::check_labels(info);
     ApprovalRequest {
         id: text(info, "id"),
         session_id: text(info, "sessionId"),
+        root_session_id: sub_agent_label(info, "rootSessionId"),
+        agent: sub_agent_label(info, "agent"),
+        probe: probe_label(info),
+        harness_check: checks.script,
+        harness_check_sub_agent: checks.sub_agent,
         permission: text(info, "permission"),
         patterns: strings(info, "patterns"),
         metadata: approval_metadata(info.get("metadata")),
@@ -76,9 +92,15 @@ fn question_item(value: &Value) -> QuestionItem {
 }
 
 pub(crate) fn question(info: &Value) -> QuestionPrompt {
+    let checks = super::harness::check_labels(info);
     QuestionPrompt {
         id: text(info, "id"),
         session_id: text(info, "sessionId"),
+        root_session_id: sub_agent_label(info, "rootSessionId"),
+        agent: sub_agent_label(info, "agent"),
+        probe: probe_label(info),
+        harness_check: checks.script,
+        harness_check_sub_agent: checks.sub_agent,
         items: info
             .get("questions")
             .and_then(Value::as_array)

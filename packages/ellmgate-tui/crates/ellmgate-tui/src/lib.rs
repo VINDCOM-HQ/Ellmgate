@@ -1,9 +1,10 @@
-mod attach_reuse;
+mod attach_policy;
 mod audit_outbox;
 mod auth_effects;
 mod cli;
 mod effects;
 mod enrollment_cli;
+mod harness_effects;
 mod keychain;
 mod list_loader;
 mod local_data_notice;
@@ -54,13 +55,13 @@ impl Drop for TerminalGuard {
     }
 }
 
-fn build_client(connection: &startup::Connection) -> Result<Client> {
+fn build_client(connection: &startup::Connection, trusted_attach: bool) -> Result<Client> {
     let url = connection
         .url
         .clone()
         .unwrap_or_else(|| "http://127.0.0.1:4096".to_string());
     let mut client = match startup::endpoint(&url)? {
-        startup::Endpoint::Http(url) => Client::new(url),
+        startup::Endpoint::Http(url) => Client::for_attach(&url, trusted_attach)?,
         #[cfg(unix)]
         startup::Endpoint::Unix(socket) => Client::new_unix(socket),
     };
@@ -223,12 +224,14 @@ async fn run_session(
     let connection = startup::Connection::resolve(&options, env_password)?;
     let startup_options = startup::state_options(&options)?;
     let attach = connection.url.is_some();
-    let engine_reuse_allowed =
-        attach_reuse::reuse_allowed(options.attach_url.as_deref(), connection.password.is_some());
-    let release = attach_reuse::release_build();
-    attach_reuse::attach_permitted(release, attach, engine_reuse_allowed)?;
-    let (client, _sidecar) = if attach {
-        (build_client(&connection)?, None)
+    let trusted_attach = attach_policy::trusted_local_attach(
+        options.attach_url.as_deref(),
+        connection.password.is_some(),
+    );
+    let release = attach_policy::release_build();
+    attach_policy::attach_permitted(release, attach, trusted_attach)?;
+    let (client, sidecar) = if attach {
+        (build_client(&connection, trusted_attach)?, None)
     } else {
         let managed_dir = ellmgate_tui_core::managed_dir::user_state_dir()?;
         eprintln!("Starting the Ellmgate server...");
@@ -241,7 +244,8 @@ async fn run_session(
         let client = sidecar.client(directory.as_deref());
         (client, Some(sidecar))
     };
-    attach_reuse::ensure_compatible(&client).await?;
+    let owns_engine = sidecar.is_some();
+    attach_policy::ensure_compatible(&client).await?;
     audit_outbox::start(&client);
 
     let _guard = TerminalGuard;
@@ -250,8 +254,6 @@ async fn run_session(
     let (tx, mut rx) = mpsc::channel::<AppEvent>(512);
     let mut app = AppState::new();
     app.attach_mode = attach;
-    app.engine_reuse_allowed = engine_reuse_allowed;
-    app.engine_session_only = attach_reuse::engine_session_only(release, attach);
     app.focus = state::Focus::Composer;
     app.prefs = prefs::load();
     if let Some(name) = app.prefs.theme.clone()
@@ -260,6 +262,9 @@ async fn run_session(
         app.theme = theme;
         app.theme_name = name;
     }
+    app.no_color = ellmgate_app_core::persona_colour::no_color_requested(
+        std::env::var("NO_COLOR").ok().as_deref(),
+    );
     app.configure_startup(startup_options);
     app.enterprise_auth = enterprise_auth;
     handle(&mut app, &client, &tx, AppEvent::BootAuth);
@@ -340,6 +345,10 @@ async fn run_session(
             handle(&mut app, &client, &tx, event);
         }
 
+        if app.take_bell() {
+            runtime::ring_bell();
+        }
+
         if app.should_quit {
             flush_state(&app);
             break;
@@ -367,6 +376,7 @@ async fn run_session(
         }
     }
 
+    auth_effects::end_session_at_exit(&app, &client, owns_engine).await;
     audit_outbox::flush(&client, AUDIT_FLUSH_AT_EXIT).await;
     Ok(app.fatal.take())
 }
@@ -381,11 +391,6 @@ fn handle(app: &mut AppState, client: &Client, tx: &mpsc::Sender<AppEvent>, even
         managed_log_level::apply(settings);
     }
     let effect = app.apply(event);
-    if app.engine_sign_in == state::EngineSignIn::Reused && !app.runtime_started {
-        app.runtime_started = true;
-        runtime::spawn_client(client.clone(), tx.clone());
-        runtime::spawn_global_events(client.clone(), tx.clone());
-    }
     let Some(effect) = effect else {
         return;
     };

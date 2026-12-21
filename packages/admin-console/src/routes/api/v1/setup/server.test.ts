@@ -2,6 +2,7 @@ import { bindRequestClientAddress } from "#lib/server/client-address.ts"
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { FirstRunSetupCode } from "#lib/server/first-run-setup-code.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const TENANT_ID = "11111111-1111-4111-8111-111111111111"
 const SHEET = {
@@ -22,6 +23,8 @@ const generated: Array<Record<string, unknown>> = []
 const logged: unknown[] = []
 const audits: Array<{ event: string; details: Record<string, unknown> }> = []
 let setupAttemptsLeft = 1000
+let createdOwnerFlag = true
+const sessions: Array<{ groups: readonly string[] }> = []
 
 mock.module("#lib/server/first-run-setup.ts", () => ({
   FIRST_RUN_SETUP_UNAVAILABLE: "Setup is not available.",
@@ -38,13 +41,17 @@ mock.module("#lib/server/local-admin.ts", () => ({
         userUuid: "22222222-2222-4222-8222-222222222222",
         email: input.email,
         displayName: "owner",
-        isOwner: true,
+        isOwner: createdOwnerFlag,
         mustChangePassword: false,
       }
     },
   },
 }))
-mock.module("#lib/server/session-cookies.ts", () => ({ establishBrowserSession: async () => undefined }))
+mock.module("#lib/server/session-cookies.ts", () => ({
+  establishBrowserSession: async (input: { groups: readonly string[] }) => {
+    sessions.push({ groups: input.groups })
+  },
+}))
 mock.module("#lib/server/auth.ts", () => ({
   auditAuthEvent: async (event: string, details: Record<string, unknown>) => {
     audits.push({ event, details })
@@ -104,6 +111,23 @@ beforeEach(async () => {
   recovery = "create"
   generated.length = 0
   logged.length = 0
+  createdOwnerFlag = true
+  sessions.length = 0
+})
+
+describe("first-run setup session groups", () => {
+  test("the new owner's session carries the owner group from the owner flag", async () => {
+    const response = await route.POST({ request: post(VALID), cookies: {} } as never)
+    expect(response.status).toBe(200)
+    expect(sessions).toEqual([{ groups: [ReservedGroups.LOCAL_ADMIN_GROUP] }])
+  })
+
+  test("the session carries no owner group when the created account is not flagged as owner", async () => {
+    createdOwnerFlag = false
+    const response = await route.POST({ request: post(VALID), cookies: {} } as never)
+    expect(response.status).toBe(200)
+    expect(sessions).toEqual([{ groups: [] }])
+  })
 })
 
 describe("first-run setup recovery key", () => {

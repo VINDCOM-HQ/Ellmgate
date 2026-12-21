@@ -21,6 +21,7 @@ fn model() -> ModelInfo {
 fn request() -> ChatRequest {
     ChatRequest {
         messages: vec![ChatMessage {
+            reasoning: None,
             role: MessageRole::User,
             content: "x".repeat(200),
             tool_calls: None,

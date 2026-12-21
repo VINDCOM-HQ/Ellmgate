@@ -73,10 +73,9 @@ describe("AgentDefaultsCard", () => {
     expect(body).toContain("Organisation default")
   })
 
-  it("drops a disabled built-in from the choices and shows it switched off", () => {
+  it("drops a disabled built-in from the choices", () => {
     const body = card({ disabledNativeAgents: ["plan"] })
     expect(optionsOf(body, "tui")).toEqual(["", "build", "reviewer", "writer"])
-    expect(body).toContain('aria-label="Toggle plan"')
   })
 
   it("keeps a stored default that is no longer assignable visible as unavailable", () => {

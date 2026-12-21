@@ -1,7 +1,7 @@
 <script lang="ts">
   import DOMPurify, { type Config } from "dompurify"
   import { marked } from "marked"
-  import { ArrowLeft, BookOpen, Building2, ExternalLink, FileText, Scale, Shield, X } from "@lucide/svelte"
+  import { ArrowLeft, BookOpen, Building2, ExternalLink, FileText, Info, Scale, Shield, X } from "@lucide/svelte"
   import type { EllmgateLicenceDocument, EllmgateSoftwareLicenceModel } from "#lib/ellmgate-licence-types.ts"
 
   marked.setOptions({ gfm: true, breaks: true })
@@ -114,27 +114,27 @@
           <p class="text-sm text-[var(--ellmgate-text-secondary)]">{model.modelDescription}</p>
 
           <div class="flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span class="badge badge-gray py-1">
               {model.modelName}
             </span>
-            <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <span class="badge badge-gray py-1">
               © {model.copyrightYears} {model.licensor}
             </span>
           </div>
 
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {#each documents as document (document.id)}
-              <div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700/50">
+              <div class="rounded-lg border border-[var(--ellmgate-border)] p-4">
                 <div class="flex items-start gap-3">
                   <div
                     class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {document.id === 'enterprise'
                       ? 'bg-[color-mix(in_srgb,var(--ellmgate-accent)_14%,transparent)]'
-                      : 'bg-blue-100 dark:bg-blue-500/15'}"
+                      : 'bg-[color-mix(in_srgb,var(--ellmgate-info)_14%,transparent)]'}"
                   >
                     {#if document.id === "enterprise"}
                       <Building2 class="h-4 w-4 text-[var(--ellmgate-accent)]" />
                     {:else}
-                      <BookOpen class="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                      <BookOpen class="h-4 w-4 text-[var(--ellmgate-info)]" />
                     {/if}
                   </div>
                   <div class="min-w-0 flex-1">
@@ -164,13 +164,13 @@
           <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div>
               <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--ellmgate-text)]">
-                <Shield class="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <Shield class="h-4 w-4 text-[var(--ellmgate-success)]" aria-hidden="true" />
                 Allowed without commercial agreement
               </h3>
               <ul class="space-y-1.5 text-sm text-[var(--ellmgate-text-secondary)]">
                 {#each model.allowedUses as item}
                   <li class="flex gap-2">
-                    <span class="text-emerald-600 dark:text-emerald-400">•</span>
+                    <span class="text-[var(--ellmgate-success)]" aria-hidden="true">•</span>
                     <span>{item}</span>
                   </li>
                 {/each}
@@ -178,13 +178,13 @@
             </div>
             <div>
               <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--ellmgate-text)]">
-                <Shield class="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                <Shield class="h-4 w-4 text-[var(--ellmgate-warning)]" aria-hidden="true" />
                 Requires Enterprise commercial agreement
               </h3>
               <ul class="space-y-1.5 text-sm text-[var(--ellmgate-text-secondary)]">
                 {#each model.restrictedUses as item}
                   <li class="flex gap-2">
-                    <span class="text-amber-600 dark:text-amber-400">•</span>
+                    <span class="text-[var(--ellmgate-warning)]" aria-hidden="true">•</span>
                     <span>{item}</span>
                   </li>
                 {/each}
@@ -192,9 +192,12 @@
             </div>
           </div>
 
-          <div class="rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:bg-slate-800/50 dark:text-slate-300 space-y-2">
-            <p><strong class="text-[var(--ellmgate-text)]">Community edition note:</strong> {model.editionNotes.community}</p>
-            <p><strong class="text-[var(--ellmgate-text)]">Enterprise edition note:</strong> {model.editionNotes.enterprise}</p>
+          <div class="alert alert-info">
+            <Info class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <div class="min-w-0 flex-1 space-y-2">
+              <p><strong>Community edition note:</strong> {model.editionNotes.community}</p>
+              <p><strong>Enterprise edition note:</strong> {model.editionNotes.enterprise}</p>
+            </div>
           </div>
         </div>
       {/if}

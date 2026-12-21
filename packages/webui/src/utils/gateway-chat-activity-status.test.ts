@@ -99,19 +99,13 @@ describe("gatewayChatActivityLabel", () => {
 })
 
 describe("gatewayChatActivityDetail", () => {
-  it("shows streaming reasoning text", () => {
-    expect(
-      gatewayChatActivityDetail({
-        streamingReasoning: "Need to compare auth flows first.",
-        runningSubagents: [],
-      }),
-    ).toBe("Need to compare auth flows first.")
+  it("leaves the status detail empty without tools or subagent activity", () => {
+    expect(gatewayChatActivityDetail({ runningSubagents: [] })).toBeNull()
   })
 
   it("shows subagent task description while calling", () => {
     expect(
       gatewayChatActivityDetail({
-        streamingReasoning: "",
         runningSubagents: [run({ status: "running", description: "Scan repository layout" })],
       }),
     ).toBe("Scan repository layout")
@@ -136,7 +130,6 @@ describe("activity while a tool approval is pending", () => {
   it("names the tool and server waiting for approval", () => {
     expect(
       gatewayChatActivityDetail({
-        streamingReasoning: "thinking",
         runningSubagents: [],
         pendingApprovals: [approval, { toolName: "fetch_page", serverName: "" }],
       }),

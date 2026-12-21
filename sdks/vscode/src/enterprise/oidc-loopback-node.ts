@@ -1,4 +1,6 @@
 import * as http from "node:http"
+import * as https from "node:https"
+import { openAsBlob } from "node:fs"
 import type { AgentOidc } from "@vindcom/platform-core/enterprise-contracts/agent-oidc-provider"
 
 const BIND_HOST = "127.0.0.1"
@@ -52,6 +54,7 @@ export function candidatePorts(configured: number): number[] {
 
 interface BoundListener {
   port: number
+  scheme: "https" | "http"
   code: Promise<string>
   stop: () => void
 }
@@ -73,13 +76,39 @@ function isPortUnavailable(error: unknown): boolean {
   return code === "EADDRINUSE" || code === "EACCES"
 }
 
-function startListener(
+async function readTlsPem(path: string): Promise<Buffer> {
+  const file = await openAsBlob(path)
+  if (file.size < 1 || file.size > 1024 * 1024) {
+    throw new Error("The callback TLS identity must use PEM files of up to 1 MiB each.")
+  }
+  return Buffer.from(await file.arrayBuffer())
+}
+
+async function callbackTls(): Promise<https.ServerOptions | undefined> {
+  const cert = process.env.ELLMGATE_ENGINE_TLS_CERT_FILE
+  const key = process.env.ELLMGATE_ENGINE_TLS_KEY_FILE
+  if (cert && key) {
+    const [certificate, privateKey] = await Promise.all([readTlsPem(cert), readTlsPem(key)])
+    return { cert: certificate, key: privateKey, minVersion: "TLSv1.2" }
+  }
+  const development =
+    !(typeof ELLMGATE_RELEASE_BUILD !== "undefined" && ELLMGATE_RELEASE_BUILD === true) &&
+    process.env.ELLMGATE_ENV === "development" &&
+    process.env.NODE_ENV !== "production"
+  if (cert !== undefined || key !== undefined || !development) {
+    throw new Error("Sign-in callback requires ELLMGATE_ENGINE_TLS_CERT_FILE and ELLMGATE_ENGINE_TLS_KEY_FILE.")
+  }
+  return undefined
+}
+
+async function startListener(
   port: number,
   path: string,
   expectedState: string,
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<BoundListener> {
+  const tls = await callbackTls()
   return new Promise((resolveBind, rejectBind) => {
     let resolveCode!: (code: string) => void
     let rejectCode!: (error: Error) => void
@@ -88,7 +117,7 @@ function startListener(
       rejectCode = rej
     })
 
-    const server = http.createServer((req, res) => {
+    const handler: http.RequestListener = (req, res) => {
       const url = new URL(req.url ?? "/", `http://${BIND_HOST}:${port}`)
       if (url.pathname !== path) {
         res.writeHead(404)
@@ -114,7 +143,8 @@ function startListener(
         return
       }
       resolveCode(authCode)
-    })
+    }
+    const server = tls ? https.createServer(tls, handler) : http.createServer(handler)
 
     server.once("error", rejectBind)
     server.listen(port, BIND_HOST, () => {
@@ -136,7 +166,7 @@ function startListener(
         rejectCode(new Error("Sign-in stopped"))
         server.close()
       }
-      resolveBind({ port, code, stop })
+      resolveBind({ port, scheme: tls ? "https" : "http", code, stop })
     })
   })
 }
@@ -173,7 +203,7 @@ export async function authenticateLoopback(
   const listener = await bindFirstFree(deps.ports ?? candidatePorts(target.port), target.path, state, timeoutMs, deps)
 
   try {
-    const localRedirect = `http://${BIND_HOST}:${listener.port}${target.path}`
+    const localRedirect = `${listener.scheme}://${BIND_HOST}:${listener.port}${target.path}`
     const redirectUri = deps.resolveRedirect ? await deps.resolveRedirect(localRedirect) : localRedirect
     const boundConfig: AgentOidc.Config = { ...config, redirectUri }
     const authUrl = await oidc.buildAuthUrl(boundConfig, verifier, state, nonce)

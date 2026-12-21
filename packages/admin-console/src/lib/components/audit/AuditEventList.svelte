@@ -1,10 +1,17 @@
 <script lang="ts">
-  import { onMount, type Component } from "svelte"
-  import { ChevronDown, ChevronRight, Filter, RotateCcw } from "@lucide/svelte"
+  import { onMount, untrack, type Component } from "svelte"
+  import { ChevronDown, ChevronRight, Laptop, Network, ShieldCheck } from "@lucide/svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { AUDIT_SOURCES, AUDIT_SOURCE_LABELS, type AuditSource } from "#lib/audit-source.ts"
   import { auditActionLabel, type AuditActorView } from "#lib/utils/audit-display.ts"
+  import {
+    HARNESS_AUDIT_ACTIVITIES,
+    HARNESS_AUDIT_ACTIVITY_LABELS,
+    type HarnessAuditActivity,
+  } from "#lib/harness-audit-actions.ts"
   import { EMPTY_AUDIT_LOG_FILTERS, auditLogListUrl, type AuditLogFilterForm } from "./audit-log-query.ts"
   import { auditChangeOf, changedFieldsText } from "./audit-change-view.ts"
   import { loadConsoleChangeView } from "#lib/enterprise-ui/loaders/console-changes.ts"
@@ -22,22 +29,41 @@
   }
 
   const PAGE_SIZE = 50
-  const SOURCE_BADGE: Readonly<Record<AuditSource, string>> = {
-    admin: "badge-blue",
-    device: "badge-purple",
-    gateway: "badge-green",
-  }
+  const SOURCE_ICON = {
+    admin: ShieldCheck,
+    device: Laptop,
+    gateway: Network,
+  } as const satisfies Record<AuditSource, typeof ShieldCheck>
 
-  let { pageSize = PAGE_SIZE }: { pageSize?: number } = $props()
+  const SOURCE_OPTIONS: ReadonlyArray<{ value: AuditSource | ""; label: string }> = [
+    { value: "", label: "Any source" },
+    ...AUDIT_SOURCES.map((source) => ({ value: source, label: AUDIT_SOURCE_LABELS[source] })),
+  ]
+  const ACTIVITY_OPTIONS: ReadonlyArray<{ value: HarnessAuditActivity | ""; label: string }> = [
+    { value: "", label: "Any activity" },
+    ...HARNESS_AUDIT_ACTIVITIES.map((activity) => ({ value: activity, label: HARNESS_AUDIT_ACTIVITY_LABELS[activity] })),
+  ]
+  const FILTER_KEYS = ["from", "to", "actor", "action", "source", "activity"] as const
 
-  let form = $state<AuditLogFilterForm>({ ...EMPTY_AUDIT_LOG_FILTERS })
-  let applied = $state<AuditLogFilterForm>({ ...EMPTY_AUDIT_LOG_FILTERS })
+  let {
+    pageSize = PAGE_SIZE,
+    initialFilters = EMPTY_AUDIT_LOG_FILTERS,
+  }: { pageSize?: number; initialFilters?: AuditLogFilterForm } = $props()
+
+  let form = $state<AuditLogFilterForm>(untrack(() => ({ ...initialFilters })))
+  let applied = $state<AuditLogFilterForm>(untrack(() => ({ ...initialFilters })))
   let entries = $state<AuditEntry[]>([])
   let nextCursor = $state<string | null>(null)
   let loading = $state(true)
   let failure = $state<string | null>(null)
   let ChangeDetail = $state<Component<{ auditId: string }> | null>(null)
   let expanded = $state<string | null>(null)
+
+  const activeFilterCount = $derived(FILTER_KEYS.filter((key) => form[key] !== "" || applied[key] !== "").length)
+
+  function setField<Key extends keyof AuditLogFilterForm>(key: Key, value: AuditLogFilterForm[Key]): void {
+    form = { ...form, [key]: value }
+  }
 
   function toggleChange(id: string) {
     expanded = expanded === id ? null : id
@@ -89,56 +115,66 @@
 </script>
 
 <div class="space-y-4" data-testid="audit-event-list">
-  <form class="card p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-6 items-end" onsubmit={applyFilters}>
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-from">From</label>
-      <input id="audit-from" class="input-field text-sm" type="datetime-local" bind:value={form.from} />
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-to">To</label>
-      <input id="audit-to" class="input-field text-sm" type="datetime-local" bind:value={form.to} />
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-actor">Actor</label>
-      <input
-        id="audit-actor"
-        class="input-field text-sm"
-        type="text"
-        maxlength="320"
-        placeholder="Email or user ID"
-        bind:value={form.actor}
-      />
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-action">Action</label>
-      <input
-        id="audit-action"
-        class="input-field text-sm"
-        type="text"
-        maxlength="128"
-        placeholder="Starts with, such as gateway.chat."
-        bind:value={form.action}
-      />
-    </div>
-    <div class="space-y-1">
-      <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-source">Source</label>
-      <select id="audit-source" class="select-field text-sm" bind:value={form.source}>
-        <option value="">All sources</option>
-        {#each AUDIT_SOURCES as source (source)}
-          <option value={source}>{AUDIT_SOURCE_LABELS[source]}</option>
-        {/each}
-      </select>
-    </div>
-    <div class="flex gap-2">
-      <button type="submit" class="btn-secondary text-sm" disabled={loading}>
-        <Filter class="h-4 w-4" />
-        Apply
-      </button>
-      <button type="button" class="btn-ghost text-sm" onclick={clearFilters} disabled={loading}>
-        <RotateCcw class="h-4 w-4" />
-        Clear
-      </button>
-    </div>
+  <form onsubmit={applyFilters}>
+    <FilterBar activeCount={loading ? 0 : activeFilterCount} onClear={clearFilters}>
+      {#snippet filters()}
+        <div class="flex items-center gap-1.5">
+          <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-from">From</label>
+          <input
+            id="audit-from"
+            class="input-field h-9 w-auto py-0 text-sm"
+            type="datetime-local"
+            bind:value={() => form.from, (value) => setField("from", value)}
+          />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-to">To</label>
+          <input
+            id="audit-to"
+            class="input-field h-9 w-auto py-0 text-sm"
+            type="datetime-local"
+            bind:value={() => form.to, (value) => setField("to", value)}
+          />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-actor">Actor</label>
+          <input
+            id="audit-actor"
+            class="input-field h-9 w-44 py-0 text-sm"
+            type="text"
+            maxlength="320"
+            placeholder="Email or user ID"
+            bind:value={() => form.actor, (value) => setField("actor", value)}
+          />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label class="text-xs font-medium text-[var(--ellmgate-text-secondary)]" for="audit-action">Action</label>
+          <input
+            id="audit-action"
+            class="input-field h-9 w-52 py-0 text-sm"
+            type="text"
+            maxlength="128"
+            placeholder="Starts with, such as gateway.chat."
+            bind:value={() => form.action, (value) => setField("action", value)}
+          />
+        </div>
+        <FilterMenu
+          label="Source"
+          bind:value={() => form.source, (value) => setField("source", value)}
+          options={SOURCE_OPTIONS}
+          defaultValue=""
+        />
+        <FilterMenu
+          label="Activity"
+          bind:value={() => form.activity, (value) => setField("activity", value)}
+          options={ACTIVITY_OPTIONS}
+          defaultValue=""
+        />
+      {/snippet}
+      {#snippet sort()}
+        <button type="submit" class="btn-secondary h-9 py-0 text-sm" disabled={loading}>Apply</button>
+      {/snippet}
+    </FilterBar>
   </form>
 
   {#if failure}
@@ -151,17 +187,18 @@
     <table class="w-full text-left text-sm">
       <thead class="bg-[var(--ellmgate-background)]">
         <tr>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Time</th>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Actor</th>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Source</th>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Resource</th>
-          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">IP address</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Time</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Actor</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Source</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Action</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Resource</th>
+          <th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">IP address</th>
         </tr>
       </thead>
       <tbody class="divide-y divide-[var(--ellmgate-border)]">
         {#each entries as entry (entry.id)}
           {@const change = auditChangeOf(entry.details)}
+          {@const SourceIcon = SOURCE_ICON[entry.source]}
           <tr>
             <td class="px-4 py-2.5 tabular-nums text-[var(--ellmgate-text-secondary)]">
               {new Date(entry.createdAt).toLocaleString()}
@@ -170,7 +207,7 @@
               {entry.actor.label}
             </td>
             <td class="px-4 py-2.5">
-              <span class="badge {SOURCE_BADGE[entry.source]}">{AUDIT_SOURCE_LABELS[entry.source]}</span>
+              <span class="source-chip" data-source={entry.source}><SourceIcon aria-hidden="true" strokeWidth={1.75} />{AUDIT_SOURCE_LABELS[entry.source]}</span>
             </td>
             <td class="px-4 py-2.5 text-[var(--ellmgate-text)]">
               {#if auditActionLabel(entry.action)}

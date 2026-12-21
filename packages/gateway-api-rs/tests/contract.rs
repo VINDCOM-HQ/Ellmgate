@@ -295,6 +295,13 @@ fn the_terminal_events_are_the_finished_and_failed_events() {
     let finished = TurnEvent::decode("turn.finished", r#"{"finishReason":"stop"}"#);
     let failed = TurnEvent::decode("turn.failed", r#"{"code":"turn_failed","message":"x"}"#);
     assert!(matches!(finished, Ok(TurnEvent::Done(_))));
+    assert!(
+        TurnEvent::decode(
+            "turn.finished",
+            r#"{"finishReason":"stop","assistantMessageId":"not-an-id"}"#
+        )
+        .is_err()
+    );
     assert!(matches!(failed, Ok(TurnEvent::Error(_))));
     assert!(TurnEvent::decode("turn.failed", r#"{"message":"x"}"#).is_err());
     assert!(

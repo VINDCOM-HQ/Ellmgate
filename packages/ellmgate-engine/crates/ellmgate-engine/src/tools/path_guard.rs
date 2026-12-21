@@ -115,7 +115,18 @@ pub fn write_file(path: &Path, contents: &[u8]) -> std::io::Result<()> {
 }
 
 pub fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
-    platform::read(path)
+    platform::read(path, None)
+}
+
+pub(crate) fn read_file_bounded(path: &Path, max_bytes: u64) -> std::io::Result<Vec<u8>> {
+    let bytes = platform::read(path, Some(max_bytes))?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "File exceeds the repository index size limit",
+        ));
+    }
+    Ok(bytes)
 }
 
 pub fn read_to_string(path: &Path) -> std::io::Result<String> {

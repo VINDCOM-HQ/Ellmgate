@@ -15,7 +15,7 @@ fn binding() -> ConfigBinding {
 fn write_sample(dir: &Path) -> Result<(), String> {
     let data = crate::provision::test_support::sample_bootstrap();
     let typed = crate::provision::test_support::typed(&data["config"]);
-    write_all(dir, &data, &typed, &binding())
+    write_all(dir, &data, &typed, &binding(), None)
 }
 
 fn written_config(dir: &Path) -> Value {

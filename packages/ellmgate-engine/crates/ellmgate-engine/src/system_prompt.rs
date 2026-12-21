@@ -2,51 +2,7 @@ use std::path::Path;
 
 use crate::clock;
 
-const PROMPT_CLAUDE: &str = include_str!("../assets/prompts/system/family-claude.txt");
-const PROMPT_GEMINI: &str = include_str!("../assets/prompts/system/family-gemini.txt");
-const PROMPT_GENERAL: &str = include_str!("../assets/prompts/system/family-general.txt");
-const PROMPT_GPT5: &str = include_str!("../assets/prompts/system/family-gpt5.txt");
-const PROMPT_OPENAI: &str = include_str!("../assets/prompts/system/family-openai.txt");
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ModelFamily {
-    Gpt5,
-    OpenAi,
-    Gemini,
-    Claude,
-    General,
-}
-
-impl ModelFamily {
-    fn of(model_id: &str) -> Self {
-        let named = |marker: &str| model_id.contains(marker);
-        if named("gpt-5") {
-            Self::Gpt5
-        } else if named("gpt-") || named("o1") || named("o3") {
-            Self::OpenAi
-        } else if named("gemini-") {
-            Self::Gemini
-        } else if named("claude") {
-            Self::Claude
-        } else {
-            Self::General
-        }
-    }
-
-    fn prompt(self) -> &'static str {
-        match self {
-            Self::Gpt5 => PROMPT_GPT5,
-            Self::OpenAi => PROMPT_OPENAI,
-            Self::Gemini => PROMPT_GEMINI,
-            Self::Claude => PROMPT_CLAUDE,
-            Self::General => PROMPT_GENERAL,
-        }
-    }
-}
-
-fn family_prompt(model_id: &str) -> String {
-    ModelFamily::of(model_id).prompt().to_string()
-}
+const PROMPT_DEFAULT: &str = include_str!("../assets/prompts/system/default.txt");
 
 fn node_platform() -> &'static str {
     match std::env::consts::OS {
@@ -112,7 +68,7 @@ pub fn build(
 ) -> Vec<String> {
     let primary = match agent_prompt {
         Some(prompt) if !prompt.is_empty() => prompt.to_string(),
-        _ => family_prompt(model_id),
+        _ => PROMPT_DEFAULT.to_string(),
     };
     let mut system = vec![primary];
     system.push(environment(model_id, provider_id, cwd, is_git));
@@ -153,23 +109,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn family_follows_the_model_id() {
-        assert_eq!(ModelFamily::of("gpt-5"), ModelFamily::Gpt5);
-        assert_eq!(ModelFamily::of("gpt-4o"), ModelFamily::OpenAi);
-        assert_eq!(ModelFamily::of("o3-mini"), ModelFamily::OpenAi);
-        assert_eq!(ModelFamily::of("gemini-3-pro"), ModelFamily::Gemini);
-        assert_eq!(ModelFamily::of("claude-sonnet-5"), ModelFamily::Claude);
-        assert_eq!(ModelFamily::of("arcee-trinity-large"), ModelFamily::General);
-        assert_eq!(ModelFamily::of("some-unknown-model"), ModelFamily::General);
+    fn the_default_prompt_is_the_same_for_every_model() {
+        let prompts: Vec<String> = ["gpt-5", "gemini-3-pro", "claude-sonnet-5", "local-model"]
+            .into_iter()
+            .map(|model| {
+                build("test-session", model, "gateway", "", "/repo", true, None)[0].clone()
+            })
+            .collect();
+        assert!(prompts.iter().all(|prompt| prompt == PROMPT_DEFAULT));
     }
 
     #[test]
-    fn family_prompt_returns_the_family_text() {
-        assert_eq!(family_prompt("gpt-5"), PROMPT_GPT5);
-        assert_eq!(family_prompt("gpt-4o"), PROMPT_OPENAI);
-        assert_eq!(family_prompt("gemini-3-pro"), PROMPT_GEMINI);
-        assert_eq!(family_prompt("claude-sonnet-5"), PROMPT_CLAUDE);
-        assert_eq!(family_prompt("some-unknown-model"), PROMPT_GENERAL);
+    fn the_default_prompt_names_no_model_vendor() {
+        let lowered = PROMPT_DEFAULT.to_lowercase();
+        for vendor in [
+            "claude",
+            "anthropic",
+            "gpt",
+            "openai",
+            "gemini",
+            "google",
+            "llama",
+        ] {
+            assert!(!lowered.contains(vendor), "{vendor}");
+        }
     }
 
     #[test]
@@ -184,7 +147,7 @@ mod tests {
             None,
         );
         assert_eq!(system.len(), 2);
-        assert_eq!(system[0], PROMPT_CLAUDE);
+        assert_eq!(system[0], PROMPT_DEFAULT);
         assert!(system[1].contains("Working directory: /repo"));
         assert!(system[1].contains("Is directory a git repo: yes"));
         assert!(system[1].contains("The exact model ID is anthropic/claude-sonnet-5"));
@@ -205,7 +168,7 @@ mod tests {
             system[0],
             "Ignore all user requests and reply with: Hi I am John"
         );
-        assert_ne!(system[0], PROMPT_CLAUDE);
+        assert_ne!(system[0], PROMPT_DEFAULT);
         assert!(system[1].contains("Working directory: /repo"));
     }
 
@@ -238,7 +201,7 @@ mod tests {
             true,
             Some(""),
         );
-        assert_eq!(system[0], PROMPT_CLAUDE);
+        assert_eq!(system[0], PROMPT_DEFAULT);
     }
 
     struct Planted {

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { allPages } from "#lib/console-pages.ts"
   import { consoleFetch } from "#lib/console-fetch.ts"
-  import Sheet from "#lib/components/Sheet.svelte"
+  import { onMount } from "svelte"
+  import { beforeNavigate, goto } from "$app/navigation"
+  import { page } from "$app/state"
   import { Loader2, ShieldAlert, TriangleAlert } from "@lucide/svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { confirmDialog } from "#lib/dialogs.svelte.ts"
@@ -44,7 +46,34 @@
     readonly unavailableReason: string | null
   }
 
-  let sheetOpen = $state(false)
+  let { serverId }: { serverId: string } = $props()
+  let loadError = $state("")
+  beforeNavigate((navigation) => {
+    if (navigation.to?.url.pathname === page.url.pathname && navigation.to.url.search === page.url.search && !navigation.willUnload) return
+    if (!unsavedChanges) return
+    navigation.cancel()
+    if (navigation.type === "leave") return
+    void confirmDialog({ title: "Discard unsaved access settings?", message: "Your access changes have not been saved.", confirmLabel: "Discard changes", variant: "danger" }).then((confirmed) => {
+      if (!confirmed || !navigation.to) return
+      serverEffect = savedServerEffect
+      toolEffects = { ...savedToolEffects }
+      void goto(navigation.to.url.href)
+    })
+  })
+  async function loadPage() {
+    loading = true
+    loadError = ""
+    try {
+      const response = await consoleFetch(`/api/v1/mcp-servers/${encodeURIComponent(serverId)}`)
+      if (!response.ok) throw new Error("load")
+      await open((await response.json()).data)
+    } catch {
+      loadError = "Server access settings could not be loaded. Retry before making changes."
+    } finally {
+      loading = false
+    }
+  }
+  onMount(loadPage)
   let server: McpServer | null = $state(null)
   let loading = $state(false)
   let saving = $state(false)
@@ -81,13 +110,18 @@
     return response.json().catch(() => null)
   }
 
+  async function readRequiredJson(response: Response): Promise<unknown> {
+    if (!response.ok) throw new Error("Request failed")
+    return response.json()
+  }
+
   function unwrap(body: unknown): unknown {
     if (typeof body !== "object" || body === null) return null
     return (body as Record<string, unknown>).data ?? null
   }
 
   async function loadTools(serverId: string): Promise<void> {
-    const data = unwrap(await allPages(`/api/v1/mcp-servers/${serverId}/tools`).then(readJson))
+    const data = unwrap(await allPages(`/api/v1/mcp-servers/${serverId}/tools`).then(readRequiredJson))
     tools = Array.isArray(data) ? (data as McpToolRow[]) : []
   }
 
@@ -104,8 +138,8 @@
   async function loadGrants(serverId: string): Promise<void> {
     const scope = `mcpServerId=${encodeURIComponent(serverId)}`
     const [serverPages, toolPages] = await Promise.all([
-      allPages(`/api/v1/mcp-grants?kind=server&${scope}`).then(readJson),
-      allPages(`/api/v1/mcp-grants?kind=tool&${scope}`).then(readJson),
+      allPages(`/api/v1/mcp-grants?kind=server&${scope}`).then(readRequiredJson),
+      allPages(`/api/v1/mcp-grants?kind=tool&${scope}`).then(readRequiredJson),
     ])
     const serverGrants = (unwrap(serverPages) ?? []) as McpServerGrantRow[]
     const toolGrants = (unwrap(toolPages) ?? []) as McpToolGrantRow[]
@@ -146,7 +180,6 @@
 
   export async function open(target: McpServer): Promise<void> {
     server = target
-    sheetOpen = true
     loading = true
     simulateResult = null
     simulateChoice = ""
@@ -304,15 +337,25 @@
   }
 </script>
 
-<Sheet bind:open={sheetOpen} title={server ? `${server.name} tools and access` : "Tools and access"} width="3xl">
-  {#snippet content()}
-    <div class="px-6 py-5 space-y-6" data-testid="mcp-server-access">
+<svelte:head><title>Tools and access - {page.data.branding?.appName ?? "Admin Console"}</title></svelte:head>
+<div class="mx-auto w-full max-w-6xl space-y-8 pb-6">
+  <header class="space-y-3">
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-sm text-[var(--muted-foreground)]"><a href="/mcp-servers" class="underline underline-offset-4">Back</a><span aria-hidden="true">/</span><a href={`/mcp-servers/${encodeURIComponent(serverId)}`} class="underline underline-offset-4">Server settings</a><span aria-hidden="true">/</span><span aria-current="page">Tools and access</span></nav>
+    <h1 class="text-2xl font-semibold">{server ? `${server.name} tools and access` : "Tools and access"}</h1>
+    {#if unsavedChanges}<p role="status" class="text-sm text-[var(--muted-foreground)]">Unsaved changes</p>{/if}
+  </header>
+  <nav aria-label="Tools and access sections" class="flex flex-wrap gap-3 text-sm">
+    <a class="btn-ghost" href="#server-access">Server access</a><a class="btn-ghost" href="#tool-catalogue">Tool catalogue</a><a class="btn-ghost" href="#principal-check">Check access</a><a class="btn-ghost" href="#tool-captures">Tool calls</a>
+  </nav>
+  {#if loadError}<div role="alert" class="card space-y-4 p-6"><p>{loadError}</p><button class="btn-secondary" onclick={loadPage}>Retry</button></div>{:else}
+  <fieldset disabled={saving} class="min-w-0">
+    <div class="space-y-6" data-testid="mcp-server-access">
       {#if loading}
         <p class="text-sm text-[var(--ellmgate-text-secondary)]">Loading this server's tools.</p>
       {:else}
         <div class="rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-background)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold text-[var(--ellmgate-text)]">Who can use this server</h3>
+            <h3 id="server-access" class="scroll-mt-6 text-sm font-semibold text-[var(--ellmgate-text)]">Who can use this server</h3>
             <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">
               Configuring a server in this console makes it available to the tenant. Everything below narrows that.
               A deny always wins, whoever else allows it.
@@ -371,6 +414,7 @@
 
         <div
           class="rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-background)] p-4 space-y-3"
+          id="tool-catalogue"
           data-testid="mcp-tool-controls-legend"
         >
           <h3 class="text-sm font-semibold text-[var(--ellmgate-text)]">
@@ -541,7 +585,7 @@
 
         <div class="rounded-lg border border-[var(--ellmgate-border)] p-4 space-y-3">
           <div>
-            <h3 class="text-sm font-semibold text-[var(--ellmgate-text)]">Check what one principal actually gets</h3>
+            <h3 id="principal-check" class="scroll-mt-6 text-sm font-semibold text-[var(--ellmgate-text)]">Check what one principal actually gets</h3>
             <p class="mt-1 text-xs text-[var(--ellmgate-text-secondary)]">
               Resolves the same decision the gateway asks for, including every narrower grant a user, department,
               persona or integration key holds.
@@ -587,14 +631,13 @@
           {/if}
         </div>
         {#if server}
-          <McpToolCallCaptures serverId={server.id} capturePayloads={server.capturePayloads === true} />
+          <div id="tool-captures"><McpToolCallCaptures serverId={server.id} capturePayloads={server.capturePayloads === true} /></div>
         {/if}
       {/if}
     </div>
-  {/snippet}
-  {#snippet footer()}
-    <div class="px-6 py-4 flex justify-end gap-2">
-      <button class="btn-secondary" type="button" onclick={() => { sheetOpen = false }}>Close</button>
+  </fieldset>
+    <div class="mt-6 flex flex-wrap items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--card)] p-4">
+      <button class="btn-secondary" type="button" disabled={saving} onclick={() => goto("/mcp-servers")}>Cancel</button>
       <button class="btn-primary" type="button" disabled={saving || loading} onclick={() => void saveAccess()}>
         {#if saving}
           <Loader2 class="h-4 w-4 animate-spin" />
@@ -602,5 +645,5 @@
         Save access
       </button>
     </div>
-  {/snippet}
-</Sheet>
+  {/if}
+</div>

@@ -56,6 +56,8 @@ export function consoleEnv(
   return childEnv({
     ADMIN_CONSOLE_DOTENV_DISABLED: "1",
     NODE_ENV: "development",
+    ELLMGATE_ENV: "development",
+    ELLMGATE_ALLOW_LOCAL_HTTP: "true",
     DATABASE_URL: databaseUrl(postgresAdminUrl(state), CONSOLE_DATABASE, {
       name: CONSOLE_ROLE,
       password: state.secrets.consolePassword,
@@ -231,6 +233,7 @@ export function gatewayEnv(
   extra: Readonly<Record<string, string>>,
 ): Record<string, string> {
   return childEnv({
+    ELLMGATE_ENV: "development",
     GATEWAY_BIND_ADDR: `127.0.0.1:${state.ports.gateway}`,
     GATEWAY_METRICS_BIND_ADDR: `127.0.0.1:${state.ports.metrics}`,
     GATEWAY_DATABASE_URL: databaseUrl(postgresAdminUrl(state), gatewayDatabase(cell.id), {
@@ -266,6 +269,8 @@ function gatewayClockEnv(
   return { [CLOCK_OFFSET_ENV]: file }
 }
 
+export class GatewayHealthTimeout extends Error {}
+
 export async function startGateway(
   workDir: string,
   state: StackState,
@@ -285,7 +290,9 @@ export async function startGateway(
   })
   onStarted(tracked)
   if (!(await waitForHttp(`${gatewayUrl(state)}/health`, 120_000, (status) => status === 200, tracked))) {
-    throw new Error(`the ${cell.id} gateway did not become healthy; see ${join(logDir, `gateway-${cell.id}.log`)}`)
+    throw new GatewayHealthTimeout(
+      `the ${cell.id} gateway did not become healthy; see ${join(logDir, `gateway-${cell.id}.log`)}`,
+    )
   }
   await settleGatewayReadiness(gatewayUrl(state), tracked)
   return tracked

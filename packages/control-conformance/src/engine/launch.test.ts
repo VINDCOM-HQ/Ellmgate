@@ -60,10 +60,29 @@ describe("engine test home", () => {
     })
     expect(profile.env.ELLMGATE_TEST_HOME).toBe(join(profile.root, "home"))
     expect(profile.env.ELLMGATE_MANAGED_CONFIG_DIR).toBe(join(profile.root, "managed"))
+    expect(profile.env.ELLMGATE_ALLOW_LOCAL_HTTP).toBe("true")
+    expect(profile.env.ELLMGATE_ENV).toBe("development")
     expect(profile.clockFile).toBe(join(engineStateFolder(profile.root), "test-clock-offset-ms"))
     expect(profile.env.ELLMGATE_TEST_CLOCK_OFFSET_FILE).toBe(profile.clockFile)
     expect(existsSync(profile.clockFile)).toBe(true)
   })
+
+  it.each(["https://127.0.0.1:2", "http://localhost:2", "http://192.0.2.2:2"])(
+    "does not opt into plaintext for Gateway %s",
+    (gatewayUrl) => {
+      const scratch = createScratchDirSync("ellmgate-conformance-launch")
+      scratches.push(scratch)
+      const profile = engineProfile({
+        stateDir: scratch.path,
+        cellId: "community",
+        consoleUrl: "http://127.0.0.1:1",
+        gatewayUrl,
+        trustAnchor: "anchor",
+        clockOffsetMs: 0,
+      })
+      expect(profile.env.ELLMGATE_ALLOW_LOCAL_HTTP).toBeUndefined()
+    },
+  )
 })
 
 describe("principalAccountEnv", () => {

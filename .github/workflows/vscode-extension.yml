@@ -64,6 +64,7 @@ jobs:
   verify:
     name: Type check, lint and unit tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,6 +106,7 @@ jobs:
     needs: verify
     if: github.event_name == 'workflow_dispatch' || inputs.version != ''
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -151,6 +153,7 @@ jobs:
     name: Name the VSIX, SBOM and checksums
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
@@ -237,6 +240,7 @@ jobs:
     name: Release
     needs: package
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: write

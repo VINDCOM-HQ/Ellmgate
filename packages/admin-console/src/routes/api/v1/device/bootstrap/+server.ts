@@ -16,6 +16,7 @@ import { ConfigSignature } from "@vindcom/platform-core/security/config-signatur
 import type { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
 import { loadActivePublicKey, signAgentConfigResponse } from "#lib/server/config-signing-keys.ts"
 import { requireDeviceCaller } from "#lib/server/device-caller.ts"
+import { callerDepartmentIds } from "#lib/server/agent-config/caller-departments.ts"
 import { agentHostnameParam, buildManagedConfig } from "#lib/server/agent-config/managed-config-builder.ts"
 import { resolveDeviceAuditRecording } from "#lib/server/agent-config/managed-config-audit-recording.ts"
 import { resolveElevatedExecution } from "#lib/server/elevated-execution/resolve.ts"
@@ -113,6 +114,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
       enrollment,
       reportedHostname: hostname ?? null,
     })
+    const departmentIds = await callerDepartmentIds(tenantId, user.id)
     const config = await buildManagedConfig({
       tenant,
       user: { id: user.id, idpUserId: user.idpUserId },
@@ -124,6 +126,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
       seedDefaults: true,
       auditRecording: await resolveDeviceAuditRecording(tenantId, licenseCtx, enrollment),
       elevatedExecution,
+      departmentIds,
     })
 
     const responseBody: ManagedConfigV2.BootstrapBody = {

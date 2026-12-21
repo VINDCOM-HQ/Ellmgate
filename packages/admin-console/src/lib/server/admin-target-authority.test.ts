@@ -105,6 +105,22 @@ describe("AdminTargetAuthority.enforce", () => {
     expect(state.lookups).toEqual([{ subjectId: "local:target@example.test", groups: ["it"] }])
   })
 
+  it("drops a reserved group from a non-owner's snapshot and adds it only for the owner", async () => {
+    state.target = {
+      id: TARGET_ID,
+      idpUserId: "idp-target",
+      isOwner: false,
+      idpGroupsSnapshot: ["it", "local_admin_group", " Local_Admin_Group"],
+    }
+    await outcome("suspend")
+    state.target = { id: TARGET_ID, idpUserId: "local:owner@example.test", isOwner: true, idpGroupsSnapshot: ["it"] }
+    await outcome("suspend")
+    expect(state.lookups).toEqual([
+      { subjectId: "idp-target", groups: ["it"] },
+      { subjectId: "local:owner@example.test", groups: ["local_admin_group", "it"] },
+    ])
+  })
+
   it("lets a Global Administrator suspend another console user", async () => {
     state.actorFlags = { console_access: true, manage_users: true, manage_admin_roles: true }
     state.targetRoles = [{ permissions: { console_access: true, view_audit_trail: true } }]

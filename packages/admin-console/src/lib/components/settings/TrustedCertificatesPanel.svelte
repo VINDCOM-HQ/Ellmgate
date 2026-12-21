@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { onMount } from "svelte"
   import PanelSkeleton from "#lib/components/PanelSkeleton.svelte"
@@ -89,14 +90,13 @@
         Trusted Certificate Authorities
       </div>
       <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Certificate authorities that devices trust in addition to the built-in public roots, for example the authority of a
-        proxy that inspects TLS. Devices never turn certificate checking off. Each certificate must be a current authority
-        (CA:true).
+        Extra authorities devices trust beside the public roots, such as a TLS-inspecting proxy's. Each must be a current
+        authority (CA:true); devices never turn certificate checks off.
       </p>
     </div>
 
     {#if errorMessage}
-      <div class="alert-error text-sm" role="alert">{errorMessage}</div>
+      <SettingsNotice tone="error" role="alert">{errorMessage}</SettingsNotice>
     {/if}
 
     {#if pending.length === 0}
@@ -151,5 +151,5 @@
     </div>
   </div>
 {:else}
-  <div class="alert-error text-sm" role="alert">{errorMessage || LOAD_FAILED}</div>
+  <SettingsNotice tone="error" role="alert">{errorMessage || LOAD_FAILED}</SettingsNotice>
 {/if}

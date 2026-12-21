@@ -17,26 +17,49 @@ function failure(reason: unknown, fallback: string): Error {
 }
 
 export function stagedUpdateFlow(deps: UpdateFlowDeps) {
-  const held: { ready?: InstallableUpdate } = {}
+  let ready: InstallableUpdate | undefined
+  let checking: Promise<UpdateLookup> | undefined
+  let installing = false
 
   const checkUpdate = async (): Promise<UpdateLookup> => {
     if (!deps.enabled) return { updateAvailable: false, managed: true }
-    const found = await deps.find().catch((reason: unknown) => {
-      throw failure(reason, "Could not look for updates")
-    })
-    if (!found) return { updateAvailable: false }
-    await found.download().catch((reason: unknown) => {
-      throw failure(reason, "Could not download the update")
-    })
-    held.ready = found
-    return { updateAvailable: true, version: found.version }
+    if (installing) return { updateAvailable: false }
+    if (checking) return checking
+
+    ready = undefined
+    checking = (async () => {
+      const found = await deps.find().catch((reason: unknown) => {
+        throw failure(reason, "Could not look for updates")
+      })
+      if (!found) return { updateAvailable: false }
+      await found.download().catch((reason: unknown) => {
+        throw failure(reason, "Could not download the update")
+      })
+      ready = found
+      return { updateAvailable: true, version: found.version }
+    })()
+
+    try {
+      return await checking
+    } finally {
+      checking = undefined
+    }
   }
 
-  const update = async (): Promise<void> => {
-    const ready = held.ready
-    if (!deps.enabled || !ready) return
-    await deps.beforeInstall()
-    await ready.install().catch(() => undefined)
+  const update = async (approvedVersion: string): Promise<boolean> => {
+    if (!deps.enabled || installing || !ready || ready.version !== approvedVersion) return false
+    const staged = ready
+    ready = undefined
+    installing = true
+    try {
+      await deps.beforeInstall()
+      await staged.install().catch((reason: unknown) => {
+        throw failure(reason, "Could not install the update")
+      })
+      return true
+    } finally {
+      installing = false
+    }
   }
 
   return { checkUpdate, update }

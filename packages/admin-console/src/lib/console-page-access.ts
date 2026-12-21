@@ -12,6 +12,7 @@ const SIGNED_IN_PAGES: Readonly<Record<string, string>> = {
   "/sessions": "session exports the person owns or was granted",
   "/wiki": "Enterprise wiki; Enterprise licence plus per-user ABAC",
   "/observability/sealed-content": "old link; redirects to session observability, which checks its own permissions",
+  "/encryption": "old link; redirects to the Encryption & keys section of Settings, which checks its own permissions",
   "/login": "sign-in flow",
   "/setup": "first-run setup",
   "/auth": "sign-in callback",
@@ -19,12 +20,6 @@ const SIGNED_IN_PAGES: Readonly<Record<string, string>> = {
 
 const UNLISTED_PAGES: readonly SidebarNavItem[] = [
   { href: "/pricing", label: "Pricing", icon: "cpu", anyOfPermissions: configurationReaders("ai") },
-  {
-    href: "/market-intelligence",
-    label: "Market intelligence",
-    icon: "cpu",
-    anyOfPermissions: configurationReaders("ai"),
-  },
   { href: "/branding", label: "Branding", icon: "settings", anyOfPermissions: configurationReaders("platform") },
   {
     href: "/observability/traces",

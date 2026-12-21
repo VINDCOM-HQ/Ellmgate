@@ -3,16 +3,6 @@ import { capabilityOptions, serializeGoogleSafety, type ModelForm } from "./mode
 
 type OptionEntry = readonly [string, unknown]
 
-export function catalogueModelOptionFields(
-  outputLimit: number | null,
-  canUseAdvancedModelConfig: boolean,
-): { showModelOptions: boolean; maxOutputTokens: string } {
-  if (!canUseAdvancedModelConfig || outputLimit == null || outputLimit <= 0) {
-    return { showModelOptions: false, maxOutputTokens: "" }
-  }
-  return { showModelOptions: true, maxOutputTokens: String(outputLimit) }
-}
-
 export function modelOptionsForLicense(
   modelOptions: Record<string, unknown>,
   canUseAdvancedModelConfig: boolean,

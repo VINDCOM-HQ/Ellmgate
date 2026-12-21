@@ -19,6 +19,7 @@
     "src/lib/server/item-route-semantics.test-support.ts",
     "src/lib/server/item-read-semantics.test-support.ts",
     "src/lib/server/mcp-access.test-support.ts",
+    "src/lib/server/edition-limit.test-support.ts",
     "src/lib/server/observability-route.test-support.ts",
     "src/lib/server/bot-host-account-route.test-support.ts",
     "src/lib/server/session-export/route-security.test-support.ts",

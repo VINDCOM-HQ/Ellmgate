@@ -25,6 +25,11 @@ describe("matchItems", () => {
     expect(matchItems(items, "bet", ["name"])).toEqual([{ name: "beta" }])
   })
 
+  test("keeps source-matched results when filtering is disabled", () => {
+    const items = [{ title: "Agenda" }]
+    expect(matchItems(items, "a transcript match", false)).toEqual(items)
+  })
+
   test("returns nothing for objects without filter keys", () => {
     expect(matchItems([{ name: "alpha" }], "al")).toEqual([])
   })

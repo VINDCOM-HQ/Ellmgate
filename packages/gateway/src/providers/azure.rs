@@ -37,6 +37,10 @@ impl AzureOpenAiProvider {
 
 #[async_trait]
 impl ChatProvider for AzureOpenAiProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,

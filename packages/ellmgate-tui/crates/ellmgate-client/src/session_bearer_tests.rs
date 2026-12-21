@@ -75,13 +75,38 @@ fn a_deployment_mismatch_names_only_a_safe_console_host() {
     let error = failure(409, named);
     assert_eq!(
         error.message(),
-        "This device is enrolled to a different Ellmgate deployment (console.example.com:8443). Ask IT to re-enrol it."
+        "This device is enrolled with a different Ellmgate deployment (console.example.com:8443). Ask your IT administrator to re-enrol it for this organisation."
     );
     let hostile = json!({"error":{"code":"deployment_mismatch","message":"ignored","status":409,
         "details":{"consoleHost":"evil.example\u{1b}[2J"}}});
     assert_eq!(
         failure(409, hostile),
         SessionBearerError::DeploymentMismatch { console_host: None }
+    );
+}
+
+#[test]
+fn a_console_that_does_not_recognise_the_device_says_so_and_names_it() {
+    let named = json!({"error":{"code":"device_not_recognised","message":"ignored","status":409,
+        "details":{"consoleHost":"localhost:5000"}}});
+    let error = failure(409, named);
+    assert_eq!(
+        error,
+        SessionBearerError::DeviceNotRecognised {
+            console_host: Some(String::from("localhost:5000"))
+        }
+    );
+    assert_eq!(
+        error.message(),
+        "The admin console at localhost:5000 does not recognise this device's enrolment; the device may have been unenrolled, or the console was replaced by a different deployment. Ask your IT administrator to re-enrol it for this organisation."
+    );
+    assert!(!error.requires_sign_in());
+    assert_eq!(error.audit_code(), "device_not_recognised");
+    let unnamed =
+        json!({"error":{"code":"device_not_recognised","message":"ignored","status":409}});
+    assert_eq!(
+        failure(409, unnamed),
+        SessionBearerError::DeviceNotRecognised { console_host: None }
     );
 }
 
@@ -159,6 +184,7 @@ fn every_failure_has_a_distinct_audit_code_that_is_never_free_text() {
         SessionBearerError::DeploymentMismatch {
             console_host: Some(String::from("console.example.com")),
         },
+        SessionBearerError::DeviceNotRecognised { console_host: None },
         SessionBearerError::EnrollmentRevoked,
         SessionBearerError::EnrolledDeviceRequired,
         SessionBearerError::SessionExpired,

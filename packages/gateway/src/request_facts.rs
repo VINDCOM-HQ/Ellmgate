@@ -65,11 +65,21 @@ impl<'a> RequestFacts<'a> {
         peer: Option<SocketAddr>,
         trusted_proxies: &[IpNet],
     ) -> Self {
+        Self::from_listener(uri, headers, peer, trusted_proxies, false)
+    }
+
+    pub(crate) fn from_listener(
+        uri: &Uri,
+        headers: &'a HeaderMap,
+        peer: Option<SocketAddr>,
+        trusted_proxies: &[IpNet],
+        direct_tls: bool,
+    ) -> Self {
         let peer_trusted = peer_is_trusted(peer, trusted_proxies);
         Self {
             peer_trusted,
             access_token: presented_token(headers),
-            htu: crate::dpop::reconstruct_htu(uri, headers, peer_trusted),
+            htu: crate::dpop::reconstruct_listener_htu(uri, headers, peer_trusted, direct_tls),
         }
     }
 }

@@ -1,0 +1,56 @@
+{
+  "id": "sn_root",
+  "workspaceId": "ws_1",
+  "workspacePath": "/abs/path",
+  "slug": "brave-otter",
+  "title": "Fix tests",
+  "engineVersion": "0.1.0",
+  "createdAt": "2024-11-14T02:06:40.000Z",
+  "updatedAt": "2024-11-14T02:06:40.000Z",
+  "usage": {
+    "own": {
+      "costUsd": 0.5,
+      "tokens": {
+        "inputTokens": 1000,
+        "outputTokens": 100,
+        "reasoningTokens": 10,
+        "cacheReadTokens": 5,
+        "cacheWriteTokens": 1
+      }
+    },
+    "subtree": {
+      "costUsd": 0.75,
+      "tokens": {
+        "inputTokens": 2000,
+        "outputTokens": 200,
+        "reasoningTokens": 10,
+        "cacheReadTokens": 5,
+        "cacheWriteTokens": 1
+      }
+    },
+    "byPersona": [
+      {
+        "persona": "build",
+        "costUsd": 0.5,
+        "tokens": {
+          "inputTokens": 1000,
+          "outputTokens": 100,
+          "reasoningTokens": 10,
+          "cacheReadTokens": 5,
+          "cacheWriteTokens": 1
+        }
+      },
+      {
+        "persona": "explore",
+        "costUsd": 0.25,
+        "tokens": {
+          "inputTokens": 1000,
+          "outputTokens": 100,
+          "reasoningTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        }
+      }
+    ]
+  }
+}

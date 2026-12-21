@@ -184,6 +184,8 @@ fn persona() -> Value {
             ("model", reference("ModelRef")),
             ("routingRules", list(reference("RoutingRule"))),
             ("permissions", list(reference("PolicyRule"))),
+            ("harness", reference("HarnessDefinition")),
+            ("apps", reference("ClientApps")),
         ],
         &[
             "name",
@@ -306,6 +308,7 @@ fn definitions() -> Value {
         _ => Map::new(),
     };
     defs.extend(crate::schema_sections::definitions());
+    defs.extend(crate::schema_harness::definitions());
     Value::Object(defs)
 }
 
@@ -358,6 +361,12 @@ fn top_level() -> Vec<(&'static str, Value)> {
         ("documents", reference("Documents")),
         ("auditFingerprint", reference("AuditFingerprint")),
         ("auditRecording", reference("AuditRecording")),
+        (
+            "agentAvailability",
+            crate::schema_harness::agent_availability(),
+        ),
+        ("subagentPolicy", reference("SubagentPolicy")),
+        ("improvementPolicy", reference("ImprovementPolicy")),
         ("extensions", reference("Extensions")),
     ]
 }

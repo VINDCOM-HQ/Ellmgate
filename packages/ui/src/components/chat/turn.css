@@ -64,7 +64,7 @@
 
     [data-component="loader"] {
       width: 14px;
-      color: var(--primary);
+      color: var(--primary-strong);
     }
   }
 

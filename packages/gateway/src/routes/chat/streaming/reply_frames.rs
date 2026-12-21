@@ -30,6 +30,12 @@ pub(super) async fn emit_reply_text(ctx: &mut StreamCtx, text: &str) -> bool {
 }
 
 pub(super) async fn emit_reasoning_text(ctx: &mut StreamCtx, thinking: &str) -> bool {
+    if ctx.buffered_tx.is_some() {
+        let reasoning = ctx.screened_reasoning.get_or_insert_default();
+        if !reasoning.append(thinking) {
+            return false;
+        }
+    }
     if thinking.is_empty() {
         return true;
     }

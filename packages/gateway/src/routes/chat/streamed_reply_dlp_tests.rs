@@ -330,6 +330,8 @@ async fn an_agentic_stream_that_was_withheld_ends_with_the_refusal_not_the_text(
     for wire in [WireMode::Native, WireMode::OpenAi, WireMode::Responses] {
         let params = params_for(wire, None);
         let outcome = BufferedChatOutcome {
+            assistant_message_id: None,
+            reasoning: None,
             text: crate::content_dlp::POLICY_WITHHELD_REPLY.to_string(),
             tool_calls: Vec::new(),
             prompt_tokens: 1,
@@ -441,6 +443,204 @@ async fn frames_of(params: StartStreamParams) -> (BufferedChatOutcome, String) {
     (outcome, frames)
 }
 
+fn client_declared_tool(kind: &str, name: &str) -> ToolDefinition {
+    ToolDefinition {
+        r#type: kind.to_string(),
+        function: crate::providers::ToolFunction {
+            name: name.to_string(),
+            description: None,
+            parameters: serde_json::json!({"type": "object"}),
+        },
+    }
+}
+
+async fn integration_tool_params(wire: WireMode, script: Script) -> StartStreamParams {
+    profile_params(wire, script, Default::default(), |_| {}).await
+}
+
+async fn profile_params(
+    wire: WireMode,
+    script: Script,
+    profile: gateway_core::admin::ClientExecutionRules,
+    configure: impl FnOnce(&mut crate::test_support::fake_admin::FakeAdmin),
+) -> StartStreamParams {
+    let mut params = params_with(wire, None, script);
+    params.db.pool().close().await;
+    let tenant = params.authed.tenant();
+    let user = params.authed.user();
+    let key = crate::admin::ValidatedIntegrationKey {
+        key_id: Uuid::new_v4(),
+        tenant_id: tenant.to_string(),
+        acting_user_id: user.to_string(),
+        agent_registration_id: None,
+        role_ids: Arc::from([]),
+        label: "fixture".to_string(),
+        allowed_model_ids: Arc::from([]),
+        rate_limit_rpm: None,
+        ip_allowlist: Arc::from([]),
+        mcp_server_names: Arc::from([]),
+        allow_client_declared_tools: true,
+        client_execution_rules: profile,
+        plant_canary_tokens: false,
+    };
+    let mut fake = crate::test_support::fake_admin::FakeAdmin {
+        current_key: Some(key.clone()),
+        allowed_models: Some(vec![params.selected.clone()]),
+        client_tool_blocklist: Some(Vec::new()),
+        ..Default::default()
+    };
+    configure(&mut fake);
+    params.admin = Arc::new(fake);
+    params.authed = AuthContext::integration(
+        crate::auth::AuthedUser::for_test_with_client(tenant, user, "integration-fixture"),
+        key,
+    )
+    .with_integration_digest("fixture".to_owned());
+    params.tools = Some(vec![
+        client_declared_tool("function", "list_items"),
+        client_declared_tool("other", "wrong_kind"),
+    ]);
+    params
+}
+
+fn integration_tool_script(include_allowed: bool) -> Script {
+    let mut script = vec![
+        Ok(ChatEvent::ToolCallDelta {
+            index: 0,
+            id: Some("blocked_call".to_string()),
+            name: Some("list_items".to_string()),
+            arguments_delta: Some("blocked-arguments".to_string()),
+        }),
+        Ok(ChatEvent::ToolCallDelta {
+            index: 0,
+            id: None,
+            name: Some("_unlisted".to_string()),
+            arguments_delta: None,
+        }),
+        Ok(ChatEvent::ToolCall {
+            id: "blocked_call".to_string(),
+            name: "list_items_unlisted".to_string(),
+            arguments: r#"{"text":"blocked-arguments"}"#.to_string(),
+        }),
+        crate::scripted_provider::tool_call("wrong_kind_call", "wrong_kind"),
+        crate::scripted_provider::tool_call("wrong_case_call", "List_Items"),
+    ];
+    if include_allowed {
+        script.push(crate::scripted_provider::tool_call(
+            "allowed_call",
+            "list_items",
+        ));
+    }
+    script.push(Ok(ChatEvent::Delta("The requested text".to_string())));
+    script.extend([usage(12, 34), done("tool_calls")]);
+    script
+}
+
+#[tokio::test]
+async fn client_declared_tools_authorize_only_complete_exact_function_calls() {
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        let params = integration_tool_params(wire, integration_tool_script(true)).await;
+        let response = start_stream(params, None).await.expect("the stream opens");
+        let body = body_until(response, |_| false).await;
+        for forbidden in [
+            "blocked_call",
+            "blocked-arguments",
+            "_unlisted",
+            "wrong_kind_call",
+            "wrong_case_call",
+        ] {
+            assert!(!body.contains(forbidden), "{wire:?}: {body}");
+        }
+        assert!(body.contains("The requested text"), "{wire:?}: {body}");
+        assert!(body.contains("allowed_call"), "{wire:?}: {body}");
+        if wire == WireMode::OpenAi {
+            assert!(body.contains(r#""index":0"#), "{body}");
+            assert!(body.contains(r#""finish_reason":"tool_calls""#), "{body}");
+        } else {
+            assert!(body.contains("response.completed"), "{body}");
+            assert!(
+                body.contains("response.function_call_arguments.delta"),
+                "{body}"
+            );
+        }
+        let params = integration_tool_params(wire, integration_tool_script(true)).await;
+        let buffered = start_buffered_stream(params).await.unwrap();
+        assert_eq!(buffered.tool_calls.len(), 1);
+        assert_eq!(buffered.tool_calls[0].id, "allowed_call");
+    }
+}
+
+#[tokio::test]
+async fn client_declared_tool_refusals_preserve_text_and_respect_required_choice() {
+    use gateway_core::request_options::{ToolChoice, ToolChoiceMode};
+
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        for declarations in [None, Some(Vec::new())] {
+            let mut params = integration_tool_params(wire, integration_tool_script(true)).await;
+            params.tools = declarations;
+            let (outcome, frames) = frames_of(params).await;
+            assert!(outcome.tool_calls.is_empty());
+            assert_eq!(outcome.text, "The requested text");
+            assert_eq!(outcome.finish_reason, "stop");
+            assert!(!frames.contains("allowed_call"));
+            assert!(!frames.contains("blocked-arguments"));
+        }
+        let mut disabled = integration_tool_params(wire, integration_tool_script(true)).await;
+        disabled.tool_choice = Some(ToolChoice::Mode(ToolChoiceMode::None));
+        assert!(
+            start_buffered_stream(disabled)
+                .await
+                .unwrap()
+                .tool_calls
+                .is_empty()
+        );
+
+        for (choice, provider_calls_another_declared_tool) in [
+            (ToolChoice::Mode(ToolChoiceMode::Required), false),
+            (ToolChoice::named("get_item"), true),
+        ] {
+            let mut params = integration_tool_params(
+                wire,
+                integration_tool_script(provider_calls_another_declared_tool),
+            )
+            .await;
+            params
+                .tools
+                .as_mut()
+                .unwrap()
+                .push(client_declared_tool("function", "get_item"));
+            params.tool_choice = Some(choice);
+            let (outcome, frames) = frames_of(params).await;
+            assert!(outcome.errored);
+            assert!(outcome.tool_calls.is_empty());
+            assert!(!failover::primary_attempt_failed(&Ok(outcome.clone())));
+            assert!(matches!(
+                buffered_failure(&outcome),
+                GatewayError::Forbidden(ForbiddenReason::ToolNotAllowed)
+            ));
+            assert!(frames.contains("tool_not_allowed"));
+            assert!(!frames.contains("blocked-arguments"));
+            assert!(!frames.contains("response.completed"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn client_tool_denial_audit_failure_cannot_finish_as_a_successful_response() {
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        let mut params = integration_tool_params(wire, integration_tool_script(false)).await;
+        params.admin = Arc::new(crate::test_support::fake_admin::FakeAdmin {
+            tool_approval_audit_refused: true,
+            ..Default::default()
+        });
+        let (outcome, frames) = frames_of(params).await;
+        assert!(outcome.errored);
+        assert!(outcome.tool_calls.is_empty());
+        assert!(!frames.contains("blocked-arguments"));
+        assert!(!frames.contains("response.completed"));
+    }
+}
+
 #[tokio::test]
 async fn a_secret_in_streamed_tool_call_arguments_never_reaches_the_client_or_storage() {
     each_wire(|wire| async move {
@@ -527,3 +727,168 @@ async fn a_non_streamed_reply_with_a_blocked_tool_call_is_withheld() {
     assert!(outcome.tool_calls.is_empty());
     assert_eq!(outcome.text, crate::content_dlp::POLICY_WITHHELD_REPLY);
 }
+
+#[tokio::test]
+async fn buffered_reasoning_is_returned_only_after_the_same_dlp_screening_as_streamed_reasoning() {
+    let scanner = Arc::new(GuardScanner::new(Mode::Redact));
+    let outcome = start_buffered_stream(params_with(
+        WireMode::OpenAi,
+        Some(scanner),
+        reasoning_script(),
+    ))
+    .await
+    .expect("buffered");
+    let reasoning = outcome
+        .reasoning
+        .as_ref()
+        .expect("reasoning preserved")
+        .as_str();
+    assert_no_fragment(WireMode::OpenAi, reasoning);
+    assert!(reasoning.contains("[REDACTED]"));
+    assert!(reasoning.contains("refuse to print"));
+    let meta = compat::OpenAiChunkMeta::new(Uuid::new_v4(), "fixture".into());
+    let response = serde_json::to_value(compat::openai_chat_completion(
+        &meta,
+        &outcome.text,
+        Some(reasoning),
+        &outcome.tool_calls,
+        &outcome.wire_usage(),
+        "stop",
+    ))
+    .unwrap();
+    assert_eq!(
+        response["choices"][0]["message"]["reasoning_content"],
+        reasoning
+    );
+}
+
+#[tokio::test]
+async fn blocked_buffered_reasoning_never_becomes_replay_history() {
+    let scanner = Arc::new(GuardScanner::new(Mode::Block));
+    let outcome = start_buffered_stream(params_with(
+        WireMode::OpenAi,
+        Some(scanner),
+        reasoning_script(),
+    ))
+    .await
+    .expect("buffered");
+    assert!(outcome.reasoning.is_none());
+    assert!(matches!(outcome.outcome, AuditOutcome::PolicyDenied));
+}
+
+#[tokio::test]
+async fn reasoning_with_only_denied_client_calls_is_an_explicit_refusal() {
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        for text in ["", "  "] {
+            let script = || {
+                vec![
+                    Ok(ChatEvent::Reasoning {
+                        thinking: "synthetic planning".to_owned(),
+                    }),
+                    crate::scripted_provider::tool_call("blocked_call", "unlisted_tool"),
+                    Ok(ChatEvent::Delta(text.to_owned())),
+                    usage(12, 34),
+                    done("tool_calls"),
+                ]
+            };
+            let params = integration_tool_params(wire, script()).await;
+            let response = start_stream(params, None).await.unwrap();
+            let body = body_until(response, |_| false).await;
+            assert!(body.contains(gateway_core::error::TOOL_NOT_ALLOWED_CODE));
+            assert!(!body.contains("blocked_call"));
+            assert!(!body.contains("unlisted_tool"));
+            assert!(!body.contains(r#""finish_reason":"stop""#));
+            assert!(!body.contains("response.completed"));
+            let params = integration_tool_params(wire, script()).await;
+            let outcome = start_buffered_stream(params).await.unwrap();
+            assert!(outcome.errored);
+            assert!(matches!(outcome.outcome, AuditOutcome::PolicyDenied));
+            assert!(outcome.tool_calls.is_empty());
+            assert!(outcome.reasoning.is_none());
+            assert_eq!(
+                outcome.refusal_class.as_deref(),
+                Some(gateway_core::error::TOOL_NOT_ALLOWED_CODE)
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn reasoning_then_visible_answer_survives_a_denied_client_call() {
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        let script = || {
+            vec![
+                Ok(ChatEvent::Reasoning {
+                    thinking: "synthetic planning".to_owned(),
+                }),
+                crate::scripted_provider::tool_call("blocked_call", "unlisted_tool"),
+                Ok(ChatEvent::Delta("A permitted answer.".to_owned())),
+                usage(12, 34),
+                done("tool_calls"),
+            ]
+        };
+        let params = integration_tool_params(wire, script()).await;
+        let response = start_stream(params, None).await.unwrap();
+        let body = body_until(response, |_| false).await;
+        assert!(body.contains("A permitted answer."));
+        assert!(!body.contains("blocked_call"));
+        assert!(!body.contains(gateway_core::error::TOOL_NOT_ALLOWED_CODE));
+        let params = integration_tool_params(wire, script()).await;
+        let outcome = start_buffered_stream(params).await.unwrap();
+        assert!(!outcome.errored);
+        assert!(matches!(outcome.outcome, AuditOutcome::Success));
+        assert_eq!(outcome.text, "A permitted answer.");
+        assert_eq!(outcome.finish_reason, "stop");
+    }
+}
+
+#[tokio::test]
+async fn client_blocklist_filters_requests_and_keeps_unblocked_calls_on_every_response_path() {
+    for wire in [WireMode::OpenAi, WireMode::Responses] {
+        for buffered in [false, true] {
+            let script = vec![
+                crate::scripted_provider::tool_call("read_call", "read"),
+                crate::scripted_provider::tool_call("write_call", "write"),
+                usage(12, 34),
+                done("tool_calls"),
+            ];
+            let mut params = integration_tool_params(wire, script).await;
+            let admin: Arc<dyn AdminClient> =
+                Arc::new(crate::test_support::fake_admin::FakeAdmin {
+                    client_tool_blocklist: Some(vec!["write".to_owned()]),
+                    ..Default::default()
+                });
+            let mut body: ChatCompletionBody = serde_json::from_value(serde_json::json!({
+                "session_id": Uuid::new_v4(), "model": "fixture", "messages": [],
+                "tools": [client_declared_tool("function", "read"), client_declared_tool("function", "write")],
+                "tool_choice": "auto"
+            })).unwrap();
+            crate::routes::chat::pre_dispatch_gates::filter_integration_client_tools(
+                &admin,
+                &params.authed,
+                Uuid::new_v4(),
+                &mut body,
+            )
+            .await
+            .unwrap();
+            assert_eq!(body.tools.as_ref().unwrap().len(), 1);
+            params.tools = body.tools;
+            params.tool_choice = body.tool_choice;
+            if buffered {
+                let outcome = start_buffered_stream(params).await.unwrap();
+                assert!(!outcome.errored);
+                assert_eq!(outcome.tool_calls.len(), 1);
+                assert_eq!(outcome.tool_calls[0].id, "read_call");
+                assert_eq!(outcome.finish_reason, "tool_calls");
+            } else {
+                let response = start_stream(params, None).await.unwrap();
+                let frames = body_until(response, |_| false).await;
+                assert!(frames.contains("read_call"));
+                assert!(!frames.contains("write_call"));
+            }
+        }
+    }
+}
+
+#[path = "client_execution_tests.rs"]
+mod client_execution_tests;

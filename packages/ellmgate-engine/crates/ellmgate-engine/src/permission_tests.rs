@@ -392,12 +392,12 @@ async fn shell_agnostic_delete_intent_denies_a_default_protected_path_with_an_em
     let session_id = "audit-deny-intent-protected-path";
     let mut receiver = crate::event_hub::subscribe();
     let normalised =
-        crate::shell_parser::normalise_command("rm .env", crate::shell_parser::Shell::Bash);
+        crate::shell_parser::normalise_command("rm .pypirc", crate::shell_parser::Shell::Bash);
     let decision = ask_with_agent_ruleset(AskRequest {
         directory: "/tmp/audit-test",
         session_id,
         permission: "bash",
-        patterns: &[String::from("rm .env")],
+        patterns: &[String::from("rm .pypirc")],
         always: &[],
         ruleset: &[],
         is_mcp: false,
@@ -423,7 +423,7 @@ async fn shell_agnostic_delete_intent_denies_a_default_protected_path_with_an_em
         .map(String::from);
     assert_eq!(
         matched_rule,
-        Some(serde_json::to_string(&json!({ "permission": "*", "intent": "delete", "pathPattern": ".env", "pattern": "*", "action": "deny" })).unwrap()),
+        Some(serde_json::to_string(&json!({ "permission": "*", "intent": "delete", "pathPattern": ".pypirc", "pattern": "*", "action": "deny" })).unwrap()),
         "the denied event must carry the synthetic protected-path rule that actually matched"
     );
 }

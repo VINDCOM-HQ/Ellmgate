@@ -242,4 +242,43 @@ describe("audit-display", () => {
     expect(auditVisualKind(entry)).toBe("security")
     expect(formatAuditDetail(entry)).toContain("12 settlement attempts")
   })
+
+  it.each([
+    ["agent.tool_call.trigger_fired", "Harness trigger ran its action"],
+    ["agent.tool_call.trigger_refused", "Harness trigger action refused or not run"],
+    ["agent.tool_call.loop_started", "Improvement loop started"],
+    ["agent.tool_call.loop_candidate", "Improvement loop candidate finished"],
+    ["agent.tool_call.loop_selected", "Improvement loop chose a result"],
+    ["agent.tool_call.loop_finished", "Improvement loop ended"],
+    ["agent.tool_call.lesson_stored", "Lesson stored"],
+    ["agent.tool_call.lesson_refused", "Lesson refused by a screen"],
+    ["agent.tool_call.lesson_retired", "Lesson retired"],
+  ])("labels the harness action %s", (action, label) => {
+    expect(auditActionLabel(action)).toBe(label)
+    expect(
+      formatAuditTitle({
+        id: "1",
+        actorId: "c3fd92b2-0000-4000-8000-000000000001",
+        action,
+        resource: "agent_pep",
+        createdAt: "2026-12-18T00:00:00Z",
+      }),
+    ).toBe(label)
+  })
+
+  it("shows a trigger record's subject and outcome code in its detail", () => {
+    const entry = {
+      id: "1",
+      actorId: "c3fd92b2-0000-4000-8000-000000000001",
+      action: "agent.tool_call.trigger_refused",
+      resource: "agent_pep",
+      createdAt: "2026-12-18T00:00:00Z",
+      details: { eventDetails: { sessionId: "ses_1", toolName: "before_finish:run_script:lint", class: "digest_mismatch" } },
+    }
+    expect(formatAuditDetail(entry)).toBe("before_finish:run_script:lint · digest_mismatch")
+  })
+
+  it("keeps other agent tool call actions on the generic title", () => {
+    expect(auditActionLabel("agent.tool_call.denied")).toBeUndefined()
+  })
 })

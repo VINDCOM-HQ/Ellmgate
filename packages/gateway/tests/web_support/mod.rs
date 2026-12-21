@@ -164,6 +164,7 @@ impl AdminClient for WebPolicyAdmin {
             ip_allowlist: Arc::from([]),
             mcp_server_names: Arc::from([]),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: true,
         })
     }
@@ -545,6 +546,7 @@ pub(crate) async fn app_state(admin_client: Arc<dyn AdminClient>) -> anyhow::Res
         audience: Some("ellmgate-gateway".into()),
         additional_audiences: vec![],
         identity: IdentityClaimConfig::default(),
+        access_token_profile: Default::default(),
     })
     .context("verifier")?;
     let state = AppState {

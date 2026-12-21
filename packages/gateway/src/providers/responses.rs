@@ -142,7 +142,8 @@ pub fn spawn_responses_stream(
                 continue;
             }
             for evt in state.handle(data, tag) {
-                if tx.send(evt).await.is_err() {
+                let failed = evt.is_err();
+                if tx.send(evt).await.is_err() || failed {
                     return;
                 }
             }
@@ -190,6 +191,8 @@ fn empty_output_notice(finish_reason: Option<&str>) -> String {
 
 #[derive(Default)]
 struct ToolAccum {
+    complete: bool,
+    item_done: bool,
     call_id: String,
     name: String,
     arguments: String,
@@ -198,6 +201,7 @@ struct ToolAccum {
 #[derive(Default)]
 pub struct ResponsesStreamState {
     tool_calls: BTreeMap<u64, ToolAccum>,
+    limits: crate::client_tools::Limits,
     finish_reason: Option<String>,
     usage_emitted: bool,
     flushed: bool,
@@ -216,7 +220,7 @@ impl ResponsesStreamState {
         tag: &'static str,
     ) -> Vec<Result<ChatEvent, ProviderError>> {
         let Ok(EventKind { kind }) = serde_json::from_str::<EventKind>(data) else {
-            return Vec::new();
+            return vec![Err(crate::client_tools::invalid_call())];
         };
         tracing::debug!(provider = tag, event = %kind, "responses sse event");
         match kind.as_str() {
@@ -232,17 +236,47 @@ impl ResponsesStreamState {
             "response.output_item.added" => self.item_added(data),
             "response.function_call_arguments.delta" => self.arguments_delta(data),
             "response.function_call_arguments.done" => {
-                if let Some(done) = parsed::<ArgumentsDone>(data)
-                    && let Some(arguments) = done.arguments
-                    && let Some(acc) = self.tool_calls.get_mut(&done.output_index)
+                let Some(ArgumentsDone {
+                    output_index,
+                    arguments: Some(arguments),
+                }) = parsed::<ArgumentsDone>(data)
+                else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                let Some(acc) = self.tool_calls.get_mut(&output_index) else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                if acc.complete
+                    || arguments.len() > crate::client_tools::MAX_ARGUMENTS
+                    || (!acc.arguments.is_empty() && acc.arguments != arguments)
+                    || !self
+                        .limits
+                        .charge(arguments.len().saturating_sub(acc.arguments.len()))
                 {
-                    acc.arguments = arguments;
+                    return vec![Err(crate::client_tools::invalid_call())];
                 }
+                acc.arguments = arguments;
+                acc.complete = true;
                 Vec::new()
             }
             "response.output_item.done" => self.item_done(data),
             "response.completed" | "response.incomplete" => {
-                let usage = parsed::<ResponseEvent>(data).and_then(|event| event.response.usage);
+                let Some(event) = parsed::<ResponseEvent>(data) else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                if !self.tool_calls.is_empty()
+                    && (kind != "response.completed"
+                        || event.response.error.is_some()
+                        || event
+                            .response
+                            .status
+                            .as_deref()
+                            .is_some_and(|s| s != "completed")
+                        || self.tool_calls.values().any(|acc| !acc.complete))
+                {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                }
+                let usage = event.response.usage;
                 let mut out = self.emit_usage(usage);
                 if kind == "response.incomplete" {
                     self.finish_reason = Some("length".to_string());
@@ -319,20 +353,38 @@ impl ResponsesStreamState {
     }
 
     fn item_added(&mut self, data: &str) -> Vec<Result<ChatEvent, ProviderError>> {
-        let Some(OutputItemEvent {
-            output_index,
-            item: OutputItem::FunctionCall { call_id, name, .. },
-        }) = parsed::<OutputItemEvent>(data)
+        let Some(OutputItemEvent { output_index, item }) = parsed::<OutputItemEvent>(data) else {
+            return vec![Err(crate::client_tools::invalid_call())];
+        };
+        let OutputItem::FunctionCall {
+            call_id,
+            name,
+            arguments,
+        } = item
         else {
             return Vec::new();
         };
+        if self.tool_calls.contains_key(&output_index)
+            || output_index > u32::MAX.into()
+            || !self.limits.begin()
+            || !self
+                .limits
+                .charge(call_id.len() + name.len() + arguments.len())
+            || arguments.len() > crate::client_tools::MAX_ARGUMENTS
+            || name.len() > 128
+            || call_id.len() > 256
+        {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
         self.saw_output = true;
         self.tool_calls.insert(
             output_index,
             ToolAccum {
                 call_id: call_id.clone(),
                 name: name.clone(),
-                arguments: String::new(),
+                arguments,
+                complete: false,
+                item_done: false,
             },
         );
         vec![Ok(ChatEvent::ToolCallDelta {
@@ -349,11 +401,18 @@ impl ResponsesStreamState {
             delta: Some(delta),
         }) = parsed::<ArgumentsDelta>(data)
         else {
-            return Vec::new();
+            return vec![Err(crate::client_tools::invalid_call())];
         };
-        if let Some(acc) = self.tool_calls.get_mut(&output_index) {
-            acc.arguments.push_str(&delta);
+        let Some(acc) = self.tool_calls.get_mut(&output_index) else {
+            return vec![Err(crate::client_tools::invalid_call())];
+        };
+        if acc.complete
+            || !self.limits.charge(delta.len())
+            || acc.arguments.len() + delta.len() > crate::client_tools::MAX_ARGUMENTS
+        {
+            return vec![Err(crate::client_tools::invalid_call())];
         }
+        acc.arguments.push_str(&delta);
         vec![Ok(ChatEvent::ToolCallDelta {
             index: output_index as u32,
             id: None,
@@ -364,7 +423,7 @@ impl ResponsesStreamState {
 
     fn item_done(&mut self, data: &str) -> Vec<Result<ChatEvent, ProviderError>> {
         let Some(OutputItemEvent { output_index, item }) = parsed::<OutputItemEvent>(data) else {
-            return Vec::new();
+            return vec![Err(crate::client_tools::invalid_call())];
         };
         match item {
             OutputItem::FunctionCall {
@@ -372,16 +431,29 @@ impl ResponsesStreamState {
                 name,
                 arguments,
             } => {
-                let acc = self.tool_calls.entry(output_index).or_default();
-                if !call_id.is_empty() {
-                    acc.call_id = call_id;
+                let Some(acc) = self.tool_calls.get_mut(&output_index) else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                if acc.item_done
+                    || name.len() > 128
+                    || call_id.len() > 256
+                    || arguments.len() > crate::client_tools::MAX_ARGUMENTS
+                    || (!acc.name.is_empty() && acc.name != name)
+                    || (!acc.call_id.is_empty() && acc.call_id != call_id)
+                    || (!acc.arguments.is_empty() && acc.arguments != arguments)
+                    || !self.limits.charge(
+                        arguments.len().saturating_sub(acc.arguments.len())
+                            + call_id.len()
+                            + name.len(),
+                    )
+                {
+                    return vec![Err(crate::client_tools::invalid_call())];
                 }
-                if !name.is_empty() {
-                    acc.name = name;
-                }
-                if !arguments.is_empty() {
-                    acc.arguments = arguments;
-                }
+                acc.name = name;
+                acc.call_id = call_id;
+                acc.arguments = arguments;
+                acc.complete = true;
+                acc.item_done = true;
                 self.saw_output = true;
                 Vec::new()
             }
@@ -448,7 +520,10 @@ impl ResponsesStreamState {
     }
 
     pub fn finalize(&mut self) -> Vec<Result<ChatEvent, ProviderError>> {
-        let mut out = self.flush_tool_calls();
+        if !self.tool_calls.is_empty() {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
+        let mut out = Vec::new();
         let reason = self
             .finish_reason
             .clone()

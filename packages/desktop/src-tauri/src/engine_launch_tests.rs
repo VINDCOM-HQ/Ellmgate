@@ -195,6 +195,39 @@ fn the_readiness_probe_names_desktop_in_the_client_header() {
 }
 
 #[test]
+fn the_authenticated_readiness_probe_does_not_follow_a_redirect() {
+    let destination = TcpListener::bind("127.0.0.1:0").expect("bind redirect destination");
+    destination.set_nonblocking(true).expect("nonblocking");
+    let target = destination.local_addr().expect("destination address");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind sidecar");
+    let source = format!("http://{}", listener.local_addr().expect("source address"));
+    let (ready, handled) = std::sync::mpsc::channel();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept probe");
+        let mut buffer = [0u8; 4096];
+        let read = stream.read(&mut buffer).expect("read probe");
+        let request = String::from_utf8_lossy(&buffer[..read]).to_ascii_lowercase();
+        assert!(request.contains("authorization: basic"));
+        let reply = format!(
+            "HTTP/1.1 307 Temporary Redirect\r\nLocation: http://{target}/health\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(reply.as_bytes()).expect("send redirect");
+        ready.send(()).expect("record redirect");
+    });
+    assert!(!tauri::async_runtime::block_on(
+        crate::engine_endpoint::engine_responds(&source, Some("fixture-password"))
+    ));
+    handled
+        .recv_timeout(std::time::Duration::from_secs(3))
+        .expect("the sidecar received the authenticated probe");
+    server.join().expect("join sidecar");
+    assert_eq!(
+        destination.accept().err().map(|error| error.kind()),
+        Some(std::io::ErrorKind::WouldBlock)
+    );
+}
+
+#[test]
 fn an_engine_that_refuses_the_handshake_is_reported_not_polled() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let refusing = format!("http://{}", listener.local_addr().expect("address"));

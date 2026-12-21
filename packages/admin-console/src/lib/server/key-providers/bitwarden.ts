@@ -1,6 +1,6 @@
 import { z } from "zod"
 import type { KeyProvider } from "../key-provider"
-import { KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
+import { fetchKeyProvider, KEY_PROVIDER_TIMEOUT_MS, keyProviderHeaders, readKeyProviderReply } from "./provider-http"
 
 const CreatedSecret = z.object({ id: z.string().min(1).optional() })
 const StoredSecret = z.object({ value: z.string().min(1).optional() })
@@ -24,7 +24,7 @@ export class BitwardenKeyProvider implements KeyProvider {
   }
 
   async wrapDek(dekHex: string, tenantId: string): Promise<string> {
-    const res = await this.fetchImpl(`${this.base()}/secrets`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `${this.base()}/secrets`, {
       method: "POST",
       headers: this.headers(),
       body: JSON.stringify({
@@ -42,7 +42,7 @@ export class BitwardenKeyProvider implements KeyProvider {
   }
 
   async unwrapDek(wrappedDek: string, _tenantId: string): Promise<string> {
-    const res = await this.fetchImpl(`${this.base()}/secrets/${wrappedDek}`, {
+    const res = await fetchKeyProvider(this.fetchImpl, `${this.base()}/secrets/${wrappedDek}`, {
       method: "GET",
       headers: this.headers(),
       signal: AbortSignal.timeout(KEY_PROVIDER_TIMEOUT_MS),

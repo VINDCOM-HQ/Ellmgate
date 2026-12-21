@@ -184,4 +184,24 @@ export namespace CommunitySignIn {
     const refreshed = await refresher.refresh(found.tokenEndpoint, config.clientId, previous.refreshToken)
     return toTokenSet({ ...refreshed, idToken: refreshed.idToken ?? previous.idToken })
   }
+
+  export type Revoker = {
+    readonly discover: typeof AppSignIn.discover
+    readonly revoke: typeof CommunityToken.revokeRefreshToken
+  }
+
+  const DEFAULT_REVOKER: Revoker = { discover: AppSignIn.discover, revoke: CommunityToken.revokeRefreshToken }
+
+  export async function revoke(
+    config: Config,
+    refreshToken: string,
+    revoker: Revoker = DEFAULT_REVOKER,
+  ): Promise<boolean> {
+    try {
+      const found = await revoker.discover(config.issuer, { allowLoopbackHttp: config.allowLoopbackHttp })
+      return await revoker.revoke({ endpoint: found.revocationEndpoint, clientId: config.clientId, refreshToken })
+    } catch {
+      return false
+    }
+  }
 }

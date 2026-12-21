@@ -1,7 +1,7 @@
 import z from "zod"
 
 export namespace EngineContract {
-  export const CURRENT = 2 as const
+  export const CURRENT = 3 as const
   export const HEADER = "x-ellmgate-config-contract"
 
   export const Reported = z.coerce.number().int().min(0).max(10_000)

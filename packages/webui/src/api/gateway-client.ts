@@ -94,7 +94,13 @@ export type GatewayChatDelta =
   | { type: "toolsUnavailable" }
   | { type: "notice_skipped" }
   | ({ type: "usage" } & TurnUsage)
-  | { type: "done"; finishReason: string; refusalClass?: string | null; policyHold?: PolicyHold | null }
+  | {
+      type: "done"
+      assistantMessageId?: string
+      finishReason: string
+      refusalClass?: string | null
+      policyHold?: PolicyHold | null
+    }
   | { type: "error"; message: string; code?: string }
   | { type: "compaction"; message: string }
   | { type: "provider_retry"; stage: ProviderRetryStage }
@@ -234,7 +240,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
 
     let response: Response
     try {
-      response = await fetch(url, { ...init, headers, signal })
+      response = await fetch(url, { ...init, headers, signal, redirect: "error" })
     } catch (err) {
       webuiLog.warn("gateway request failed before a response", { errorName: errorNameOf(err) })
       const report = fetchFailureEvent(err, init.signal?.aborted === true)
@@ -286,16 +292,27 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
   }
 
   async function wholeTranscript(path: string): Promise<GatewayMessage[]> {
-    const olderPages = async (cursor: string | null, newer: GatewayMessage[]): Promise<GatewayMessage[]> => {
-      const query: string = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : ""
-      const page: { data: GatewayMessage[]; nextCursor: string | null } = await parsed(
-        pageOf(MessageView),
-        `${path}${query}`,
-      )
-      const joined = [...page.data, ...newer]
-      return page.nextCursor ? olderPages(page.nextCursor, joined) : joined
+    let includeNames = true
+    const readPage = (cursor: string | null) => {
+      const params = new URLSearchParams()
+      if (cursor) params.set("cursor", cursor)
+      if (includeNames) params.set("includePersonaNames", "true")
+      return parsed(pageOf(MessageView), params.size ? `${path}?${params}` : path)
     }
-    return olderPages(null, [])
+    let page
+    try {
+      page = await readPage(null)
+    } catch (error) {
+      if (!(error instanceof GatewayRequestError) || error.status !== 400) throw error
+      includeNames = false
+      page = await readPage(null)
+    }
+    const pages = [page.data]
+    while (page.nextCursor) {
+      page = await readPage(page.nextCursor)
+      pages.push(page.data)
+    }
+    return pages.reverse().flat()
   }
 
   const sessionPath = (id: string) => `/api/v1/sessions/${encodeURIComponent(id)}`
@@ -441,7 +458,7 @@ export function createGatewayClient(options: GatewayClientOptions): GatewayClien
       for (const [k, v] of Object.entries(await authHeaders("GET", url))) headers.set(k, v)
       headers.set("accept", "*/*")
       headers.set("cache-control", "no-store")
-      const response = await fetch(url, { headers, signal: AbortSignal.timeout(30_000) })
+      const response = await fetch(url, { headers, signal: AbortSignal.timeout(30_000), redirect: "error" })
       if (!response.ok) {
         throw new GatewayRequestError(response.status, genericStatusMessage(response.status))
       }
@@ -478,9 +495,11 @@ async function streamChatSse(
   signal: AbortSignal,
 ): Promise<void> {
   let requestId: string | null = null
+  const headers = new Headers(init.headers)
+  headers.set("accept", "text/event-stream; assistant-message-id=1")
   await fetchSse(
     url,
-    init,
+    { ...init, headers, redirect: "error" },
     (evt) => onEvent(referencedFailureDelta(nativeGatewayFrameToDelta(evt), requestId)),
     signal,
     {

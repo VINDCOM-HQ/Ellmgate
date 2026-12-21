@@ -1,12 +1,12 @@
-import { For, Show, createMemo, type Component } from "solid-js"
+import { createMemo, For, Show, type Component } from "solid-js"
 import { createStore } from "solid-js/store"
 import { Button } from "@ellmgate-ai/ui/controls/button"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
-import { showToast } from "@ellmgate-ai/ui/feedback/toast"
-import { requestErrorMessage } from "@ellmgate-ai/util/request-error"
 import type { QuestionItem, QuestionPrompt } from "@ellmgate-ai/sdk"
 import { useLocale } from "@/context/locale/locale"
 import { useDirectoryClient } from "@/context/engine/directory-client"
+import { useConversations } from "@/context/conversation/conversation-store"
+import { refusalCode } from "@/context/policy/refusal-code"
 import {
   addChoice,
   choicesAt,
@@ -22,14 +22,13 @@ type QuestionAnswer = string[]
 
 const PickedMark: Component<{ when: boolean }> = (props) => (
   <Show when={props.when}>
-    <Icon name="check-small" size="md" />
+    <Icon name="check-small" size="md" aria-hidden="true" />
   </Show>
 )
 
-const focusSoon = (el: HTMLInputElement) => void setTimeout(() => el.focus())
-
 export function AskPanel(props: { request: QuestionPrompt }) {
   const dirClient = useDirectoryClient()
+  const chats = useConversations()
   const { t } = useLocale()
 
   const [dock, setDock] = createStore({
@@ -38,7 +37,11 @@ export function AskPanel(props: { request: QuestionPrompt }) {
     drafts: [] as string[],
     editing: false,
     sending: false,
+    failed: false,
   })
+
+  let stepTitle: HTMLDivElement | undefined
+  let customButton: HTMLButtonElement | undefined
 
   const questions = () => props.request.items
   const singleShot = createMemo(() => isSingleShot(questions()))
@@ -46,149 +49,208 @@ export function AskPanel(props: { request: QuestionPrompt }) {
   const current = createMemo<QuestionItem | undefined>(() => questions()[dock.tab])
   const choices = createMemo(() => current()?.choices ?? [])
   const multiple = createMemo(() => current()?.allowMultiple === true)
+  const custom = createMemo(() => current()?.allowCustom !== false)
   const draft = createMemo(() => dock.drafts[dock.tab] ?? "")
   const picked = (label: string) => choicesAt(dock.sheet, dock.tab).includes(label)
-  const draftPicked = createMemo(() => !!draft() && picked(draft()))
+  const written = createMemo(() =>
+    choicesAt(dock.sheet, dock.tab).filter((answer) => !choices().some(({ label }) => label === answer)),
+  )
 
-  const send = (request: Promise<unknown>) => {
-    setDock("sending", true)
-    request
-      .catch((error: unknown) =>
-        showToast({
-          tone: "error",
-          title: t("shared.state.requestFailed"),
-          description: requestErrorMessage(error, t("errors.unknown")),
-        }),
-      )
-      .finally(() => setDock("sending", false))
-  }
-
-  const answer = (answers: QuestionAnswer[]) => {
+  const settle = async (request: () => Promise<unknown>) => {
     if (dock.sending) return
-    send(dirClient.client.answerQuestion({ questionId: props.request.id, questionResponse: { answers } }))
+    const { id, sessionId } = props.request
+    const set = chats.set
+    const clear = () => set("question", sessionId, (list) => list?.filter((entry) => entry.id !== id) ?? [])
+    setDock({ sending: true, failed: false })
+    try {
+      await request()
+      clear()
+    } catch (error) {
+      if (refusalCode(error) === "question_not_pending") clear()
+      else setDock("failed", true)
+    } finally {
+      setDock("sending", false)
+    }
   }
 
-  const dismiss = () => {
-    if (dock.sending) return
-    send(dirClient.client.dismissQuestion({ questionId: props.request.id }))
-  }
+  const answer = (answers: QuestionAnswer[]) =>
+    void settle(() => dirClient.client.answerQuestion({ questionId: props.request.id, questionResponse: { answers } }))
+
+  const dismiss = () => void settle(() => dirClient.client.dismissQuestion({ questionId: props.request.id }))
 
   const goTo = (index: number) => {
-    setDock("tab", index)
-    setDock("editing", false)
+    setDock({ tab: index, editing: false })
+    queueMicrotask(() => {
+      if (stepTitle?.isConnected) stepTitle.focus()
+    })
   }
 
-  const commitSingle = (label: string, fromDraft: boolean) => {
+  const commitSingle = (label: string) => {
     setDock("sheet", chooseOnly(dock.sheet, dock.tab, label))
-    if (fromDraft) setDock("drafts", replaceAt(dock.drafts, dock.tab, label))
-    if (singleShot()) {
-      answer([[label]])
-      return
-    }
-    setDock("tab", dock.tab + 1)
+    if (singleShot()) answer([[label]])
+    else goTo(dock.tab + 1)
   }
 
   const chooseOption = (label: string) => {
-    if (dock.sending) return
     if (multiple()) setDock("sheet", toggleChoice(dock.sheet, dock.tab, label))
-    else commitSingle(label, false)
+    else commitSingle(label)
   }
 
   const startDraft = () => {
-    if (!dock.sending) setDock("editing", true)
+    if (!multiple() && written()[0]) setDock("drafts", replaceAt(dock.drafts, dock.tab, written()[0]!))
+    setDock("editing", true)
+  }
+
+  const focusCustom = () => queueMicrotask(() => {
+    if (customButton?.isConnected) customButton.focus()
+  })
+
+  const closeDraft = () => {
+    setDock("editing", false)
+    focusCustom()
   }
 
   const submitDraft = (event: Event) => {
     event.preventDefault()
-    if (dock.sending) return
     const value = draft().trim()
-    if (value && multiple()) setDock("sheet", addChoice(dock.sheet, dock.tab, value))
-    if (value && !multiple()) commitSingle(value, true)
-    setDock("editing", false)
+    if (dock.sending || !custom() || !value) return
+    if (multiple()) {
+      setDock("sheet", addChoice(dock.sheet, dock.tab, value))
+      setDock("drafts", replaceAt(dock.drafts, dock.tab, ""))
+      closeDraft()
+    } else {
+      setDock("drafts", replaceAt(dock.drafts, dock.tab, value))
+      commitSingle(value)
+      if (singleShot()) closeDraft()
+    }
   }
 
   return (
-    <div data-component="ask">
+    <section data-component="ask" aria-label={t("kit.tool.name.questions")} aria-busy={dock.sending}>
       <Show when={!singleShot()}>
-        <div data-slot="ask-tabs">
+        <div data-slot="ask-tabs" role="group" aria-label={t("kit.tool.name.questions")}>
           <For each={questions()}>
             {(question, index) => (
               <button
+                type="button"
                 data-slot="ask-tab"
                 data-active={index() === dock.tab}
                 data-answered={choicesAt(dock.sheet, index()).length > 0}
+                aria-current={index() === dock.tab ? "step" : undefined}
                 disabled={dock.sending}
                 onClick={() => goTo(index())}
               >
-                {question.heading}
+                {question.heading || question.text}
               </button>
             )}
           </For>
           <button
+            type="button"
             data-slot="ask-tab"
             data-active={reviewing()}
+            aria-current={reviewing() ? "step" : undefined}
             disabled={dock.sending}
             onClick={() => goTo(questions().length)}
           >
-            {t("kit.button.confirm")}
+            {t("kit.question.review")}
           </button>
         </div>
       </Show>
 
       <Show when={!reviewing()}>
         <div data-slot="ask-body">
-          <div data-slot="ask-text">
+          <div data-slot="ask-text" ref={stepTitle} tabIndex={-1}>
             {current()?.text}
-            {multiple() ? ` ${t("kit.question.multi")}` : ""}
+            <Show when={multiple()}>
+              <span data-slot="ask-multiple">{t("kit.question.multi")}</span>
+            </Show>
           </div>
-          <div data-slot="ask-choices">
+          <div data-slot="ask-choices" role="group" aria-label={current()?.text}>
             <For each={choices()}>
               {(option) => (
                 <button
+                  type="button"
                   data-slot="ask-choice"
                   data-picked={picked(option.label)}
+                  aria-pressed={picked(option.label)}
                   disabled={dock.sending}
                   onClick={() => chooseOption(option.label)}
                 >
-                  <span data-slot="ask-choice-label">{option.label}</span>
-                  <Show when={option.description}>
-                    <span data-slot="ask-choice-hint">{option.description}</span>
-                  </Show>
+                  <span data-slot="ask-choice-copy">
+                    <span data-slot="ask-choice-label">{option.label}</span>
+                    <Show when={option.description}>
+                      <span data-slot="ask-choice-hint">{option.description}</span>
+                    </Show>
+                  </span>
                   <PickedMark when={picked(option.label)} />
                 </button>
               )}
             </For>
-            <button data-slot="ask-choice" data-picked={draftPicked()} disabled={dock.sending} onClick={startDraft}>
-              <span data-slot="ask-choice-label">{t("kit.question.custom")}</span>
-              <Show when={!dock.editing && draft()}>
-                <span data-slot="ask-choice-hint">{draft()}</span>
+            <Show when={custom()}>
+              <Show when={multiple()}>
+                <For each={written()}>
+                  {(value) => (
+                    <button
+                      type="button"
+                      data-slot="ask-choice"
+                      data-picked="true"
+                      aria-pressed="true"
+                      disabled={dock.sending}
+                      onClick={() => {
+                        chooseOption(value)
+                        focusCustom()
+                      }}
+                    >
+                      <span data-slot="ask-choice-copy">{value}</span>
+                      <PickedMark when={true} />
+                    </button>
+                  )}
+                </For>
               </Show>
-              <PickedMark when={draftPicked()} />
-            </button>
-            <Show when={dock.editing}>
-              <form data-slot="ask-own-answer-form" onSubmit={submitDraft}>
-                <input
-                  ref={focusSoon}
-                  type="text"
-                  data-slot="ask-own-answer"
-                  placeholder={t("kit.question.customHint")}
-                  value={draft()}
-                  disabled={dock.sending}
-                  onInput={(event) => setDock("drafts", replaceAt(dock.drafts, dock.tab, event.currentTarget.value))}
-                />
-                <Button type="submit" look="filled" size="sm" disabled={dock.sending}>
-                  {t(multiple() ? "kit.button.add" : "kit.button.send")}
-                </Button>
-                <Button
+              <Show when={!dock.editing}>
+                <button
                   type="button"
-                  look="quiet"
-                  size="sm"
+                  data-slot="ask-choice"
+                  data-picked={!multiple() && written().length > 0}
                   disabled={dock.sending}
-                  onClick={() => setDock("editing", false)}
+                  ref={customButton}
+                  onClick={startDraft}
                 >
-                  {t("kit.button.cancel")}
-                </Button>
-              </form>
+                  <span data-slot="ask-choice-copy">
+                    <span data-slot="ask-choice-label">{t("kit.question.custom")}</span>
+                    <Show when={!multiple() && written()[0]}>
+                      <span data-slot="ask-choice-hint">{written()[0]}</span>
+                    </Show>
+                  </span>
+                  <PickedMark when={!multiple() && written().length > 0} />
+                </button>
+              </Show>
+              <Show when={dock.editing}>
+                <form data-slot="ask-own-answer-form" onSubmit={submitDraft}>
+                  <input
+                    ref={(field) => queueMicrotask(() => field.isConnected && field.focus())}
+                    type="text"
+                    data-slot="ask-own-answer"
+                    aria-label={t("kit.question.custom")}
+                    placeholder={t("kit.question.customHint")}
+                    value={draft()}
+                    disabled={dock.sending}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Escape" || event.isComposing) return
+                      event.preventDefault()
+                      event.stopPropagation()
+                      closeDraft()
+                    }}
+                    onInput={(event) => setDock("drafts", replaceAt(dock.drafts, dock.tab, event.currentTarget.value))}
+                  />
+                  <Button type="submit" look="filled" size="sm" disabled={dock.sending || !draft().trim()}>
+                    {t(multiple() ? "kit.button.add" : "kit.button.send")}
+                  </Button>
+                  <Button type="button" look="quiet" size="sm" disabled={dock.sending} onClick={closeDraft}>
+                    {t("kit.button.cancel")}
+                  </Button>
+                </form>
+              </Show>
             </Show>
           </div>
         </div>
@@ -196,29 +258,42 @@ export function AskPanel(props: { request: QuestionPrompt }) {
 
       <Show when={reviewing()}>
         <div data-slot="ask-review">
-          <div data-slot="ask-review-title">{t("kit.question.review")}</div>
+          <div data-slot="ask-review-title" ref={stepTitle} tabIndex={-1}>{t("kit.question.review")}</div>
           <For each={questions()}>
             {(question, index) => {
               const summary = () => summarizeChoices(dock.sheet, index())
               return (
-                <div data-slot="ask-review-row">
-                  <span data-slot="ask-review-label">{question.text}</span>
-                  <span data-slot="ask-review-value" data-answered={!!summary()}>
-                    {summary() || t("kit.question.open")}
+                <button
+                  type="button"
+                  data-slot="ask-review-row"
+                  disabled={dock.sending}
+                  onClick={() => goTo(index())}
+                >
+                  <span data-slot="ask-choice-copy">
+                    <span data-slot="ask-review-label">{question.text}</span>
+                    <span data-slot="ask-review-value" data-answered={!!summary()}>
+                      {summary() || t("kit.question.open")}
+                    </span>
                   </span>
-                </div>
+                  <Icon name="chevron-right" size="sm" aria-hidden="true" />
+                </button>
               )
             }}
           </For>
         </div>
       </Show>
 
+      <Show when={dock.failed}>
+        <p data-slot="ask-error" role="alert">{t("shared.state.requestFailed")}</p>
+      </Show>
+
       <div data-slot="ask-actions">
-        <Button look="quiet" size="sm" onClick={dismiss} disabled={dock.sending}>
+        <Button type="button" look="quiet" size="sm" onClick={dismiss} disabled={dock.sending}>
           {t("kit.button.dismiss")}
         </Button>
-        <Show when={!singleShot() && reviewing()}>
+        <Show when={reviewing()}>
           <Button
+            type="button"
             look="filled"
             size="sm"
             onClick={() => answer(completeSheet(questions().length, dock.sheet))}
@@ -227,8 +302,9 @@ export function AskPanel(props: { request: QuestionPrompt }) {
             {t("kit.button.send")}
           </Button>
         </Show>
-        <Show when={!singleShot() && !reviewing() && multiple()}>
+        <Show when={!reviewing() && multiple()}>
           <Button
+            type="button"
             look="outlined"
             size="sm"
             onClick={() => goTo(dock.tab + 1)}
@@ -238,6 +314,6 @@ export function AskPanel(props: { request: QuestionPrompt }) {
           </Button>
         </Show>
       </div>
-    </div>
+    </section>
   )
 }

@@ -133,6 +133,7 @@ pub(super) enum IdentityFailure {
     DeploymentMismatch { console_host: String },
     Revoked,
     EnrolledDeviceRequired,
+    DeviceNotRecognised,
 }
 
 pub(super) fn offline_binding(
@@ -159,7 +160,18 @@ pub(super) fn offline_binding(
         Err(RuntimeIdentityError::EnrolledDeviceRequired) => {
             Err(IdentityFailure::EnrolledDeviceRequired)
         }
+        Err(RuntimeIdentityError::DeviceNotRecognised) => Err(IdentityFailure::DeviceNotRecognised),
     }
+}
+
+pub(crate) fn device_not_recognised_response(console_host: Option<String>) -> Response {
+    let error = crate::api_errors::ApiError::new(crate::api_errors::ErrorCode::DeviceNotRecognised)
+        .with_message(crate::enrollment::managed::DEVICE_NOT_RECOGNISED_MESSAGE);
+    match console_host {
+        Some(host) => error.with_detail("consoleHost", serde_json::Value::String(host)),
+        None => error,
+    }
+    .into_response()
 }
 
 pub(super) fn deployment_mismatch_response(console_host: &str) -> Response {

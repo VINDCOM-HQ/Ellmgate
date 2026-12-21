@@ -1,13 +1,8 @@
 import type { DesktopMessages } from "./en"
 
 export const messages = {
-  "desktop.menubar.app.checkUpdates": "Provjeri ažuriranja…",
   "desktop.menubar.app.reloadInterface": "Ponovo učitaj interfejs",
   "desktop.menubar.app.restart": "Ponovo pokreni Ellmgate",
-
-  "desktop.notice.updatesManaged": "Ažuriranjima upravlja IT",
-  "desktop.notice.updatesManagedDetail":
-    "IT tim vaše organizacije upravlja ažuriranjima Ellmgatea. Zatražite najnoviju verziju od administratora.",
 
   "desktop.dialog.chooseFolder": "Izaberite folder",
   "desktop.dialog.chooseFile": "Izaberite datoteku",

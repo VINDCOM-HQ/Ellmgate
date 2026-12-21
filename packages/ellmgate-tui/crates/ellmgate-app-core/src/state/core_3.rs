@@ -71,6 +71,19 @@ impl AppState {
         TIPS[(self.spinner_frame / 40) % TIPS.len()]
     }
 
+    pub fn persona_accent(&self, hex: Option<&str>) -> Option<ratatui::style::Color> {
+        crate::persona_colour::persona_accent(hex, &self.theme, self.no_color)
+    }
+
+    pub fn agent_accent(&self, name: &str) -> Option<ratatui::style::Color> {
+        let hex = self
+            .agents
+            .iter()
+            .find(|agent| agent.name == name)
+            .and_then(|agent| agent.color.as_deref());
+        self.persona_accent(hex)
+    }
+
     pub fn current_agent(&self) -> Option<&str> {
         self.selected_agent.as_deref().or_else(|| {
             self.transcript
@@ -159,7 +172,7 @@ impl AppState {
             .transcript
             .as_ref()
             .map(|transcript| &transcript.session_id)?;
-        let front = self.permissions.front()?;
+        let front = self.blocking_permission()?;
         if &front.session_id != session_id {
             return None;
         }

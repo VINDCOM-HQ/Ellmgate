@@ -631,3 +631,32 @@ async fn blocking_work_shares_the_reregistration_state_of_the_task_that_started_
     assert!(reregistration_pending());
     clear_reregistration();
 }
+
+#[test]
+fn a_console_that_does_not_know_the_device_is_told_apart_from_a_transient_refusal() {
+    assert!(device_not_recognised(
+        401,
+        r#"{"error":{"code":"device_proof_failed","message":"x","status":401}}"#
+    ));
+    assert!(device_not_recognised(
+        401,
+        r#"{"error":{"code":"device_proof_failed","message":"x","status":401,"details":{"reason":"unknown_key"}}}"#
+    ));
+    assert!(!device_not_recognised(
+        401,
+        r#"{"error":{"code":"device_proof_failed","message":"x","status":401,"details":{"reason":"retry"}}}"#
+    ));
+    assert!(!device_not_recognised(
+        401,
+        r#"{"error":{"code":"unauthorized","message":"x","status":401}}"#
+    ));
+    assert!(device_not_recognised(
+        403,
+        r#"{"error":{"code":"enrollment_revoked","message":"x","status":403}}"#
+    ));
+    assert!(!device_not_recognised(
+        403,
+        r#"{"error":{"code":"enrolled_device_required","message":"x","status":403}}"#
+    ));
+    assert!(!device_not_recognised(500, "not json"));
+}

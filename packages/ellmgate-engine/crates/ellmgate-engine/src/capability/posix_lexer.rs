@@ -184,9 +184,16 @@ impl Lexer {
         }
     }
 
+    fn finish_conditional(&mut self) {
+        self.current.conditional = true;
+        self.finish_command(false);
+        self.current.conditional = true;
+    }
+
     fn finish_command(&mut self, piped_next: bool) {
         self.finish_word();
         self.pending = Pending::Nothing;
+        self.current.piped_out |= piped_next;
         let finished = std::mem::take(&mut self.current);
         if !finished.words.is_empty() || !finished.redirects.is_empty() {
             self.parsed.commands.push(finished);
@@ -510,19 +517,52 @@ impl Lexer {
         }
     }
 
+    fn read_escape(&mut self) {
+        match self.peek(1) {
+            Some('\n') => {}
+            Some(next) => self.push(next),
+            None => {}
+        }
+        self.index += 2;
+    }
+
+    fn read_pipe(&mut self) {
+        let doubled = self.peek(1) == Some('|');
+        if doubled {
+            self.finish_conditional();
+        } else {
+            self.finish_command(true);
+        }
+        self.index += if doubled || self.peek(1) == Some('&') {
+            2
+        } else {
+            1
+        };
+    }
+
+    fn read_ampersand(&mut self) {
+        if self.peek(1) == Some('>') {
+            self.finish_word();
+            self.index += if self.peek(2) == Some('>') { 3 } else { 2 };
+            self.pending = Pending::Redirect(true);
+            return;
+        }
+        let doubled = self.peek(1) == Some('&');
+        if doubled {
+            self.finish_conditional();
+        } else {
+            self.current.background = true;
+            self.finish_command(false);
+        }
+        self.index += if doubled { 2 } else { 1 };
+    }
+
     fn run(&mut self) {
         while self.index < self.chars.len() {
             let character = self.chars[self.index];
             match character {
                 '#' if !self.has_word => self.skip_comment(),
-                '\\' => {
-                    match self.peek(1) {
-                        Some('\n') => {}
-                        Some(next) => self.push(next),
-                        None => {}
-                    }
-                    self.index += 2;
-                }
+                '\\' => self.read_escape(),
                 '\'' => self.read_single(),
                 '"' => self.read_double(),
                 '$' => self.read_dollar(),
@@ -545,28 +585,8 @@ impl Lexer {
                     self.index += 1;
                     self.read_heredocs();
                 }
-                '|' => {
-                    let doubled = self.peek(1) == Some('|');
-                    self.finish_command(!doubled);
-                    self.index += if doubled || self.peek(1) == Some('&') {
-                        2
-                    } else {
-                        1
-                    };
-                }
-                '&' if self.peek(1) == Some('>') => {
-                    self.finish_word();
-                    self.index += if self.peek(2) == Some('>') { 3 } else { 2 };
-                    self.pending = Pending::Redirect(true);
-                }
-                '&' => {
-                    let doubled = self.peek(1) == Some('&');
-                    if !doubled {
-                        self.current.background = true;
-                    }
-                    self.finish_command(false);
-                    self.index += if doubled { 2 } else { 1 };
-                }
+                '|' => self.read_pipe(),
+                '&' => self.read_ampersand(),
                 '>' => self.read_greater(),
                 '<' => self.read_less(),
                 character if character.is_whitespace() => {

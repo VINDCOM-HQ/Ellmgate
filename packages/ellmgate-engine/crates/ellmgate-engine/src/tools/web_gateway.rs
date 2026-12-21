@@ -110,9 +110,10 @@ pub(crate) fn egress_event_batches(events: &[EgressEvent]) -> Vec<WebClientEvent
 }
 
 pub(crate) async fn post_egress_events(endpoint: &Endpoint, events: &[EgressEvent]) {
-    let Ok(client) =
-        crate::gateway_device::client(crate::network_proxy::builder().timeout(EVENTS_TIMEOUT))
-    else {
+    let Ok(builder) = crate::network_proxy::builder() else {
+        return;
+    };
+    let Ok(client) = crate::gateway_device::client(builder.timeout(EVENTS_TIMEOUT)) else {
         return;
     };
     for batch in egress_event_batches(events) {
@@ -125,13 +126,17 @@ pub(crate) async fn post_egress_events(endpoint: &Endpoint, events: &[EgressEven
             continue;
         };
         let url = format!("{}{EVENTS_PATH}", endpoint.base_url);
-        let outcome = crate::house_headers::house(client.post(&url))
+        let Ok(request) =
+            crate::gateway_device::request(&client, reqwest::Method::POST, &url, &endpoint.token)
+        else {
+            tracing::warn!(
+                events,
+                "web access events were not sent because the gateway URL is invalid"
+            );
+            return;
+        };
+        let outcome = request
             .header(header::CONTENT_TYPE, "application/json")
-            .headers(crate::gateway_device::headers(
-                "POST",
-                &url,
-                &endpoint.token,
-            ))
             .body(body)
             .send()
             .await;
@@ -294,15 +299,10 @@ async fn send<Body: Serialize>(
         timeout,
     } = attempt;
     let url = format!("{}{}", endpoint.base_url, service.path());
-    crate::house_headers::house(client.post(&url))
+    crate::gateway_device::request(client, reqwest::Method::POST, &url, &endpoint.token)?
         .header(header::CONTENT_TYPE, "application/json")
         .header(header::ACCEPT, "application/json")
         .header(IDEMPOTENCY_KEY_HEADER, idempotency_key)
-        .headers(crate::gateway_device::headers(
-            "POST",
-            &url,
-            &endpoint.token,
-        ))
         .timeout(timeout)
         .body(serde_json::to_vec(body)?)
         .send()
@@ -317,7 +317,7 @@ pub(crate) async fn call<Body: Serialize, Reply: DeserializeOwned>(
     timeout: Duration,
 ) -> anyhow::Result<Reply> {
     let endpoint = resolve().ok_or_else(|| anyhow::anyhow!(no_gateway_message(service)))?;
-    let client = crate::gateway_device::client(crate::network_proxy::builder())?;
+    let client = crate::gateway_device::client(crate::network_proxy::builder()?)?;
     let key = idempotency_key(service)?;
     let attempt = |endpoint| Attempt {
         endpoint,

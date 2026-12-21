@@ -56,7 +56,16 @@ ALTER TABLE "enrollment_activation" ADD CONSTRAINT "enrollment_activation_scope_
 --> statement-breakpoint
 DROP TABLE IF EXISTS "bot_revocation_event";
 --> statement-breakpoint
-DROP INDEX IF EXISTS "user_id_tenant_idx";
+DO $mig$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE contype = 'f' AND conindid = to_regclass('user_id_tenant_idx')
+  ) THEN
+    DROP INDEX IF EXISTS "user_id_tenant_idx";
+  END IF;
+END
+$mig$;
 --> statement-breakpoint
 ALTER TABLE "tenant" DROP CONSTRAINT IF EXISTS "tenant_bot_host_platforms_check";
 --> statement-breakpoint

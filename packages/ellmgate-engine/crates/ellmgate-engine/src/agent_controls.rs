@@ -108,6 +108,14 @@ pub(crate) fn without_disabled_natives(agents: Vec<Value>, disabled: &[String]) 
         .collect()
 }
 
+pub(crate) fn offered_in_this_app(agents: Vec<Value>) -> Vec<Value> {
+    crate::harness::availability::Availability::managed().offered(agents, host_client())
+}
+
+pub(crate) fn offers_in_this_app(agent: &Value) -> bool {
+    crate::harness::availability::Availability::managed().offers(agent, host_client())
+}
+
 pub(crate) fn resolve_default(
     agents: &[Value],
     defaults: &DefaultAgents,

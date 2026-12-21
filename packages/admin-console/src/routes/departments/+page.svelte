@@ -1,16 +1,18 @@
 <script lang="ts">
   import { consoleFetch } from "#lib/console-fetch.ts"
-  import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
   import { onMount } from "svelte"
+  import { goto } from "$app/navigation"
   import { page } from "$app/state"
   import PageHeader from "#lib/components/PageHeader.svelte"
-  import SearchInput from "#lib/components/SearchInput.svelte"
+  import FilterBar from "#lib/components/filters/FilterBar.svelte"
+  import FilterMenu from "#lib/components/filters/FilterMenu.svelte"
+  import FilterSearch from "#lib/components/filters/FilterSearch.svelte"
   import DataTable from "#lib/components/DataTable.svelte"
   import Badge from "#lib/components/Badge.svelte"
   import Sheet from "#lib/components/Sheet.svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import { confirmDialog } from "#lib/dialogs.svelte.ts"
-  import { Plus, Archive, Upload, CircleHelp, X, Filter, Building2 } from "@lucide/svelte"
+  import { Plus, Archive, Upload, CircleHelp, Building2 } from "@lucide/svelte"
   import EmptyState from "#lib/components/EmptyState.svelte"
   import {
     countActiveDepartmentFilters,
@@ -20,9 +22,9 @@
     type DepartmentSortFilter,
     type DepartmentStatusFilter,
   } from "#lib/department-management-filters.ts"
-  import { departmentPayload } from "#lib/department-form.ts"
   import { importDepartmentAssignments } from "#lib/department-import.ts"
   import DepartmentIdpRulesCard from "#lib/components/departments/DepartmentIdpRulesCard.svelte"
+  import { identityProviderGroupsAvailable } from "#lib/identity-provider-groups.ts"
 
   interface Department {
     id: string
@@ -37,8 +39,6 @@
 
   let departments = $state<Department[]>([])
   let loading = $state(true)
-  let sheetOpen = $state(false)
-  let editingId = $state<string | null>(null)
   let importOpen = $state(false)
   let importCsv = $state("")
   let showHelp = $state(false)
@@ -47,14 +47,6 @@
   let parentFilter = $state("")
   let glAccountFilter = $state<DepartmentGlAccountFilter>("")
   let sortBy = $state<DepartmentSortFilter>("name")
-  let form = $state({
-    name: "",
-    code: "",
-    costCentre: "",
-    glAccount: "",
-    parentDepartmentId: "",
-  })
-
   async function loadDepartments() {
     loading = true
     try {
@@ -74,49 +66,8 @@
 
   onMount(loadDepartments)
 
-  function resetForm() {
-    form = { name: "", code: "", costCentre: "", glAccount: "", parentDepartmentId: "" }
-    editingId = null
-  }
-
-  function openCreate() {
-    resetForm()
-    sheetOpen = true
-  }
-
-  function openEdit(department: Department) {
-    editingId = department.id
-    form = {
-      name: department.name,
-      code: department.code,
-      costCentre: department.costCentre,
-      glAccount: department.glAccount ?? "",
-      parentDepartmentId: department.parentDepartmentId ?? "",
-    }
-    sheetOpen = true
-  }
-
-  async function saveDepartment() {
-    const payload = departmentPayload(form, editingId ? "edit" : "create")
-
-    const url = editingId ? `/api/v1/departments/${editingId}` : "/api/v1/departments"
-    const method = editingId ? "PATCH" : "POST"
-    const res = await consoleFetch(url, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    })
-
-    if (res.ok) {
-      addToast(editingId ? "Department updated." : "Department created.")
-      sheetOpen = false
-      resetForm()
-      await loadDepartments()
-    } else {
-      const body = await res.json().catch(() => null)
-      addToast(errorMessageOf(body, "Save failed."), "error")
-    }
-  }
+  function openCreate() { void goto("/departments/new") }
+  function openEdit(department: Department) { void goto(`/departments/${encodeURIComponent(department.id)}`) }
 
   async function archiveDepartment(id: string) {
     if (!(await confirmDialog({ title: "Archive department", message: "Archive this department?", confirmLabel: "Archive", variant: "neutral" }))) return
@@ -165,6 +116,31 @@
     }),
   )
 
+  const statusOptions: ReadonlyArray<{ value: DepartmentStatusFilter; label: string }> = [
+    { value: "", label: "Any status" },
+    { value: "active", label: "Active" },
+    { value: "archived", label: "Archived" },
+  ]
+
+  const parentOptions = $derived([
+    { value: "", label: "Any parent" },
+    { value: "root", label: "Top-level departments" },
+    ...activeDepartments.map((parent) => ({ value: parent.id, label: parent.name })),
+  ])
+
+  const glAccountOptions: ReadonlyArray<{ value: DepartmentGlAccountFilter; label: string }> = [
+    { value: "", label: "Any GL account" },
+    { value: "with", label: "Has GL account" },
+    { value: "without", label: "No GL account" },
+  ]
+
+  const sortOptions: ReadonlyArray<{ value: DepartmentSortFilter; label: string }> = [
+    { value: "name", label: "Name (A–Z)" },
+    { value: "code", label: "Department code" },
+    { value: "cost_centre", label: "Cost centre" },
+    { value: "status", label: "Status" },
+  ]
+
   function clearFilters(): void {
     const defaults = defaultDepartmentListFilterState()
     searchQuery = defaults.searchQuery
@@ -202,82 +178,35 @@
   </PageHeader>
 
   {#if !loading}
-    <div class="card p-4 space-y-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <Filter class="h-4 w-4 text-slate-400 shrink-0" />
-        <SearchInput
+    <FilterBar
+      shown={filteredDepartments.length}
+      total={departments.length}
+      noun={{ one: "department", many: "departments" }}
+      activeCount={activeFilterCount}
+      onClear={clearFilters}
+    >
+      {#snippet search()}
+        <FilterSearch
           bind:value={searchQuery}
-          placeholder="Search by name, department code, cost centre, or GL account…"
-          maxWidth="min-w-[240px] flex-1 max-w-md"
+          placeholder="Search name, department code, cost centre or GL account"
+          label="Search departments"
         />
-        <select
-          value={statusFilter}
-          onchange={(e) => {
-            statusFilter = e.currentTarget.value as DepartmentStatusFilter
-          }}
-          class="select-field text-sm py-1.5 w-auto min-w-[130px]"
-          aria-label="Filter by status"
-        >
-          <option value="">All statuses</option>
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-        </select>
-        <select
-          value={parentFilter}
-          onchange={(e) => {
-            parentFilter = e.currentTarget.value
-          }}
-          class="select-field text-sm py-1.5 w-auto min-w-[170px]"
-          aria-label="Filter by parent department"
-        >
-          <option value="">All parents</option>
-          <option value="root">Root departments</option>
-          {#each activeDepartments as parent}
-            <option value={parent.id}>Child of {parent.name}</option>
-          {/each}
-        </select>
-        <select
-          value={glAccountFilter}
-          onchange={(e) => {
-            glAccountFilter = e.currentTarget.value as DepartmentGlAccountFilter
-          }}
-          class="select-field text-sm py-1.5 w-auto min-w-[150px]"
-          aria-label="Filter by GL account"
-        >
-          <option value="">All GL accounts</option>
-          <option value="with">Has GL account</option>
-          <option value="without">No GL account</option>
-        </select>
-        <select
-          value={sortBy}
-          onchange={(e) => {
-            sortBy = e.currentTarget.value as DepartmentSortFilter
-          }}
-          class="select-field text-sm py-1.5 w-auto min-w-[150px]"
-          aria-label="Sort departments"
-        >
-          <option value="name">Name (A to Z)</option>
-          <option value="code">Department Code</option>
-          <option value="cost_centre">Cost centre</option>
-          <option value="status">Status</option>
-        </select>
-      </div>
-      <div class="flex flex-wrap items-center gap-4">
-        {#if activeFilterCount > 0}
-          <button type="button" class="btn-ghost" onclick={clearFilters}>
-            Clear filters ({activeFilterCount})
-          </button>
-        {/if}
-        {#if departments.length > 0}
-          <span class="text-xs text-[var(--ellmgate-text-secondary)] ml-auto">
-            {filteredDepartments.length} of {departments.length} department{departments.length === 1 ? "" : "s"}
-            {#if activeFilterCount > 0}
-              matching filters
-            {/if}
-          </span>
-        {/if}
-      </div>
-    </div>
+      {/snippet}
+      {#snippet filters()}
+        <FilterMenu label="Status" bind:value={statusFilter} options={statusOptions} defaultValue="" />
+        <FilterMenu
+          label="Parent"
+          bind:value={parentFilter}
+          options={parentOptions}
+          defaultValue=""
+          searchable={activeDepartments.length > 6}
+        />
+        <FilterMenu label="GL account" bind:value={glAccountFilter} options={glAccountOptions} defaultValue="" />
+      {/snippet}
+      {#snippet sort()}
+        <FilterMenu label="Sort" bind:value={sortBy} options={sortOptions} defaultValue="name" clearable={false} prefix={false} align="end" />
+      {/snippet}
+    </FilterBar>
   {/if}
 
   <DataTable {loading} empty={departments.length === 0} emptyMessage="No departments configured." columns={6}>
@@ -294,7 +223,7 @@
 
     {#each filteredDepartments as department}
       <tr onclick={() => { if (canManageDepartments) openEdit(department) }} class="{canManageDepartments ? 'cursor-pointer' : ''} transition-colors hover:bg-[color-mix(in_srgb,var(--ellmgate-primary)_6%,transparent)]">
-        <td class="font-medium">{department.name}</td>
+        <td class="font-medium">{#if canManageDepartments}<a href={`/departments/${encodeURIComponent(department.id)}`} onclick={(event) => event.stopPropagation()} class="hover:underline">{department.name}</a>{:else}{department.name}{/if}</td>
         <td class="font-mono text-xs">{department.code}</td>
         <td class="font-mono text-xs">{department.costCentre}</td>
         <td class="text-sm">{department.glAccount ?? "Not set"}</td>
@@ -320,7 +249,7 @@
     {/if}
   </DataTable>
 
-  {#if !loading}
+  {#if !loading && identityProviderGroupsAvailable(page.data)}
     <DepartmentIdpRulesCard
       {departments}
       canManage={canManageDepartments}
@@ -329,62 +258,10 @@
   {/if}
 </div>
 
-<Sheet bind:open={sheetOpen} title={editingId ? "Edit Department" : "Add Department"} width="lg">
-  {#snippet content()}
-    <div class="px-6 py-5 space-y-4">
-      <div>
-        <label for="dept-name" class="block text-xs font-medium text-slate-500 mb-1">Name</label>
-        <input id="dept-name" class="input-field w-full" bind:value={form.name} />
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label for="dept-code" class="block text-xs font-medium text-slate-500 mb-1">Department Code</label>
-          <input
-            id="dept-code"
-            class="input-field w-full"
-            bind:value={form.code}
-            disabled={!!editingId}
-            placeholder="e.g. ENG"
-            aria-describedby="dept-code-hint"
-          />
-          <p id="dept-code-hint" class="mt-1 text-xs text-slate-400">
-            Required unique short ID for CSV imports and reports. Cannot be changed after create.
-          </p>
-        </div>
-        <div>
-          <label for="dept-cost-centre" class="block text-xs font-medium text-slate-500 mb-1">Cost Centre</label>
-          <input id="dept-cost-centre" class="input-field w-full" bind:value={form.costCentre} />
-        </div>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label for="dept-gl" class="block text-xs font-medium text-slate-500 mb-1">GL Account</label>
-          <input id="dept-gl" class="input-field w-full" bind:value={form.glAccount} />
-        </div>
-        <div>
-          <label for="dept-parent" class="block text-xs font-medium text-slate-500 mb-1">Parent Department</label>
-          <select id="dept-parent" class="select-field w-full" bind:value={form.parentDepartmentId}>
-            <option value="">None (root)</option>
-            {#each activeDepartments.filter((d) => d.id !== editingId) as parent}
-              <option value={parent.id}>{parent.name} ({parent.code})</option>
-            {/each}
-          </select>
-        </div>
-      </div>
-    </div>
-  {/snippet}
-  {#snippet footer()}
-    <div class="flex gap-3 px-6 py-4">
-      <button class="btn-primary" onclick={saveDepartment}>Save</button>
-      <button class="btn-ghost" onclick={() => { sheetOpen = false; resetForm() }}>Cancel</button>
-    </div>
-  {/snippet}
-</Sheet>
-
 <Sheet bind:open={importOpen} title="Import Department Assignments" width="lg">
   {#snippet content()}
     <div class="px-6 py-5 space-y-3">
-      <p class="text-sm text-slate-500">CSV columns: email, department_code, effective_from (optional)</p>
+      <p class="text-sm text-[var(--ellmgate-text-secondary)]">CSV columns: email, department_code, effective_from (optional)</p>
       <textarea class="input-field w-full min-h-48 font-mono text-xs" bind:value={importCsv} placeholder="email,department_code,effective_from"></textarea>
     </div>
   {/snippet}
@@ -479,12 +356,12 @@
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Department Code</td>
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">
                   Short unique ID used in CSV imports and reports. Required and cannot be changed after create.
-                  <span class="inline-block mt-1"><code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">ENG</code> <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">platform-sec</code></span>
+                  <span class="inline-block mt-1"><code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">ENG</code> <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">platform-sec</code></span>
                 </td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Cost Centre</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Finance cost centre for usage chargeback (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">CC-1001</code>).</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Finance cost centre for usage chargeback (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">CC-1001</code>).</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">GL Account</td>
@@ -504,11 +381,13 @@
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <p>There are two ways to assign a user&rsquo;s primary department from the admin console:</p>
           <ul class="space-y-1.5 list-disc list-inside">
-            <li><strong class="text-[var(--ellmgate-text)]">Manual</strong>: assign on the <a href="/users" class="text-blue-600 dark:text-blue-400 hover:underline">Users</a> page detail panel</li>
+            <li><strong class="text-[var(--ellmgate-text)]">Manual</strong>: assign on the <a href="/users" class="text-[var(--ellmgate-info)] hover:underline">Users</a> page detail panel</li>
             <li><strong class="text-[var(--ellmgate-text)]">CSV import</strong>: bulk-assign users by email and department code (see below)</li>
           </ul>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
-            <strong class="text-[var(--ellmgate-text)]">IdP group rules</strong>, on the card below the department table, assign a department automatically when a person signs in through the identity provider. The enabled rule with the lowest priority number that matches one of their groups wins. Switch a rule off to pause it, change its priority to reorder it, or delete it. Deleting a rule does not change departments already assigned. Adding, changing or deleting a rule needs the Enterprise identity provider licence; without it the rules stay visible, read only.
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">
+            {#if identityProviderGroupsAvailable(page.data)}
+              <strong class="text-[var(--ellmgate-text)]">IdP group rules</strong>, on the card below the department table, assign a department automatically when a person signs in through the identity provider. The enabled rule with the lowest priority number that matches one of their groups wins. Switch a rule off to pause it, change its priority to reorder it, or delete it. Deleting a rule does not change departments already assigned.
+            {/if}
             Only one primary department is active per user at a time. Assignments can have effective dates for historical tracking.
           </p>
         </div>
@@ -521,10 +400,10 @@
           <pre class="text-xs font-mono text-[var(--ellmgate-text)] bg-[color-mix(in_srgb,var(--ellmgate-surface)_70%,var(--ellmgate-background))] rounded p-3">email,department_code,effective_from
 jane@example.com,ENG,2026-01-01
 john@example.com,PLATFORM</pre>
-          <ul class="space-y-1 text-xs text-slate-400">
-            <li><code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">email</code> must match an existing SSO-provisioned user</li>
-            <li><code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">department_code</code> must match an active department code</li>
-            <li><code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">effective_from</code> is optional (ISO date); defaults to today</li>
+          <ul class="space-y-1 text-xs text-[var(--ellmgate-text-secondary)]">
+            <li><code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">email</code> must match an existing SSO-provisioned user</li>
+            <li><code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">department_code</code> must match an active department code</li>
+            <li><code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">effective_from</code> is optional (ISO date); defaults to today</li>
           </ul>
         </div>
       </div>
@@ -533,7 +412,7 @@ john@example.com,PLATFORM</pre>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Archiving Departments</h3>
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <p>Use the <strong class="text-[var(--ellmgate-text)]">Archive</strong> action on active department rows to mark a department as archived. Archived departments remain in the table (filter by status) for historical reporting but cannot receive new user assignments.</p>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">
             Existing users assigned to an archived department retain their assignment until reassigned manually or via import.
           </p>
         </div>

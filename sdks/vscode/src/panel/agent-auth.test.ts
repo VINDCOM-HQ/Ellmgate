@@ -56,6 +56,31 @@ describe("updateRuntimeBearer", () => {
     ).rejects.toEqual(new RuntimeBearerError(409))
   })
 
+  it("carries the enrolment refusal of a device enrolled with another deployment, not an identity conflict", async () => {
+    const refusal = await updateRuntimeBearer(
+      { baseUrl: "http://localhost", authHeader: undefined, directory: "/tmp/work" },
+      "token",
+      async () => ({
+        ok: false,
+        status: 409,
+        text: async () =>
+          JSON.stringify({
+            error: {
+              code: "device_not_recognised",
+              message: "x",
+              status: 409,
+              details: { consoleHost: "localhost:5000" },
+            },
+          }),
+      }),
+    ).catch((error: unknown) => error)
+    expect(refusal).toBeInstanceOf(RuntimeBearerError)
+    expect(refusal instanceof RuntimeBearerError ? refusal.enrolment : null).toEqual({
+      reason: "device_not_recognised",
+      consoleHost: "localhost:5000",
+    })
+  })
+
   it("marks only the hand-off right after an interactive sign-in as interactive", async () => {
     const bodies: string[] = []
     const record = async (_url: string, init: { body: string }) => {

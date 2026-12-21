@@ -27,6 +27,8 @@ import { PolicyType } from "#lib/policy-type.ts"
 import { isAttachmentType } from "#lib/attachment-policy.ts"
 import { attachmentRulesProblem, savableAttachmentRules } from "#lib/server/attachment-policy-rules.ts"
 import { freshRuleIds } from "#lib/server/policy-rule-ids.ts"
+import { EngineBuiltInAgents } from "#lib/server/engine-built-in-agents.ts"
+import { EditionLimitGuard } from "#lib/server/edition-limit-guard.ts"
 
 function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback
@@ -127,8 +129,10 @@ async function inserted(rows: Promise<{ id: string }[]>): Promise<boolean> {
 }
 
 function buildPersonaValues(item: Record<string, unknown>) {
+  const name = str(item.name)
+  if (EngineBuiltInAgents.isReservedName(name)) throw new Error("this name belongs to a built-in agent")
   return {
-    name: str(item.name),
+    name,
     description: item.description != null ? str(item.description) : undefined,
     specialty: personaSpecialty(item.specialty),
     mode: str(item.mode, "subagent"),
@@ -273,6 +277,8 @@ export const personaPackAdapter: CollectionAdapter<ReturnType<typeof buildPerson
         .values({ ...values, tenantId })
         .returning({ id: agentPersonaTable.id }),
     ),
+  limitRefusal: (tx, tenantId, names, replacing) =>
+    EditionLimitGuard.importRefusal(tx, tenantId, "customPersonas", names, replacing),
 }
 
 export const policyPackAdapter: CollectionAdapter<ReturnType<typeof buildPolicyValues>> = {
@@ -293,6 +299,8 @@ export const policyPackAdapter: CollectionAdapter<ReturnType<typeof buildPolicyV
         .values({ ...values, tenantId })
         .returning({ id: policyTable.id }),
     ),
+  limitRefusal: (tx, tenantId, names, replacing) =>
+    EditionLimitGuard.importRefusal(tx, tenantId, "policies", names, replacing),
 }
 
 export const skillPackAdapter: CollectionAdapter<ReturnType<typeof buildSkillValues>> = {

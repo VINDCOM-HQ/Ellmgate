@@ -42,7 +42,7 @@ function normaliseEmail(raw: string): string {
 async function bindAdminRoleToOwnerGroup(tenantId: string): Promise<void> {
   await db()
     .update(roleTable)
-    .set({ idpGroupIds: [LocalAuth.LOCAL_ADMIN_GROUP], entraGroupIds: [LocalAuth.LOCAL_ADMIN_GROUP] })
+    .set({ idpGroupIds: [LocalAuth.LOCAL_ADMIN_GROUP], entraGroupIds: [] })
     .where(
       and(eq(roleTable.tenantId, tenantId), eq(roleTable.name, GLOBAL_ADMINISTRATOR), eq(roleTable.isSystem, true)),
     )

@@ -8,8 +8,6 @@ import adminConsoleModelsLight from "../../../assets/screenshots/admin-console/m
 import adminConsoleModelsDark from "../../../assets/screenshots/admin-console/models-dark.webp"
 import adminConsoleModelsAddLight from "../../../assets/screenshots/admin-console/models-add-light.webp"
 import adminConsoleModelsAddDark from "../../../assets/screenshots/admin-console/models-add-dark.webp"
-import adminConsoleModelsCatalogueLight from "../../../assets/screenshots/admin-console/models-catalogue-light.webp"
-import adminConsoleModelsCatalogueDark from "../../../assets/screenshots/admin-console/models-catalogue-dark.webp"
 
 The Models page is where you choose which AI models people in your organisation can use. Each entry names a provider and a model, holds the credential for that provider, and can be limited to certain roles. People cannot add their own providers or API keys: the apps only offer the models you configure here.
 
@@ -25,7 +23,6 @@ Provider API keys stay on the server. Agents receive the list of models they may
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Open the Models page                                            | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
 | Add, edit, enable, disable or delete a model                    | **Manage AI configuration** (`manage_ai`)                                                  |
-| Refresh the model catalogue or market data                      | **Manage AI configuration** (`manage_ai`)                                                  |
 | Use **Model Options** (temperature, top P and other parameters) | **Manage AI configuration** and an Enterprise licence                                      |
 
 The built-in **Global Administrator** and **AI Administrator** roles can change models. **Global Reader** can view them. See [Users and Roles](/admin-console/users-and-roles).
@@ -34,7 +31,7 @@ The built-in **Global Administrator** and **AI Administrator** roles can change 
 
 ## The Page at a Glance
 
-The page has three tabs.
+The page lists your configured models, with search, provider and type filters. **Model distribution** shows counts by type and provider across all configured models, including disabled models. For larger inventories, subtle bars show each group’s share of the total.
 
 <Screenshot
   light={adminConsoleModelsLight}
@@ -42,27 +39,18 @@ The page has three tabs.
   alt="The Models page with models grouped by provider and the configured models table."
 />
 
-| Tab                   | What it shows                                                                                                                                                              |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Configured models** | Charts of your models by type and by provider, a filter bar, and the table of configured models.                                                                           |
-| **Catalog**           | The model catalogue from models.dev, which you can browse and use to start a new model entry. See [Adding a Model from the Catalogue](#adding-a-model-from-the-catalogue). |
-| **LLM Market**        | Market prices and benchmarks from the Price Per Token MCP server. See [Market Intelligence](/admin-console/market-intelligence).                                           |
 
-Click a slice of the **Models by Type** chart to filter the table to that type. The filter bar filters by text (provider or model ID) and by provider; **Clear** resets all filters.
+Select a type in **Model distribution** to filter the table to that type. The filter bar filters by text (provider or model ID) and by provider; **Clear** resets all filters.
 
 ### Configured Models Table
 
 | Column               | Description                                                                                    |
 | -------------------- | ---------------------------------------------------------------------------------------------- |
-| **Type**             | **LLM / Chat** or **Embedding**.                                                               |
-| **Provider**         | The provider ID, for example `anthropic` or `openai-compatible`.                               |
-| **Model**            | The model ID sent to the provider.                                                             |
-| **API Key**          | **Configured** when a key is stored on this entry, otherwise **Not set**.                      |
-| **Status**           | **Enabled** or **Disabled**. Click the badge to switch it.                                     |
-| **Pricing (In/Out)** | Input and output price per million tokens, tagged **catalogue**, **override** or **unpriced**. |
-| **Allowed Roles**    | The roles that may use the model, or **All roles**.                                            |
-| **Options**          | How many model options are set, if any.                                                        |
-| **Actions**          | **Delete**. Click anywhere else on the row to edit the model.                                  |
+| **Model & provider** | Model ID, provider and model type. Use the model link or Edit action to configure it. |
+| **Status** | Enabled or disabled, plus whether an API key is stored. |
+| **Access** | Allowed roles and the number of configured options. |
+| **USD / 1M tokens** | Effective input/output rates and their source. |
+| **Actions** | Edit, enable/disable, and delete. Read-only users cannot change models. |
 
 ---
 
@@ -99,7 +87,23 @@ The console accepts only the provider IDs above. Any other ID, for example AWS S
 
 Consumer subscription sign-in, such as Claude Pro or Max or ChatGPT Plus or Pro, is not supported anywhere in Ellmgate. Every model uses a provider API key or provider-specific credentials.
 
-For an **Embedding** model the provider list is limited to OpenAI, Azure, Cohere, Ollama and Custom (OpenAI-compatible).
+For an **Embeddings** model the provider list is limited to OpenAI, Azure, Cohere, Ollama and Custom (OpenAI-compatible).
+
+---
+
+## Chat and Embeddings Models
+
+Every model has one of two types, chosen when you add it:
+
+- **Chat** writes replies. Agents in the TUI, Desktop app and VS Code, the WebUI and integration keys send it a conversation and it answers. Every deployment needs at least one chat model.
+- **Embeddings** turns text into a list of numbers that captures its meaning, so similar text can be found even when the words differ. It never writes a reply, so the apps never offer it and agents never use it.
+
+What uses an embeddings model:
+
+- Apps that call the gateway's `POST /v1/embeddings` endpoint with an [integration key](/admin-console/integration-access-keys), for example to build their own document search. A key limited to chosen models can only choose chat models.
+- The Enterprise wiki's search by meaning (coming soon).
+
+You only need an embeddings model for one of these. Otherwise, add chat models only.
 
 ---
 
@@ -117,7 +121,7 @@ For an **Embedding** model the provider list is limited to OpenAI, Azure, Cohere
 
 | Field                                          | Shown for   | Description                                                                                                                                                                                                                                             |
 | ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Model Type**                                 | New models  | **LLM / Chat** (the default) or **Embedding**. Only LLM / Chat models are offered in the apps. Cannot be changed after saving.                                                                                                                          |
+| **Model type**                                 | New models  | **Chat** (the default) or **Embeddings**; see [Chat and Embeddings Models](#chat-and-embeddings-models). Only chat models are offered in the apps. Cannot be changed after saving.                                                                      |
 | **Provider**                                   | All         | The provider. Up to 128 characters. Cannot be changed after saving.                                                                                                                                                                                     |
 | **Model ID**                                   | All         | The model identifier the provider expects, for example `claude-sonnet-4-5-20250929`. Up to 255 characters. Cannot be changed after saving.                                                                                                              |
 | **Authentication Type**                        | All         | **API Key** is the only option.                                                                                                                                                                                                                         |
@@ -137,20 +141,6 @@ For an **Embedding** model the provider list is limited to OpenAI, Azure, Cohere
 A model is only usable when its provider has a stored key. The key can be on this entry or on another enabled model of the same provider: if any enabled `anthropic` model has a key, every enabled `anthropic` model can be used.
 :::
 
-### Adding a Model from the Catalogue
-
-1. Open the **Catalog** tab.
-2. Choose a provider, a capability (**Reasoning**, **Tools** or **Vision**), or type in **Search models…**.
-3. Click a model card. Models you already have are marked so you can tell them apart.
-4. The **Add Model** panel opens with the provider, model ID, reasoning flag and maximum output pre-filled. Add the API key and click **Create Model**.
-
-<Screenshot
-  light={adminConsoleModelsCatalogueLight}
-  dark={adminConsoleModelsCatalogueDark}
-  alt="The model catalogue listing models available from each provider."
-/>
-
-The catalogue comes from models.dev. The console stores it and refreshes it every six hours. Click **Refresh** on the Catalog tab to fetch it now.
 
 ---
 
@@ -220,6 +210,14 @@ An option a provider does not support is left out of requests to that provider. 
 
 ---
 
+## Community Limit
+
+Community Edition includes up to **3 configured models**; Enterprise has no limit. Every configured model counts, enabled or disabled. In Community the page shows how many you use (for example "2 of 3 models"); at the limit **Add Model** is disabled with one line explaining why, and the server refuses a new model (HTTP 403, `license_required`).
+
+If you have more than 3 models, for example after an Enterprise licence ends, nothing is deleted and no setting changes. The 3 oldest models (by when they were added) stay in use and the newer ones are marked **Paused: over the Community limit of 3 models**: agents, the WebUI, integration keys and the gateway stop offering them. Paused models stay editable and deletable. Delete a model to bring the next one back, or activate Enterprise to restore them all at once. See [Licensing and Activation](/platform/licensing-and-activation#community-limits).
+
+---
+
 ## Editing, Disabling and Deleting
 
 **To edit a model**, click its row, change the fields and click **Update Model**. Provider, model ID and model type are fixed. The stored API key shows as dots: click **Replace key** to enter a new one, or leave it and the existing key is kept.
@@ -233,9 +231,9 @@ An option a provider does not support is left out of requests to that provider. 
 ## What Happens When You Save
 
 - The change is stored and connected agents are told to fetch their configuration again straight away, so it normally reaches them within seconds.
-- Agents receive only enabled LLM / Chat models whose provider has a key and whose role restriction allows the person. They receive the provider and model ID, not the key.
+- Agents receive only enabled LLM / Chat models whose provider has a key and whose role restriction allows the person, and in Community only models within the [Community limit](#community-limit). They receive the provider and model ID, not the key.
 - The gateway reads the model list and credentials from the console when it handles a request, so it applies the change from the next request.
-- Every create, update and delete is recorded in the [Audit Trail](/admin-console/audit-trail) with the resource `models`. Catalogue refreshes are recorded as `catalog.refresh`.
+- Every create, update and delete is recorded in the [Audit Trail](/admin-console/audit-trail) with the resource `models`.
 
 ---
 
@@ -250,13 +248,11 @@ An option a provider does not support is left out of requests to that provider. 
 | A request fails with `invalid_request` naming `response_format` or `stop`                                             | The model's **Response Format** or **Stop Sequences** option does not allow what the request asked for. Change the request, or the option.                                    |
 | A model does not appear in the apps                                                                                   | Check it is **Enabled**, is an LLM / Chat model, its provider has a key (**API Key: Configured** on at least one enabled model), and the person holds one of its roles.       |
 | Costs show as $0 or are missing                                                                                       | The model is **unpriced** (not in the catalogue) or has an all-zero override. Set an override.                                                                                |
-| The catalogue is empty or "has not loaded yet"                                                                        | The console could not reach models.dev. Click **Refresh** on the Catalog tab once outbound access works.                                                                      |
 
 ---
 
 ## See Also
 
-- [Market Intelligence](/admin-console/market-intelligence) -- Compare market prices and benchmarks
 - [Personas](/admin-console/personas) -- Fix a persona to a model
 - [Usage & Limits](/admin-console/usage-and-limits) -- Token and cost limits that use these prices
 - [Users and Roles](/admin-console/users-and-roles) -- Roles used to restrict models

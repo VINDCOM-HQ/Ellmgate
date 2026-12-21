@@ -319,18 +319,18 @@
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-medium text-[var(--ellmgate-text)]">Select Sections</h2>
               <div class="flex items-center gap-2">
-                <button class="text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 dark:hover:text-blue-300 font-medium" onclick={selectAllExport}>
+                <button class="text-xs font-medium text-[var(--ellmgate-info)] hover:underline" onclick={selectAllExport}>
                   Select All
                 </button>
                 <span class="text-[var(--ellmgate-text-secondary)]">|</span>
-                <button class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 font-medium" onclick={clearAllExport}>
+                <button class="text-xs font-medium text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)]" onclick={clearAllExport}>
                   Clear
                 </button>
               </div>
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Agent Configuration</p>
+              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)] uppercase tracking-wider mb-2">Agent Configuration</p>
               <div class="flex flex-wrap gap-2">
                 {#each collectionSections as section}
                   {@const selected = selectedExportSections.has(section.key)}
@@ -338,8 +338,8 @@
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors
                       {selected
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400'
-                        : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-slate-300 dark:hover:border-slate-600'}"
+                        ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_10%,transparent)] text-[var(--ellmgate-text)]'
+                        : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-[color-mix(in_srgb,var(--ellmgate-text)_30%,var(--ellmgate-border))]'}"
                     onclick={() => toggleExportSection(section.key)}
                     title={section.description}
                   >
@@ -353,7 +353,7 @@
             </div>
 
             <div>
-              <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Platform Settings</p>
+              <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)] uppercase tracking-wider mb-2">Platform Settings</p>
               <div class="flex flex-wrap gap-2">
                 {#each settingsSections as section}
                   {@const selected = selectedExportSections.has(section.key)}
@@ -361,8 +361,8 @@
                     type="button"
                     class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors
                       {selected
-                        ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400'
-                        : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-slate-300 dark:hover:border-slate-600'}"
+                        ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_10%,transparent)] text-[var(--ellmgate-text)]'
+                        : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-[color-mix(in_srgb,var(--ellmgate-text)_30%,var(--ellmgate-border))]'}"
                     onclick={() => toggleExportSection(section.key)}
                     title={section.description}
                   >
@@ -394,11 +394,11 @@
             <div class="card p-8">
               <div class="flex flex-col items-center gap-4 text-center">
                 <div class="h-12 w-12 rounded-xl bg-[color-mix(in_srgb,var(--ellmgate-surface)_70%,var(--ellmgate-background))] flex items-center justify-center">
-                  <FileUp class="h-6 w-6 text-slate-400" strokeWidth={1.5} />
+                  <FileUp class="h-6 w-6 text-[var(--ellmgate-text-secondary)]" strokeWidth={1.5} />
                 </div>
                 <div>
                   <p class="text-sm font-medium text-[var(--ellmgate-text)]">Upload a configuration pack</p>
-                  <p class="text-xs text-slate-400 mt-1">Accepts .yaml and .yml files up to 5MB</p>
+                  <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-1">Accepts .yaml and .yml files up to 5MB</p>
                 </div>
                 <label class="btn-primary inline-flex items-center gap-2 cursor-pointer {previewing ? 'opacity-50 pointer-events-none' : ''}">
                   <Upload class="h-4 w-4" strokeWidth={2} />
@@ -421,9 +421,9 @@
                   <div>
                     <h2 class="text-sm font-medium text-[var(--ellmgate-text)]">{previewData.meta.name}</h2>
                     {#if previewData.meta.description}
-                      <p class="text-xs text-slate-400 mt-0.5">{previewData.meta.description}</p>
+                      <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">{previewData.meta.description}</p>
                     {/if}
-                    <p class="text-xs text-slate-400 mt-1">
+                    <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-1">
                       File: <span class="font-mono">{importFileName}</span>
                       {#if previewData.meta.exportedAt}
                         &middot; Exported: {new Date(previewData.meta.exportedAt).toLocaleDateString()}
@@ -443,9 +443,9 @@
                 </div>
 
                 {#if previewData.unknownSections.length > 0}
-                  <div class="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/30 px-4 py-3">
-                    <AlertTriangle class="h-4 w-4 text-amber-500 shrink-0 mt-0.5" strokeWidth={2} />
-                    <p class="text-xs text-amber-700 dark:text-amber-300">
+                  <div class="alert alert-warning" role="status">
+                    <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                    <p class="text-xs">
                       This pack contains unrecognized sections that will be skipped: <span class="font-mono">{previewData.unknownSections.join(", ")}</span>
                     </p>
                   </div>
@@ -453,7 +453,7 @@
 
                 {#if previewData.warnings && previewData.warnings.length > 0}
                   <div class="alert alert-warning" role="alert" data-testid="config-pack-preview-warnings">
-                    <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" strokeWidth={2} />
+                    <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
                     <ul class="space-y-1 text-xs">
                       {#each previewData.warnings as warning (warning)}
                         <li>{warning}</li>
@@ -463,7 +463,7 @@
                 {/if}
 
                 <div>
-                  <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Sections to import</p>
+                  <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)] uppercase tracking-wider mb-2">Sections to import</p>
                   <div class="space-y-1.5">
                     {#each Object.entries(previewData.sections) as [key, info]}
                       {@const selected = selectedImportSections.has(key)}
@@ -478,7 +478,7 @@
                         />
                         <div class="flex-1 min-w-0">
                           <span class="text-sm font-medium text-[var(--ellmgate-text)]">{label}</span>
-                          <span class="ml-2 text-xs text-slate-400">
+                          <span class="ml-2 text-xs text-[var(--ellmgate-text-secondary)]">
                             {info.count} {info.count === 1 ? "item" : "items"}
                           </span>
                         </div>
@@ -486,7 +486,7 @@
                           <span class="badge badge-red text-[10px]">Invalid</span>
                         {/if}
                         {#if SINGLETON_KEYS.has(key)}
-                          <span class="text-[10px] text-slate-400">{settingsSectionBadge(conflictStrategy)}</span>
+                          <span class="text-[10px] text-[var(--ellmgate-text-secondary)]">{settingsSectionBadge(conflictStrategy)}</span>
                         {/if}
                       </label>
                     {/each}
@@ -494,7 +494,7 @@
                 </div>
 
                 <div>
-                  <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Conflict strategy</p>
+                  <p class="text-xs font-medium text-[var(--ellmgate-text-secondary)] uppercase tracking-wider mb-2">Conflict strategy</p>
                   <div class="flex gap-2">
                     {#each CONFLICT_STRATEGIES as option (option.value)}
                       {@const active = conflictStrategy === option.value}
@@ -502,17 +502,20 @@
                         type="button"
                         class="flex-1 rounded-lg border px-4 py-2.5 text-left transition-all
                           {active
-                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                            : 'border-[var(--ellmgate-border)]/50 hover:border-slate-300 dark:hover:border-slate-500'}"
+                            ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_8%,transparent)]'
+                            : 'border-[var(--ellmgate-border)]/50 hover:border-[color-mix(in_srgb,var(--ellmgate-text)_30%,var(--ellmgate-border))]'}"
                         onclick={() => { conflictStrategy = option.value }}
                       >
-                        <span class="block text-sm font-medium {active ? 'text-blue-700 dark:text-blue-400' : 'text-[var(--ellmgate-text-secondary)]'}">{option.label}</span>
-                        <span class="block text-xs text-slate-400 mt-0.5">{option.desc}</span>
+                        <span class="block text-sm font-medium {active ? 'text-[var(--ellmgate-text)]' : 'text-[var(--ellmgate-text-secondary)]'}">{option.label}</span>
+                        <span class="block text-xs text-[var(--ellmgate-text-secondary)] mt-0.5">{option.desc}</span>
                       </button>
                     {/each}
                   </div>
                   {#if selectedHasSingletons}
-                    <p class="text-xs text-amber-500 dark:text-amber-400 mt-2">{SETTINGS_STRATEGY_NOTE}</p>
+                    <p class="alert alert-warning mt-2 py-2 text-xs" role="status">
+                      <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {SETTINGS_STRATEGY_NOTE}
+                    </p>
                   {/if}
                 </div>
 
@@ -531,15 +534,15 @@
 
           {:else if importStep === "applying"}
             <div class="card p-12 flex flex-col items-center gap-3">
-              <div class="h-8 w-8 animate-spin rounded-full border-2 border-slate-300" style="border-top-color:var(--ellmgate-primary, #3b82f6)"></div>
-              <p class="text-sm text-slate-400">Applying configuration...</p>
+              <div class="h-8 w-8 animate-spin rounded-full border-2 border-[var(--ellmgate-border)] border-t-[var(--ellmgate-primary)]"></div>
+              <p class="text-sm text-[var(--ellmgate-text-secondary)]">Applying configuration...</p>
             </div>
 
           {:else if importStep === "done" && applyResults}
             <div class="card p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-medium text-[var(--ellmgate-text)]">Import Results</h2>
-                <button class="text-xs text-blue-500 hover:text-blue-600 dark:text-blue-400 font-medium" onclick={resetImport}>
+                <button class="text-xs font-medium text-[var(--ellmgate-info)] hover:underline" onclick={resetImport}>
                   Import Another
                 </button>
               </div>
@@ -601,7 +604,7 @@
         <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
           <p><strong class="text-[var(--ellmgate-text)]">Skip existing</strong>: only add items that do not already exist (match by name), and keep any settings section this organisation already has.</p>
           <p><strong class="text-[var(--ellmgate-text)]">Replace all</strong>: delete existing items in the section and replace them with the pack contents, and replace existing settings sections.</p>
-          <p class="text-xs text-slate-400 pt-2 border-t border-[var(--ellmgate-border)]">A settings section (Security, Web Search and the others) is written by Skip existing only when this organisation has none yet.</p>
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] pt-2 border-t border-[var(--ellmgate-border)]">A settings section (Security, Web Search and the others) is written by Skip existing only when this organisation has none yet.</p>
         </div>
       </div>
     </div>

@@ -2,14 +2,22 @@ import type { JSX } from "solid-js"
 import { Show } from "solid-js"
 import { SolarAltArrowDown, SolarCpu } from "@/components/solar-linear-icons"
 import { LucideBot } from "@/components/lucide-icons"
+import { AgentDot, agentHexColor } from "@ellmgate-ai/ui/display/agent-dot"
 import { WebuiMessageActionTooltip } from "@/components/webui-message-action-tooltip"
 
 export function ComposerModelIcon(props: { class?: string } = {}) {
   return <SolarCpu class={`h-[18px] w-[18px] shrink-0 ${props.class ?? "text-muted-foreground"}`.trim()} />
 }
 
-export function ComposerAgentIcon() {
-  return <LucideBot class="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+export function ComposerAgentIcon(props: { color?: string | null } = {}) {
+  return (
+    <span class="relative inline-flex shrink-0" data-slot="composer-agent-icon">
+      <LucideBot class="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
+      <Show when={agentHexColor(props.color)}>
+        {(color) => <AgentDot class="webui-composer-agent-badge" color={color()} />}
+      </Show>
+    </span>
+  )
 }
 
 function ComposerChevron() {

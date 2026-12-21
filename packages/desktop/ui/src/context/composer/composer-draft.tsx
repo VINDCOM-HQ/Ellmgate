@@ -38,6 +38,8 @@ export const { use: useComposerDraft, Provider: ComposerDraftProvider } = define
     const active = createMemo(() => draftFor(params.dir!, params.id))
 
     return {
+      capture: active,
+      forSession: draftFor,
       current: () => active().current(),
       cursor: () => active().cursor(),
       dirty: () => active().dirty(),

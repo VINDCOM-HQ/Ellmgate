@@ -30,6 +30,7 @@ import {
   withinCooldown,
   type AttentionKind,
 } from "./attention"
+import { createNotifiedOnce, waitingCopy, waitingItemOf } from "./waiting-notices"
 
 type AlertDeps = {
   engineClient: ReturnType<typeof useEngineClient>
@@ -40,6 +41,7 @@ type AlertDeps = {
   currentDir: Accessor<string>
   currentSession: Accessor<string | undefined>
   navigate: (href: string) => void
+  windowFocused?: () => boolean
 }
 
 type SdkEvent = Parameters<Parameters<ReturnType<typeof useEngineClient>["event"]["listen"]>[0]>[0]
@@ -75,7 +77,7 @@ function createAlertMemory() {
     if (previous !== undefined) toaster.dismiss(previous)
     toasts.set(key, id)
   }
-  return { alertedAt, forget, replaceToast }
+  return { alertedAt, forget, replaceToast, notified: createNotifiedOnce() }
 }
 
 export function useAttentionAlerts(deps: AlertDeps) {
@@ -105,9 +107,6 @@ export function useAttentionAlerts(deps: AlertDeps) {
     memory.alertedAt.set(key, now)
 
     if (kind === "permission") playChime(preferences.sounds.permissions())
-    const notifyEnabled =
-      kind === "permission" ? preferences.notifications.permissions() : preferences.notifications.agent()
-    if (notifyEnabled) void hostBridge.notify(title, description, href)
 
     const target = { directory, sessionId: props.sessionId, parentId: session?.parentId }
     if (isWatchingSession(target, { currentDir: deps.currentDir(), currentSession: deps.currentSession() })) return
@@ -125,6 +124,25 @@ export function useAttentionAlerts(deps: AlertDeps) {
     memory.replaceToast(key, id)
   }
 
+  const windowFocused = deps.windowFocused ?? (() => document.hasFocus())
+
+  const notifyWaiting = (event: SdkEvent, notified: ReturnType<typeof createNotifiedOnce>) => {
+    const item = waitingItemOf(event.details)
+    if (!item) return
+    const permissionLike = item.kind === "permission" || item.kind === "hold"
+    const enabled = permissionLike ? preferences.notifications.permissions() : preferences.notifications.agent()
+    if (!enabled || windowFocused() || !notified.first(item.key)) return
+    const directory = event.name
+    const [child] = deps.workspaceStore.child(directory, { bootstrap: false })
+    const session = child.session.find((candidate) => candidate.id === item.sessionId)
+    const copy = waitingCopy(item.kind)
+    const description = i18n.t(copy.description, {
+      sessionTitle: session?.title ?? i18n.t("chats.untitled"),
+      projectName: fileNameOf(directory),
+    })
+    void hostBridge.notify(i18n.t(copy.title), description, `/${toBase64Url(directory)}/session/${item.sessionId}`)
+  }
+
   let seenBudgetNotices: ReadonlySet<string> = new Set()
 
   const announceBudget = (data: Extract<EventFrame, { event: "session.budget.warned" }>["data"]) => {
@@ -140,6 +158,7 @@ export function useAttentionAlerts(deps: AlertDeps) {
   }
 
   const handle = (event: SdkEvent, memory: ReturnType<typeof createAlertMemory>) => {
+    notifyWaiting(event, memory.notified)
     const agentsNotice = agentsMdToast(event.details, {
       openBackupFolderLabel: i18n.t("attention.agentsMd.backups"),
       dismissLabel: i18n.t("shared.btn.dismiss"),

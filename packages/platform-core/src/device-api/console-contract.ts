@@ -1,7 +1,7 @@
 import z from "zod"
 
 export namespace ConsoleContract {
-  export const CURRENT = 1 as const
+  export const CURRENT = 2 as const
   export const HEADER = "x-ellmgate-console-contract"
 
   export const Advertised = z.coerce.number().int().min(1).max(10_000)

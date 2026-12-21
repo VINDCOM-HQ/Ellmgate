@@ -75,6 +75,7 @@ fn is_plain_user_message(message: &ClientMessage) -> bool {
     message.role == MessageRole::User.as_str()
         && message.tool_calls.is_none()
         && message.tool_call_id.is_none()
+        && message.reasoning_content.is_none()
 }
 
 pub(crate) fn server_turn_message(body: &ChatCompletionBody) -> Result<ChatMessage> {
@@ -93,11 +94,18 @@ pub(crate) fn server_turn_message(body: &ChatCompletionBody) -> Result<ChatMessa
     }
 }
 
-fn client_turn_messages(messages: &[ClientMessage]) -> Result<Vec<ChatMessage>> {
+pub(crate) fn client_turn_messages(messages: &[ClientMessage]) -> Result<Vec<ChatMessage>> {
     messages
         .iter()
         .map(|message| {
+            if message.reasoning_content.is_some() && message.role != "assistant" {
+                return Err(refuse(
+                    "reasoning history requires assistant role",
+                    "messages.reasoning_content",
+                ));
+            }
             Ok(ChatMessage {
+                reasoning: message.reasoning_content.clone(),
                 role: parse_role(&message.role)?,
                 content: message.content.clone().unwrap_or_default(),
                 tool_calls: message.tool_calls.clone(),
@@ -145,3 +153,95 @@ pub(crate) async fn turn_messages(
 #[cfg(test)]
 #[path = "turn_history_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod reasoning_round_trip_tests {
+    use super::*;
+    use crate::providers::openai_endpoints::OPENAI_FAMILY_ENDPOINTS;
+    use crate::providers::{ChatRequest, ProviderExtras};
+    use serde_json::json;
+
+    #[test]
+    fn opencode_reasoning_and_tool_history_round_trip_to_supported_provider_fields() {
+        let raw = json!({
+            "model":"fixture/model",
+            "messages":[
+                {"role":"user","content":"fixture"},
+                {"role":"assistant","content":"prior answer","reasoning_content":"prior reasoning"},
+                {"role":"assistant","content":null,"reasoning_content":"tool reasoning","tool_calls":[{"id":"call_fixture","type":"function","function":{"name":"read","arguments":"{}"}}]},
+                {"role":"tool","tool_call_id":"call_fixture","content":"fixture result"}
+            ],
+            "tools":[{"type":"function","function":{"name":"read","parameters":{"type":"object"}}}]
+        });
+        let (parsed, _, _) = crate::routes::compat::parse_chat_body(
+            crate::routes::compat::WireMode::OpenAi,
+            &axum::http::HeaderMap::new(),
+            raw,
+        )
+        .unwrap();
+        let messages = client_turn_messages(&parsed.messages).unwrap();
+        let request = ChatRequest {
+            model: "fixture-model".into(),
+            messages,
+            tools: parsed.tools,
+            ..Default::default()
+        };
+        for (provider, field) in [
+            ("ollama", "reasoning"),
+            ("deepseek", "reasoning_content"),
+            ("openai-compatible", "reasoning_content"),
+        ] {
+            let (_, endpoint) = OPENAI_FAMILY_ENDPOINTS
+                .iter()
+                .find(|(id, _)| *id == provider)
+                .unwrap();
+            let body = crate::providers::openai::build_endpoint_body(
+                &request,
+                "fixture-model",
+                &ProviderExtras::default(),
+                endpoint,
+            );
+            assert_eq!(body["messages"][1][field], "prior reasoning");
+            assert_eq!(body["messages"][2][field], "tool reasoning");
+            assert_eq!(body["messages"][2]["tool_calls"][0]["id"], "call_fixture");
+            assert_eq!(body["messages"][3]["tool_call_id"], "call_fixture");
+            assert!(body["messages"][3].get(field).is_none());
+            let other = if field == "reasoning" {
+                "reasoning_content"
+            } else {
+                "reasoning"
+            };
+            assert!(body["messages"][2].get(other).is_none());
+        }
+    }
+
+    #[test]
+    fn native_client_history_cannot_put_reasoning_on_a_user_message() {
+        let message = serde_json::from_value::<ClientMessage>(
+            json!({"role":"user","content":"fixture","reasoning_content":"fixture reasoning"}),
+        )
+        .unwrap();
+        assert!(client_turn_messages(&[message]).is_err());
+    }
+
+    #[test]
+    fn registry_only_claims_plain_text_replay_for_explicit_adapters() {
+        let registry = crate::providers::registry::build_registry().unwrap();
+        for (id, _) in OPENAI_FAMILY_ENDPOINTS {
+            assert_eq!(
+                registry.get(id).unwrap().supports_reasoning_history(),
+                matches!(id, "ollama" | "deepseek" | "openai-compatible")
+            );
+        }
+        for id in [
+            "anthropic",
+            "google",
+            "azure",
+            "cohere",
+            "google-vertex",
+            "amazon-bedrock",
+        ] {
+            assert!(!registry.get(id).unwrap().supports_reasoning_history());
+        }
+    }
+}

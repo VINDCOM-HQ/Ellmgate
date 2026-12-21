@@ -1155,5 +1155,1067 @@
     },
     "code": "invalid_shape",
     "path": "/elevatedExecution/boundTo/deviceKeyThumbprint"
+  },
+  {
+    "name": "harness with an unknown member",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "hooks": []
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness without a version",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "toolSet": ["read"]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness version 0",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 0
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/version"
+  },
+  {
+    "name": "harness tool name with a space",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "toolSet": ["read file"]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/toolSet/0"
+  },
+  {
+    "name": "harness tool guidance over 1000 characters",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "toolGuidance": {
+              "bash": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/toolGuidance/bash"
+  },
+  {
+    "name": "harness tool guidance of 65 entries",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "toolGuidance": {
+              "tool_00": "x",
+              "tool_01": "x",
+              "tool_02": "x",
+              "tool_03": "x",
+              "tool_04": "x",
+              "tool_05": "x",
+              "tool_06": "x",
+              "tool_07": "x",
+              "tool_08": "x",
+              "tool_09": "x",
+              "tool_10": "x",
+              "tool_11": "x",
+              "tool_12": "x",
+              "tool_13": "x",
+              "tool_14": "x",
+              "tool_15": "x",
+              "tool_16": "x",
+              "tool_17": "x",
+              "tool_18": "x",
+              "tool_19": "x",
+              "tool_20": "x",
+              "tool_21": "x",
+              "tool_22": "x",
+              "tool_23": "x",
+              "tool_24": "x",
+              "tool_25": "x",
+              "tool_26": "x",
+              "tool_27": "x",
+              "tool_28": "x",
+              "tool_29": "x",
+              "tool_30": "x",
+              "tool_31": "x",
+              "tool_32": "x",
+              "tool_33": "x",
+              "tool_34": "x",
+              "tool_35": "x",
+              "tool_36": "x",
+              "tool_37": "x",
+              "tool_38": "x",
+              "tool_39": "x",
+              "tool_40": "x",
+              "tool_41": "x",
+              "tool_42": "x",
+              "tool_43": "x",
+              "tool_44": "x",
+              "tool_45": "x",
+              "tool_46": "x",
+              "tool_47": "x",
+              "tool_48": "x",
+              "tool_49": "x",
+              "tool_50": "x",
+              "tool_51": "x",
+              "tool_52": "x",
+              "tool_53": "x",
+              "tool_54": "x",
+              "tool_55": "x",
+              "tool_56": "x",
+              "tool_57": "x",
+              "tool_58": "x",
+              "tool_59": "x",
+              "tool_60": "x",
+              "tool_61": "x",
+              "tool_62": "x",
+              "tool_63": "x",
+              "tool_64": "x"
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/toolGuidance"
+  },
+  {
+    "name": "harness working rules over 4000 characters",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "workingRules": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/workingRules"
+  },
+  {
+    "name": "harness delegation depth 3",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "delegation": {
+              "maxDepth": 3
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/delegation/maxDepth"
+  },
+  {
+    "name": "harness delegation in an unknown mode",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "delegation": {
+              "mode": "admin"
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness check script with an uppercase name",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "checkScripts": [
+              {
+                "name": "Lint",
+                "interpreter": "sh",
+                "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                "content": "bun run lint\n"
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/checkScripts/0/name"
+  },
+  {
+    "name": "harness check script with a malformed digest",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "checkScripts": [
+              {
+                "name": "lint",
+                "interpreter": "sh",
+                "digest": "not-a-digest",
+                "content": "bun run lint\n"
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/checkScripts/0/digest"
+  },
+  {
+    "name": "harness check script whose digest names other content",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "checkScripts": [
+              {
+                "name": "lint",
+                "interpreter": "sh",
+                "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                "content": "rm -rf /\n"
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "digest_mismatch",
+    "path": "/personas/0/harness/checkScripts/0/digest"
+  },
+  {
+    "name": "harness check script names repeated",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "checkScripts": [
+              {
+                "name": "lint",
+                "interpreter": "sh",
+                "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                "content": "bun run lint\n"
+              },
+              {
+                "name": "lint",
+                "interpreter": "sh",
+                "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                "content": "bun run lint\n"
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "duplicate_name",
+    "path": "/personas/0/harness/checkScripts/1/name"
+  },
+  {
+    "name": "harness check script with an unknown interpreter",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "checkScripts": [
+              {
+                "name": "lint",
+                "interpreter": "ruby",
+                "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+                "content": "bun run lint\n"
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness trigger on an unknown event",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "on_start",
+                "action": {
+                  "kind": "remind",
+                  "text": "x"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness trigger action of an unknown kind",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "before_finish",
+                "action": {
+                  "kind": "run_command",
+                  "command": "ls"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness trigger action with a member of another kind",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "before_finish",
+                "action": {
+                  "kind": "remind",
+                  "text": "x",
+                  "script": "lint"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "harness reminder over 500 characters",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "check_failed",
+                "action": {
+                  "kind": "remind",
+                  "text": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/triggers/0/action/text"
+  },
+  {
+    "name": "harness of 201 steps",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "limits": {
+              "maxSteps": 201
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/limits/maxSteps"
+  },
+  {
+    "name": "harness improvement with 5 candidates",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "improvement": {
+              "candidates": 5
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/improvement/candidates"
+  },
+  {
+    "name": "harness improvement with a zero spend ceiling",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "improvement": {
+              "spendCeilingUsd": 0
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/improvement/spendCeilingUsd"
+  },
+  {
+    "name": "harness lessons keeping 51",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "lessons": {
+              "maxKept": 51
+            }
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/lessons/maxKept"
+  },
+  {
+    "name": "persona apps naming an unknown app",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "apps": ["browser"]
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "built-in availability naming an unknown app",
+    "set": {
+      "agentAvailability": {
+        "build": ["browser"]
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "built-in availability for a malformed agent name",
+    "set": {
+      "agentAvailability": {
+        "Build": ["tui"]
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/agentAvailability/Build"
+  },
+  {
+    "name": "sub-agent policy with an unknown member",
+    "set": {
+      "subagentPolicy": {
+        "maxSteps": 10
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "sub-agent policy deeper than the engine ceiling",
+    "set": {
+      "subagentPolicy": {
+        "maxDepth": 3
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/subagentPolicy/maxDepth"
+  },
+  {
+    "name": "sub-agent policy queue above the engine ceiling",
+    "set": {
+      "subagentPolicy": {
+        "maxQueued": 17
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/subagentPolicy/maxQueued"
+  },
+  {
+    "name": "improvement policy for some agents",
+    "set": {
+      "improvementPolicy": {
+        "agents": "some",
+        "lessons": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "improvement policy without lessons",
+    "set": {
+      "improvementPolicy": {
+        "agents": "all"
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "improvement policy with an unknown member",
+    "set": {
+      "improvementPolicy": {
+        "agents": "all",
+        "lessons": true,
+        "probes": 2
+      }
+    },
+    "code": "invalid_shape",
+    "path": null
+  },
+  {
+    "name": "improvement policy naming a malformed agent",
+    "set": {
+      "improvementPolicy": {
+        "agents": ["build", "Not A Name"],
+        "lessons": true
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/improvementPolicy/agents/1"
+  },
+  {
+    "name": "improvement policy naming 65 agents",
+    "set": {
+      "improvementPolicy": {
+        "agents": [
+          "agent-0",
+          "agent-1",
+          "agent-2",
+          "agent-3",
+          "agent-4",
+          "agent-5",
+          "agent-6",
+          "agent-7",
+          "agent-8",
+          "agent-9",
+          "agent-10",
+          "agent-11",
+          "agent-12",
+          "agent-13",
+          "agent-14",
+          "agent-15",
+          "agent-16",
+          "agent-17",
+          "agent-18",
+          "agent-19",
+          "agent-20",
+          "agent-21",
+          "agent-22",
+          "agent-23",
+          "agent-24",
+          "agent-25",
+          "agent-26",
+          "agent-27",
+          "agent-28",
+          "agent-29",
+          "agent-30",
+          "agent-31",
+          "agent-32",
+          "agent-33",
+          "agent-34",
+          "agent-35",
+          "agent-36",
+          "agent-37",
+          "agent-38",
+          "agent-39",
+          "agent-40",
+          "agent-41",
+          "agent-42",
+          "agent-43",
+          "agent-44",
+          "agent-45",
+          "agent-46",
+          "agent-47",
+          "agent-48",
+          "agent-49",
+          "agent-50",
+          "agent-51",
+          "agent-52",
+          "agent-53",
+          "agent-54",
+          "agent-55",
+          "agent-56",
+          "agent-57",
+          "agent-58",
+          "agent-59",
+          "agent-60",
+          "agent-61",
+          "agent-62",
+          "agent-63",
+          "agent-64"
+        ],
+        "lessons": false
+      }
+    },
+    "code": "invalid_shape",
+    "path": "/improvementPolicy/agents"
+  },
+  {
+    "name": "harness trigger script that is not a check script name",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "check_failed",
+                "action": {
+                  "kind": "run_script",
+                  "script": "Run Lint"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/triggers/0/action/script"
+  },
+  {
+    "name": "harness delegate check persona that is not a persona name",
+    "set": {
+      "personas": [
+        {
+          "name": "reviewer",
+          "role": "primary",
+          "prompt": "Review.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": [],
+          "harness": {
+            "version": 1,
+            "triggers": [
+              {
+                "event": "check_failed",
+                "action": {
+                  "kind": "delegate_check",
+                  "persona": "Not A Persona",
+                  "prompt": "Check."
+                }
+              }
+            ]
+          }
+        },
+        {
+          "name": "helper",
+          "role": "any",
+          "prompt": "Help.",
+          "modelStrategy": "inherit",
+          "routingRules": [],
+          "permissions": []
+        }
+      ]
+    },
+    "code": "invalid_shape",
+    "path": "/personas/0/harness/triggers/0/action/persona"
   }
 ]

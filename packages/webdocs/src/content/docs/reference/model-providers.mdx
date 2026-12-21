@@ -56,7 +56,9 @@ The console checks base URLs too: list a private host in `ELLMGATE_OUTBOUND_ALLO
 
 ## Embeddings
 
-Embedding models can come from `openai`, `azure`, `cohere`, `ollama` and `openai-compatible`.
+An embeddings model turns text into numbers used to search by meaning; it never writes replies. Apps call it through the gateway's `POST /v1/embeddings` endpoint with an integration key. See [Chat and Embeddings Models](/admin-console/models#chat-and-embeddings-models).
+
+Embeddings models can come from `openai`, `azure`, `cohere`, `ollama` and `openai-compatible`.
 
 ---
 

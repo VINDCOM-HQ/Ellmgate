@@ -24,7 +24,7 @@
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Name</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Persona identifier with optional color dot. Hidden personas show <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded">(hidden)</code>.</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Persona identifier with optional color dot. Hidden personas show <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded">(hidden)</code>.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Mode</td>
@@ -49,11 +49,11 @@
             </tbody>
           </table>
         </div>
-        <p class="text-xs text-slate-400 mt-2">The persona bound to the admin console assistant shows a <span class="badge badge-purple text-[10px]">Console Assistant</span> badge linking to the Console Assistant page.</p>
+        <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-2">The persona bound to the admin console assistant shows a <span class="badge badge-purple text-[10px]">Console Assistant</span> badge linking to the Console Assistant page.</p>
       </div>
 
       <div>
-        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Sheet Fields</h3>
+        <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Configuration Fields</h3>
         <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
           <table class="w-full text-left text-sm">
             <thead class="bg-[var(--ellmgate-background)]">
@@ -67,7 +67,7 @@
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Name</td>
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">
                   Unique identifier shown in the agent picker. Use lowercase with hyphens.
-                  <span class="inline-block mt-1"><code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">code-reviewer</code> <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">security-audit</code></span>
+                  <span class="inline-block mt-1"><code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">code-reviewer</code> <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">security-audit</code></span>
                 </td>
               </tr>
               <tr>
@@ -93,7 +93,7 @@
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Model</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Required when strategy is <span class="badge badge-amber text-[10px]">Fixed</span>. Format: <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">provider/model</code> (e.g. <code class="text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded font-mono">anthropic/claude-sonnet-4</code>).</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Required when strategy is <span class="badge badge-amber text-[10px]">Fixed</span>. Format: <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">provider/model</code> (e.g. <code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1.5 py-0.5 rounded font-mono">anthropic/claude-sonnet-4</code>).</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Routing Rules</td>
@@ -117,8 +117,8 @@
                 <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Short summary shown alongside the name in the agent picker. Helps users understand when to use this persona.</td>
               </tr>
               <tr>
-                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Color</td>
-                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Hex color (<code class="text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">#E74C3C</code>) shown as a dot next to the persona name in the TUI.</td>
+                <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Colour</td>
+                <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Optional hex colour (<code class="text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">#E74C3C</code>). Shown as a dot beside the agent in the agent picker, and as the current agent's accent, in the TUI, Desktop, VS Code and WebUI. Leave it empty for the theme colour.</td>
               </tr>
               <tr>
                 <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Hidden</td>
@@ -152,10 +152,10 @@
             <p class="text-xs text-[var(--ellmgate-text-secondary)] mb-2 font-medium uppercase tracking-wide">Pattern-based &mdash; restrict by file path</p>
             <p class="text-xs font-mono text-[var(--ellmgate-text)]">Permission: edit &middot; Pattern: **/*.md &middot; Action: Allow</p>
           </div>
-          <p class="text-xs text-slate-400">
-            <code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">Allow</code> permits silently,
-            <code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">Deny</code> blocks,
-            <code class="bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">Ask</code> prompts the user for approval each time.
+          <p class="text-xs text-[var(--ellmgate-text-secondary)]">
+            <code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">Allow</code> permits silently,
+            <code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">Deny</code> blocks,
+            <code class="bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded font-mono">Ask</code> prompts the user for approval each time.
             A tenant policy's own rules apply first — a persona's rules can only narrow what the policy already permits, never loosen it.
           </p>
         </div>
@@ -173,7 +173,7 @@
             <div class="px-4 py-3 space-y-1 text-xs">
               <div class="text-[var(--ellmgate-text-secondary)]">Reviews code for quality, security, and best practices</div>
               <div class="font-mono text-[var(--ellmgate-text)] bg-[var(--ellmgate-surface)]/50 rounded px-2 py-1.5 mt-2 border border-[var(--ellmgate-border)]">You are a senior code reviewer. Focus on security vulnerabilities, performance issues, and maintainability. Always suggest concrete improvements with code examples.</div>
-              <div class="text-slate-400 mt-1">Permission rules: none (inherits tenant policy)</div>
+              <div class="text-[var(--ellmgate-text-secondary)] mt-1">Permission rules: none (inherits tenant policy)</div>
             </div>
           </div>
 
@@ -186,7 +186,7 @@
             <div class="px-4 py-3 space-y-1 text-xs">
               <div class="text-[var(--ellmgate-text-secondary)]">Generates documentation and README files</div>
               <div class="font-mono text-[var(--ellmgate-text)] bg-[var(--ellmgate-surface)]/50 rounded px-2 py-1.5 mt-2 border border-[var(--ellmgate-border)]">You are a technical writer. Generate clear, concise documentation with examples. Use markdown formatting.</div>
-              <div class="text-slate-400 mt-1">Permission rules: edit / **/*.md / Allow, bash / * / Deny</div>
+              <div class="text-[var(--ellmgate-text-secondary)] mt-1">Permission rules: edit / **/*.md / Allow, bash / * / Deny</div>
             </div>
           </div>
         </div>
@@ -213,7 +213,7 @@
               <span class="text-[var(--ellmgate-text-secondary)]">Open the command palette, then choose an agent</span>
             </div>
           </div>
-          <p class="text-xs text-slate-400 mt-3 pt-3 border-t border-[var(--ellmgate-border)]">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)] mt-3 pt-3 border-t border-[var(--ellmgate-border)]">
             Managed personas are read-only in the TUI &mdash; users can only change the model, not the prompt or permissions. Changes made here are pushed to agents on the next config sync (typically within 60 seconds).
           </p>
         </div>

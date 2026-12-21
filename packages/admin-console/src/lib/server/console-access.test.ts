@@ -73,6 +73,13 @@ describe("ConsoleAccess", () => {
     expect(await ConsoleAccess.allowed(SUBJECT)).toBe(true)
   })
 
+  it("refuses a reserved integration identity before matching human roles", async () => {
+    const userId = "integration:10000000-0000-4000-8000-000000000001"
+    roles = [role("unexpected", { console_access: true }, [userId])]
+    expect(await ConsoleAccess.allowed({ ...SUBJECT, userId })).toBe(false)
+    expect(roleQueries).toBe(0)
+  })
+
   it("refuses a user whose roles only carry usage, fleet or role-directory permissions", async () => {
     roles = [
       role("usage", { view_all_usage: true, view_department_usage: true, export_chargeback: true }, [SUBJECT.userId]),

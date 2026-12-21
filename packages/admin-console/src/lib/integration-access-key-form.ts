@@ -13,6 +13,7 @@ export type IntegrationKeyForm = {
   rotationIntervalHours?: number | null
   mcpServerNames?: string[]
   allowClientDeclaredTools?: boolean
+  clientExecutionRules?: IntegrationAccessKey.ClientExecutionRules
   plantCanaryTokens?: boolean
 }
 
@@ -34,7 +35,9 @@ export function integrationKeyFormPayload(form: IntegrationKeyForm, editing: boo
   }
   const payload = {
     label: form.label.trim(),
-    ...(form.assignedUserId ? { assignedUserId: form.assignedUserId } : {}),
+    ...(form.assignedUserId.startsWith("service:")
+      ? editing ? {} : { serviceAccountId: form.assignedUserId.slice(8) }
+      : form.assignedUserId ? { assignedUserId: form.assignedUserId } : {}),
     roleIds: [...new Set(form.roleIds)],
     allowedModelIds,
     ipAllowlist: entries(form.ipAllowlist),
@@ -42,7 +45,8 @@ export function integrationKeyFormPayload(form: IntegrationKeyForm, editing: boo
     selfRotationEnabled: form.selfRotationEnabled ?? false,
     rotationIntervalHours: form.selfRotationEnabled ? (form.rotationIntervalHours ?? null) : null,
     mcpServerNames: [...new Set(form.mcpServerNames ?? [])],
-    allowClientDeclaredTools: form.allowClientDeclaredTools ?? false,
+    allowClientDeclaredTools: form.allowClientDeclaredTools ?? true,
+    clientExecutionRules: form.clientExecutionRules,
     ...(form.plantCanaryTokens === undefined ? {} : { plantCanaryTokens: form.plantCanaryTokens }),
     ...(!editing || expiryChanged ? { expiresInHours: form.expiresInHours } : {}),
   }

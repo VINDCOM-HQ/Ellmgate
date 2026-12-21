@@ -156,14 +156,9 @@ export function clientAudience(file: string): boolean {
 export const EXEMPT_FILES: Readonly<Record<string, string>> = {
   "+layout.server.ts": "root layout; computes page access from the permission map",
   "+page.server.ts": "dashboard; signed-in",
+  "encryption/+page.server.ts": "redirects to /settings#encryption, which applies the Settings permission",
   "api/v1/admin/rls-bypass/+server.ts": "owner-only break-glass, checked in the handler",
   "api/v1/config-lists/+server.ts": "signed-in read of instruction lists used by agents",
-  "api/v1/market-intelligence/+server.ts": "signed-in read of public market data",
-  "api/v1/market-intelligence/benchmarks/+server.ts": "signed-in read of public market data",
-  "api/v1/market-intelligence/endpoints/+server.ts": "signed-in read of public market data",
-  "api/v1/market-intelligence/endpoints/[slug]/+server.ts": "signed-in read of public market data",
-  "api/v1/market-intelligence/models/+server.ts": "signed-in read of public market data",
-  "api/v1/market-intelligence/provider-comparisons/+server.ts": "signed-in read of public market data",
   "api/v1/model-catalog/+server.ts": "signed-in read of the public model catalogue",
   "api/v1/usage/agents/[id]/+server.ts": "scoped to the caller's own agent or usage permissions",
   "api/v1/web-search/categories/+server.ts": "signed-in read of the web category list",
@@ -173,7 +168,7 @@ export const EXEMPT_FILES: Readonly<Record<string, string>> = {
 }
 
 const GATE_CALL =
-  /require(?:Role|RoleForAction|Permission|AnyPermission)\(\s*[\w.]+\s*,\s*([^)]*?)\)|requireEnterprisePage\(\s*\w+\s*,\s*"[^"]+"\s*,\s*(\[[^\]]*\]|[A-Z_]+)/g
+  /require(?:Role|RoleForAction|Permission|AnyPermission|PagePermission)\(\s*[\w.]+\s*,\s*([^)]*?)\)|requireEnterprisePage\(\s*\w+\s*,\s*"[^"]+"\s*,\s*(\[[^\]]*\]|[A-Z_]+)/g
 
 const HANDLER = /^export (?:const|async function) (GET|POST|PUT|PATCH|DELETE|load|actions)\b/m
 

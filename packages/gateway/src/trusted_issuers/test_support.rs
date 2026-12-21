@@ -56,6 +56,8 @@ pub(crate) fn claims(iss: &str, aud: &str, azp: &str, tid: &str) -> Value {
         "azp": azp,
         "iat": now(),
         "exp": now() + 300,
+        "client_id": azp,
+        "jti": "issuer-test-token",
     })
 }
 

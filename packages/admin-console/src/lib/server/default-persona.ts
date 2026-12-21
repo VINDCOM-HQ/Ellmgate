@@ -4,6 +4,7 @@ import { agentPersonaTable, tenantTable } from "#schema"
 import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
 import { AppDefaultAgents } from "@vindcom/platform-core/schemas/app-default-agents"
 import { GATEWAY_PERSONA_COLUMNS, type GatewayPersonaRow } from "#lib/server/gateway-personas.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export const ORGANISATION_DEFAULT_AGENT = ManagedConfigV2.BuiltInPrimaryAgents[0]
 
@@ -25,7 +26,7 @@ export type DefaultPersonaRow = {
   readonly permission: Record<string, string | Record<string, string>> | null
 }
 
-const BUILT_IN_ORDER: readonly string[] = ManagedConfigV2.BuiltInAgents
+const BUILT_IN_ORDER: readonly string[] = ManagedConfigV2.BuiltInPrimaryAgents
 
 function fallbackRank(name: string): number {
   const index = BUILT_IN_ORDER.indexOf(name)
@@ -103,7 +104,7 @@ export type DefaultPersonaInputs = {
 }
 
 export async function loadDefaultPersonaInputs(tenantId: string): Promise<DefaultPersonaInputs | undefined> {
-  const [tenantRows, rows] = await Promise.all([
+  const [tenantRows, rows, paused] = await Promise.all([
     db()
       .select({
         defaultPersonaName: tenantTable.defaultPersonaName,
@@ -115,6 +116,7 @@ export async function loadDefaultPersonaInputs(tenantId: string): Promise<Defaul
       .where(eq(tenantTable.id, tenantId))
       .limit(1),
     db().select(GATEWAY_PERSONA_COLUMNS).from(agentPersonaTable).where(eq(agentPersonaTable.tenantId, tenantId)),
+    EditionLimitState.pausedPersonaIds(tenantId),
   ])
   const tenant = tenantRows[0]
   if (!tenant) return undefined
@@ -125,7 +127,10 @@ export async function loadDefaultPersonaInputs(tenantId: string): Promise<Defaul
       disabledNativeAgents: tenant.disabledNativeAgents ?? [],
       defaultAgents: tenant.defaultAgents,
     },
-    rows: rows.map((row) => ({ ...row, permission: row.permission ?? null })),
+    rows: EditionLimitState.withEffectiveEnabled(rows, paused).map((row) => ({
+      ...row,
+      permission: row.permission ?? null,
+    })),
   }
 }
 

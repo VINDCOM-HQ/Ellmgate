@@ -49,6 +49,7 @@ pub struct TrustSync {
 }
 
 struct EnterpriseSettings<'a> {
+    provider: &'a str,
     discovery_url: &'a str,
     audiences: &'a [String],
     tenant_directory_id: Option<&'a str>,
@@ -130,6 +131,7 @@ fn local_entry(wire: &WireIssuer) -> Result<Option<TrustedIssuer>, TrustSyncErro
 
 fn enterprise_settings(wire: &WireIssuer) -> Option<EnterpriseSettings<'_>> {
     let WireIssuer::Enterprise {
+        provider,
         discovery_url,
         audiences,
         tenant_directory_id,
@@ -142,6 +144,7 @@ fn enterprise_settings(wire: &WireIssuer) -> Option<EnterpriseSettings<'_>> {
         return None;
     };
     Some(EnterpriseSettings {
+        provider,
         discovery_url,
         audiences,
         tenant_directory_id: tenant_directory_id.as_deref(),
@@ -168,6 +171,9 @@ fn enterprise_entry(
     )?;
     Ok(
         TrustedIssuer::remote_with_cache(issuer, settings.audiences.to_vec(), identity, cache)
+            .with_access_token_profile(super::registry::AccessTokenProfile::for_provider(
+                settings.provider,
+            ))
             .with_required_claims(settings.required_claims.clone())
             .with_discovery_url(settings.discovery_url.to_string())
             .requiring_auth_time(settings.require_auth_time),

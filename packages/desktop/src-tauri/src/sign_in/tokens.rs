@@ -1,54 +1,74 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use desktop_oidc::OidcTokens;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{SignInFailure, SignInState};
+use super::SignInState;
 
 const REFRESH_LEAD_SECS: u64 = 5 * 60;
 const MAX_CLAIM_LEN: usize = 320;
 
-#[derive(Serialize, Deserialize)]
-struct StoredTokens {
-    access_token: String,
-    refresh_token: Option<String>,
-    id_token: Option<String>,
-    expires_at: u64,
+#[derive(Default)]
+pub(crate) struct SessionVault {
+    held: Mutex<Option<OidcTokens>>,
 }
 
-pub(crate) fn encode(tokens: &OidcTokens) -> Result<Vec<u8>, SignInFailure> {
-    serde_json::to_vec(&StoredTokens {
-        access_token: tokens.access_token.clone(),
-        refresh_token: tokens.refresh_token.clone(),
-        id_token: tokens.id_token.clone(),
-        expires_at: tokens.expires_at,
-    })
-    .map_err(|_| SignInFailure::KeystoreUnavailable)
+impl SessionVault {
+    pub(crate) const fn new() -> Self {
+        Self {
+            held: Mutex::new(None),
+        }
+    }
+
+    fn slot(&self) -> MutexGuard<'_, Option<OidcTokens>> {
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn keep(&self, tokens: &OidcTokens) {
+        *self.slot() = Some(tokens.clone());
+    }
+
+    pub(crate) fn current(&self) -> Option<OidcTokens> {
+        self.slot().clone()
+    }
+
+    pub(crate) fn replace(&self, previous: &OidcTokens, next: &OidcTokens) -> bool {
+        let mut slot = self.slot();
+        let still_held = slot
+            .as_ref()
+            .is_some_and(|held| same_tokens(held, previous));
+        if still_held {
+            *slot = Some(next.clone());
+        }
+        still_held
+    }
+
+    pub(crate) fn take(&self) -> Option<OidcTokens> {
+        self.slot().take()
+    }
 }
 
-pub(crate) fn decode(bytes: &[u8]) -> Option<OidcTokens> {
-    let stored: StoredTokens = serde_json::from_slice(bytes).ok()?;
-    Some(OidcTokens {
-        access_token: stored.access_token,
-        refresh_token: stored.refresh_token,
-        id_token: stored.id_token,
-        expires_at: stored.expires_at,
-    })
+fn same_tokens(left: &OidcTokens, right: &OidcTokens) -> bool {
+    left.access_token == right.access_token
+        && left.refresh_token == right.refresh_token
+        && left.id_token == right.id_token
+        && left.expires_at == right.expires_at
 }
 
-pub(crate) fn store(tokens: &OidcTokens) -> Result<(), SignInFailure> {
-    crate::credential_store::store_sign_in(&encode(tokens)?)
-        .map_err(|_| SignInFailure::KeystoreUnavailable)
+pub(crate) fn vault() -> &'static SessionVault {
+    static PROCESS: SessionVault = SessionVault::new();
+    &PROCESS
 }
 
-pub(crate) fn load() -> Result<Option<OidcTokens>, SignInFailure> {
-    crate::credential_store::read_sign_in()
-        .map(|stored| stored.as_deref().and_then(decode))
-        .map_err(|_| SignInFailure::KeystoreUnavailable)
-}
-
-pub(crate) fn forget() {
-    let _ = crate::credential_store::delete_sign_in();
+pub(crate) fn discard_saved() {
+    if crate::credential_store::discard_saved_sign_in().is_err() {
+        tracing::warn!(
+            event = "sign_in",
+            outcome = "saved_sign_in_not_discarded",
+            "a sign-in saved by an earlier version could not be removed"
+        );
+    }
 }
 
 pub(crate) use desktop_oidc::bearer_for;
@@ -120,15 +140,31 @@ mod tests {
     }
 
     #[test]
-    fn stored_tokens_round_trip_through_the_keystore_encoding() -> Result<(), SignInFailure> {
-        let original = tokens(Some(jwt(r#"{"sub":"u1"}"#)), 1_900_000_000);
-        let decoded = decode(&encode(&original)?).ok_or(SignInFailure::KeystoreUnavailable)?;
-        assert_eq!(decoded.access_token, "access");
-        assert_eq!(decoded.refresh_token.as_deref(), Some("refresh"));
-        assert_eq!(decoded.id_token, original.id_token);
-        assert_eq!(decoded.expires_at, 1_900_000_000);
-        assert!(decode(b"not json").is_none());
-        Ok(())
+    fn the_session_lives_only_in_the_vault_of_this_process() {
+        let first = SessionVault::new();
+        first.keep(&tokens(None, 1_900_000_000));
+        assert_eq!(
+            first.current().map(|held| held.access_token),
+            Some(String::from("access"))
+        );
+        let second = SessionVault::new();
+        assert!(second.current().is_none());
+    }
+
+    #[test]
+    fn signing_out_takes_the_session_and_a_late_refresh_cannot_restore_it() {
+        let vault = SessionVault::new();
+        let signed = tokens(None, 1_900_000_000);
+        let renewed = tokens(None, 1_900_000_600);
+        vault.keep(&signed);
+        assert!(vault.replace(&signed, &renewed));
+        assert_eq!(
+            vault.current().map(|held| held.expires_at),
+            Some(1_900_000_600)
+        );
+        assert!(vault.take().is_some());
+        assert!(!vault.replace(&renewed, &signed));
+        assert!(vault.current().is_none());
     }
 
     #[test]

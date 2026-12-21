@@ -4,6 +4,7 @@ export interface RecordedUsage {
   readonly userId: string
   readonly agentId: string | null
   readonly usageSource: string | null
+  readonly personaName: string | null
   readonly sessionId: string | null
   readonly traceId: string | null
   readonly model: string
@@ -22,6 +23,7 @@ const COMPARED_FIELDS = [
   "userId",
   "agentId",
   "usageSource",
+  "personaName",
   "sessionId",
   "traceId",
   "model",

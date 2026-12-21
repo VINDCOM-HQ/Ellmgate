@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test"
 import { WebuiNginx } from "./nginx-conf"
 
 const ENV = {
+  ELLMGATE_ENV: "development",
   VITE_ELLMGATE_GATEWAY_URL: "https://gateway.corp.example",
   VITE_ELLMGATE_ADMIN_CONSOLE_URL: "https://console.corp.example",
 }

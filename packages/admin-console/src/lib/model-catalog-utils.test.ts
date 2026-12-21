@@ -6,24 +6,60 @@ import {
   buildModelCatalogLinePoints,
   buildModelCatalogPieRings,
   buildModelCatalogSummaryLine,
+  chartShortLabel,
   countModelsByCatalogFilter,
+  MODEL_CATALOG_CARDS,
+  MODEL_TYPE_CHOICES,
   matchesCatalogFilter,
   modelCatalogBarHeightPercent,
   modelCatalogBarSlotClass,
   modelCatalogChartViewLabel,
   modelTypeBadgeVariant,
+  modelTypeChoice,
   modelTypeLabel,
 } from "./model-catalog-utils"
 
 describe("model catalog utils", () => {
   it("labels known model types", () => {
-    expect(modelTypeLabel("llm")).toBe("LLM / Chat")
-    expect(modelTypeLabel("embedding")).toBe("Embedding")
+    expect(modelTypeLabel("llm")).toBe("Chat")
+    expect(modelTypeLabel("embedding")).toBe("Embeddings")
+  })
+
+  it("offers chat and embeddings as the only model type choices, labelled like the filters", () => {
+    expect(MODEL_TYPE_CHOICES.map((choice) => choice.id)).toEqual(["llm", "embedding"])
+    const selectable = MODEL_CATALOG_CARDS.filter((card) => card.selectable && card.id !== "all")
+    expect(MODEL_TYPE_CHOICES.map((choice) => choice.label)).toEqual(selectable.map((card) => card.label))
+  })
+
+  it("explains that a chat model writes replies and every deployment needs one", () => {
+    const chat = modelTypeChoice("llm")
+    expect(chat?.summary).toContain("Writes replies")
+    expect(chat?.usedBy).toContain("Every deployment needs at least one")
+  })
+
+  it("explains what an embeddings model does, what uses it and that it never chats", () => {
+    const embeddings = modelTypeChoice("embedding")
+    expect(embeddings?.summary).toContain("Turns text into numbers")
+    expect(embeddings?.summary).toContain("It never chats")
+    expect(embeddings?.usedBy).toContain("Enterprise wiki")
+    expect(embeddings?.usedBy).toContain("integration key")
+    expect(embeddings?.usedBy).toContain("Agents and the WebUI never use it")
+    expect(embeddings?.usedBy).toContain("Most deployments do not need one")
+  })
+
+  it("has no choice for model types that cannot be added", () => {
+    expect(modelTypeChoice("reranker")).toBeUndefined()
+  })
+
+  it("shortens chart labels to their first word", () => {
+    expect(chartShortLabel("Chat")).toBe("Chat")
+    expect(chartShortLabel("Embeddings")).toBe("Embeddings")
+    expect(chartShortLabel("Speech-to-Text")).toBe("STT")
   })
 
   it("maps model types to badge variants", () => {
     expect(modelTypeBadgeVariant("llm")).toBe("blue")
-    expect(modelTypeBadgeVariant("embedding")).toBe("purple")
+    expect(modelTypeBadgeVariant("embedding")).toBe("cyan")
     expect(modelTypeBadgeVariant("reranker")).toBe("green")
   })
 
@@ -53,7 +89,7 @@ describe("model catalog utils", () => {
     expect(llm?.sharePercent).toBe(67)
     expect(embedding?.count).toBe(1)
     expect(embedding?.sharePercent).toBe(33)
-    expect(llm?.colorClass).toBe("bg-blue-500")
+    expect(llm?.colorClass).toBe("bg-[var(--chart-1)]")
   })
 
   it("builds bar columns with relative heights", () => {
@@ -75,7 +111,7 @@ describe("model catalog utils", () => {
       { modelType: "embedding" },
     ])
     expect(buildModelCatalogSummaryLine(segments, 3, "all")).toContain("3 models configured")
-    expect(buildModelCatalogSummaryLine(segments, 3, "llm")).toContain("Filtered to LLM / Chat")
+    expect(buildModelCatalogSummaryLine(segments, 3, "llm")).toContain("Filtered to Chat")
   })
 
   it("uses wider fixed slots for small column counts", () => {

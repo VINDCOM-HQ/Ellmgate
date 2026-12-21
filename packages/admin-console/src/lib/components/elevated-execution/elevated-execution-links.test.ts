@@ -39,7 +39,7 @@ const enrolled = { agentType: "tui", enrollmentActivationId: DEVICE, userId: USE
 describe("elevatedShortcutHref", () => {
   it("links to the elevated execution page with the device and person of the row", () => {
     const href = elevatedShortcutHref(enrolled, MANAGER)
-    expect(href).toBe(`/elevated-execution?${PRESELECT_DEVICE_PARAM}=${DEVICE}&${PRESELECT_PERSON_PARAM}=${USER}`)
+    expect(href).toBe(`/elevated-execution/new?${PRESELECT_DEVICE_PARAM}=${DEVICE}&${PRESELECT_PERSON_PARAM}=${USER}`)
   })
 
   it("names the shortcut as a menu action that opens a form", () => {
@@ -63,7 +63,7 @@ describe("elevatedShortcutHref", () => {
 
   it("leaves the person out when the row has no valid user id", () => {
     expect(elevatedShortcutHref({ ...enrolled, userId: "" }, MANAGER)).toBe(
-      `/elevated-execution?${PRESELECT_DEVICE_PARAM}=${DEVICE}`,
+      `/elevated-execution/new?${PRESELECT_DEVICE_PARAM}=${DEVICE}`,
     )
   })
 })

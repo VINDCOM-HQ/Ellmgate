@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import type { z } from "zod"
 import { readCappedText } from "@vindcom/platform-core/http/capped-body"
 import { consoleUserAgent } from "../console-user-agent"
@@ -23,4 +24,9 @@ export async function readKeyProviderReply<T>(response: Response, schema: z.ZodT
   const parsed = schema.safeParse(parsedJson(text))
   if (!parsed.success) throw new Error(`${provider} returned an unreadable reply`)
   return parsed.data
+}
+
+export function fetchKeyProvider(client: typeof fetch, url: string, init: RequestInit): Promise<Response> {
+  requireHttpTransport(url)
+  return client(url, { ...init, redirect: "error" })
 }

@@ -1,7 +1,7 @@
 use ellmgate_engine_api::launch::{
     SERVER_PASSWORD_BYTES, SERVER_PASSWORD_ENV, SERVER_USERNAME, SERVER_USERNAME_ENV,
     TCP_SERVE_ARGUMENTS, UNIX_ANNOUNCE_PREFIX, announce_line, launch_password, listening_port,
-    loopback_url,
+    listening_url, loopback_url,
 };
 use serde_json::Value;
 
@@ -52,6 +52,12 @@ fn the_announce_line_is_read_exactly_as_published() {
     for entry in contract["announce"]["valid"].as_array().expect("valid") {
         let line = entry["line"].as_str().expect("line");
         let port = entry["port"].as_u64().expect("port");
+        let address = line.strip_prefix("ellmgate engine listening on ").unwrap();
+        assert_eq!(listening_url(line, true).as_deref(), Some(address));
+        assert_eq!(
+            listening_url(line, false).as_deref(),
+            address.starts_with("https://").then_some(address)
+        );
         assert_eq!(listening_port(line).map(u64::from), Some(port), "{line}");
         assert_eq!(
             listening_port(&format!("{line}\r")).map(u64::from),
@@ -60,6 +66,7 @@ fn the_announce_line_is_read_exactly_as_published() {
     }
     for line in strings(&contract["announce"]["invalid"]) {
         assert_eq!(listening_port(line), None, "{line}");
+        assert_eq!(listening_url(line, true), None, "{line}");
     }
 }
 
@@ -95,5 +102,60 @@ fn the_engine_prints_the_line_launchers_read() {
         Some(4096)
     );
     assert!(announce_line("unix:/run/engine.sock").starts_with(UNIX_ANNOUNCE_PREFIX));
-    assert_eq!(loopback_url(4096), "http://127.0.0.1:4096");
+}
+
+#[test]
+fn listener_transport_requires_explicit_development_and_no_tls_material() {
+    const EXPECTED: &str = "ELLMGATE_TEST_LISTENER_SCHEME";
+    if let Ok(scheme) = std::env::var(EXPECTED) {
+        assert_eq!(loopback_url(4096), format!("{scheme}://127.0.0.1:4096"));
+        return;
+    }
+    let development_scheme = if cfg!(debug_assertions) {
+        "http"
+    } else {
+        "https"
+    };
+    for (mode, node_env, cert, key, scheme) in [
+        (None, None, false, false, "https"),
+        (Some("development"), None, false, false, development_scheme),
+        (
+            Some("development"),
+            Some("production"),
+            false,
+            false,
+            "https",
+        ),
+        (Some("development"), None, true, false, "https"),
+        (Some("development"), None, false, true, "https"),
+        (Some("development"), None, true, true, "https"),
+    ] {
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child
+            .args([
+                "--exact",
+                "listener_transport_requires_explicit_development_and_no_tls_material",
+            ])
+            .env_remove("ELLMGATE_ENV")
+            .env_remove("NODE_ENV")
+            .env_remove("ELLMGATE_ENGINE_TLS_CERT_FILE")
+            .env_remove("ELLMGATE_ENGINE_TLS_KEY_FILE")
+            .env(EXPECTED, scheme);
+        if let Some(mode) = mode {
+            child.env("ELLMGATE_ENV", mode);
+        }
+        if let Some(node_env) = node_env {
+            child.env("NODE_ENV", node_env);
+        }
+        if cert {
+            child.env("ELLMGATE_ENGINE_TLS_CERT_FILE", "fixture-cert");
+        }
+        if key {
+            child.env("ELLMGATE_ENGINE_TLS_KEY_FILE", "fixture-key");
+        }
+        assert!(
+            child.output().unwrap().status.success(),
+            "{mode:?} {node_env:?} {cert} {key}"
+        );
+    }
 }

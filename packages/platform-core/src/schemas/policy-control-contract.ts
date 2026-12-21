@@ -110,6 +110,9 @@ export namespace PolicyControlContract {
     "script_block_read_only",
     "set_display_only",
     "test_expression_safe",
+    "pager_no_commands",
+    "runs_listed_read_command",
+    "for_body_read_only",
   ] as const
 
   const optionNames = z.array(z.string().regex(/^-{1,2}[A-Za-z0-9@][A-Za-z0-9-]*$/))
@@ -140,6 +143,9 @@ export namespace PolicyControlContract {
     maxOperands: z.number().int().min(0).optional(),
     operandRule: z.enum(OPERAND_RULES).optional(),
     examples: Examples,
+    get subcommands(): z.ZodOptional<z.ZodArray<typeof Program>> {
+      return z.array(Program).min(1).optional()
+    },
   })
   export type Program = z.infer<typeof Program>
 

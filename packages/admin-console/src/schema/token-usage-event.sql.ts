@@ -22,6 +22,7 @@ export const tokenUsageEventTable = pgTable(
     membershipId: uuid("membership_id").references(() => userDepartmentMembershipTable.id, { onDelete: "set null" }),
     sessionId: varchar("session_id", { length: 255 }),
     usageSource: varchar("usage_source", { length: 32 }),
+    personaName: varchar("persona_name", { length: 128 }),
     traceId: varchar("trace_id", { length: 255 }),
     idempotencyKey: varchar("idempotency_key", { length: 255 }),
     model: varchar("model", { length: 255 }).notNull(),

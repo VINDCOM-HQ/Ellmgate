@@ -1,69 +1,84 @@
 import { describe, expect, test } from "bun:test"
+import { timestampOf, type SessionSearchHit, type SessionSearchRequest } from "@ellmgate-ai/sdk"
 import { createSessionSearch } from "./session-search"
 
-function setup(listing: Record<string, Array<{ id: string; title: string }>>, fail: readonly string[] = []) {
-  const calls: string[] = []
-  const search = createSessionSearch({
-    directories: () => Object.keys(listing),
-    describe: (directory) => `in ${directory}`,
-    list: async (directory) => {
-      calls.push(directory)
-      if (fail.includes(directory)) throw new Error("boom")
-      return listing[directory] ?? []
+const match = { messageId: "message", blockId: "block", excerpt: "The approved forecast" }
+const timestamp = timestampOf(Date.parse("2026-01-01T00:00:00.000Z"))
+
+function hit(id: string, workspacePath = "/a", archived = false): SessionSearchHit {
+  return {
+    session: {
+      id,
+      workspacePath,
+      workspaceId: "workspace",
+      slug: id,
+      engineVersion: "1.0.0",
+      title: "Chat " + id,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      archivedAt: archived ? timestamp : undefined,
     },
-  })
-  return { search, calls }
+    textMatch: match,
+  }
 }
 
-describe("createSessionSearch", () => {
-  test("returns nothing for a blank query", () => {
-    const { search, calls } = setup({ "/a": [{ id: "1", title: "One" }] })
-    expect(search("  ")).toEqual([])
-    expect(calls).toEqual([])
+const setup = (fetch: Parameters<typeof createSessionSearch>[0]["fetch"]) =>
+  createSessionSearch({
+    root: () => "/a",
+    describe: (directory) => directory,
+    directoryFor: (path) => (path === "/a" ? path : undefined),
+    untitled: () => "Untitled",
+    fetch,
   })
 
-  test("merges every workspace, labels each hit and drops duplicates", async () => {
-    const { search } = setup({
-      "/a": [
-        { id: "1", title: "One" },
-        { id: "1", title: "One again" },
-      ],
-      "/b": [{ id: "2", title: "Two" }],
+describe("header chat search", () => {
+  test("searches both archive states within the project and retains exact message targets", async () => {
+    const requests: { root: string; request: SessionSearchRequest }[] = []
+    const search = setup(async (root, request) => {
+      requests.push({ root, request })
+      return {
+        data: request.archived
+          ? [hit("archived", "/a", true)]
+          : [hit("open"), hit("other", "/b"), hit("wrong-state", "/a", true)],
+        nextCursor: null,
+      }
     })
-    expect(await search("o")).toEqual([
-      { id: "1", title: "One", description: "in /a", directory: "/a" },
-      { id: "2", title: "Two", description: "in /b", directory: "/b" },
+    expect(search.search(" ")).toEqual({ hits: [], hasMore: false })
+    const result = await search.search(" forecast ")
+    expect(result.hits.map((item) => item.id)).toEqual(["open", "archived"])
+    expect(result.hits[0]?.textMatch).toEqual(match)
+    expect(result.hasMore).toBe(false)
+    expect(requests.map(({ root, request }) => [root, request.query, request.archived])).toEqual([
+      ["/a", "forecast", false],
+      ["/a", "forecast", true],
     ])
   })
 
-  test("caches results until the query is cleared", async () => {
-    const { search, calls } = setup({ "/a": [{ id: "1", title: "One" }] })
-    await search("o")
-    expect(search("on")).toEqual([{ id: "1", title: "One", description: "in /a", directory: "/a" }])
-    expect(calls).toEqual(["/a"])
-    search("")
-    await search("o")
-    expect(calls).toEqual(["/a", "/a"])
+  test("continues at the last cursor after a bounded search and preserves earlier hits", async () => {
+    const search = setup(async (_root, request) => {
+      if (request.archived) return { data: [], nextCursor: null }
+      const cursor = Number(request.cursor ?? "0")
+      return {
+        data: cursor === 0 ? [hit("first")] : cursor === 5 ? [hit("last")] : [],
+        nextCursor: cursor === 5 ? null : String(cursor + 1),
+      }
+    })
+    expect((await search.search("forecast")).hits.map((item) => item.id)).toEqual(["first"])
+    expect(await search.more()).toMatchObject({ hits: [{ id: "first" }], hasMore: true })
+    const result = await search.more()
+    expect(result.hits.map((item) => item.id)).toEqual(["first", "last"])
+    expect(result.hasMore).toBe(false)
   })
 
-  test("shares an in-flight request", async () => {
-    const { search, calls } = setup({ "/a": [{ id: "1", title: "One" }] })
-    const first = search("o")
-    const second = search("on")
-    expect(second).toBe(first)
-    await first
-    expect(calls).toEqual(["/a"])
-  })
-
-  test("discards results that arrive after the query was cleared", async () => {
-    const { search } = setup({ "/a": [{ id: "1", title: "One" }] })
-    const pending = search("o")
-    search("")
-    expect(await pending).toEqual([])
-  })
-
-  test("treats a failing workspace as empty", async () => {
-    const { search } = setup({ "/a": [{ id: "1", title: "One" }], "/b": [] }, ["/b"])
-    expect(await search("o")).toHaveLength(1)
+  test("cancels prior work when the query changes", async () => {
+    const calls: string[] = []
+    const search = setup(async (_root, request) => {
+      calls.push(request.query)
+      return { data: [], nextCursor: null }
+    })
+    const previous = search.search("old")
+    await search.search("new")
+    expect(await previous).toEqual({ hits: [], hasMore: false })
+    expect(calls).toEqual(["new", "new"])
   })
 })

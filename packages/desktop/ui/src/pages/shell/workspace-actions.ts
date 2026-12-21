@@ -75,7 +75,7 @@ export function createWorkspaceActions(deps: ActionDeps) {
       return false
     }
     const after = withoutSubtree(before, session.id)
-    setChild("session", after)
+    setChild("session", (current) => withoutSubtree(current, session.id))
     const route = deps.route()
     const viewed = route.id
     const viewingRemoved =

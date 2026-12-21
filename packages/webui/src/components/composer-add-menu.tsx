@@ -39,14 +39,16 @@ const SUB_PANEL_PAD_PX = 6
 const Z_MAIN = 2147483620
 const Z_SUB = 2147483630
 
-function ComposerAddMenuTriggerHint(): JSX.Element {
+function ComposerAddMenuTriggerHint(props: { canAddFiles: boolean }): JSX.Element {
   return (
     <div class="flex flex-col gap-2 text-left">
       <span class="text-[12px] font-semibold leading-snug text-[var(--webui-portal-surface-text)]">
         {COMPOSER_ADD_MENU_HINT_TITLE}
       </span>
       <ul class="m-0 list-none space-y-1 pl-0 text-[11px] font-normal leading-snug text-[rgba(255,255,255,0.82)]">
-        <For each={[...COMPOSER_ADD_MENU_HINT_ITEMS]}>{(item) => <li>{item}</li>}</For>
+        <For each={props.canAddFiles ? COMPOSER_ADD_MENU_HINT_ITEMS : COMPOSER_ADD_MENU_HINT_ITEMS.slice(1)}>
+          {(item) => <li>{item}</li>}
+        </For>
       </ul>
     </div>
   )
@@ -111,6 +113,7 @@ function MenuGlyph(props: { body: string; class?: string; size?: number }): JSX.
 
 export type ComposerAddMenuProps = {
   disabled: boolean
+  canAddFiles: Accessor<boolean>
   onAddFiles: () => void
   styleChoice: Accessor<ComposerStyleValue>
   setStyleChoice: (v: ComposerStyleValue) => void
@@ -144,6 +147,7 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
   }
 
   createEffect(() => {
+    props.canAddFiles()
     if (!open()) {
       setSubmenu(null)
       return
@@ -222,7 +226,7 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
   return (
     <>
       <Tooltip
-        content={<ComposerAddMenuTriggerHint />}
+        content={<ComposerAddMenuTriggerHint canAddFiles={props.canAddFiles()} />}
         placement="top"
         openDelay={320}
         closeDelay={80}
@@ -273,20 +277,22 @@ export function ComposerAddMenu(props: ComposerAddMenuProps) {
               "z-index": String(Z_MAIN),
             }}
           >
-            <button
-              type="button"
-              role="menuitem"
-              class={ROW}
-              onClick={() => {
-                props.onAddFiles()
-                setOpen(false)
-              }}
-            >
-              <MenuGlyph body={ICON_PAPERCLIP} />
-              <span class="flex-1 text-left">{COMPOSER_ADD_MENU_LABELS.files}</span>
-            </button>
+            <Show when={props.canAddFiles()}>
+              <button
+                type="button"
+                role="menuitem"
+                class={ROW}
+                onClick={() => {
+                  props.onAddFiles()
+                  setOpen(false)
+                }}
+              >
+                <MenuGlyph body={ICON_PAPERCLIP} />
+                <span class="flex-1 text-left">{COMPOSER_ADD_MENU_LABELS.files}</span>
+              </button>
 
-            <div class="my-1.5 h-px border-0 bg-border" />
+              <div class="my-1.5 h-px border-0 bg-border" />
+            </Show>
 
             <button
               type="button"

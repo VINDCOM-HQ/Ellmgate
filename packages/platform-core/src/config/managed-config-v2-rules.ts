@@ -1,11 +1,27 @@
 import type { ManagedConfigV2 } from "./managed-config-v2"
+import { AgentHarness } from "../schemas/agent-harness"
 
 type Body = ManagedConfigV2.Body
 type Issue = ManagedConfigV2.Issue
 type PolicyRule = ManagedConfigV2.PolicyRule
 type Persona = ManagedConfigV2.Persona
 
-export const BUILT_IN_AGENTS = ["build", "plan", "general", "explore", "title", "summary", "compaction"] as const
+export const BUILT_IN_AGENTS = [
+  "build",
+  "plan",
+  "spec",
+  "harness",
+  "general",
+  "explore",
+  "orchestrator",
+  "security-review",
+  "code-review",
+  "test-writer",
+  "documentation",
+  "title",
+  "summary",
+  "compaction",
+] as const
 export const BUILT_IN_PRIMARY_AGENTS = ["build", "plan"] as const
 
 const EFFORT_ORDER = ["off", "low", "medium", "high", "max"] as const
@@ -201,6 +217,20 @@ function effortIssues(config: Body, prefix: string): Issue[] {
     : []
 }
 
+function checkScriptIssues(harness: AgentHarness.Definition, base: string): Issue[] {
+  const mismatched = AgentHarness.mismatchedDigests(harness).map((index) =>
+    issue(`${base}/${index}/digest`, "digest_mismatch", "the digest is not the SHA-256 of the content"),
+  )
+  const names = (harness.checkScripts ?? []).map((script) => script.name)
+  return [...mismatched, ...duplicates(names, base, "name")]
+}
+
+function harnessIssues(config: Body, prefix: string): Issue[] {
+  return config.personas.flatMap((persona, index) =>
+    persona.harness ? checkScriptIssues(persona.harness, `${prefix}/personas/${index}/harness/checkScripts`) : [],
+  )
+}
+
 export function semanticIssues(config: Body, prefix: string): Issue[] {
   return [
     ...nonEmpty(config.version, `${prefix}/version`),
@@ -213,5 +243,6 @@ export function semanticIssues(config: Body, prefix: string): Issue[] {
     ...defaultAgentIssues(config, prefix),
     ...commandAgentIssues(config, prefix),
     ...effortIssues(config, prefix),
+    ...harnessIssues(config, prefix),
   ]
 }

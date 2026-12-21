@@ -8,6 +8,7 @@ import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
 import { assertPersonaNotConsoleAssistant } from "#lib/server/assistant-persona.ts"
 import { GATEWAY_PERSONA_COLUMNS, toGatewayPersona } from "#lib/server/gateway-personas.ts"
 import { internalData } from "#lib/server/internal-reply.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 import type { RequestHandler } from "./$types"
 
 export const GET: RequestHandler = async ({ request, params }) => {
@@ -32,7 +33,9 @@ export const GET: RequestHandler = async ({ request, params }) => {
 
     await assertPersonaNotConsoleAssistant(tenantId, persona.name)
 
-    return internalData("gateway.personas.byId", toGatewayPersona(persona))
+    const paused = await EditionLimitState.pausedPersonaIds(tenantId)
+    const [effective] = EditionLimitState.withEffectiveEnabled([persona], paused)
+    return internalData("gateway.personas.byId", toGatewayPersona(effective ?? persona))
   } catch (e) {
     return handleError(e)
   }

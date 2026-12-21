@@ -26,10 +26,12 @@ export function parseGatewayUrl(raw: unknown, policy: GatewayUrlPolicy): string 
         "set the env var to the gateway's base URL.",
     )
   }
-  if (!AuthMode.isSecureUrl(trimmed, policy.allowLoopbackHttp)) {
+  const http = /^http:/i.test(trimmed)
+  const literalLoopback = /^http:\/\/(?:127(?:\.(?:0|[1-9]\d{0,2})){3}|\[::1\])(?=[:/?#]|$)/i.test(trimmed)
+  if (!AuthMode.isSecureUrl(trimmed, policy.allowLoopbackHttp) || (http && !literalLoopback)) {
     throw new GatewayUrlMissingError(
       "VITE_ELLMGATE_GATEWAY_URL must be an https URL without credentials " +
-        "(http is accepted only for a loopback address in development).",
+        "(http requires an explicit opt-in and a numeric loopback address in development).",
     )
   }
   return trimmed
@@ -40,7 +42,7 @@ let cached: string | null = null
 export function getGatewayUrl(): string {
   if (cached === null)
     cached = parseGatewayUrl(WebuiSettings.read("VITE_ELLMGATE_GATEWAY_URL"), {
-      allowLoopbackHttp: import.meta.env.DEV === true,
+      allowLoopbackHttp: WebuiSettings.allowsLoopbackHttp(),
     })
   return cached
 }

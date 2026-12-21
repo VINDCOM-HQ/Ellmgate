@@ -17,6 +17,7 @@ import { requestClientAddress } from "#lib/server/client-address.ts"
 import { ConsoleAccess } from "#lib/server/console-access.ts"
 import { consoleSignInRefusal } from "./console-access-refusal"
 import { CONSOLE_SUBJECT_SPACE } from "#lib/server/subject-space.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const SESSION_LIFETIME_SECONDS = 8 * 60 * 60
 
@@ -85,7 +86,7 @@ async function expiredTemporaryPassword(identity: VerifiedIdentity, clientIp: st
 }
 
 function sessionGroups(identity: VerifiedIdentity): string[] {
-  return identity.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : []
+  return ReservedGroups.forSubject({ isOwner: identity.isOwner, externalGroups: [] })
 }
 
 async function openSession(cookies: Cookies, identity: VerifiedIdentity, clientIp: string): Promise<void> {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SandboxPolicy } from "@vindcom/platform-core/security/sandbox-policy"
 
-const pageSource = readFileSync(join(import.meta.dir, "+page.svelte"), "utf8")
+const pageSource = readFileSync(join(import.meta.dir, "Configuration.svelte"), "utf8")
 const strict = { mode: "strict" as const, allowNetwork: false, allowHosts: [], allowPaths: [] }
 const off = { mode: "off" as const, allowNetwork: true, allowHosts: [], allowPaths: [] }
 

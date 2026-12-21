@@ -29,7 +29,7 @@ describe("forceFreshSignIn", () => {
     const steps: string[] = []
     await forceFreshSignIn({
       dropBearer: () => void steps.push("drop-bearer"),
-      clearStoredTokens: async () => {
+      forgetSession: async () => {
         steps.push("clear-tokens")
         throw new Error("secret storage unavailable")
       },
@@ -62,7 +62,7 @@ describe("handleReauthentication", () => {
       steps,
       actions: {
         dropBearer: () => void steps.push("drop-bearer"),
-        clearStoredTokens: async () => void steps.push("clear-tokens"),
+        forgetSession: async () => void steps.push("clear-tokens"),
         requireFreshSignIn: () => void steps.push("require-fresh"),
         askToSignIn: () => void steps.push("ask"),
         explainSignInNotAccepted: (message: string) => void steps.push(`explain:${message}`),

@@ -294,7 +294,7 @@ pub(super) async fn run_agentic_loop(
         let mut step = params.clone();
         step.history = history.clone();
         step.tools = Some(tools.clone());
-        step.agent_tool_registry = None;
+        step.agent_tool_registry = Some(Arc::clone(&registry));
 
         let mut outcome = start_step_stream(
             step,
@@ -324,6 +324,11 @@ pub(super) async fn run_agentic_loop(
         }
 
         history.push(ChatMessage {
+            reasoning: params
+                .providers
+                .get(&params.selected.provider_id)
+                .filter(|provider| provider.supports_reasoning_history())
+                .and(outcome.reasoning.clone()),
             role: MessageRole::Assistant,
             content: outcome.text.clone(),
             tool_calls: Some(outcome.tool_calls.clone()),
@@ -414,6 +419,7 @@ pub(super) async fn run_agentic_loop(
                 warn!(error = %e, tool_call_id = %record.tool_call_id, "persist tool event failed");
             }
             history.push(ChatMessage {
+                reasoning: None,
                 role: MessageRole::Tool,
                 content: tool_content,
                 tool_calls: None,
@@ -483,6 +489,8 @@ pub(crate) fn policy_ended_outcome(
     policy_hold: Option<ellmgate_gateway_api::sessions::PolicyHold>,
 ) -> BufferedChatOutcome {
     BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         tool_calls: Vec::new(),
         finish_reason: end.finish_reason().to_string(),
         refusal_class: Some(
@@ -550,9 +558,16 @@ pub(super) async fn finish_agentic_sse(
             emit_native_sse(
                 sse_tx,
                 TurnEvent::Done(TurnFinished {
-                    finish_reason: turn_finish_reason(&outcome.finish_reason),
                     refusal_class: outcome.refusal_class.clone(),
                     policy_hold: outcome.policy_hold.clone(),
+                    ..native_finished(
+                        &outcome.finish_reason,
+                        params.caller.include_assistant_message_id
+                            && !outcome.errored
+                            && outcome.refusal_class.is_none()
+                            && matches!(outcome.outcome, AuditOutcome::Success),
+                        outcome.assistant_message_id,
+                    )
                 }),
             )
             .await;
@@ -626,6 +641,7 @@ pub(crate) async fn run_agentic_response(
         let json = compat::openai_chat_completion(
             &meta,
             &outcome.text,
+            outcome.reasoning.as_ref().map(|value| value.as_str()),
             &outcome.tool_calls,
             &outcome.wire_usage(),
             finish_reason,

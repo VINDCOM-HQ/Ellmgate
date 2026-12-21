@@ -82,7 +82,7 @@
     margin-top: 1rem;
     background: none;
     border: none;
-    color: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 80%, white);
+    color: color-mix(in srgb, var(--ellmgate-primary) 80%, var(--ellmgate-text));
     font-size: 0.8125rem;
     cursor: pointer;
     text-decoration: underline;

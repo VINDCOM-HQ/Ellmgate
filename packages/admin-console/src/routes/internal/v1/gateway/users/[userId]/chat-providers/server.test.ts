@@ -2,6 +2,10 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { FOREIGN_TENANT_ID, HOME_TENANT_ID, createFakeDb } from "#lib/server/route-access.test-fixture.ts"
 import { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 const PRINCIPAL = "d1000000-0000-4000-8000-000000000001"
 const ROLE = "c1000000-0000-4000-8000-000000000001"
@@ -31,7 +35,9 @@ const fake = createFakeDb(tables)
 let serviceAuthorised = true
 let matchedRoleIds: string[] = []
 let resolvedSubject: string | null = "idp-subject"
+let resolvedOwner = false
 const principalsSeen: Array<string | null> = []
+const groupsSeen: Array<readonly string[]> = []
 
 const modelsDev = {
   openai: {
@@ -89,15 +95,20 @@ mock.module("#lib/server/gateway-tenant.ts", () => ({
   gatewayDeploymentTenantId: async () => HOME_TENANT_ID,
 }))
 mock.module("#lib/server/principal-subject.ts", () => ({
-  resolveIdpSubjectForPrincipal: async (_tenantId: string, principal: string | null) => {
+  resolveCallerPrincipal: async (_tenantId: string, principal: string | null) => {
     principalsSeen.push(principal)
-    return principal === null ? null : resolvedSubject
+    return principal === null
+      ? { subjectId: null, isOwner: false }
+      : { subjectId: resolvedSubject, isOwner: resolvedOwner }
   },
 }))
 const actualRoleResolution = await import("#lib/server/subject-role-resolution.ts")
 mock.module("#lib/server/subject-role-resolution.ts", () => ({
   ...actualRoleResolution,
-  matchRolesForTenantSubject: async () => matchedRoleIds.map((id) => ({ id })),
+  matchRolesForTenantSubject: async (input: { groups: readonly string[] }) => {
+    groupsSeen.push(input.groups)
+    return matchedRoleIds.map((id) => ({ id }))
+  },
 }))
 mock.module("#lib/server/secret-fields.ts", () => ({
   readTenantField: async <T>(enc: string | null, _tenantId: string, fallback: T): Promise<T> =>
@@ -131,7 +142,9 @@ describe("gateway chat-providers list", () => {
     serviceAuthorised = true
     matchedRoleIds = []
     resolvedSubject = "idp-subject"
+    resolvedOwner = false
     principalsSeen.length = 0
+    groupsSeen.length = 0
     tables.llm_config = [
       llmRow(HOME_TENANT_ID, "openai", "gpt-old"),
       llmRow(HOME_TENANT_ID, "openai", "gpt-5"),
@@ -202,6 +215,23 @@ describe("gateway chat-providers list", () => {
 
   it("names each provider's auth type for a resolved user", async () => {
     expect(authTypes(await catalogue())).toEqual({ openai: "api_key", mistral: "api_key" })
+  })
+
+  it("drops the reserved owner group, in any spelling, from a non-owner's forwarded groups", async () => {
+    const response = await chatProviders(PRINCIPAL, {
+      headers: { "x-user-groups": `${ReservedGroups.LOCAL_ADMIN_GROUP}, LOCAL_ADMIN_GROUP ,Local_Admin_Group\t,eng` },
+    })
+    expect(response.status).toBe(200)
+    expect(groupsSeen).toEqual([["eng"]])
+  })
+
+  it("keeps the owner group for the owner, from the owner flag", async () => {
+    resolvedOwner = true
+    const response = await chatProviders(PRINCIPAL, {
+      headers: { "x-user-groups": `${ReservedGroups.LOCAL_ADMIN_GROUP},eng` },
+    })
+    expect(response.status).toBe(200)
+    expect(groupsSeen).toEqual([[ReservedGroups.LOCAL_ADMIN_GROUP, "eng"]])
   })
 
   it("names no auth type when the principal has no IdP subject", async () => {

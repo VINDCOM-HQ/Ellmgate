@@ -26,9 +26,20 @@ on:
       - packaging/mdm/common/ellmgate-log-folder.sh
       - .github/workflows/local-storage-security.yml
   workflow_dispatch:
+    inputs:
+      protected_storage_only:
+        description: Run only the protected storage matrix
+        required: false
+        type: boolean
+        default: false
+      protected_storage_runner:
+        description: Runner to retry for protected storage
+        type: choice
+        default: all
+        options: [all, ubuntu-24.04, macos-26, macos-26-intel, windows-2022]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.protected_storage_runner || 'automatic' }}
   cancel-in-progress: true
 
 permissions:
@@ -39,8 +50,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26, macos-26-intel, windows-2022]
+        os: ${{ fromJSON(
+          inputs.protected_storage_runner != '' && inputs.protected_storage_runner != 'all'
+          && format('["{0}"]', inputs.protected_storage_runner)
+          || '["ubuntu-24.04","macos-26","macos-26-intel","windows-2022"]'
+          ) }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,8 +94,11 @@ jobs:
       - name: Engine storage and identity controls
         run: |
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib storage::tests
-          cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib host_identity::tests
+      - name: Runtime authentication against loopback fixtures
+        env:
+          ELLMGATE_ENV: development
+        run: cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib runtime_auth::tests
       - name: Bot host foundations (no first-use trust, bot mode, serve drain)
         run: |
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib config_trust::bot_tests
@@ -113,6 +132,8 @@ jobs:
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib retention::tests
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --lib api_v1::tests::sessions
       - name: Machine attestation key and per-user device key flows
+        env:
+          ELLMGATE_ENV: development
         run: cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --all-features --lib "enrollment::"
       - name: Windows clippy for the CNG machine attestation key and the engine
         if: runner.os == 'Windows'
@@ -127,8 +148,10 @@ jobs:
           cargo test --locked --manifest-path packages/ellmgate-engine/Cargo.toml --all-features --lib mak_cng -- --ignored
 
   machine-log-folder-helper:
+    if: github.event_name != 'workflow_dispatch' || !inputs.protected_storage_only
     name: Machine log folder helper in Linux containers
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       RUST_TARGET: x86_64-unknown-linux-gnu
       BUILD_IMAGE: almalinux:8.10-20261114@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342

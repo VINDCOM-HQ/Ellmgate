@@ -1,4 +1,4 @@
-import { fetch } from "undici"
+import { fetchEngine } from "../panel/engine-fetch"
 import { zClientAuditEventBatch, zClientAuditKind } from "@ellmgate-ai/sdk/engine-zod"
 import type { z } from "zod"
 import type { AgentConnection } from "../panel/agent-server"
@@ -37,7 +37,7 @@ export namespace ClientAudit {
   }
 
   export const sendBatch: Send = async (connection, batch) => {
-    const response = await fetch(engineUrl(connection, PATH), {
+    const response = await fetchEngine(engineUrl(connection, PATH), {
       method: "POST",
       headers: engineHeadersWithoutWorkspace(connection, {
         Accept: "application/json",

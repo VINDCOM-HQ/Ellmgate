@@ -1,6 +1,7 @@
 mod budget;
 mod catalogue_wire;
 mod client;
+mod client_execution;
 mod identity;
 mod managed_policies;
 mod model_inputs;
@@ -14,6 +15,7 @@ mod wire;
 pub use budget::*;
 pub use catalogue_wire::*;
 pub use client::*;
+pub use client_execution::ClientExecutionRules;
 pub use identity::*;
 pub use managed_policies::*;
 pub use model_inputs::*;

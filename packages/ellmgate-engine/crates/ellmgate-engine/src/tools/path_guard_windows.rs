@@ -85,7 +85,10 @@ fn final_path(file: &File) -> std::io::Result<PathBuf> {
 }
 
 fn comparable(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "\\").to_lowercase()
+    dunce::simplified(path)
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_lowercase()
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {
@@ -175,7 +178,7 @@ pub fn file_identity(path: &Path) -> std::io::Result<(u64, u64)> {
     Ok((u64::from(info.volume_serial_number), index))
 }
 
-pub fn read(path: &Path) -> std::io::Result<Vec<u8>> {
+pub fn read(path: &Path, bound: Option<u64>) -> std::io::Result<Vec<u8>> {
     let mut options = OpenOptions::new();
     options.read(true);
     let probe = open_verified(path, GENERIC_READ, share_all(), Expect::File, &mut options)?;
@@ -194,7 +197,15 @@ pub fn read(path: &Path) -> std::io::Result<Vec<u8>> {
         probe
     };
     let mut contents = Vec::new();
-    file.read_to_end(&mut contents)?;
+    if let Some(limit) = bound {
+        if file_information(&file)?.number_of_links > 1 {
+            return Err(denied("the file has other hard links"));
+        }
+        file.take(limit.saturating_add(1))
+            .read_to_end(&mut contents)?;
+    } else {
+        file.read_to_end(&mut contents)?;
+    }
     Ok(contents)
 }
 

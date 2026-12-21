@@ -48,6 +48,7 @@ export interface NormalizedClaims {
   groups: string[]
   tenantDirectoryId: string
   hasGroupOverage: boolean
+  groupsClaimComplete: boolean
   raw: Record<string, unknown>
 }
 

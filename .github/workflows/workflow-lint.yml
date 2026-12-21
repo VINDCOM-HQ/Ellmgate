@@ -59,11 +59,15 @@ jobs:
         working-directory: .github/actions/install-pinned-tool
         run: bun test ./pinned-tool.test.ts
 
+      - name: Engine sandbox workflow routing tests
+        run: bun test ./.github/actions/engine-linux-sandbox/selection.test.ts
+
   workflows-required:
     name: workflows-required
     if: always()
     needs: [actionlint, zizmor, install-pinned-tool]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Require every workflow check
         env:

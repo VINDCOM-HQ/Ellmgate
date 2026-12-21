@@ -117,15 +117,15 @@
     {@const activated = activationTask.status === "complete"}
     <a
       href={activationTask.href}
-      class="group block rounded-xl border-2 p-5 transition hover:shadow-md {activated
-        ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-700/50 dark:bg-emerald-900/20'
-        : 'border-blue-300 bg-blue-50 dark:border-blue-700/50 dark:bg-blue-900/20'}"
+      class="group block rounded-xl border p-5 transition hover:shadow-md {activated
+        ? 'border-[color-mix(in_srgb,var(--ellmgate-success)_35%,transparent)] bg-[color-mix(in_srgb,var(--ellmgate-success)_9%,var(--ellmgate-surface))]'
+        : 'border-[color-mix(in_srgb,var(--ellmgate-info)_35%,transparent)] bg-[color-mix(in_srgb,var(--ellmgate-info)_9%,var(--ellmgate-surface))]'}"
     >
       <div class="flex items-start gap-4">
         <div
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white {activated
-            ? 'bg-emerald-600'
-            : 'bg-blue-600'}"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg {activated
+            ? 'bg-[color-mix(in_srgb,var(--ellmgate-success)_16%,transparent)] text-[var(--ellmgate-success)]'
+            : 'bg-[color-mix(in_srgb,var(--ellmgate-info)_16%,transparent)] text-[var(--ellmgate-info)]'}"
         >
           {#if activated}
             <CircleCheck class="h-6 w-6" />
@@ -134,11 +134,7 @@
           {/if}
         </div>
         <div class="min-w-0 flex-1">
-          <span
-            class="text-[11px] font-semibold uppercase tracking-wide {activated
-              ? 'text-emerald-700 dark:text-emerald-300'
-              : 'text-blue-700 dark:text-blue-300'}"
-          >
+          <span class="badge text-[11px] font-semibold uppercase tracking-wide {activated ? 'badge-green' : 'badge-blue'}">
             {activated ? "Activated" : "Required first"}
           </span>
           <h2 class="mt-0.5 text-lg font-semibold text-[var(--ellmgate-text)]">
@@ -152,7 +148,7 @@
         </div>
         {#if !activated}
           <span
-            class="hidden shrink-0 items-center gap-1.5 self-center rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white sm:inline-flex"
+            class="btn-primary hidden shrink-0 items-center gap-1.5 self-center sm:inline-flex"
           >
             Activate now
             <ArrowRight class="h-4 w-4" />

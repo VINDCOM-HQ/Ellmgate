@@ -1137,6 +1137,12 @@
               "null"
             ]
           },
+          "personaName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "providerId": {
             "type": [
               "string",
@@ -3009,6 +3015,13 @@
       "TurnFinished": {
         "additionalProperties": false,
         "properties": {
+          "assistantMessageId": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "finishReason": {
             "$ref": "#/components/schemas/TurnFinishReason"
           },
@@ -5189,6 +5202,14 @@
           },
           {
             "in": "query",
+            "name": "includePersonaNames",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -5907,6 +5928,14 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includePersonaNames",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {

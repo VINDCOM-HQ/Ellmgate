@@ -33,3 +33,12 @@ export async function fetchReservationHealth(signal: AbortSignal): Promise<Reser
     return null
   }
 }
+
+const RESERVATION_SOURCES: Readonly<Record<string, string>> = {
+  ordinary: "Token limits",
+  integration: "Gateway budgets",
+}
+
+export function reservationSourceLabel(kind: string): string {
+  return RESERVATION_SOURCES[kind] ?? kind
+}

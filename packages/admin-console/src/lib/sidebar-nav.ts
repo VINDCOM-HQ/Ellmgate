@@ -25,6 +25,15 @@ export interface SidebarNavItem {
   permission?: string
   anyOfPermissions?: readonly string[]
   hideUnlessLicensed?: License.FeatureFlagKey
+  keywords?: readonly string[]
+}
+
+export interface SidebarNavShortcut {
+  href: string
+  label: string
+  icon: string
+  parentHref: string
+  keywords: readonly string[]
 }
 
 export function isNavItemLicensed(
@@ -579,14 +588,6 @@ export const sidebarNav: SidebarNavItem[] = [
     anyOfPermissions: SECURITY_READERS,
   },
   {
-    href: "/encryption",
-    label: "Encryption & Keys",
-    icon: "key",
-    section: "operations",
-    subsection: "risk",
-    anyOfPermissions: PLATFORM_READERS,
-  },
-  {
     href: "/device-enrollment",
     label: "Device enrolment",
     icon: "ticket",
@@ -607,9 +608,47 @@ export const sidebarNav: SidebarNavItem[] = [
     section: "system",
     anyOfPermissions: PLATFORM_READERS,
   },
+  { href: "/releases", label: "Releases", icon: "package-open", section: "system", permission: "manage_platform" },
   { href: "/license", label: "License", icon: "key", section: "system", anyOfPermissions: PLATFORM_READERS },
-  { href: "/settings", label: "Settings", icon: "settings", section: "system", anyOfPermissions: PLATFORM_READERS },
+  {
+    href: "/settings",
+    label: "Settings",
+    icon: "settings",
+    section: "system",
+    anyOfPermissions: PLATFORM_READERS,
+    keywords: [
+      "tenant",
+      "session timeouts",
+      "PCI",
+      "encryption",
+      "keys",
+      "config signing",
+      "enrolled devices",
+      "network proxy",
+      "email",
+      "logging",
+    ],
+  },
 ]
+
+export const sidebarNavShortcuts: readonly SidebarNavShortcut[] = [
+  {
+    href: "/settings#encryption",
+    label: "Encryption & keys",
+    icon: "key",
+    parentHref: "/settings",
+    keywords: ["data key", "key rotation", "key provider", "recovery key"],
+  },
+]
+
+export function visibleNavShortcuts(
+  permissionFlags: Record<string, boolean>,
+): { readonly shortcut: SidebarNavShortcut; readonly parent: SidebarNavItem }[] {
+  return sidebarNavShortcuts.flatMap((shortcut) => {
+    const parent = sidebarNav.find((item) => item.href === shortcut.parentHref)
+    return parent && canViewSidebarNavItem(parent, permissionFlags) ? [{ shortcut, parent }] : []
+  })
+}
 
 export const gettingStartedNavItem = {
   href: "/getting-started",
@@ -718,7 +757,7 @@ export function sectionLabelForKey(sectionKey: string | undefined): string | nul
 
 export function buildTopBarBreadcrumbs(pathname: string, _searchParams?: URLSearchParams): TopBarBreadcrumb[] {
   if (pathname === "/") {
-    return [{ label: "Dashboard" }, { label: "Home" }]
+    return [{ label: "Dashboard" }]
   }
 
   if (pathname === "/getting-started") {

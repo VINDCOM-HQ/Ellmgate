@@ -87,8 +87,8 @@
     <div>
       <h2 class="text-lg font-semibold text-[var(--ellmgate-text)]">Config signing</h2>
       <p class="mt-1 text-sm text-[var(--ellmgate-text-secondary)]">
-        Agents verify every configuration response with this Ed25519 key. Devices pin it on first trusted enrolment, so
-        rotate in two steps: prepare the next key, wait until devices have checked in, then promote it.
+        Agents verify every configuration response with this Ed25519 key. Devices pin it, so rotate in two steps: prepare
+        the next key, wait until devices have checked in, then promote it.
       </p>
     </div>
 

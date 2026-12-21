@@ -39,7 +39,8 @@ fn an_uninstalled_process_uses_the_community_hooks() {
 
 #[test]
 fn the_engine_context_carries_no_bearer_before_sign_in() {
-    assert!((context().bearer)().is_none());
+    let _signed_out = crate::runtime_auth::CredentialTestGuard::new();
+    assert!((context().expect("TLS configuration").bearer)().is_none());
 }
 
 #[test]
@@ -53,7 +54,7 @@ fn the_engine_identifies_itself_in_the_house_client_grammar() {
             ellmgate_product_version::API_REVISION
         )
     );
-    assert_eq!(context().client, identity);
+    assert_eq!(context().expect("TLS configuration").client, identity);
 }
 
 #[test]

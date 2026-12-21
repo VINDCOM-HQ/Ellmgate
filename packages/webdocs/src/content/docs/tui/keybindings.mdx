@@ -15,27 +15,29 @@ The table below is generated from the TUI command registry and checked by its te
 
 {/* keys:start */}
 
-| Key                  | Action                                                                            |
-| -------------------- | --------------------------------------------------------------------------------- |
-| Enter                | Send the prompt (queued while a turn runs)                                        |
-| Shift+Enter / Ctrl+J | New line (Alt+Enter, or \ then Enter, also work)                                  |
-| Esc                  | Interrupt the turn or close a dialog; twice on an empty prompt opens /rewind      |
-| Ctrl+C               | Copy the selection, else clear the prompt, else cancel the turn; twice to quit    |
-| Ctrl+D               | Quit on an empty prompt (press twice); delete the highlighted item in lists       |
-| /                    | Command popup                                                                     |
-| @                    | Mention a file or agent                                                           |
-| !                    | Run a shell command (at the start of an empty prompt)                             |
-| Tab / Shift+Tab      | Accept the highlighted completion; otherwise switch to the next or previous agent |
-| Up / Down            | Recall earlier prompts                                                            |
-| PgUp / PgDn          | Scroll the transcript                                                             |
-| Ctrl+V               | Paste; attaches an image when the clipboard holds one                             |
-| Alt+U / Ctrl+\_      | Undo typing                                                                       |
-| Alt+R / Ctrl+Y       | Redo typing                                                                       |
-| Ctrl+O               | Background processes: list and stop them (/processes)                             |
-| Ctrl+R               | Search prompt history (/history)                                                  |
-| Ctrl+G               | Edit the prompt in $EDITOR (/editor)                                              |
-| Ctrl+P               | Command palette (/commands)                                                       |
-| Ctrl+Z               | Suspend to the shell (Unix only) (/suspend)                                       |
+| Key                  | Action                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| Enter                | Send the prompt (queued while a turn runs)                                           |
+| Shift+Enter / Ctrl+J | New line (Alt+Enter, or \ then Enter, also work)                                     |
+| Esc                  | Interrupt the turn or close a dialog; twice on an empty prompt opens /rewind         |
+| Ctrl+C               | Copy the selection, else clear the prompt, else cancel the turn; twice to quit       |
+| Ctrl+D               | Quit on an empty prompt (press twice); delete the highlighted item in lists          |
+| /                    | Command popup                                                                        |
+| @                    | Mention a file or agent                                                              |
+| !                    | Run a shell command (at the start of an empty prompt)                                |
+| Tab / Shift+Tab      | Accept the highlighted completion; otherwise switch to the next or previous agent    |
+| Up / Down            | Recall earlier prompts                                                               |
+| PgUp / PgDn          | Scroll the transcript                                                                |
+| Ctrl+V               | Paste; attaches an image when the clipboard holds one                                |
+| Alt+U / Ctrl+\_      | Undo typing                                                                          |
+| Alt+R / Ctrl+Y       | Redo typing                                                                          |
+| Ctrl+T               | Sub-agents: status, scope and cost; Enter opens one (/tasks)                         |
+| Ctrl+L               | Answer what waits on you: a sub-agent's question or approval, or a lesson (/waiting) |
+| Ctrl+O               | Background processes: list and stop them (/processes)                                |
+| Ctrl+R               | Search prompt history (/history)                                                     |
+| Ctrl+G               | Edit the prompt in $EDITOR (/editor)                                                 |
+| Ctrl+P               | Command palette (/commands)                                                          |
+| Ctrl+Z               | Suspend to the shell (Unix only) (/suspend)                                          |
 
 {/* keys:end */}
 

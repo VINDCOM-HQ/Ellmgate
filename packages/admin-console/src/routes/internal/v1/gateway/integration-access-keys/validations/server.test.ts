@@ -120,6 +120,7 @@ describe("POST /internal/v1/gateway/integration-access-keys/validations", () => 
       label: "n8n",
       roleIds: ["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c25"],
       allowedModelIds: ["azure:deploy"],
+      clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }],
       expiresAt: null,
       revoked: false,
       ipAllowlist: ["10.0.0.0/8"],
@@ -136,6 +137,7 @@ describe("POST /internal/v1/gateway/integration-access-keys/validations", () => 
     expect(body.data.agentRegistrationId).toBe("0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c24")
     expect(body.data.roleIds).toEqual(["0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c25"])
     expect(body.data.allowedModelIds).toEqual(["azure:deploy"])
+    expect(body.data.clientExecutionRules).toEqual([{ tool: "run", operation: "command", path: "job.argv", value: "" }])
     expect(body.data.plantCanaryTokens).toBe(true)
     expect(mockRequireGatewayService).toHaveBeenCalled()
     expect(mockTouchIntegrationAgentHeartbeat).toHaveBeenCalledWith("0b6a3c1e-2d4f-4a5b-8c6d-7e8f9a0b1c24")
@@ -154,6 +156,7 @@ describe("POST /internal/v1/gateway/integration-access-keys/validations", () => 
       expiresAt: null,
       revoked: false,
       ipAllowlist: [],
+      clientExecutionRules: [],
       rateLimitRpm: null,
       plantCanaryTokens: false,
       createdBy: "admin-1",
@@ -182,6 +185,7 @@ describe("POST /internal/v1/gateway/integration-access-keys/validations", () => 
       expiresAt: null,
       revoked: false,
       ipAllowlist: [],
+      clientExecutionRules: [],
       rateLimitRpm: null,
       createdBy: "admin-1",
       createdByEmail: null,

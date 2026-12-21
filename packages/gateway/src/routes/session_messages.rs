@@ -18,6 +18,7 @@ use crate::sealed_read;
 
 #[derive(Debug, Clone, Copy, Default)]
 struct MessageWindow {
+    include_persona_names: bool,
     before: Option<Cursor>,
     take: Option<i64>,
 }
@@ -31,6 +32,7 @@ pub async fn list_messages(
 ) -> Result<Json<Page<MessageView>>> {
     let size = page_size(query.page_size())?;
     let window = MessageWindow {
+        include_persona_names: query.include_persona_names,
         before: Cursor::parse(query.cursor.as_deref())?,
         take: Some(i64::from(size) + 1),
     };
@@ -97,18 +99,23 @@ async fn read_session_messages(
     }
 
     let rows = sqlx::query_as::<_, MessageRow>(
-        "SELECT id, parent_id, role, content_ct, content_nonce, model_id, provider_id,
-                tokens_prompt, tokens_completion, created_at
-         FROM chat_messages
-         WHERE session_id = $1
-           AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3))
-         ORDER BY created_at DESC, id DESC
+        "SELECT m.id, m.parent_id, m.role, m.content_ct, m.content_nonce, m.model_id, m.provider_id,
+                m.tokens_prompt, m.tokens_completion, m.created_at,
+                COALESCE(CASE WHEN $5 THEN m.turn_parameters_ct END, u.turn_parameters_ct) AS turn_parameters_ct,
+                COALESCE(CASE WHEN $5 THEN m.turn_parameters_nonce END, u.turn_parameters_nonce) AS turn_parameters_nonce
+         FROM chat_messages m
+         LEFT JOIN chat_messages u ON $5 AND m.turn_parameters_ct IS NULL AND m.role = 'assistant'
+             AND u.session_id = m.session_id AND u.role = 'user' AND u.id = m.parent_id
+         WHERE m.session_id = $1
+           AND ($2::timestamptz IS NULL OR (m.created_at, m.id) < ($2, $3))
+         ORDER BY m.created_at DESC, m.id DESC
          LIMIT $4",
     )
     .bind(session_id)
     .bind(window.before.map(|cursor| cursor.at))
     .bind(window.before.map(|cursor| cursor.id))
     .bind(window.take)
+    .bind(window.include_persona_names)
     .fetch_all(scoped.tx().as_mut())
     .await?;
     let message_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
@@ -227,7 +234,14 @@ async fn read_session_messages(
             row.content_ct,
             &row.content_nonce,
         );
+        let persona_name = row
+            .turn_parameters_ct
+            .zip(row.turn_parameters_nonce)
+            .and_then(|(ct, nonce)| {
+                super::chat::turn_replay::stored_persona_name(kek, tenant, user, &ct, &nonce)
+            });
         out.push(MessageView {
+            persona_name,
             id: row.id,
             parent_id: row.parent_id,
             role: MessageRole::parse(&row.role).ok_or_else(|| {
@@ -276,6 +290,8 @@ struct AttachmentRow {
 
 #[derive(sqlx::FromRow)]
 struct MessageRow {
+    turn_parameters_ct: Option<Vec<u8>>,
+    turn_parameters_nonce: Option<Vec<u8>>,
     id: Uuid,
     parent_id: Option<Uuid>,
     role: String,

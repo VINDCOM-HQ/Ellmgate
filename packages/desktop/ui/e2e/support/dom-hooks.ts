@@ -11,6 +11,7 @@ const pickerRow = slot("picker-row")
 export const dom = {
   composer,
   navRail,
+  projectRows: "[data-project]",
   titlebarRight: "#ellmgate-titlebar-right",
   popoverBody: slot("pop-body"),
   dropdownPanel: component("drop-menu-panel"),
@@ -42,8 +43,11 @@ export const dom = {
   turnSummary: slot("turn-summary"),
   variantCycle: action("model-variant-cycle"),
   promptDirectory: action("prompt-directory"),
+  promptDock: component("prompt-dock"),
   promptSend: action("prompt-send"),
   permissionFrame: `${component("call-frame")}[data-permission="true"]`,
+  questionFrame: `${component("call-frame")}[data-question="true"]`,
+  askingAgent: slot("asking-agent"),
   approvalActions: slot("approval-actions"),
   approvalSessionScope: slot("approval-session-scope"),
   policyBlockNotice: component("policy-block-notice"),
@@ -58,24 +62,37 @@ export const dom = {
   backgroundItem: slot("background-item"),
   backgroundStop: action("background-stop"),
   confirmStopProcess: action("confirm-stop-process"),
+  requestOrigin: slot("request-origin"),
+  subAgentTree: component("sub-agent-tree"),
+  subAgentToggle: slot("sub-agent-toggle"),
+  subAgentRow: slot("sub-agent-row"),
+  subAgentWaiting: slot("sub-agent-waiting"),
+  openSubAgent: action("open-sub-agent"),
+  triggerResults: component("trigger-results"),
+  triggerResult: slot("trigger-result"),
+  improvementProgress: component("improvement-progress"),
+  improvementPhase: slot("improvement-phase"),
+  improvementAttempt: slot("improvement-attempt"),
+  pendingLesson: slot("pending-lesson"),
+  keepLesson: action("keep-lesson"),
+  discardLesson: action("discard-lesson"),
+  promptImprove: action("prompt-improve"),
 } as const
 
 export const settingsControl = {
   language: action("settings-language"),
-  colorScheme: action("settings-color-scheme"),
-  palette: action("settings-theme"),
+  theme: action("settings-theme"),
   font: action("settings-font"),
   notifyAgent: action("settings-notifications-agent"),
   notifyPermissions: action("settings-notifications-permissions"),
   notifyErrors: action("settings-notifications-errors"),
   soundAgent: action("settings-sounds-agent"),
-  updatesOnStartup: action("settings-updates-startup"),
-  releaseNotes: action("settings-release-notes"),
 } as const
+
+export const themeChoice = (choice: string) => byAttr("data-theme-choice", choice)
 
 export const forProject = (slug: string) => ({
   row: byAttr("data-project", slug),
-  remove: `${byAttr("data-project", slug)} ${action("remove-project")}`,
 })
 
 export const sessionRow = (sessionId: string) => `${navRail} [data-session-id="${sessionId}"]`

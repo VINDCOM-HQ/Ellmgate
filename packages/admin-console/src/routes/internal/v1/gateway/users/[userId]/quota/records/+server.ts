@@ -78,6 +78,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
       userId: user.id,
       agentId,
       usageSource,
+      personaName: body.personaName ?? null,
       sessionId: body.sessionId ?? null,
       traceId: body.requestId ?? null,
       idempotencyKey,

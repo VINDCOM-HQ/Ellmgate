@@ -20,6 +20,7 @@ export const SQL_MANAGED_TABLES_BY_CHAIN: Readonly<Record<MigrationChainName, re
     "__migration_marker",
     "__migrations",
     "metric_rollup_checkpoint",
+    "persona_retirement_note",
     "role_permission_migration_note",
     "siem_export_ack",
     "siem_export_state",

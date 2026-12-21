@@ -44,6 +44,40 @@ describe("WebuiRuntimeConfig.values", () => {
   })
 })
 
+describe("development loopback flag", () => {
+  const LOCAL = { ...ENV, VITE_ELLMGATE_GATEWAY_URL: "http://127.0.0.1:8787", VITE_ELLMGATE_ALLOW_LOCAL_HTTP: " true " }
+
+  it("never reaches the container's runtime config", () => {
+    expect(WebuiRuntimeConfig.values(LOCAL)).not.toHaveProperty(WebuiSettings.LOOPBACK_HTTP_KEY)
+    expect(WebuiRuntimeConfig.script(WebuiRuntimeConfig.values(LOCAL))).not.toContain(WebuiSettings.LOOPBACK_HTTP_KEY)
+  })
+
+  it("reaches the dev server's runtime config, so the setting the page reads holds it", () => {
+    const config = evaluate(WebuiRuntimeConfig.script(WebuiRuntimeConfig.developmentValues(LOCAL)))
+    expect(config[WebuiSettings.LOOPBACK_HTTP_KEY]).toBe("true")
+    expect(config.VITE_ELLMGATE_GATEWAY_URL).toBe("http://127.0.0.1:8787")
+    const sources = { runtime: config as WebuiSettings.Values, build: {} }
+    expect(WebuiSettings.read(WebuiSettings.LOOPBACK_HTTP_KEY, sources)).toBe("true")
+    expect(WebuiSettings.allowsLoopbackHttp(sources)).toBe(import.meta.env.DEV === true)
+  })
+
+  it("is left out unless it is exactly true", () => {
+    for (const value of [undefined, "", "1", "yes", "TRUE", "false"]) {
+      const env = { ...ENV, VITE_ELLMGATE_ALLOW_LOCAL_HTTP: value }
+      expect(WebuiRuntimeConfig.developmentValues(env)).toEqual(WebuiRuntimeConfig.values(env))
+    }
+  })
+
+  it("is served only by the dev server, never by a build or the container", async () => {
+    const viteConfig = await Bun.file(new URL("../vite.config.ts", import.meta.url)).text()
+    const container = await Bun.file(new URL("./container-start.ts", import.meta.url)).text()
+    expect(viteConfig).toContain("WebuiRuntimeConfig.script(WebuiRuntimeConfig.developmentValues(resolved.env))")
+    expect(viteConfig.match(/developmentValues/g)?.length).toBe(1)
+    expect(viteConfig.indexOf("developmentValues")).toBeGreaterThan(viteConfig.indexOf('apply: "serve"'))
+    expect(container).not.toContain("developmentValues")
+  })
+})
+
 describe("WebuiRuntimeConfig.script", () => {
   it("sets a frozen config the WebUI reads before it boots", () => {
     const config = evaluate(WebuiRuntimeConfig.script(WebuiRuntimeConfig.values(ENV)))

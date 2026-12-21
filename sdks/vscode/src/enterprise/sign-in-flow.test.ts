@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test"
+import { beforeEach, afterEach, describe, expect, it } from "bun:test"
 import * as net from "node:net"
 import type { AgentOidc } from "@vindcom/platform-core/enterprise-contracts/agent-oidc-provider"
 import {
@@ -8,6 +8,7 @@ import {
   resolveFlowSetting,
   signIn,
   usableForwardedRedirect,
+  allowsDevelopmentHttpRedirect,
   type SignInDeps,
   type SignInOidc,
 } from "./sign-in-flow"
@@ -151,6 +152,28 @@ describe("usableForwardedRedirect", () => {
     expect(usableForwardedRedirect(local, "https://127.0.0.1:19284/auth/callback")).toBe(null)
     expect(usableForwardedRedirect(local, "not a url")).toBe(null)
   })
+
+  it("refuses an http forwarded redirect in a release build even with ELLMGATE_ENV=development", () => {
+    const previous = { env: process.env.ELLMGATE_ENV, node: process.env.NODE_ENV }
+    process.env.ELLMGATE_ENV = "development"
+    delete process.env.NODE_ENV
+    try {
+      expect(usableForwardedRedirect(local, local, false)).toBe(local)
+      expect(usableForwardedRedirect(local, local, true)).toBe(null)
+      expect(usableForwardedRedirect(local, "http://localhost:19284/auth/callback", true)).toBe(null)
+      expect(allowsDevelopmentHttpRedirect(true)).toBe(false)
+    } finally {
+      if (previous.env === undefined) delete process.env.ELLMGATE_ENV
+      else process.env.ELLMGATE_ENV = previous.env
+      if (previous.node === undefined) delete process.env.NODE_ENV
+      else process.env.NODE_ENV = previous.node
+    }
+  })
+
+  it("keeps a secure forwarded redirect in a release build", () => {
+    const secure = "https://127.0.0.1:19284/auth/callback"
+    expect(usableForwardedRedirect(secure, "https://localhost:19284/auth/callback", true)).toBe(secure)
+  })
 })
 
 describe("signIn", () => {
@@ -242,4 +265,13 @@ describe("signIn", () => {
     expect("error" in outcome && (outcome.error as Error).message).toBe("Token exchange failed")
     expect(trace.device).toHaveLength(0)
   })
+})
+
+const originalTransportMode = process.env.ELLMGATE_ENV
+beforeEach(() => {
+  process.env.ELLMGATE_ENV = "development"
+})
+afterEach(() => {
+  if (originalTransportMode === undefined) delete process.env.ELLMGATE_ENV
+  else process.env.ELLMGATE_ENV = originalTransportMode
 })

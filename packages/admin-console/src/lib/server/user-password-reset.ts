@@ -5,7 +5,6 @@ import type { AuthContext } from "#lib/server/auth.ts"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { resolveAuthMode } from "#lib/server/auth-mode.ts"
 import { LocalAdmin } from "#lib/server/local-admin.ts"
-import { LocalAuth } from "#lib/server/local-auth.ts"
 import { consumePasswordGrantAttempt } from "#lib/server/rate-limiters.ts"
 import { isIntegrationServiceUser } from "#lib/server/integration-service-user.ts"
 import { isHiddenServiceAccount } from "#lib/server/service-principal.ts"
@@ -13,6 +12,7 @@ import { loadTenantRolesForSubject } from "#lib/server/subject-role-resolution.t
 import { revokeUserCredentials, type UserCredentialRevocationResult } from "#lib/server/user-credential-revocation.ts"
 import type { CredentialBump } from "#lib/server/credential-state-store.ts"
 import { TemporaryPassword } from "#lib/server/temporary-password.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const CONSOLE_PERMISSION = "console_access"
 
@@ -61,7 +61,7 @@ async function loadTarget(tenantId: string, userId: string): Promise<ResetTarget
 }
 
 async function targetIsAdmin(tenantId: string, target: ResetTargetRow): Promise<boolean> {
-  const groups = target.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : (target.idpGroupsSnapshot ?? [])
+  const groups = ReservedGroups.forSubject({ isOwner: target.isOwner, externalGroups: target.idpGroupsSnapshot })
   const roles = await loadTenantRolesForSubject({ tenantId, subjectId: target.idpUserId, groups })
   return roles.some((role) => role.permissions[CONSOLE_PERMISSION] === true)
 }

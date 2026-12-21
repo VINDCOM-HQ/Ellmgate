@@ -34,6 +34,51 @@ impl Acceptor for TcpListener {
     }
 }
 
+type PendingTls = futures_util::future::BoxFuture<
+    'static,
+    std::io::Result<tokio_rustls::server::TlsStream<tokio::net::TcpStream>>,
+>;
+
+pub struct TlsListener {
+    listener: TcpListener,
+    tls: tokio_rustls::TlsAcceptor,
+    pending: tokio::sync::Mutex<futures_util::stream::FuturesUnordered<PendingTls>>,
+}
+
+impl TlsListener {
+    pub fn new(listener: TcpListener, tls: tokio_rustls::TlsAcceptor) -> Self {
+        Self {
+            listener,
+            tls,
+            pending: tokio::sync::Mutex::new(futures_util::stream::FuturesUnordered::new()),
+        }
+    }
+}
+
+impl Acceptor for TlsListener {
+    type Io = tokio_rustls::server::TlsStream<tokio::net::TcpStream>;
+
+    async fn accept_io(&self) -> std::io::Result<Self::Io> {
+        use futures_util::StreamExt;
+        let mut pending = self.pending.lock().await;
+        loop {
+            tokio::select! {
+                completed = pending.next(), if !pending.is_empty() => {
+                    if let Some(Ok(stream)) = completed { return Ok(stream); }
+                }
+                accepted = self.listener.accept(), if pending.len() < 64 => {
+                    let (stream, _) = accepted?;
+                    let tls = self.tls.clone();
+                    pending.push(Box::pin(async move {
+                        tokio::time::timeout(Duration::from_secs(5), tls.accept(stream)).await
+                            .map_err(|_| std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "TLS handshake deadline exceeded"))?
+                    }));
+                }
+            }
+        }
+    }
+}
+
 #[cfg(unix)]
 impl Acceptor for tokio::net::UnixListener {
     type Io = tokio::net::UnixStream;

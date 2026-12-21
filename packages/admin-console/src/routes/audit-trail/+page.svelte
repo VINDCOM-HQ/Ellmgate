@@ -124,10 +124,10 @@
   {#if gaps}
     <div class="card p-4">
       <div class="flex items-center gap-2 mb-3">
-        <ShieldAlert class="h-4 w-4 text-amber-500" />
+        <ShieldAlert class="h-4 w-4 text-[var(--ellmgate-warning)]" aria-hidden="true" />
         <h2 class="text-sm font-semibold text-[var(--ellmgate-text)]">PEP Integrity</h2>
       </div>
-      <p class="text-sm text-slate-500 mb-3">
+      <p class="text-sm text-[var(--ellmgate-text-secondary)] mb-3">
         {gapSummaryText(gaps)}
       </p>
       {#if gapDevices.length > 0}
@@ -136,7 +136,7 @@
             <div class="rounded border border-[var(--ellmgate-border)] p-3">
               <p class="font-mono text-xs mb-1">{device.deviceId}</p>
               {#each device.gaps as gap (gap.missingFrom)}
-                <p class="text-slate-500">{gapRangeText(gap)}</p>
+                <p class="text-[var(--ellmgate-text-secondary)]">{gapRangeText(gap)}</p>
               {/each}
             </div>
           {/each}
@@ -165,7 +165,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Tamper evidence</h3>
-        <p class="text-slate-500">
+        <p class="text-[var(--ellmgate-text-secondary)]">
           Each entry is linked to the one before it by a SHA-256 hash chain and carries an HMAC signature with the
           signed timestamp. The console never writes an unsigned entry: if the signing key is unavailable, the action
           fails instead. <strong class="text-[var(--ellmgate-text-secondary)]">Verify audit trail</strong>
@@ -179,7 +179,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Event sources</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-slate-500">
+        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
           <li>
             <strong class="text-[var(--ellmgate-text-secondary)]">Admin console</strong> — configuration changes
             (models, policies, roles, security settings, etc.). Actions are typically <strong class="text-[var(--ellmgate-text-secondary)]">create</strong>,
@@ -202,7 +202,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">PEP Integrity</h3>
-        <p class="text-slate-500">
+        <p class="text-[var(--ellmgate-text-secondary)]">
           When agent PEP events are present, the panel above the table checks per-device sequence numbers for gaps.
           A gap means one or more local enforcement events never reached the central trail (offline agent, upload
           failure, or buffer overflow). Investigate affected devices if missing events appear — silent loss of
@@ -212,7 +212,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Device reporting and audit destinations</h3>
-        <p class="text-slate-500">
+        <p class="text-[var(--ellmgate-text-secondary)]">
           With an audit export licence you choose where enrolled devices write their audit events: the admin console,
           the device's OS log, or both, for every device or per enrolment token. Devices set to OS log only send the
           console signed reports of the sequences they wrote instead of the records, so the gap check counts those
@@ -224,14 +224,14 @@
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Column reference</h3>
         <div class="rounded-lg border border-[var(--ellmgate-border)] overflow-hidden">
           <table class="w-full text-left text-sm">
-            <thead class="bg-[var(--ellmgate-background)]"><tr><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500 w-[100px]">Column</th><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500">Description</th></tr></thead>
+            <thead class="bg-[var(--ellmgate-background)]"><tr><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)] w-[100px]">Column</th><th class="px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--ellmgate-text-secondary)]">Description</th></tr></thead>
             <tbody class="divide-y divide-[var(--ellmgate-border)]">
-              <tr><td class="px-4 py-2.5 font-medium align-top">Time</td><td class="px-4 py-2.5 text-slate-500">When the event was recorded (server time).</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Actor</td><td class="px-4 py-2.5 text-slate-500">Admin user email for console actions, or the attributed user or device actor for gateway and agent events.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Source</td><td class="px-4 py-2.5 text-slate-500"><strong class="text-[var(--ellmgate-text-secondary)]">Console admin</strong> for admin actions, <strong class="text-[var(--ellmgate-text-secondary)]">Device</strong> for agent policy events, <strong class="text-[var(--ellmgate-text-secondary)]">Gateway</strong> for gateway events.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Action</td><td class="px-4 py-2.5 text-slate-500">Fully qualified event name.</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">Resource</td><td class="px-4 py-2.5 text-slate-500">Affected resource type and ID prefix (for example <strong class="text-[var(--ellmgate-text-secondary)]">llm_chat</strong> / request ID, <strong class="text-[var(--ellmgate-text-secondary)]">policies</strong> / policy UUID).</td></tr>
-              <tr><td class="px-4 py-2.5 font-medium align-top">IP address</td><td class="px-4 py-2.5 text-slate-500">Client IP when available (mainly admin console and gateway requests).</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">Time</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">When the event was recorded (server time).</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">Actor</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Admin user email for console actions, or the attributed user or device actor for gateway and agent events.</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">Source</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]"><strong class="text-[var(--ellmgate-text-secondary)]">Console admin</strong> for admin actions, <strong class="text-[var(--ellmgate-text-secondary)]">Device</strong> for agent policy events, <strong class="text-[var(--ellmgate-text-secondary)]">Gateway</strong> for gateway events.</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">Action</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Fully qualified event name.</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">Resource</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Affected resource type and ID prefix (for example <strong class="text-[var(--ellmgate-text-secondary)]">llm_chat</strong> / request ID, <strong class="text-[var(--ellmgate-text-secondary)]">policies</strong> / policy UUID).</td></tr>
+              <tr><td class="px-4 py-2.5 font-medium align-top">IP address</td><td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Client IP when available (mainly admin console and gateway requests).</td></tr>
             </tbody>
           </table>
         </div>
@@ -239,7 +239,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Filtering and paging</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-slate-500">
+        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
           <li><strong class="text-[var(--ellmgate-text-secondary)]">From</strong> and <strong class="text-[var(--ellmgate-text-secondary)]">To</strong> limit the time window, both inclusive.</li>
           <li><strong class="text-[var(--ellmgate-text-secondary)]">Actor</strong> matches part of an email, or an exact user ID.</li>
           <li><strong class="text-[var(--ellmgate-text-secondary)]">Action</strong> matches the start of the action name, for example <strong class="text-[var(--ellmgate-text-secondary)]">agent.tool_call.</strong> or <strong class="text-[var(--ellmgate-text-secondary)]">gateway.chat.error</strong>.</li>
@@ -250,7 +250,7 @@
 
       <div>
         <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">Correlating with other views</h3>
-        <ul class="space-y-1.5 list-disc list-inside text-slate-500">
+        <ul class="space-y-1.5 list-disc list-inside text-[var(--ellmgate-text-secondary)]">
           <li>
             <strong class="text-[var(--ellmgate-text-secondary)]">Observability</strong> — open a session detail page
             for correlated gateway traces, tool-call counts, and an Audit tab filtered to that session.

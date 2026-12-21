@@ -11,7 +11,7 @@
   {#snippet content()}
     <div class="px-6 py-5 space-y-6 text-sm text-[var(--ellmgate-text)]">
         <p>
-          Integration keys are long-lived <code class="font-mono text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded">igk_…</code> Bearer tokens for server-side automation. External platforms call the <strong>Ellmgate Gateway</strong> — not Admin Console — with OpenAI-compatible requests. Provider API keys stay here; the gateway fetches them server-side.
+          Integration keys are long-lived <code class="font-mono text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded">igk_…</code> Bearer tokens for server-side automation. External platforms call the <strong>Ellmgate Gateway</strong> — not Admin Console — with OpenAI-compatible requests. Provider API keys stay here; the gateway fetches them server-side.
         </p>
 
         <div>
@@ -102,7 +102,7 @@
           <h3 class="font-semibold text-[var(--ellmgate-text)] mb-3">One-time token display</h3>
           <div class="bg-[var(--ellmgate-background)] rounded-lg p-4 border border-[var(--ellmgate-border)] space-y-2 text-[var(--ellmgate-text-secondary)]">
             <p>
-              After creation, the full <code class="text-xs font-mono bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded">igk_…</code> token is shown once in a modal.
+              After creation, the full <code class="text-xs font-mono bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded">igk_…</code> token is shown once in a modal.
               Copy it immediately &mdash; it cannot be retrieved again. Use it as the API key with base URL <code class="text-xs font-mono">{gatewayBaseUrl}</code>.
             </p>
           </div>
@@ -127,7 +127,7 @@
                 </tr>
                 <tr>
                   <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">API key</td>
-                  <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Your <code class="font-mono text-xs bg-slate-100 dark:bg-slate-700 px-1 py-0.5 rounded">igk_…</code> token</td>
+                  <td class="px-4 py-2.5 text-[var(--ellmgate-text-secondary)]">Your <code class="font-mono text-xs bg-[color-mix(in_srgb,var(--ellmgate-text)_8%,transparent)] px-1 py-0.5 rounded">igk_…</code> token</td>
                 </tr>
                 <tr>
                   <td class="px-4 py-2.5 font-medium text-[var(--ellmgate-text)] align-top">Model</td>

@@ -95,6 +95,8 @@ async fn a_native_provider_failure_keeps_the_named_error_event() {
 
 fn errored_with(error: ProviderError) -> BufferedChatOutcome {
     BufferedChatOutcome {
+        assistant_message_id: None,
+        reasoning: None,
         text: String::new(),
         tool_calls: Vec::new(),
         prompt_tokens: 0,
@@ -160,4 +162,109 @@ fn a_buffered_failure_without_a_provider_error_is_internal() {
         buffered_failure(&outcome).status(),
         StatusCode::INTERNAL_SERVER_ERROR
     );
+}
+
+#[tokio::test]
+#[ignore = "requires GATEWAY_TEST_DATABASE_URL (non-superuser) + applied migrations"]
+async fn assistant_message_id_is_the_committed_direct_or_agentic_sibling()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    use crate::routes::chat::streaming::usage_idempotency_stream_tests::harness;
+    use crate::scripted_provider::{ScriptedProvider, done, usage};
+
+    let provider = ScriptedProvider::with_scripts(
+        (0..6)
+            .map(|index| {
+                let mut events = Vec::new();
+                if index != 4 {
+                    events.push(Ok(ChatEvent::Delta(format!("Synthetic reply {index}"))));
+                }
+                events.push(usage(7, 2));
+                if index != 5 {
+                    events.push(done(if index == 3 { "content_filter" } else { "stop" }));
+                }
+                events
+            })
+            .collect(),
+    );
+    let mut params = harness(
+        vec![("openai", Arc::new(provider))],
+        Arc::new(crate::advisor::NoOpAdvisor),
+        false,
+        WireMode::Native,
+    )
+    .params;
+    params.db = Db::connect(&std::env::var("GATEWAY_TEST_DATABASE_URL")?, 4).await?;
+    ensure_session_provisioned(&params.db, &params.kek, &params.authed, params.session_id).await?;
+    let parent = persist_message(
+        &params.db,
+        &params.authed,
+        &params.kek,
+        NewMessage {
+            session_id: params.session_id,
+            role: MessageRole::User,
+            content: "Synthetic request",
+            model: &params.selected,
+            parent_id: None,
+            tokens_prompt: 0,
+            tokens_completion: 0,
+            turn_parameters: None,
+        },
+    )
+    .await?;
+    params.user_message_id = Some(parent);
+    let mut stored = std::collections::HashSet::new();
+    for index in 0..6 {
+        let agentic = index == 1;
+        params.request_id = Uuid::now_v7();
+        params.caller.include_assistant_message_id = index != 2;
+        let (tx, mut rx) = mpsc::channel(64);
+        let outcome = start_step_stream(params.clone(), Some(tx.clone()), !agentic).await?;
+        assert!(!outcome.errored);
+        if agentic {
+            finish_agentic_sse(&tx, &params, &outcome, WireMode::Native, false).await;
+        }
+        drop(tx);
+        let mut terminal = Vec::new();
+        while let Some(Ok(event)) = rx.recv().await {
+            if let Event::House { name, data } = event
+                && name == "turn.finished"
+            {
+                terminal.push(serde_json::from_str::<serde_json::Value>(&data)?);
+            }
+        }
+        assert_eq!(terminal.len(), 1);
+        assert_eq!(
+            terminal[0]["finishReason"],
+            if index == 3 { "content_filter" } else { "stop" }
+        );
+        if index < 4 {
+            let id = outcome
+                .assistant_message_id
+                .ok_or("missing persisted reply")?;
+            assert!(stored.insert(id));
+            let messages = crate::routes::session_messages::load_session_messages(
+                &params.db,
+                &params.kek,
+                params.authed.tenant(),
+                params.authed.user(),
+                params.session_id,
+            )
+            .await?;
+            let row = messages
+                .iter()
+                .find(|message| message.id == id)
+                .ok_or("missing reloaded reply")?;
+            assert_eq!(row.parent_id, Some(parent));
+            assert_eq!(row.content, format!("Synthetic reply {index}"));
+            if index < 2 {
+                assert_eq!(terminal[0]["assistantMessageId"], id.to_string());
+            }
+        } else {
+            assert!(outcome.assistant_message_id.is_none());
+        }
+        if index >= 2 {
+            assert!(terminal[0].get("assistantMessageId").is_none());
+        }
+    }
+    Ok(())
 }

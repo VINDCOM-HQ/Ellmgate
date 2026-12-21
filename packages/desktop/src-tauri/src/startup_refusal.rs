@@ -113,7 +113,7 @@ fn show_in_window(app: &AppHandle<Wry>, message: &str) -> bool {
     use gtk::prelude::{BoxExt, ContainerExt, WidgetExt};
     use tauri::Manager;
 
-    let Some(window) = app.get_webview_window(MAIN_WINDOW) else {
+    let Some(window) = app.get_window(MAIN_WINDOW) else {
         return false;
     };
     let Ok(content) = window.default_vbox() else {

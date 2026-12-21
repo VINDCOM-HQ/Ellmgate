@@ -422,3 +422,19 @@ fn metrics_listen_on_loopback_by_default_and_never_share_the_public_port() -> Re
     assert!(metrics_bind_addr(public, Some("not an address")).is_err());
     Ok(())
 }
+
+#[test]
+fn proxy_trust_is_explicit_on_direct_tls_and_can_be_disabled_in_both_modes() {
+    for tls in [true, false] {
+        assert!(parse_trusted_proxies(Some("none"), tls).unwrap().is_empty());
+        assert!(parse_trusted_proxies(Some("none,127.0.0.1/32"), tls).is_err());
+        assert_eq!(
+            parse_trusted_proxies(Some("172.16.4.5/32"), tls)
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+    assert!(parse_trusted_proxies(None, true).unwrap().is_empty());
+    assert!(!parse_trusted_proxies(None, false).unwrap().is_empty());
+}

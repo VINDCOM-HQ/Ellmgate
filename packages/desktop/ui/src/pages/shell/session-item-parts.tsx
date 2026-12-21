@@ -1,7 +1,7 @@
 import { Match, Show, Switch } from "solid-js"
 import type { PromptMessage } from "@ellmgate-ai/sdk"
 import { Icon } from "@ellmgate-ai/ui/display/icon"
-import { GlyphButton } from "@ellmgate-ai/ui/controls/glyph-button"
+import { SidebarRowMenu } from "./sidebar-row-menu"
 import { TurnRail } from "@ellmgate-ai/ui/chat/turn-rail"
 import { Spinner } from "@ellmgate-ai/ui/feedback/spinner"
 import { Tooltip } from "@ellmgate-ai/ui/overlays/tooltip"
@@ -14,10 +14,18 @@ const DOT_TONE: Partial<Record<SessionIndicator, string>> = {
   unseen: "bg-link",
 }
 
-export function StatusGlyph(props: { state: SessionIndicator }) {
+function IdleGlyph(props: { agentTinted?: boolean }) {
+  return (
+    <Show when={props.agentTinted} fallback={<Icon name="dash" size="sm" class="text-subtle-foreground" />}>
+      <span data-slot="agent-idle-ring" class="size-2 rounded-full border-[1.5px] border-current" />
+    </Show>
+  )
+}
+
+export function StatusGlyph(props: { state: SessionIndicator; agentTinted?: boolean }) {
   const tone = () => DOT_TONE[props.state]
   return (
-    <Switch fallback={<Icon name="dash" size="sm" class="text-subtle-foreground" />}>
+    <Switch fallback={<IdleGlyph agentTinted={props.agentTinted} />}>
       <Match when={props.state === "working"}>
         <Spinner class="size-[15px]" />
       </Match>
@@ -56,46 +64,25 @@ export function SessionPreview(props: {
 
 export function SessionRowActions(props: {
   dense?: boolean
-  mobile?: boolean
   busy?: boolean
+  pinned: boolean
+  pinsReady: boolean
+  onPin: () => void
+  onRename: () => void
   onArchive: () => void
   onDelete: () => void
 }) {
   const { t } = useLocale()
-  const corner = () => (props.dense ? "top-0.5 right-0.5" : "top-1 right-1")
-  const visibility = () => (props.mobile ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0")
+  const corner = () => (props.dense ? "top-0.5 end-0.5" : "top-1 end-1")
   return (
-    <div
-      class={`absolute ${corner()} flex items-center gap-0.5 transition-opacity group-focus-within/session:pointer-events-auto group-focus-within/session:opacity-100 group-hover/session:pointer-events-auto group-hover/session:opacity-100 ${visibility()}`}
-    >
-      <Tooltip content={t("shared.btn.archive")} placement="top">
-        <GlyphButton
-          glyph="archive"
-          look="quiet"
-          class="size-6 rounded-md"
-          aria-label={t("shared.btn.archive")}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            props.onArchive()
-          }}
-        />
-      </Tooltip>
-      <Tooltip content={t("shared.btn.delete")} placement="top">
-        <GlyphButton
-          glyph="trash"
-          look="quiet"
-          class="size-6 rounded-md"
-          aria-label={t("shared.btn.delete")}
-          data-action="delete-session"
-          disabled={props.busy}
-          onClick={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            props.onDelete()
-          }}
-        />
-      </Tooltip>
-    </div>
+    <SidebarRowMenu
+      class={`absolute ${corner()} size-6 rounded-md`}
+      items={[
+        { label: t(props.pinned ? "shared.btn.unpin" : "shared.btn.pin"), select: props.onPin, disabled: !props.pinsReady },
+        { label: t("shared.btn.rename"), select: props.onRename },
+        { label: t("shared.btn.archive"), select: props.onArchive, separated: true },
+        { label: t("shared.btn.delete"), select: props.onDelete, disabled: props.busy },
+      ]}
+    />
   )
 }

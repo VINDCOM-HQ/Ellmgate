@@ -142,25 +142,35 @@ With an Enterprise identity provider, rules can set a person's primary departmen
 - **Add a rule**: pick a department, enter the identity provider group ID and a priority, then click **Add rule**.
 - **Switch a rule off or on** with its **Enabled** switch. A rule that is off is kept but not used.
 - **Reorder rules** by typing a new **Priority** (a whole number from 0 to 1,000,000) and leaving the field.
-- **Delete a rule** with **Delete**, after confirming. People already assigned keep their department.
+- **Delete a rule** with **Delete**, after confirming. People already assigned keep their department until they next sign in; then, unless another rule matches, the department the rule gave them is removed.
 
 With **View configuration** only, the card is read-only.
 
-Adding, changing and deleting rules needs the Enterprise identity provider licence. Without it the card shows a locked notice with an **Activate Enterprise** button, and any rules already saved stay visible, read only. The API answers a change without the licence with `403 license_required`; reading the rules works in every edition.
+A rule sets a person's primary department when the console first provisions them and each time they sign in to the console through the identity provider. When none of their groups matches a rule any more at sign-in, the department that a rule gave them is removed. This happens only when the identity provider sent the person's full group list; if the token carries no groups claim, or the provider left groups out because the person belongs to too many, the department is kept. A department set by hand, by import or by SCIM is never changed by a rule. Every department a rule sets or removes, and every rule that could not be applied, is recorded in the audit trail.
+
+Seeing, adding, changing and deleting rules needs the Enterprise identity provider licence. Without it the Departments page does not show the card or load the rules, the API answers every rule request with `403 license_required`, and rules saved under an earlier licence are not used at sign-in.
 
 The same rules are available through the API:
 
-| Method and path                            | Permission                                                          | Body / response                                                                                                                |
-| ------------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/department-idp-rules`         | **Manage departments** or **View configuration**                    | All rules, lowest `priority` first                                                                                             |
-| `POST /api/v1/department-idp-rules`        | **Manage departments** and the Enterprise identity provider licence | `{ departmentId, idpGroupId (1 to 255 characters), priority? (0 to 1,000,000, default 0), enabled? (default true) }`           |
-| `GET /api/v1/department-idp-rules/{id}`    | **Manage departments** or **View configuration**                    | One rule                                                                                                                       |
-| `PATCH /api/v1/department-idp-rules/{id}`  | **Manage departments** and the Enterprise identity provider licence | `{ enabled?, priority? }`, at least one. The group and the department of a rule cannot be changed: delete it and add a new one |
-| `DELETE /api/v1/department-idp-rules/{id}` | **Manage departments** and the Enterprise identity provider licence | `204` with no body                                                                                                             |
+| Method and path                            | Permission                                                                                     | Body / response                                                                                                                |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/v1/department-idp-rules`         | **Manage departments** or **View configuration**, and the Enterprise identity provider licence | All rules, lowest `priority` first, then by group ID                                                                           |
+| `POST /api/v1/department-idp-rules`        | **Manage departments** and the Enterprise identity provider licence                            | `{ departmentId, idpGroupId (trimmed, 1 to 255 characters), priority? (0 to 1,000,000, default 0), enabled? (default true) }`  |
+| `GET /api/v1/department-idp-rules/{id}`    | **Manage departments** or **View configuration**, and the Enterprise identity provider licence | One rule                                                                                                                       |
+| `PATCH /api/v1/department-idp-rules/{id}`  | **Manage departments** and the Enterprise identity provider licence                            | `{ enabled?, priority? }`, at least one. The group and the department of a rule cannot be changed: delete it and add a new one |
+| `DELETE /api/v1/department-idp-rules/{id}` | **Manage departments** and the Enterprise identity provider licence                            | `204` with no body                                                                                                             |
 
 Every body is checked strictly: an unknown field, a malformed ID or a value out of range is refused with `400`. A rule that does not exist in this deployment answers `404`. A role without console access, such as an app token, is refused with `403`.
 
-Each group ID can be used in only one rule. Each time a person signs in through the identity provider, the console takes the enabled rules that match their groups and assigns the department of the one with the lowest `priority` number. This replaces an assignment made by hand or by import.
+Each group ID can be used in only one rule: adding a second rule for the same group answers `409` with the code `department_idp_rule_exists`. A rule must point at an active department. Adding a rule for an archived department, or switching on a rule whose department has since been archived, is refused with `400`; you can still switch such a rule off or delete it.
+
+The console applies the rules when it first creates a person from their identity provider sign-in, and again each time they sign in to the admin console through the identity provider. It does not apply them on every request. Of the enabled rules that match the person's groups, rules for archived departments are skipped, and the rule with the lowest `priority` number wins; when two rules share a priority, the one whose group ID sorts first wins, the same order the card shows. Then:
+
+- If the person is already in that department, nothing changes.
+- If their current primary department was set by hand on the Users page or by CSV import, it is kept. A rule only moves a person whose department an earlier rule set, or gives a department to someone who has none.
+- A rule never stops anyone signing in. If the department cannot be assigned, the person keeps their current department.
+
+People who use only the terminal, desktop or VS Code apps or the WebUI get a rule's department when they are first created, and pick up a change to their groups the next time they sign in to the admin console.
 
 For permissions, models and policies, use roles mapped to groups on the [Roles](/admin-console/users-and-roles#roles) page.
 

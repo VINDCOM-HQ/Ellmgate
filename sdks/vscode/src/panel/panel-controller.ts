@@ -1,7 +1,7 @@
 import * as vscode from "vscode"
 import * as os from "os"
 import * as path from "path"
-import { fetch } from "undici"
+import { fetchEngine } from "./engine-fetch"
 import { LicenseChecker } from "@vindcom/platform-core/usage/license-checker"
 import { EngineProvision } from "@vindcom/platform-core/enrollment/engine-provision"
 import { engineErrorOf } from "@ellmgate-ai/sdk/engine-http"
@@ -20,7 +20,7 @@ import {
 import type { EnterpriseState } from "../enterprise/types"
 import type { CommunitySignIn } from "../enterprise/community-sign-in"
 import { AgentServer, type AgentConnection, type AgentServerStatus } from "./agent-server"
-import { AgentBridge } from "./agent-bridge"
+import { AgentBridge, CompactionUnavailableError } from "./agent-bridge"
 import { AgentAuth, serverAuthEnv } from "./agent-auth"
 import { ChatViewProvider, type ChatViewHost } from "./chat-view-provider"
 import { signedOutInventory, unreachableInventory, waitingInventory, type McpInventory } from "../mcp/inventory"
@@ -31,8 +31,10 @@ import { SessionExportClient } from "../session-export/client"
 import { SessionExportCommands } from "../session-export/commands"
 import { configureWebview } from "./webview-html"
 import { DiffBridge, toPermissionRequest } from "./diff-bridge"
-import { QuestionPrompt } from "./question-prompt"
-import { toQuestionRequest } from "./question-choice"
+import { validQuestionAnswers } from "./question-choice"
+import { askedInSession } from "./sub-agent-request"
+import { readStableWork } from "./session-work-sync"
+import { HarnessPanel } from "./harness-panel"
 import { showAgentsMdNotice } from "./agents-md-notice"
 import { claimRecoveryNotices, showRecoveryNotices } from "./recovery-notices"
 import { fetchDeviceReports, type DeviceReport } from "./device-reports"
@@ -51,6 +53,7 @@ import {
   type BootStage,
   type EngineFrame,
   type HostToWebviewMessage,
+  type AgentSummary,
   type WebviewToHostMessage,
 } from "./protocol"
 import { EngineEvent } from "./engine-events"
@@ -89,6 +92,7 @@ const NOT_SIGNED_IN = "You are not signed in to Ellmgate."
 const SIGNED_OUT = "You are signed out of Ellmgate."
 const SIGN_IN_FIRST = "Sign in to Ellmgate to start a chat."
 const SIGN_IN_ACTION = "Sign In"
+const OPEN_CHAT_ACTION = "Open Chat"
 
 function signedInText(state: EnterpriseState): string {
   const who = state.userEmail || state.userDisplayName
@@ -147,13 +151,25 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   private _editorPanel: vscode.WebviewPanel | undefined
   private _server: AgentServer | undefined
   private _bridge: AgentBridge | undefined
+  private _composerAgents: AgentSummary[] = []
   private _auth: AgentAuth | undefined
   private _diffBridge: DiffBridge | undefined
-  private readonly _questions = new QuestionPrompt()
+  private readonly _questionReplies = new Set<string>()
+  private _workRevision = 0
+  private _workRefresh = 0
   private readonly _policy = new PolicyCenter({
     bridge: () => this._bridge,
     post: (message) => this.post(message),
     failed: () => this.post({ type: "panel.operation.failed", code: "request_failed" }),
+  })
+  private readonly _harness = new HarnessPanel({
+    bridge: () => this._bridge,
+    post: (message) => this.post(message),
+    focused: () => vscode.window.state.focused,
+    notify: (text) =>
+      void vscode.window.showInformationMessage(text, OPEN_CHAT_ACTION).then((choice) => {
+        if (choice === OPEN_CHAT_ACTION) void this.reveal()
+      }),
   })
   private _starting: Promise<void> | undefined
   private _agentRefreshTimer: ReturnType<typeof setInterval> | undefined
@@ -319,6 +335,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     }
     await this.ensureStarted()
     this._bridge?.newSession()
+    this._harness.open(undefined)
     this.post({ type: "session.reset" })
     await this.refreshSessions()
   }
@@ -335,10 +352,10 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
         )
         return
       case "pickAttachments":
-        this.postAttachments(await pickAttachmentFiles())
+        this.postAttachments(await pickAttachmentFiles(this.composerFileInput(message.agent)))
         return
       case "attachUris":
-        this.postAttachments(await droppedAttachments(message.uris))
+        this.postAttachments(await droppedAttachments(message.uris, this.composerFileInput(message.agent)))
         return
       case "submitShell":
         await this.guardedBridge((bridge) => bridge.submitShell(message.command, message.agent))
@@ -352,6 +369,12 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       case "selectSession":
         await this.selectSession(message.sessionId)
         return
+      case "session.change.open":
+        await this.openModelChange(message)
+        return
+      case "session.question.reply":
+        await this.replyToQuestion(message)
+        return
       case "permissionReply":
         await this.guardedBridge((bridge) => bridge.replyPermission(message.requestId, message.reply, message.message))
         return
@@ -363,6 +386,15 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
         return
       case "backgroundProcess.stop":
         await this._policy.stopProcess(message.processId)
+        return
+      case "improvement.start":
+        await this.guardedBridge((bridge) => this._harness.startImprovement(bridge, message))
+        return
+      case "lesson.decide":
+      case "lessons.load":
+      case "lesson.delete":
+      case "lessons.clear":
+        await this.guardedBridge(() => this._harness.handle(message))
         return
       case "signIn":
         await this.exclusiveSignIn(async () => {
@@ -541,6 +573,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     this.stopAgentRefreshTimer()
     this._bridge?.dispose()
     this._bridge = undefined
+    this._composerAgents = []
     void this.sessionExports.refreshGate(undefined)
     this._auth?.dispose()
     this._auth = undefined
@@ -609,6 +642,11 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     this.postAttachments([result])
   }
 
+  private composerFileInput(agent: string | undefined) {
+    const selected = agent ? this._composerAgents.find((entry) => entry.name === agent) : this._composerAgents[0]
+    return selected?.fileInput
+  }
+
   private postAttachments(results: readonly AttachmentResult[]): void {
     const attachments = results.flatMap((result) => (result.ok ? [result.attachment] : []))
     const refused = results.find((result) => !result.ok)
@@ -654,7 +692,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     const transport = signInSettingsTransport(
       async () => connection,
       async (url, init) => {
-        const response = await fetch(url, init)
+        const response = await fetchEngine(url, init)
         return { status: response.status, body: response.body }
       },
       SIGN_IN_SETTINGS_TIMEOUT_MS,
@@ -678,11 +716,13 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       () => {
         this._bridge?.dispose()
         this._bridge = undefined
+        this._composerAgents = []
         this.post({ type: "connection.status.changed", state: "restarting" })
         void this._server?.restart()
       },
       undefined,
       (code) => this.onSessionExpired(code),
+      (message) => void vscode.window.showErrorMessage(message),
     )
     this._disposables.push(auth)
     return auth
@@ -697,7 +737,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   private async provisionEngine(connection: AgentConnection): Promise<void> {
     if (!this._enterprise) return
     const answer = await EngineProvision.request(
-      (url, init) => fetch(url, { ...init, dispatcher: connection.dispatcher }),
+      (url, init) => fetchEngine(url, { ...init, dispatcher: connection.dispatcher }),
       engineEndpoint(connection),
     )
     const verdict = EngineProvision.verdict(answer)
@@ -708,7 +748,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       void vscode.window.showWarningMessage(POLICY_UPDATE_TEXT)
       return
     }
-    void vscode.window.showWarningMessage(EngineProvision.messageFor(verdict.reason))
+    void vscode.window.showWarningMessage(EngineProvision.messageFor(verdict.reason, verdict.consoleHost))
   }
 
   applyLicense(): void {
@@ -754,6 +794,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     this.stopAgentRefreshTimer()
     this._bridge?.dispose()
     this._bridge = undefined
+    this._composerAgents = []
     this.mcp.markUnreachable()
     void this.sessionExports.refreshGate(undefined)
     this._server?.dispose()
@@ -882,21 +923,28 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   }
 
   private async hydrate(send: (message: HostToWebviewMessage) => void): Promise<void> {
-    if (!this._bridge) return
+    const bridge = this._bridge
+    if (!bridge) return
     const [sessions, agents] = await Promise.all([
-      this._bridge.listSessions().catch(() => []),
-      this._bridge.listAgents().catch(() => []),
+      bridge.listSessions().catch(() => []),
+      this.loadComposerAgents(bridge),
     ])
-    const activeId = this._bridge.sessionId
+    if (this._bridge !== bridge) return
+    const activeId = bridge.sessionId
     if (activeId) {
       try {
-        const { messages } = await this._bridge.loadSession(activeId)
-        send({ type: "session.loaded", messages, activeId })
+        const { messages } = await bridge.loadSession(activeId)
+        if (bridge === this._bridge && bridge.verifiedSessionId === activeId) {
+          send({ type: "session.loaded", messages, activeId })
+          this._harness.open(activeId)
+          void this.refreshSessionWork(bridge)
+        }
       } catch {
         void 0
       }
     }
-    send({ type: "session.list.changed", sessions, activeId })
+    if (this._bridge !== bridge) return
+    send({ type: "session.list.changed", sessions, activeId: bridge.verifiedSessionId })
     send({ type: "agent.list.changed", agents })
     send({ type: "device_reports.changed", reports: [...(await this.deviceReports())] })
   }
@@ -905,7 +953,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     const connection = this._server?.connection
     if (!connection) return []
     return fetchDeviceReports(connection, async (url, init) => {
-      const response = await fetch(url, { ...init, dispatcher: connection.dispatcher })
+      const response = await fetchEngine(url, { ...init, dispatcher: connection.dispatcher })
       return { status: response.status, json: () => response.json() }
     })
   }
@@ -916,15 +964,24 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   }
 
   private async refreshSessions(): Promise<void> {
-    if (!this._bridge) return
-    const sessions = await this._bridge.listSessions().catch(() => [])
-    this.post({ type: "session.list.changed", sessions, activeId: this._bridge.sessionId })
+    const bridge = this._bridge
+    if (!bridge) return
+    const sessions = await bridge.listSessions().catch(() => [])
+    if (this._bridge === bridge)
+      this.post({ type: "session.list.changed", sessions, activeId: bridge.verifiedSessionId })
+  }
+
+  private async loadComposerAgents(bridge: AgentBridge): Promise<AgentSummary[]> {
+    const agents = await bridge.listComposerAgents().catch(() => [])
+    if (bridge === this._bridge) this._composerAgents = agents
+    return agents
   }
 
   private async refreshAgents(): Promise<void> {
-    if (!this._bridge) return
-    const agents = await this._bridge.listAgents().catch(() => [])
-    this.post({ type: "agent.list.changed", agents })
+    const bridge = this._bridge
+    if (!bridge) return
+    const agents = await this.loadComposerAgents(bridge)
+    if (this._bridge === bridge) this.post({ type: "agent.list.changed", agents })
   }
 
   private exportClient(): SessionExportClient | undefined {
@@ -949,13 +1006,19 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   private async selectSession(sessionId: string): Promise<void> {
     await this.gateSettled()
     await this.ensureStarted()
-    if (!this._bridge) return
+    const bridge = this._bridge
+    if (!bridge) return
     try {
-      const { messages } = await this._bridge.loadSession(sessionId)
+      const { messages } = await bridge.loadSession(sessionId)
+      if (this._bridge !== bridge || bridge.verifiedSessionId !== sessionId) return
       this.post({ type: "session.loaded", messages, activeId: sessionId })
+      this._harness.open(sessionId)
+      void this.refreshSessionWork(bridge)
       void this._policy.refresh()
     } catch {
-      this.post({ type: "panel.operation.failed", code: "session_load_failed", sessionId })
+      if (this._bridge === bridge && bridge.sessionId === sessionId) {
+        this.post({ type: "panel.operation.failed", code: "session_load_failed", sessionId })
+      }
     }
   }
 
@@ -1002,12 +1065,20 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       onEvent: (event) => this.forwardEvent(event),
       onStreamError: () =>
         this.post({ type: "connection.status.changed", state: "restarting", code: "event_stream_interrupted" }),
+      onStreamReady: () => {
+        if (this._bridge !== bridge) return
+        this.post({ type: "connection.status.changed", state: "ready" })
+        void this.refreshSessionWork(bridge)
+        this._harness.refresh()
+      },
       onSessionExpired: (code) => this.onSessionExpired(code),
-      onActiveSession: () => {
-        void this.refreshSessions()
+      onActiveSession: (sessionId) => {
+        this._harness.open(sessionId)
+        void this.refreshSessions().then(() => this.refreshSessionWork(bridge))
         void this._policy.refresh()
       },
     })
+    this._composerAgents = []
     this._bridge = bridge
     this._disposables.push(bridge)
     void bridge.start()
@@ -1066,16 +1137,27 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   }
 
   private forwardEvent(frame: EngineFrame): void {
+    if (frame.event === "question.requested") {
+      if (!askedInSession(frame.data.question, this._bridge?.verifiedSessionId)) return
+      this._workRevision += 1
+    }
+    if (frame.event === "session.plan.changed") {
+      if (frame.data.sessionId !== this._bridge?.verifiedSessionId) return
+      this._workRevision += 1
+    }
+    if (frame.event === "question.answered" || frame.event === "question.dismissed") this._workRevision += 1
     this.post({ type: "engine.event.received", frame })
     this._policy.onFrame(frame)
+    this._harness.onFrame(frame, this._bridge?.verifiedSessionId)
     const { event, data } = frame
     if (event === EngineEvent.approvalRequested) this.handlePermission(data)
-    if (event === EngineEvent.questionRequested) this.handleQuestion(data)
-    if (event === EngineEvent.questionAnswered || event === EngineEvent.questionDismissed) this.settleQuestion(data)
     if (event === EngineEvent.mcpAuthorizationRequired) void this.mcp.refresh()
     if (event === EngineEvent.resyncRequired) this.resyncAfterDroppedEvents()
     if (event === EngineEvent.instructionsSynced) void this.notifyAgentsMd(data)
-    if (event === EngineEvent.provisioningChanged || event === EngineEvent.settingsChanged) gate.notifyConfigUpdated()
+    if (event === EngineEvent.provisioningChanged || event === EngineEvent.settingsChanged) {
+      gate.notifyConfigUpdated()
+      void this.refreshAgents()
+    }
     if (isSessionExpiredEvent(event)) this.onSessionExpired()
     const status = engineStatusFromEvent(event, data)
     if (status) this.applyEngineStatus(status)
@@ -1102,7 +1184,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
 
   private async announceRecoveryNotices(connection: AgentConnection): Promise<void> {
     const messages = await claimRecoveryNotices(connection, async (url, init) => {
-      const response = await fetch(url, { ...init, dispatcher: connection.dispatcher })
+      const response = await fetchEngine(url, { ...init, dispatcher: connection.dispatcher })
       return { status: response.status, json: () => response.json() }
     })
     showRecoveryNotices(messages, { showWarningMessage: (message) => vscode.window.showWarningMessage(message) })
@@ -1123,15 +1205,89 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
     void this._diffBridge.handle(request, this._bridge)
   }
 
-  private handleQuestion(data: Record<string, unknown>): void {
-    if (!this._bridge) return
-    const request = toQuestionRequest(data)
-    if (!request) return
-    void this._questions.handle(request, this._bridge)
+  private async openModelChange(
+    message: Extract<WebviewToHostMessage, { type: "session.change.open" }>,
+  ): Promise<void> {
+    const bridge = this._bridge
+    const diff = this._diffBridge
+    const current = () => this._bridge === bridge && bridge?.verifiedSessionId === message.sessionId
+    if (!bridge || !diff || !current() || !this.ensureLicensed()) return
+
+    try {
+      const change = await bridge.modelChange(message)
+      if (!current() || !this.ensureLicensed()) return
+      if (!change) {
+        void vscode.window.showWarningMessage("That change is no longer available in this session.")
+        return
+      }
+      await diff.openModelChange(change)
+    } catch {
+      if (current()) void vscode.window.showWarningMessage("Ellmgate could not open this change.")
+    }
   }
 
-  private settleQuestion(data: Record<string, unknown>): void {
-    if (typeof data.questionId === "string") this._questions.settle(data.questionId)
+  private async refreshSessionWork(bridge: AgentBridge): Promise<void> {
+    const sessionId = bridge.verifiedSessionId
+    if (!sessionId || this._bridge !== bridge) return
+    const request = ++this._workRefresh
+    const current = () =>
+      this._bridge === bridge && bridge.verifiedSessionId === sessionId && this._workRefresh === request
+
+    const data = await readStableWork(
+      current,
+      () => this._workRevision,
+      () =>
+        Promise.all([
+          bridge.pendingQuestions(sessionId).catch(() => undefined),
+          bridge.sessionPlan(sessionId).catch(() => undefined),
+        ]),
+    )
+    if (current() && data) {
+      const [questions, plan] = data
+      this.post({ type: "session.work.loaded", sessionId, questions, plan })
+    }
+  }
+
+  private async replyToQuestion(
+    message: Extract<WebviewToHostMessage, { type: "session.question.reply" }>,
+  ): Promise<void> {
+    const { sessionId, questionId, answers } = message
+    const bridge = this._bridge
+    const current = () => bridge !== undefined && this._bridge === bridge && bridge.verifiedSessionId === sessionId
+    const finish = (success: boolean) => {
+      if (success) this._workRevision += 1
+      this.post({ type: "session.question.reply.finished", sessionId, questionId, success })
+    }
+    if (!bridge || !current() || this.ensureLicensed() === false) {
+      finish(false)
+      return
+    }
+    if (this._questionReplies.has(questionId)) return
+    this._questionReplies.add(questionId)
+    try {
+      const pending = await bridge.pendingQuestions(sessionId)
+      if (!current() || !pending) {
+        finish(false)
+        return
+      }
+      const question = pending.find((entry) => entry.id === questionId)
+      if (question && answers !== undefined && !validQuestionAnswers(question, answers)) {
+        finish(false)
+        return
+      }
+      if (question) {
+        if (answers === undefined) await bridge.rejectQuestion(questionId)
+        else await bridge.replyQuestion(questionId, answers)
+      }
+      if (current()) finish(true)
+    } catch {
+      if (current()) {
+        finish(false)
+        void this.refreshSessionWork(bridge)
+      }
+    } finally {
+      this._questionReplies.delete(questionId)
+    }
   }
 
   private async guardedBridge(action: (bridge: AgentBridge) => Promise<void>): Promise<void> {
@@ -1143,6 +1299,10 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
       await action(this._bridge)
     } catch (error) {
       if (this._policy.onRefusal(error)) return
+      if (error instanceof CompactionUnavailableError) {
+        this.post({ type: "panel.operation.failed", code: "compaction_unavailable" })
+        return
+      }
       if (error instanceof AttachmentRefusedError) {
         this.post({ type: "attachments.refused", message: error.message })
         return
@@ -1157,6 +1317,7 @@ export class PanelController implements ChatViewHost, vscode.Disposable {
   }
 
   dispose(): void {
+    this._harness.dispose()
     this.stopAgentRefreshTimer()
     for (const watch of this._watchdogs.values()) watch.dispose()
     this._watchdogs.clear()

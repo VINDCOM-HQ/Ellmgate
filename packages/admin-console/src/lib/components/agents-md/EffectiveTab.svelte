@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { page } from "$app/state"
+  import { identityProviderGroupsAvailable } from "#lib/identity-provider-groups.ts"
   import UserSelect, { type UserOption } from "#lib/components/form/UserSelect.svelte"
   import Badge from "#lib/components/Badge.svelte"
   import { requestJson } from "./api"
@@ -33,13 +35,14 @@
   }
 
   const winningRoleName = $derived(roleNameFor(result))
+  const groupsLicensed = $derived(identityProviderGroupsAvailable(page.data))
 
   async function lookup() {
     if (!userId) return
     loading = true
     error = null
     const params = new URLSearchParams({ userId })
-    if (groups.trim()) params.set("groups", groups.trim())
+    if (groupsLicensed && groups.trim()) params.set("groups", groups.trim())
     const response = await requestJson(AgentsMdViews.Effective, `/api/v1/agents-md/effective?${params.toString()}`)
     loading = false
     if (response.ok) {
@@ -53,20 +56,26 @@
 
 <div class="space-y-4">
   <p class="text-sm text-[var(--ellmgate-text-secondary)]">
-    Check which template a user receives. The console cannot see the groups a user's identity provider sends at sign-in,
-    so roles mapped from IdP groups are not included unless you enter those groups below.
+    {#if groupsLicensed}
+      Check which template a user receives. The console cannot see the groups a user's identity provider sends at sign-in,
+      so roles mapped from IdP groups are not included unless you enter those groups below.
+    {:else}
+      Check which template a user receives.
+    {/if}
   </p>
   <div class="flex flex-wrap items-end gap-3">
     <div class="min-w-[16rem]">
       <label for="agents-md-effective-user" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">User</label>
       <UserSelect bind:value={userId} {users} id="agents-md-effective-user" />
     </div>
-    <div class="min-w-[16rem] flex-1">
-      <label for="agents-md-effective-groups" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">
-        Test with groups (optional, comma separated)
-      </label>
-      <input id="agents-md-effective-groups" class="input-field w-full" bind:value={groups} placeholder="engineering, platform-team" />
-    </div>
+    {#if groupsLicensed}
+      <div class="min-w-[16rem] flex-1">
+        <label for="agents-md-effective-groups" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">
+          Test with groups (optional, comma separated)
+        </label>
+        <input id="agents-md-effective-groups" class="input-field w-full" bind:value={groups} placeholder="engineering, platform-team" />
+      </div>
+    {/if}
     <button class="btn-primary" disabled={!userId || loading} onclick={lookup}>{loading ? "Checking" : "Check"}</button>
   </div>
 

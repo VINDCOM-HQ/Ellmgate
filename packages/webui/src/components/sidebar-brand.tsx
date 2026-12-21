@@ -6,7 +6,7 @@ import type { SidebarBrandSource } from "@/components/sidebar-brand-source"
 function BrandWordmark(props: { mark: string; text: string }) {
   const [markBroken, setMarkBroken] = createSignal(false)
   return (
-    <div class="flex h-9 min-w-0 items-center justify-start gap-1.5">
+    <div class="webui-sidebar-brand">
       <Show
         when={!markBroken()}
         fallback={
@@ -21,17 +21,12 @@ function BrandWordmark(props: { mark: string; text: string }) {
         <img
           src={props.mark}
           alt=""
-          class="h-9 w-9 shrink-0 object-contain"
+          class="webui-sidebar-brand-mark"
           draggable={false}
           onError={() => setMarkBroken(true)}
         />
       </Show>
-      <img
-        src={props.text}
-        alt="Ellmgate"
-        class="h-[0.9rem] w-auto shrink-0 translate-y-1 object-contain"
-        draggable={false}
-      />
+      <img src={props.text} alt="Ellmgate" class="webui-sidebar-brand-word" draggable={false} />
     </div>
   )
 }

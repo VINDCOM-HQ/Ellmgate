@@ -12,14 +12,12 @@ impl AppState {
             composer: new_composer(),
             theme: Theme::dusk(),
             theme_name: String::from("dusk"),
+            no_color: false,
             enterprise_auth: Arc::new(NoOpEnterpriseAuth),
             auth_config: None,
             auth_state: AuthState::Authenticated,
             config_state: ConfigState::Ready,
             attach_mode: false,
-            engine_reuse_allowed: false,
-            engine_session_only: false,
-            engine_sign_in: EngineSignIn::Own,
             session_expiry: None,
             model_availability: None,
             configured_model: None,
@@ -46,6 +44,7 @@ impl AppState {
             permission_stage: PermissionStage::Ask,
             permission_selected: 0,
             questions: VecDeque::new(),
+            question_revision: 0,
             overlay: None,
             models: Vec::new(),
             providers: Vec::new(),
@@ -129,6 +128,7 @@ impl AppState {
             runtime_started: false,
             session_export_policy: None,
             startup: startup::StartupState::default(),
+            harness: harness_state::HarnessState::default(),
         }
     }
 
@@ -172,6 +172,14 @@ impl AppState {
 
     pub(super) fn apply_event(&mut self, event: AppEvent) -> Option<Effect> {
         match event {
+            AppEvent::Input(Event::FocusGained) => {
+                self.note_terminal_focus(true);
+                None
+            }
+            AppEvent::Input(Event::FocusLost) => {
+                self.note_terminal_focus(false);
+                None
+            }
             AppEvent::Input(event) => {
                 if matches!(&event, Event::Key(key) if key.kind == KeyEventKind::Press) {
                     self.note_return_from_browser();
@@ -210,6 +218,8 @@ impl AppState {
                 self.try_startup()
                     .or_else(|| self.due_mcp_refresh())
                     .or_else(|| self.model_availability_tick())
+                    .or_else(|| self.due_tree_refresh())
+                    .or_else(|| self.due_trigger_history())
             }
             AppEvent::Toast(message) => {
                 self.toast(message);
@@ -395,7 +405,6 @@ impl AppState {
             }
             AppEvent::RuntimeSessionExpired(reason) => self.require_runtime_reauth(reason),
             AppEvent::RuntimeReauthenticationRequired => self.require_runtime_reauthentication(),
-            AppEvent::EngineSessionProbed { signed_in } => self.engine_session_probed(signed_in),
             AppEvent::ModelRefused(refusal) => self.model_refused(refusal),
             AppEvent::ConfigProvisioned(outcome) => {
                 if outcome.needs_sign_in() {

@@ -34,7 +34,6 @@ export type McpServerPresetId =
   | "semgrep"
   | "hubspot"
   | "salesforce"
-  | "pricepertoken"
   | "elasticsearch"
   | "webflow"
   | "miro"

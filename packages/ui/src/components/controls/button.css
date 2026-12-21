@@ -27,7 +27,8 @@
     background-color 120ms ease,
     border-color 120ms ease,
     color 120ms ease,
-    box-shadow 120ms ease;
+    box-shadow 120ms ease,
+    transform var(--press-duration) var(--ease-out-quint);
 
   [data-slot="glyph-svg"] {
     color: var(--btn-glyph);
@@ -45,6 +46,8 @@
 
   &:active:not(:disabled) {
     background: var(--pressed);
+    transform: scale(var(--press-scale));
+    transition-duration: 120ms, 120ms, 120ms, 120ms, 80ms;
   }
 
   &:focus-visible {
@@ -72,8 +75,8 @@
     --btn-edge: var(--border);
     --btn-bg: var(--card);
     --btn-bg-hover: color-mix(in srgb, var(--primary) 8%, var(--card));
-    --btn-edge-hover: var(--primary);
-    --btn-fg-hover: var(--primary);
+    --btn-edge-hover: var(--primary-strong);
+    --btn-fg-hover: var(--primary-strong);
   }
 
   &[data-look="quiet"] {
@@ -128,5 +131,14 @@
   &[data-size="lg"] {
     width: 32px;
     height: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component="btn"],
+  [data-component="icon-btn"] {
+    &:active:not(:disabled) {
+      transform: none;
+    }
   }
 }

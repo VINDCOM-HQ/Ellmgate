@@ -23,6 +23,7 @@ import {
 import { ORGANISATION_DEFAULT_AGENT, resolveDefaultPersona } from "#lib/server/default-persona.ts"
 import type { GatewayToolRule } from "./permissions"
 import { CONSOLE_SUBJECT_SPACE } from "#lib/server/subject-space.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 const WEB_CHAT_APP: AppDefaultAgents.App = "webui"
 
@@ -116,7 +117,13 @@ export async function resolveCallerPersona(
       enabled: agentPersonaTable.enabled,
     })
     .from(agentPersonaTable)
-    .where(and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.name, name)))
+    .where(
+      and(
+        eq(agentPersonaTable.tenantId, tenantId),
+        eq(agentPersonaTable.name, name),
+        EditionLimitState.excludingPersonas(await EditionLimitState.pausedPersonaIds(tenantId)),
+      ),
+    )
     .limit(1)
   if (persona) {
     if (!persona.enabled) return { kind: "unavailable", name }

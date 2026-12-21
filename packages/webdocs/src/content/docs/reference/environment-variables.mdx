@@ -114,8 +114,9 @@ At start-up the console waits 5 seconds for Redis, then starts without it and lo
 | --------------------- | ---------------------------------------- | --------------------------------------------------------------- |
 | `PORT`                | `3000`                                   | Listen port                                                     |
 | `HOST`                | `0.0.0.0`                                | Bind address                                                    |
-| `TLS_CERT`, `TLS_KEY` | Unset                                    | PEM paths. The console serves HTTPS only when both files exist. |
-| `TLS_CA`              | Unset                                    | PEM CA bundle for the HTTPS listener                            |
+| `TLS_CERT`, `TLS_KEY` | Unset                                    | PEM paths. When TLS is configured, incomplete or invalid material stops startup. |
+| `TLS_CA`              | Unset                                    | PEM trust bundle for the local HTTPS health probe. Put serving intermediates in `TLS_CERT`. |
+| `TLS_HEALTH_SERVER_NAME` | Hostname in `ADMIN_CONSOLE_URL`     | Optional internal DNS name or IP address the health probe verifies. |
 | `ADDRESS_HEADER`      | Unset                                    | Header with the client address, such as `x-forwarded-for`       |
 | `XFF_DEPTH`           | `1` (also in Compose and `.env.example`) | Which `X-Forwarded-For` hop, from the right, to trust           |
 | `PROTOCOL_HEADER`     | Unset (`https` assumed)                  | Header with the original scheme, such as `x-forwarded-proto`    |
@@ -232,7 +233,8 @@ Each is on unless set to `false`.
 | Variable                      | Validation                                       | Meaning                                                                                                                                        |
 | ----------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GATEWAY_DATABASE_URL`        | PostgreSQL URL                                   | The `ellmgate_gateway` database, as the `gateway` role. The gateway refuses a superuser or `BYPASSRLS` role. Plain `DATABASE_URL` is not read. |
-| `GATEWAY_REDIS_URL`           | Redis URL (`redis://` or `rediss://`)            | Must be reachable at start-up. Compose uses `redis://redis:6379/3`.                                                                            |
+| `GATEWAY_REDIS_URL`           | Redis URL (`redis://` or `rediss://`)            | Must be reachable at startup. The TLS deployment overlays use `rediss://redis:6380/3`. |
+| `GATEWAY_REDIS_CA_FILE`       | Unset                                              | PEM trust bundle for a private Redis CA. Setting it requires a verified `rediss://` connection. |
 | `GATEWAY_ADMIN_CONSOLE_URL`   | `https://`, or `http://` with an exception below | The console as the gateway reaches it                                                                                                          |
 | `GATEWAY_TO_CONSOLE_TOKEN`    | At least 32 characters                           | Same value as on the console                                                                                                                   |
 | `CONSOLE_TO_GATEWAY_TOKEN`    | At least 32 characters, different                | Same value as on the console                                                                                                                   |
@@ -243,7 +245,11 @@ Each is on unless set to `false`.
 
 | Variable                    | Default                  | Meaning                                              |
 | --------------------------- | ------------------------ | ---------------------------------------------------- |
-| `GATEWAY_BIND_ADDR`         | `0.0.0.0:8787`           | Public listener. Plain HTTP; terminate TLS in front. |
+| `GATEWAY_BIND_ADDR`         | `0.0.0.0:8787`           | Client listener. Use TLS here or at a reverse proxy. |
+| `GATEWAY_TLS_CERT_FILE`     | Unset                    | PEM serving certificate followed by the intermediate chain. Set with `GATEWAY_TLS_KEY_FILE`. |
+| `GATEWAY_TLS_KEY_FILE`      | Unset                    | PEM serving private key. A missing, unreadable, or invalid key stops startup when TLS is configured. |
+| `GATEWAY_TLS_HEALTH_SERVER_NAME` | `localhost`      | DNS name or IP the local HTTPS health probe verifies against the serving certificate. |
+| `GATEWAY_TLS_HEALTH_CA_FILE` | Unset                   | PEM trust bundle to verify a serving certificate issued by a private CA. |
 | `GATEWAY_METRICS_BIND_ADDR` | `127.0.0.1:9464`         | Prometheus listener. Must use a different port.      |
 | `GATEWAY_LOG_LEVEL`         | `info`                   | Log level. `RUST_LOG` overrides it.                  |
 | `GATEWAY_LOG_DIR`           | `/app/logs` in the image | Folder for the daily `gateway.log`                   |
@@ -323,7 +329,7 @@ Rate limit values must be above zero. Each integration access key also has its o
 
 | Variable                                    | Default                                  | Meaning                                                                                                                    |
 | ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `GATEWAY_WEB_SEARCH_URL`                    | Unset (`http://searxng:8080` in Compose) | SearXNG address. Unset, web search answers `503 web_search_unavailable`.                                                   |
+| `GATEWAY_WEB_SEARCH_URL`                    | Unset (`https://searxng:8080` in Compose) | SearXNG address. Unset, web search answers `503 web_search_unavailable`.                                                   |
 | `GATEWAY_WEB_CATEGORY_PACK_DIR`             | Built-in                                 | Folder with a replacement web category pack                                                                                |
 | `GATEWAY_MCP_GOVERNANCE`                    | `enforce`                                | `enforce` or `observe`                                                                                                     |
 | `GATEWAY_MCP_GOVERNANCE_OBSERVE_EXPIRES_AT` | Unset                                    | RFC 3339 time, required with `observe`; a past time stops start-up                                                         |

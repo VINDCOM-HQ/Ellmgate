@@ -1,5 +1,12 @@
 import { onCleanup, onMount } from "solid-js"
-import { applyAppearance, readAppearance, resolveMode, type AppearanceTarget } from "@ellmgate-ai/ui/theme/appearance"
+import {
+  applyAppearance,
+  applyTheme,
+  readAppearance,
+  resolveTheme,
+  themeParts,
+  type AppearanceTarget,
+} from "@ellmgate-ai/ui/theme/appearance"
 
 type Environment = Readonly<{
   root: AppearanceTarget
@@ -9,8 +16,9 @@ type Environment = Readonly<{
 
 export function darkenForSignIn(environment: Environment): () => void {
   const saved = readAppearance(environment.storage)
-  applyAppearance(environment.root, "dark", saved.palette)
-  return () => applyAppearance(environment.root, resolveMode(saved.scheme, environment.prefersDark()), saved.palette)
+  const shown = () => resolveTheme(saved, environment.prefersDark())
+  applyAppearance(environment.root, "dark", themeParts(shown()).palette)
+  return () => applyTheme(environment.root, shown())
 }
 
 function browserStorage(): Storage | undefined {

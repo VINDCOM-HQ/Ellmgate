@@ -192,6 +192,52 @@ fn net_state(spec: &SandboxSpec, confined: bool) -> &'static str {
     }
 }
 
+fn protected_bwrap_args(
+    roots: &[String],
+    allowed: &[String],
+    home: &str,
+) -> Result<Vec<String>, String> {
+    let mut writable = roots.to_vec();
+    writable.extend(allowed.iter().cloned());
+    let protected = crate::protected_locations::sandbox_entries("linux", home, true);
+    let mut args = Vec::new();
+    for op in super::protected_profiles::bwrap(
+        &protected,
+        &writable,
+        &super::protected_profiles::on_disk,
+    )? {
+        for arg in op {
+            args.push(if arg.starts_with("--") {
+                arg
+            } else {
+                validate_path(&arg)?
+            });
+        }
+    }
+    Ok(args)
+}
+
+fn protected_firejail_args(
+    roots: &[String],
+    allowed: &[String],
+    home: &str,
+) -> Result<Vec<String>, String> {
+    let mut writable = roots.to_vec();
+    writable.extend(allowed.iter().cloned());
+    let protected = crate::protected_locations::sandbox_entries("linux", home, true);
+    let mut args = Vec::new();
+    for arg in super::protected_profiles::firejail(
+        &protected,
+        &writable,
+        &super::protected_profiles::on_disk,
+    )? {
+        let path = arg.trim_start_matches("--read-only=");
+        validate_path(path)?;
+        args.push(arg);
+    }
+    Ok(args)
+}
+
 fn build_bwrap(
     binary: String,
     request: &AdapterRequest,
@@ -253,7 +299,8 @@ fn build_bwrap(
         args.push(home.clone());
     }
     args.push("--tmpfs".into());
-    args.push(private_root);
+    args.push(private_root.clone());
+    args.extend(super::harness_checks::bwrap_args(&private_root));
 
     args.push("--bind".into());
     args.push(workspace.clone());
@@ -278,6 +325,9 @@ fn build_bwrap(
         args.push(safe.clone());
         args.push(safe);
     }
+
+    let writable = [workspace.clone(), state_dir.clone(), String::from("/tmp")];
+    args.extend(protected_bwrap_args(&writable, &spec.allow_paths, &home)?);
 
     if network_denied(spec) || confined.is_some() {
         args.push("--unshare-net".into());
@@ -361,6 +411,7 @@ fn build_firejail(
             private_root.trim_end_matches('/')
         ));
     }
+    args.extend(super::harness_checks::firejail_args(&private_root));
     if let Some(confined) = confined {
         let mut exposed = vec![confined.dir.clone()];
         if is_within(&confined.helper, &home) || is_within(&confined.helper, "/tmp") {
@@ -371,6 +422,12 @@ fn build_firejail(
             args.push(format!("--read-only={path}"));
         }
     }
+    let writable = [workspace.clone(), state_dir.clone()];
+    args.extend(protected_firejail_args(
+        &writable,
+        &spec.allow_paths,
+        &home,
+    )?);
     if network_denied(spec) || confined.is_some() {
         args.push("--net=none".into());
     }
@@ -383,6 +440,18 @@ fn build_firejail(
     });
 
     Ok((binary, args))
+}
+
+#[cfg(test)]
+pub(super) fn unconfined_bwrap(request: &AdapterRequest) -> Result<(String, Vec<String>), String> {
+    build_bwrap(String::from("/usr/bin/bwrap"), request, None)
+}
+
+#[cfg(test)]
+pub(super) fn unconfined_firejail(
+    request: &AdapterRequest,
+) -> Result<(String, Vec<String>), String> {
+    build_firejail(String::from("/usr/bin/firejail"), request, None)
 }
 
 pub fn build_argv(request: &AdapterRequest) -> Result<(String, Vec<String>), String> {

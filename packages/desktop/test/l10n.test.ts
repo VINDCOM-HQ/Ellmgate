@@ -44,10 +44,9 @@ describe("desktop catalog", () => {
 
   it("translates every native menu and dialog label in each shipped locale", () => {
     const shellKeys = Object.keys(messages).filter(
-      (key) =>
-        key.startsWith("desktop.menubar.") || key.startsWith("desktop.dialog.") || key.startsWith("desktop.notice."),
+      (key) => key.startsWith("desktop.menubar.") || key.startsWith("desktop.dialog."),
     )
-    expect(shellKeys.length).toBe(25)
+    expect(shellKeys.length).toBe(22)
     for (const locale of SUPPORTED_LOCALES.filter((code) => code !== "en")) {
       const catalog: Readonly<Record<string, string>> = catalogFor(locale)
       const english: Readonly<Record<string, string>> = messages

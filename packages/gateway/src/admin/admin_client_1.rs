@@ -212,6 +212,7 @@ impl HttpAdminClient {
             ip_allowlist: data.ip_allowlist.into(),
             mcp_server_names: data.mcp_server_names.into(),
             allow_client_declared_tools: data.allow_client_declared_tools,
+            client_execution_rules: data.client_execution_rules,
             plant_canary_tokens: data.plant_canary_tokens,
         })
     }

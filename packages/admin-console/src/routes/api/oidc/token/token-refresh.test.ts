@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterAll, mock } from "bun:test"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import {
   harness,
   invoke,
@@ -29,6 +30,23 @@ describe("POST /api/oidc/token, refresh token", () => {
     expect(await res.json()).toMatchObject({ error: "invalid_grant" })
     expect(harness.refreshReplayChecks).toEqual(["already-rotated"])
     expect(harness.accessCalls).toEqual([])
+  })
+
+  it("never carries the owner group from a refresh grant into the tokens of a non-owner", async () => {
+    harness.refreshGrant = refreshGrantFor({ groups: [ReservedGroups.LOCAL_ADMIN_GROUP, "LOCAL_ADMIN_GROUP", "eng"] })
+    const res = await invoke(refreshRequest())
+    expect(res.status).toBe(200)
+    expect(harness.accessCalls[0]).toMatchObject({ groups: ["eng"] })
+    expect(harness.storedRefresh[0]).toMatchObject({ groups: ["eng"] })
+  })
+
+  it("gives the owner the owner group from the owner flag on refresh", async () => {
+    harness.principalIsOwner = true
+    harness.refreshGrant = refreshGrantFor({ groups: [] })
+    const res = await invoke(refreshRequest())
+    expect(res.status).toBe(200)
+    expect(harness.accessCalls[0]).toMatchObject({ groups: [ReservedGroups.LOCAL_ADMIN_GROUP] })
+    expect(harness.storedRefresh[0]).toMatchObject({ groups: [ReservedGroups.LOCAL_ADMIN_GROUP] })
   })
 
   it("never runs the replay check for a refresh token it rotates normally", async () => {

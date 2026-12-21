@@ -1,8 +1,9 @@
 import type * as vscode from "vscode"
-import { fetch as undiciFetch } from "undici"
+import { fetchEngine } from "./engine-fetch"
 import type { AgentConnection } from "./agent-server"
 import type { Reauthentication } from "@vindcom/platform-core/auth/reauthentication"
 import { sessionExpiryCode } from "./session-expiry"
+import { askedInSession } from "./sub-agent-request"
 import { parseInventory, unreachableInventory, type McpInventory } from "../mcp/inventory"
 import { engineUnreachable, readLaunchGrant, readRefusal, type McpAuthorisationOutcome } from "../mcp/authorisation"
 import {
@@ -11,7 +12,9 @@ import {
   readRevocationRefusal,
   type McpRevocationOutcome,
 } from "../mcp/revocation"
-import type { AgentSummary, ContextRef, EngineFrame, PermissionReply, SessionSummary } from "./protocol"
+import type {
+  AgentSummary, ContextRef, EngineFrame, PendingQuestion, PermissionReply, SessionPlanItem, SessionSummary,
+} from "./protocol"
 import { AttachmentRefusedError, attachmentBlock, attachmentsRefusal, type PromptAttachment } from "./attachment-rules"
 import type { EngineRequestInit, EngineResponse } from "../session-export/client"
 import { deviceKeyRefusalMessage } from "../webview/device-key-refusal"
@@ -25,8 +28,11 @@ import {
   refusalMessage,
   refusalOf,
 } from "./engine-v1"
-import { zAgentSession, zBackgroundProcessList, zExecutionStatus } from "@ellmgate-ai/sdk/engine-zod"
+import {
+  zAgentSession, zBackgroundProcessList, zExecutionStatus, zGetMessageResponse, zGetSessionPlanResponse, zListQuestionsResponse,
+} from "@ellmgate-ai/sdk/engine-zod"
 import { z } from "zod"
+import { modelChangesForBlock, type ModelChange, type ModelChangeRef } from "./model-changes"
 import { parseEventData } from "./engine-events"
 import { IDEMPOTENCY_KEY_HEADER, idempotencyKey } from "@ellmgate-ai/sdk/request-id"
 import { isEventStream, readSseStream } from "@ellmgate-ai/util/sse"
@@ -48,6 +54,10 @@ export { parseEventData } from "./engine-events"
 
 export const POLICY_REFUSAL_CODES: ReadonlySet<string> = new Set(["policy_hold", "engine_update_required"])
 
+export const IMPROVEMENT_UNAVAILABLE = "improvement_unavailable"
+
+const KEPT_REFUSAL_CODES: ReadonlySet<string> = new Set([...POLICY_REFUSAL_CODES, IMPROVEMENT_UNAVAILABLE])
+
 export type PolicyHold = NonNullable<z.infer<typeof zAgentSession>["policyHold"]>
 export type BackgroundProcess = z.infer<typeof zBackgroundProcessList>["data"][number]
 export type ExecutionStatus = z.infer<typeof zExecutionStatus>
@@ -57,7 +67,7 @@ const ExecutionOfSettings = z.object({ execution: zExecutionStatus })
 
 function turnRefusal(status: number, body: unknown, fallback: string): Error {
   const refusal = refusalOf(status, body)
-  if (refusal && POLICY_REFUSAL_CODES.has(refusal.code))
+  if (refusal && KEPT_REFUSAL_CODES.has(refusal.code))
     return new EngineRefusalError(status, refusal.code, refusal.message)
   return new Error(deviceKeyRefusalMessage(body) ?? refusal?.message ?? fallback)
 }
@@ -65,23 +75,29 @@ function turnRefusal(status: number, body: unknown, fallback: string): Error {
 export interface AgentBridgeSink {
   onEvent(frame: EngineFrame): void
   onStreamError(message: string): void
+  onStreamReady?(): void
   onSessionExpired?(code: Reauthentication.Code): void
   onActiveSession?(sessionId: string): void
 }
 
-type RequestInit = NonNullable<Parameters<typeof undiciFetch>[1]>
-type AgentRequest = (url: string, init?: RequestInit) => ReturnType<typeof undiciFetch>
-type AgentResponse = Awaited<ReturnType<typeof undiciFetch>>
+type RequestInit = NonNullable<Parameters<typeof fetchEngine>[1]>
+type AgentRequest = (url: string, init?: RequestInit) => ReturnType<typeof fetchEngine>
+type AgentResponse = Awaited<ReturnType<typeof fetchEngine>>
 
 const SSE_RECONNECT_MIN_MS = 500
 const SSE_RECONNECT_MAX_MS = 15_000
 const SSE_BUFFER_CAP = 1_048_576
 const MAX_MESSAGE_PAGES = 50
+const SESSION_WORK_TIMEOUT_MS = 10_000
 const JSON_ACCEPT = { Accept: "application/json" }
 const JSON_BODY = { Accept: "application/json", "Content-Type": "application/json" }
 
+export class CompactionUnavailableError extends Error {}
+
 export class AgentBridge implements vscode.Disposable {
   private _sessionId: string | undefined
+  private _verifiedSessionId: string | undefined
+  private _sessionSelection = 0
   private _streamAbort: AbortController | undefined
   private _disposed = false
   private _reconnectDelayMs = SSE_RECONNECT_MIN_MS
@@ -90,11 +106,15 @@ export class AgentBridge implements vscode.Disposable {
     private readonly connection: AgentConnection,
     private readonly sink: AgentBridgeSink,
     private readonly requestFn: AgentRequest = (url, init) =>
-      undiciFetch(url, { ...init, dispatcher: connection.dispatcher }),
+      fetchEngine(url, { ...init, dispatcher: connection.dispatcher }),
   ) {}
 
   get sessionId(): string | undefined {
     return this._sessionId
+  }
+
+  get verifiedSessionId(): string | undefined {
+    return this._verifiedSessionId === this._sessionId ? this._verifiedSessionId : undefined
   }
 
   async start(): Promise<void> {
@@ -111,26 +131,51 @@ export class AgentBridge implements vscode.Disposable {
     return response.ok ? mainAgentsFrom(await jsonBody(response)) : []
   }
 
+  async listComposerAgents(): Promise<AgentSummary[]> {
+    const read = async (path: string) => {
+      const response = await this.get(path)
+      return response.ok ? jsonBody(response) : undefined
+    }
+    const [agents, providers, settings] = await Promise.all([
+      read("/agent-profiles"),
+      read("/providers").catch(() => undefined),
+      read(EFFECTIVE_SETTINGS_PATH).catch(() => undefined),
+    ])
+    return mainAgentsFrom(agents, { providers, settings })
+  }
+
   async loadSession(sessionId: string): Promise<{ messages: MessagePage["data"] }> {
+    if (this._sessionId !== sessionId) {
+      this._sessionSelection += 1
+      this._verifiedSessionId = undefined
+    }
     this._sessionId = sessionId
-    return { messages: await this.allMessages(sessionId) }
+    const selection = this._sessionSelection
+    const messages = await this.allMessages(sessionId)
+    if (this._sessionSelection === selection) this._verifiedSessionId = sessionId
+    return { messages }
   }
 
   private async allMessages(sessionId: string): Promise<MessagePage["data"]> {
     const pages: MessagePage["data"][] = []
+    for await (const page of this.messagePages(sessionId, 500)) pages.unshift(page)
+    return pages.flat()
+  }
+
+  private async *messagePages(sessionId: string, limit: number): AsyncGenerator<MessagePage["data"]> {
     const cursor: { next: string | null } = { next: null }
     for (let page = 0; page < MAX_MESSAGE_PAGES; page++) {
-      const query: Record<string, string> = cursor.next ? { limit: "500", cursor: cursor.next } : { limit: "500" }
+      const query: Record<string, string> = { limit: String(limit) }
+      if (cursor.next) query.cursor = cursor.next
       const response = await this.get(`/sessions/${encodeURIComponent(sessionId)}/messages`, query)
       const body = await jsonBody(response)
       if (!response.ok) throw new Error(refusalMessage(response.status, body, "Failed to load session"))
       const page = messagePageFrom(body)
       if (!page) throw new Error("The engine sent an unexpected message list.")
-      pages.unshift(page.data)
+      yield page.data
       cursor.next = page.nextCursor
       if (!cursor.next) break
     }
-    return pages.flat()
   }
 
   async fetchMcpInventory(): Promise<McpInventory> {
@@ -186,12 +231,15 @@ export class AgentBridge implements vscode.Disposable {
     const sessionId = createdSessionId(body)
     if (!sessionId) throw new Error("The engine sent an unexpected session.")
     this._sessionId = sessionId
+    this._verifiedSessionId = sessionId
     this.sink.onActiveSession?.(sessionId)
     return sessionId
   }
 
   newSession(): void {
+    this._sessionSelection += 1
     this._sessionId = undefined
+    this._verifiedSessionId = undefined
   }
 
   async submitPrompt(
@@ -202,24 +250,73 @@ export class AgentBridge implements vscode.Disposable {
   ): Promise<void> {
     const refusal = attachmentsRefusal(attachments)
     if (refusal) throw new AttachmentRefusedError(refusal)
+    if (text.trim() === "/compact") {
+      if (attachments.length || context.length) throw new CompactionUnavailableError()
+      return this.compactCurrentSession()
+    }
     const slash = attachments.length === 0 ? parseSlashInvocation(text) : undefined
     const engineCommand = slash ? await this.findEngineCommand(slash.name) : undefined
     if (slash && engineCommand) {
       await this.submitCommand(engineCommand, slash.arguments, context, agent)
       return
     }
+    await this.sendBlocks("/turns", text, context, agent, attachments)
+  }
+
+  async startImprovement(
+    text: string,
+    context: ContextRef[],
+    agent?: string,
+    attachments: readonly PromptAttachment[] = [],
+  ): Promise<void> {
+    const refusal = attachmentsRefusal(attachments)
+    if (refusal) throw new AttachmentRefusedError(refusal)
+    await this.sendBlocks("/improvements", text, context, agent, attachments)
+  }
+
+  private async sendBlocks(
+    route: "/turns" | "/improvements",
+    text: string,
+    context: ContextRef[],
+    agent: string | undefined,
+    attachments: readonly PromptAttachment[],
+  ): Promise<void> {
     const sessionId = await this.ensureSession()
     const prompt = composePromptText(text, context)
     const blocks = [
       ...(prompt.length > 0 || attachments.length === 0 ? [{ type: "text", text: prompt }] : []),
       ...attachments.map(attachmentBlock),
     ]
-    const response = await this.sendOnce(`/sessions/${encodeURIComponent(sessionId)}/turns`, {
+    const response = await this.sendOnce(`/sessions/${encodeURIComponent(sessionId)}${route}`, {
       blocks,
       ...(agent ? { agent } : {}),
     })
     if (response.ok) return
     throw turnRefusal(response.status, await jsonBody(response), `Prompt failed (${response.status})`)
+  }
+
+  private async compactCurrentSession(): Promise<void> {
+    const sessionId = this.verifiedSessionId
+    const selection = this._sessionSelection
+    if (!sessionId) throw new CompactionUnavailableError()
+    for await (const page of this.messagePages(sessionId, 40)) {
+      if (this._disposed || this.verifiedSessionId !== sessionId || selection !== this._sessionSelection)
+        throw new CompactionUnavailableError()
+      const reply = page.reverse().find((message) =>
+        message.role === "assistant" && message.sessionId === sessionId && message.providerId && message.modelId,
+      )
+      if (reply?.role !== "assistant") continue
+      const response = await this.sendOnce(`/sessions/${encodeURIComponent(sessionId)}/compactions`, {
+        providerId: reply.providerId,
+        modelId: reply.modelId,
+        automatic: false,
+      })
+      if (!response.ok) {
+        throw turnRefusal(response.status, await jsonBody(response), "The engine refused to summarise this conversation.")
+      }
+      return
+    }
+    throw new CompactionUnavailableError()
   }
 
   private async findEngineCommand(name: string): Promise<string | undefined> {
@@ -327,14 +424,58 @@ export class AgentBridge implements vscode.Disposable {
     )
   }
 
+  async sessionPlan(sessionId: string): Promise<SessionPlanItem[] | undefined> {
+    if (this.verifiedSessionId !== sessionId) return undefined
+    const response = await this.get(
+      "/sessions/" + encodeURIComponent(sessionId) + "/plan", undefined, AbortSignal.timeout(SESSION_WORK_TIMEOUT_MS),
+    )
+    if (!response.ok) return undefined
+    return zGetSessionPlanResponse.parse(await jsonBody(response)).data
+  }
+
+  async pendingQuestions(sessionId: string): Promise<PendingQuestion[] | undefined> {
+    if (this.verifiedSessionId !== sessionId) return undefined
+    const response = await this.get("/questions", undefined, AbortSignal.timeout(SESSION_WORK_TIMEOUT_MS))
+    if (!response.ok) return undefined
+    const result = zListQuestionsResponse.parse(await jsonBody(response))
+    return this.verifiedSessionId === sessionId ? result.data.filter((question) => askedInSession(question, sessionId)) : undefined
+  }
+
   async replyQuestion(questionId: string, answers: string[][]): Promise<void> {
-    const response = await this.send("POST", `/questions/${encodeURIComponent(questionId)}/answer`, { answers })
+    const response = await this.send(
+      "POST", `/questions/${encodeURIComponent(questionId)}/answer`, { answers }, AbortSignal.timeout(SESSION_WORK_TIMEOUT_MS),
+    )
     if (!response.ok) throw new Error(`The engine did not take the answer (${response.status})`)
   }
 
   async rejectQuestion(questionId: string): Promise<void> {
-    const response = await this.send("POST", `/questions/${encodeURIComponent(questionId)}/dismissal`)
+    const response = await this.send(
+      "POST", `/questions/${encodeURIComponent(questionId)}/dismissal`, undefined, AbortSignal.timeout(SESSION_WORK_TIMEOUT_MS),
+    )
     if (!response.ok) throw new Error(`The engine did not take the dismissal (${response.status})`)
+  }
+
+  async modelChange(ref: ModelChangeRef): Promise<ModelChange | undefined> {
+    const { sessionId, messageId, blockId, fileIndex } = ref
+    const selection = this._sessionSelection
+    const current = () =>
+      !this._disposed && this.verifiedSessionId === sessionId && this._sessionSelection === selection
+    if (!current()) return undefined
+
+    const response = await this.get(
+      "/sessions/" + encodeURIComponent(sessionId) + "/messages/" + encodeURIComponent(messageId),
+      undefined,
+      AbortSignal.timeout(SESSION_WORK_TIMEOUT_MS),
+    )
+    if (!response.ok) return undefined
+    const { data } = zGetMessageResponse.parse(await jsonBody(response))
+    if (!current() || data.role !== "assistant" || data.sessionId !== sessionId || data.id !== messageId) return undefined
+
+    const block = data.blocks?.find((candidate) =>
+      candidate.id === blockId && candidate.messageId === messageId && candidate.sessionId === sessionId,
+    )
+    if (block?.type !== "tool_call") return undefined
+    return modelChangesForBlock(block).find((change) => change.summary.fileIndex === fileIndex)
   }
 
   async fetchDiff(messageId: string): Promise<FileDiff[]> {
@@ -343,9 +484,10 @@ export class AgentBridge implements vscode.Disposable {
     return response.ok ? fileDiffsFrom(await jsonBody(response)) : []
   }
 
-  private get(path: string, query?: Record<string, string>): Promise<AgentResponse> {
+  private get(path: string, query?: Record<string, string>, signal?: AbortSignal): Promise<AgentResponse> {
     return this.request(engineUrl(this.connection, path, query), {
       headers: engineHeaders(this.connection, JSON_ACCEPT),
+      signal,
     })
   }
 
@@ -357,11 +499,12 @@ export class AgentBridge implements vscode.Disposable {
     })
   }
 
-  private send(method: "POST" | "DELETE", path: string, body?: unknown): Promise<AgentResponse> {
+  private send(method: "POST" | "DELETE", path: string, body?: unknown, signal?: AbortSignal): Promise<AgentResponse> {
     return this.request(engineUrl(this.connection, path), {
       method,
       headers: engineHeaders(this.connection, body === undefined ? JSON_ACCEPT : JSON_BODY),
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     })
   }
 
@@ -394,6 +537,7 @@ export class AgentBridge implements vscode.Disposable {
         if (!isEventStream(response.headers.get("content-type")))
           throw new Error("event stream is not text/event-stream")
         this._reconnectDelayMs = SSE_RECONNECT_MIN_MS
+        this.sink.onStreamReady?.()
         await this.consumeStream(response.body, signal)
       } catch (error) {
         if (this._disposed || signal.aborted) return

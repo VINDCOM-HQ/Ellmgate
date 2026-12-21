@@ -1,4 +1,5 @@
 import { MemoryConfig } from "@vindcom/platform-core/schemas/memory-config"
+import type { SettingRowCopy } from "#lib/components/settings/setting-row.ts"
 
 export type AppliesTo = "All apps" | "Desktop, terminal, VS Code" | "Web app"
 
@@ -10,41 +11,66 @@ export type SettingKey =
   | "localSessionRetentionDays"
   | "gatewaySessionRetentionDays"
 
-export type SettingCopy = {
-  readonly label: string
-  readonly help: string
+export type SettingCopy = SettingRowCopy & {
+  readonly details: readonly string[]
   readonly appliesTo: AppliesTo
 }
+
+const THRESHOLD_RANGE = `Enter ${MemoryConfig.THRESHOLD_PERCENT_MIN} to ${MemoryConfig.THRESHOLD_PERCENT_MAX}.`
+const RETENTION_RANGE = `Enter ${MemoryConfig.RETENTION_DAYS_MIN} to ${MemoryConfig.RETENTION_DAYS_MAX} days.`
 
 export const SETTING_COPY: Record<SettingKey, SettingCopy> = {
   autoCompaction: {
     label: "Automatic compaction",
-    help: "When a conversation gets close to the model's context limit, older messages are summarised so the conversation can keep going. This applies to the desktop app, terminal, VS Code, web app and console assistant. In the web app the earlier messages are replaced by the summary and are not kept. If you turn this off, people can still compact a conversation themselves and see a clear message when it is too long for the model.",
+    help: "Summarises older messages when a conversation nears the model's context limit; in the web app the earlier messages are not kept.",
+    details: [
+      "The summary lets the conversation keep going in the desktop app, terminal, VS Code, web app and console assistant. In the web app it replaces the earlier messages.",
+      "If you turn this off, people can still compact a conversation themselves and see a clear message when it is too long for the model. On by default.",
+    ],
     appliesTo: "All apps",
   },
   compactionThresholdPercent: {
     label: "Compaction threshold",
-    help: "How full the context window can get, as a percentage, before automatic compaction starts. Lower values compact sooner and keep requests smaller and cheaper; higher values keep more of the original conversation. Leave blank to use each app's built-in setting.",
+    help: "How full the context window can get, as a percentage, before automatic compaction starts.",
+    details: [
+      "Lower values compact sooner and keep requests smaller and cheaper; higher values keep more of the original conversation.",
+      "Leave blank to use each app's built-in setting. The desktop app, terminal and VS Code compact when the provider's reported usage passes the usable window, or their own estimate passes 90%; the web app and console assistant compact at 85%.",
+      THRESHOLD_RANGE,
+    ],
     appliesTo: "All apps",
   },
   outputPruning: {
     label: "Output pruning",
-    help: "Clears the full output of older tool runs, such as long command results, once a session builds up a lot of it. The record that the tool ran is kept. Desktop app, terminal and VS Code.",
+    help: "Clears the full output of older tool runs, such as long command results, once a session builds up a lot of it.",
+    details: ["The record that the tool ran is kept. Applies to the desktop app, terminal and VS Code. On by default."],
     appliesTo: "Desktop, terminal, VS Code",
   },
   compactionModel: {
     label: "Compaction model",
-    help: "The model used to write compaction summaries. Choose a smaller, cheaper model to reduce cost. Conversation content is sent to this model's provider. If someone cannot use the chosen model, their conversation's own model is used.",
+    help: "The model that writes compaction summaries, so conversation content is sent to this model's provider.",
+    details: [
+      "Choose a smaller, cheaper model to reduce cost. The list shows the enabled language models from Models.",
+      "If someone cannot use the chosen model, their conversation's own model is used.",
+    ],
     appliesTo: "All apps",
   },
   localSessionRetentionDays: {
     label: "Delete local conversations after",
-    help: "Deletes conversations stored on people's computers by the desktop app, terminal and VS Code once they have not been used for this many days. Clean-up runs when the app starts.",
+    help: "Deletes conversations stored on people's computers once they have not been used for this many days.",
+    details: [
+      "Applies to the desktop app, terminal and VS Code. Clean-up runs when the app starts.",
+      `Leave blank to keep conversations. ${RETENTION_RANGE}`,
+    ],
     appliesTo: "Desktop, terminal, VS Code",
   },
   gatewaySessionRetentionDays: {
     label: "Delete web app conversations after",
-    help: "Deletes web app conversations stored on the server once they have not been used for this many days, including their shared links. Audit records follow their own retention.",
+    help: "Deletes web app conversations stored on the server, including their shared links, once they have not been used for this many days.",
+    details: [
+      "Turning this on or shortening it asks you to confirm before saving, because older conversations are then deleted for everyone within about an hour and cannot be recovered.",
+      "Audit records follow their own retention.",
+      `Leave blank to keep conversations. ${RETENTION_RANGE}`,
+    ],
     appliesTo: "Web app",
   },
 }

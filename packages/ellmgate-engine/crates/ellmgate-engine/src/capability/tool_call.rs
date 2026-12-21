@@ -65,6 +65,7 @@ fn patch_effects(ctx: &ToolContext, patch_text: &str) -> Option<ToolEffects> {
 
 pub fn tool_effects(name: &str, args: &Value, ctx: &ToolContext) -> Option<ToolEffects> {
     match name {
+        crate::tools::session_view::NAME => Some(ToolEffects::default()),
         "write" | "edit" => {
             let mut effects = ToolEffects::default();
             effects.write(edit_pattern(ctx, text(args, "filePath")?));

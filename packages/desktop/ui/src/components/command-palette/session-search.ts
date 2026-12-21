@@ -1,49 +1,114 @@
+import type { SessionSearchPage, SessionSearchRequest } from "@ellmgate-ai/sdk"
 import { uniqueBy, type SessionHit } from "./entries"
 
-export type SessionLister = (directory: string) => Promise<ReadonlyArray<Omit<SessionHit, "description" | "directory">>>
+const BATCH_LIMIT = 4
+const MAX_QUERY_LENGTH = 256
+const SEARCH_DELAY_MS = 180
 
-export function createSessionSearch(input: {
-  directories: () => readonly string[]
+type SearchState = {
+  root: string
+  query: string
+  controller: AbortController
+  pages: { archived: boolean; cursor?: string | null; hits: SessionHit[] }[]
+  pending?: Promise<ChatResults>
+}
+
+type ChatResults = { hits: SessionHit[]; hasMore: boolean }
+
+export function createSessionSearch(deps: {
+  root: () => string
   describe: (directory: string) => string
-  list: SessionLister
+  directoryFor: (path: string) => string | undefined
+  untitled: () => string
+  fetch: (root: string, request: SessionSearchRequest, signal: AbortSignal) => Promise<SessionSearchPage | undefined>
 }) {
-  const state = {
-    generation: 0,
-    pending: undefined as Promise<SessionHit[]> | undefined,
-    cached: undefined as SessionHit[] | undefined,
+  const empty: ChatResults = { hits: [], hasMore: false }
+  let current: SearchState | undefined
+
+  const cancel = () => {
+    current?.controller.abort()
+    current = undefined
   }
 
-  const fetchDirectory = async (directory: string): Promise<SessionHit[]> => {
-    const description = input.describe(directory)
-    const found = await input.list(directory).catch(() => [])
-    return found.map((session) => ({ ...session, description, directory }))
-  }
+  const combined = (state: SearchState): ChatResults => ({
+    hits: uniqueBy(
+      state.pages.flatMap((page) => page.hits),
+      (hit) => hit.id,
+    ),
+    hasMore: state.pages.some((page) => page.cursor !== null),
+  })
 
-  const load = async (generation: number, directories: readonly string[]) => {
-    const batches = await Promise.all(directories.map(fetchDirectory))
-    if (generation !== state.generation) return []
-    const merged = uniqueBy(batches.flat(), (hit) => `${hit.directory}:${hit.id}`)
-    state.cached = merged
-    return merged
-  }
+  const fetchMore = async (state: SearchState, page: SearchState["pages"][number]) => {
+    const signal = state.controller.signal
+    const seen = new Set(page.cursor ? [page.cursor] : [])
+    for (let batch = 0; batch < BATCH_LIMIT && page.cursor !== null && !signal.aborted; batch++) {
+      const result = await deps.fetch(
+        state.root,
+        { query: state.query, archived: page.archived, cursor: page.cursor },
+        signal,
+      )
+      if (!result || signal.aborted) break
 
-  return (query: string): SessionHit[] | Promise<SessionHit[]> => {
-    if (!query.trim()) {
-      state.generation += 1
-      state.pending = undefined
-      state.cached = undefined
-      return []
-    }
-    if (state.cached) return state.cached
-    if (state.pending) return state.pending
-    const directories = input.directories()
-    if (directories.length === 0) return []
-    const request = load(state.generation, directories)
-      .catch(() => [])
-      .finally(() => {
-        state.pending = undefined
+      page.cursor = result.nextCursor
+      if (page.cursor !== null) {
+        if (seen.has(page.cursor)) page.cursor = null
+        else seen.add(page.cursor)
+      }
+
+      const hits = result.data.flatMap(({ session, textMatch }): SessionHit[] => {
+        const directory = deps.directoryFor(session.workspacePath)
+        if (!directory || session.parentId || Boolean(session.archivedAt) !== page.archived) return []
+        return [
+          {
+            id: session.id,
+            title: session.title || deps.untitled(),
+            directory,
+            description: deps.describe(directory),
+            archived: session.archivedAt,
+            updated: session.updatedAt,
+            textMatch,
+          },
+        ]
       })
-    state.pending = request
-    return request
+      page.hits.push(...hits)
+      if (hits.length) return
+    }
   }
+
+  const load = (state: SearchState, delay: number) => {
+    if (state.pending) return state.pending
+    state.pending = (async () => {
+      if (delay) await new Promise<void>((resolve) => setTimeout(resolve, delay))
+      const signal = state.controller.signal
+      if (signal.aborted) return empty
+      await Promise.all(state.pages.map((page) => fetchMore(state, page).catch(() => undefined)))
+      return signal.aborted ? empty : combined(state)
+    })().finally(() => {
+      state.pending = undefined
+    })
+    return state.pending
+  }
+
+  const search = (input: string): ChatResults | Promise<ChatResults> => {
+    const query = input.trim()
+    const root = deps.root()
+    if (!root || !query || [...query].length > MAX_QUERY_LENGTH) {
+      cancel()
+      return empty
+    }
+    if (current?.query === query && current.root === root) return current.pending ?? combined(current)
+    cancel()
+    current = {
+      query,
+      root,
+      controller: new AbortController(),
+      pages: [
+        { archived: false, hits: [] },
+        { archived: true, hits: [] },
+      ],
+    }
+    return load(current, SEARCH_DELAY_MS)
+  }
+
+  return { search, cancel, more: () => (current ? load(current, 0) : Promise.resolve(empty)) }
 }

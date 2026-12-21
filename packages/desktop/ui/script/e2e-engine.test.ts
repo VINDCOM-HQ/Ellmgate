@@ -4,7 +4,7 @@ import {
   engineEnvironment,
   engineExecutableFromCargoMessages,
   insecureStorageProbeArgs,
-  reportsInsecureTestStorage,
+  reportsIsolatedTestEngine,
   sandboxLayout,
   seedModel,
 } from "./e2e-engine"
@@ -57,15 +57,28 @@ describe("engineEnvironment", () => {
 
   it("runs the engine as an isolated community loopback instance", () => {
     expect(env.ELLMGATE_ENTERPRISE).toBe("false")
+    expect(env.ELLMGATE_ENV).toBe("development")
     expect(env.ELLMGATE_DIRECTORY).toBe("/repo")
     expect(env.PATH).toBe("/usr/bin")
+  })
+
+  it("confines process-scoped engine stores to a private temporary directory", () => {
+    const isolated = engineEnvironment(sandbox, "/repo", {
+      Temp: "/inherited",
+      TMP: "/inherited",
+      TMPDIR: "/inherited",
+    })
+    expect(isolated.Temp).toBeUndefined()
+    for (const key of ["TEMP", "TMP", "TMPDIR"]) {
+      expect(isolated[key]).toBe(path.join(sandbox, "temp"))
+    }
   })
 
   it("passes through only the allowlisted process variables", () => {
     const leaky = {
       Path: "/windows",
       SystemRoot: "/windows",
-      TEMP: "/temp",
+      ELLMGATE_ADMIN_CONSOLE_URL: "https://admin.example.com",
       ELLMGATE_CONFIG: "/real/ellmgate.json",
       ELLMGATE_CONFIG_DIR: "/real",
       ELLMGATE_PERMISSION: "{}",
@@ -84,8 +97,7 @@ describe("engineEnvironment", () => {
     const isolated = engineEnvironment(sandbox, "/repo", leaky)
     expect(isolated.Path).toBe("/windows")
     expect(isolated.SystemRoot).toBe("/windows")
-    expect(isolated.TEMP).toBe("/temp")
-    for (const key of Object.keys(leaky).filter((key) => !["Path", "SystemRoot", "TEMP"].includes(key))) {
+    for (const key of Object.keys(leaky).filter((key) => !["Path", "SystemRoot"].includes(key))) {
       expect(isolated[key]).toBeUndefined()
     }
   })
@@ -110,6 +122,7 @@ describe("engineEnvironment", () => {
       [
         "ELLMGATE_DIRECTORY",
         "ELLMGATE_ENTERPRISE",
+        "ELLMGATE_ENV",
         "ELLMGATE_INSECURE_TEST_STORAGE_KEY_DIR",
         "ELLMGATE_MANAGED_CONFIG_DIR",
         "ELLMGATE_REQUIRE_INSECURE_TEST_STORAGE",
@@ -168,20 +181,27 @@ describe("seedModel", () => {
   })
 })
 
-describe("insecure test storage probe", () => {
+describe("isolated test engine probe", () => {
   it("binds a documentation-range address so the engine exits before opening storage", () => {
     expect(insecureStorageProbeArgs()).toEqual(["serve", "--hostname", "192.0.2.1", "--port", "0"])
   })
 
-  it("recognises the engine warning, with or without ANSI colour codes", () => {
-    expect(reportsInsecureTestStorage("WARN insecure test storage is active: local storage keys are plain files")).toBe(
+  it("rejects prebuilt engines without both temporary storage and machine isolation", () => {
+    expect(reportsIsolatedTestEngine("WARN insecure test storage is active: local storage keys are plain files")).toBe(
+      false,
+    )
+    expect(reportsIsolatedTestEngine("WARN isolated test machine is active")).toBe(false)
+    expect(reportsIsolatedTestEngine("refusing to bind non-loopback address")).toBe(false)
+  })
+
+  it("recognises both warnings, with or without ANSI colour codes", () => {
+    expect(reportsIsolatedTestEngine("WARN insecure test storage is active\nWARN isolated test machine is active")).toBe(
       true,
     )
     expect(
-      reportsInsecureTestStorage(
-        "\u001b[33m WARN\u001b[0m \u001b[2mellmgate_engine\u001b[0m: insecure test storage is active: keys",
+      reportsIsolatedTestEngine(
+        "\u001b[33m WARN\u001b[0m \u001b[2mellmgate_engine\u001b[0m: insecure test storage is active: keys\nWARN isolated test machine is active",
       ),
     ).toBe(true)
-    expect(reportsInsecureTestStorage("refusing to bind non-loopback address")).toBe(false)
   })
 })

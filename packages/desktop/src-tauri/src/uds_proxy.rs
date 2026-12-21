@@ -17,32 +17,60 @@ pub async fn start(
     secret: String,
     engine_pid: Option<u32>,
 ) -> std::io::Result<u16> {
+    let tls = ellmgate_engine_api::transport_tls::from_env()?;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
 
     let socket = Arc::new(socket_path);
     let secret = Arc::new(secret);
 
+    let capacity = Arc::new(tokio::sync::Semaphore::new(128));
     tokio::spawn(async move {
         loop {
+            let Ok(permit) = capacity.clone().acquire_owned().await else {
+                break;
+            };
             let Ok((stream, _addr)) = listener.accept().await else {
                 break;
             };
-            let io = TokioIo::new(stream);
+            let tls = tls.clone();
             let socket = socket.clone();
             let secret = secret.clone();
             tokio::spawn(async move {
-                let service = service_fn(move |request| {
-                    handle(request, socket.clone(), secret.clone(), engine_pid)
-                });
-                let _ = hyper::server::conn::http1::Builder::new()
-                    .serve_connection(io, service)
-                    .await;
+                let _permit = permit;
+                match tls {
+                    Some(tls) => {
+                        if let Ok(Ok(stream)) = tokio::time::timeout(
+                            std::time::Duration::from_secs(5),
+                            tls.accept(stream),
+                        )
+                        .await
+                        {
+                            serve_stream(stream, socket, secret, engine_pid).await;
+                        }
+                    }
+                    None => serve_stream(stream, socket, secret, engine_pid).await,
+                }
             });
         }
     });
 
     Ok(port)
+}
+
+async fn serve_stream<I>(
+    stream: I,
+    socket: Arc<PathBuf>,
+    secret: Arc<String>,
+    engine_pid: Option<u32>,
+) where
+    I: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    let service =
+        service_fn(move |request| handle(request, socket.clone(), secret.clone(), engine_pid));
+    let _ = hyper::server::conn::http1::Builder::new()
+        .serve_connection(TokioIo::new(stream), service)
+        .await;
 }
 
 async fn handle(
@@ -113,11 +141,10 @@ async fn handle(
     }
 }
 
-async fn forward(
+pub(crate) async fn connect_checked(
     socket: &Path,
     engine_pid: Option<u32>,
-    request: Request<Full<Bytes>>,
-) -> Option<Response<Incoming>> {
+) -> Option<tokio::net::UnixStream> {
     let stream = tokio::net::UnixStream::connect(socket).await.ok()?;
     let peer = stream.peer_cred().ok()?;
     let our_uid = unsafe { libc::geteuid() };
@@ -133,6 +160,15 @@ async fn forward(
         );
         return None;
     }
+    Some(stream)
+}
+
+async fn forward(
+    socket: &Path,
+    engine_pid: Option<u32>,
+    request: Request<Full<Bytes>>,
+) -> Option<Response<Incoming>> {
+    let stream = connect_checked(socket, engine_pid).await?;
     let (mut sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
         .await
         .ok()?;

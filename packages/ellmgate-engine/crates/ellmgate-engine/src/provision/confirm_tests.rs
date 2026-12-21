@@ -59,6 +59,7 @@ fn a_config_written_while_trust_is_unchanged_is_kept() {
             &data,
             &typed(&data["config"]),
             &enrolled_binding(),
+            None,
             || Ok(true)
         )
         .is_ok()
@@ -75,6 +76,7 @@ fn a_config_written_across_a_trust_change_is_refused_as_trust_changed() {
         &data,
         &typed(&data["config"]),
         &enrolled_binding(),
+        None,
         || {
             remove_cached_config_in(&dir.0)?;
             Ok(false)
@@ -94,11 +96,59 @@ fn a_trust_check_that_cannot_run_removes_the_written_config() {
         &data,
         &typed(&data["config"]),
         &enrolled_binding(),
+        None,
         || anyhow::bail!("trust store locked"),
     )
     .expect_err("refused");
     assert_eq!(failure.unwrap_err().reason, "integrity");
     assert!(!dir.has_config());
+}
+
+#[test]
+fn replacing_the_cache_invalidates_the_previous_response_validator() {
+    let dir = WrittenDir::new("replace-validator");
+    let data = sample_bootstrap();
+    let binding = enrolled_binding();
+    let config = typed(&data["config"]);
+    write_then_confirm(&dir.0, &data, &config, &binding, Some("first"), || Ok(true))
+        .expect("write signed config");
+    let validator = super::ConfigValidator {
+        etag: "\"etag-1\"".into(),
+        nonce: "first".into(),
+    };
+    assert!(super::validator_is_current(
+        &dir.0,
+        Some(&binding),
+        &validator
+    ));
+    let mut other_enrollment = enrolled_binding();
+    other_enrollment.enrollment_id = None;
+    assert!(!super::validator_is_current(
+        &dir.0,
+        Some(&other_enrollment),
+        &validator
+    ));
+    let checkpoint = crate::clock::now_ms() + 3_600_000;
+    write_then_confirm(
+        &dir.0,
+        &data,
+        &config,
+        &binding,
+        Some("replacement"),
+        || {
+            super::write::record_clock(&dir.0, checkpoint).expect("overlapping clock checkpoint");
+            Ok(true)
+        },
+    )
+    .expect("replace signed config");
+    assert!(!super::validator_is_current(
+        &dir.0,
+        Some(&binding),
+        &validator
+    ));
+    let meta = super::write::read_config_meta(&dir.0).expect("replacement metadata");
+    assert_eq!(meta["configNonce"], "replacement");
+    assert!(meta[super::write::CLOCK_HIGH_WATER_FIELD].as_u64().unwrap() < checkpoint);
 }
 
 #[test]

@@ -16,7 +16,7 @@ export type ListSource<T> = T[] | ((query: string) => Loaded<T>)
 export type SearchableListOptions<T> = ListShaping<T> & {
   items: ListSource<T>
   keyOf(item: T): string
-  matchOn?: string[]
+  matchOn?: string[] | false
   selected?: T
   startBlank?: boolean
   onChoose?(item: T | undefined, index: number): void

@@ -8,8 +8,10 @@ const name = "0290_capability_policy_rules"
 const up = () => readFileSync(join(migrationsDir, `${name}.sql`), "utf8")
 const down = () => readFileSync(join(migrationsDir, `rollback/${name}.down.sql`), "utf8")
 
+const INTRODUCED_AFTER_0290 = ["persistence_write", "root_delete", "credential_store_write"]
+
 const LEGACY_CATEGORIES = PolicyCapabilities.CAPABILITIES.map((capability) => capability.id).filter(
-  (id) => id !== "file_write",
+  (id) => id !== "file_write" && !INTRODUCED_AFTER_0290.includes(id),
 )
 
 describe("0290 policy presets and checkboxes become shell-agnostic capabilities", () => {

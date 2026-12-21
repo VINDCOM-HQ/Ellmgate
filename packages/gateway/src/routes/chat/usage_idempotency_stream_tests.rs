@@ -62,10 +62,12 @@ pub(super) fn harness(
         user_message_id: None,
         request_id: Uuid::now_v7(),
         caller: CallerMeta {
+            include_assistant_message_id: false,
             ip: None,
             user_agent: None,
             trace: None,
         },
+        usage_persona: None,
         attachments_omitted: 0,
         tools_unavailable: false,
         attachment_count: 0,
@@ -102,6 +104,7 @@ pub(super) fn harness(
         evidence_files: Vec::new(),
         prose_cleanup: None,
         organisation_policy: None,
+        reply_persona_name: None,
         compacted: false,
         lifecycle: crate::lifecycle::Lifecycle::new(),
     };
@@ -244,6 +247,7 @@ async fn an_n_step_tool_turn_posts_n_records_with_n_distinct_keys() {
         step.history = history.clone();
         let outcome = start_step_stream(step, None, true).await.expect("step");
         history.push(ChatMessage {
+            reasoning: None,
             role: MessageRole::Assistant,
             content: outcome.text.clone(),
             tool_calls: Some(outcome.tool_calls.clone()),

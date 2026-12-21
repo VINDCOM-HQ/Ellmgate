@@ -4,6 +4,7 @@ import { z } from "zod"
 import { groupAllowlists, loadAllowlistDir, type AllowEntry, type Allowlists } from "./allowlist"
 import { loadBaselineDir, mergeBaselines, type BaselineFile, type Baselines } from "./baseline"
 import { loadConfig, type GuardConfig } from "./config"
+import type { AllowlistSource } from "./commit-allowlist"
 import type { Scope } from "./engine"
 import { configValue } from "./git"
 import type { PrivateDenylist } from "./rules/rule"
@@ -77,6 +78,16 @@ function loadDenylist(root: string, overlay: PrivateOverlay): PrivateDenylist | 
     overlay.denylistReviewedLines ? readPatternLines(join(root, overlay.denylistReviewedLines)) : [],
   )
   return { patterns, skipPrefixes, reviewedLines }
+}
+
+export function allowlistSources(workspace: Workspace): AllowlistSource[] {
+  const publicSource = { dir: PUBLIC_ALLOWLIST_DIR, label: PUBLIC_ALLOWLIST_DIR }
+  const privateDir = workspace.overlay?.allowlistDir
+  return privateDir ? [publicSource, { dir: privateDir, label: "private" }] : [publicSource]
+}
+
+export function withAllowEntries(workspace: Workspace, allowEntries: readonly AllowEntry[]): Workspace {
+  return { ...workspace, allowEntries, allowlists: groupAllowlists(allowEntries) }
 }
 
 export function loadWorkspace(root: string, options: { readonly withOverlay?: boolean } = {}): Workspace {

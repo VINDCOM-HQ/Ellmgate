@@ -1,14 +1,22 @@
 import { z } from "zod"
 import {
   zBackgroundProcess,
+  zBlockId,
   zDeviceReport,
   zEngineEventName,
   zEventFrame,
   zExecutionStatus,
   zListMessagesResponse,
+  zMessageId,
+  zPlanItem,
   zPolicyHold,
+  zQuestionId,
+  zQuestionPrompt,
+  zQuestionResponse,
+  zSessionId,
 } from "@ellmgate-ai/sdk/engine-zod"
 import { ATTACHMENT_LIMITS, PromptAttachment } from "./attachment-rules"
+import { HARNESS_FAILURE_CODES, HarnessHostMessages, harnessWebviewMessages } from "./protocol-harness"
 
 export { PromptAttachment }
 
@@ -79,7 +87,23 @@ export const SignInNotice = z.discriminatedUnion("code", [
 ])
 export type SignInNotice = z.infer<typeof SignInNotice>
 
+export type SessionPlanItem = z.infer<typeof zPlanItem>
+export type PendingQuestion = z.infer<typeof zQuestionPrompt>
+
 export const WebviewToHostMessage = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("session.change.open"),
+    sessionId: zSessionId,
+    messageId: zMessageId,
+    blockId: zBlockId,
+    fileIndex: z.number().int().nonnegative(),
+  }),
+  z.object({
+    type: z.literal("session.question.reply"),
+    sessionId: zSessionId,
+    questionId: zQuestionId,
+    answers: zQuestionResponse.shape.answers.optional(),
+  }),
   z.object({ type: z.literal("webviewReady") }),
   z.object({
     type: z.literal("submitPrompt"),
@@ -88,10 +112,11 @@ export const WebviewToHostMessage = z.discriminatedUnion("type", [
     agent: z.string().min(1).optional(),
     attachments: z.array(PromptAttachment).max(ATTACHMENT_LIMITS.count).default([]),
   }),
-  z.object({ type: z.literal("pickAttachments") }),
+  z.object({ type: z.literal("pickAttachments"), agent: z.string().min(1).optional() }),
   z.object({
     type: z.literal("attachUris"),
     uris: z.array(z.string().min(1).max(4096)).min(1).max(MAX_DROPPED_URIS),
+    agent: z.string().min(1).optional(),
   }),
   z.object({
     type: z.literal("submitShell"),
@@ -120,6 +145,7 @@ export const WebviewToHostMessage = z.discriminatedUnion("type", [
     agent: z.string().min(1).optional(),
   }),
   z.object({ type: z.literal("backgroundProcess.stop"), processId: z.string().min(1).max(64) }),
+  ...harnessWebviewMessages(ContextRef),
 ])
 export type WebviewToHostMessage = z.infer<typeof WebviewToHostMessage>
 
@@ -136,10 +162,21 @@ export const SessionSummary = z.object({
 })
 export type SessionSummary = z.infer<typeof SessionSummary>
 
+export const AgentColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+export type AgentColor = z.infer<typeof AgentColor>
+
+export function agentColorOf(value: unknown): AgentColor | undefined {
+  const parsed = AgentColor.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
+
 export const AgentSummary = z.object({
   name: z.string().min(1),
   description: z.string().optional(),
+  color: AgentColor.optional(),
   isDefault: z.boolean().optional(),
+  fileInput: z.object({ image: z.boolean(), pdf: z.boolean() }).optional(),
+  improvementOffered: z.literal(true).optional(),
 })
 export type AgentSummary = z.infer<typeof AgentSummary>
 
@@ -150,7 +187,9 @@ export const PanelFailureCode = z.enum([
   "session_load_failed",
   "agent_start_failed",
   "request_failed",
+  "compaction_unavailable",
   "policy_hold_acknowledge_failed",
+  ...HARNESS_FAILURE_CODES,
 ])
 export type PanelFailureCode = z.infer<typeof PanelFailureCode>
 
@@ -200,6 +239,18 @@ export const HostToWebviewMessage = z.discriminatedUnion("type", [
     activeId: z.string().optional(),
   }),
   z.object({ type: z.literal("session.reset") }),
+  z.object({
+    type: z.literal("session.work.loaded"),
+    sessionId: zSessionId,
+    questions: z.array(zQuestionPrompt).optional(),
+    plan: z.array(zPlanItem).optional(),
+  }),
+  z.object({
+    type: z.literal("session.question.reply.finished"),
+    sessionId: zSessionId,
+    questionId: zQuestionId,
+    success: z.boolean(),
+  }),
   z.object({ type: z.literal("engine.event.received"), frame: EngineFrame }),
   z.object({ type: z.literal("context.added"), context: ContextRef }),
   z.object({
@@ -232,6 +283,7 @@ export const HostToWebviewMessage = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("engine.update_required") }),
   z.object({ type: z.literal("execution.changed"), execution: zExecutionStatus.nullable() }),
+  ...HarnessHostMessages,
 ])
 export type HostToWebviewMessage = z.infer<typeof HostToWebviewMessage>
 

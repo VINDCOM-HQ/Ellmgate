@@ -215,50 +215,31 @@ pub(super) fn draw_info(
     frame.render_widget(Paragraph::new(rows), inner);
 }
 
-pub(super) fn draw_question_modal(
-    frame: &mut ratatui::Frame,
-    area: Rect,
+fn question_lines(text: &str, width: usize, style: Style) -> Vec<Line<'static>> {
+    ellmgate_app_core::render::wrap_words(text, width)
+        .into_iter()
+        .map(|row| Line::from(Span::styled(row, style)))
+        .collect()
+}
+
+fn question_options(
     state: &QuestionState,
+    question: &ellmgate_client::api::approval::QuestionItem,
+    width: usize,
+    height: usize,
     theme: &Theme,
-) {
-    let Some(question) = state.active() else {
-        return;
-    };
+) -> Vec<Line<'static>> {
+    use ellmgate_app_core::untrusted_text::plain_text;
 
-    let extra = u16::from(state.has_custom()) + if state.custom_mode { 2 } else { 0 };
-    let height = (question.choices.len() as u16 + 6 + extra).clamp(1, area.height);
-    let modal = centered_rect(area, 72, height);
-    frame.render_widget(Clear, modal);
-
-    let (current, total) = state.question_index();
-    let base_title = if question.heading.is_empty() {
-        "question"
-    } else {
-        question.heading.as_str()
-    };
-    let title = if total > 1 {
-        format!(" {base_title}  ({}/{}) ", current + 1, total)
-    } else {
-        format!(" {base_title} ")
-    };
-    let block = Block::new()
-        .borders(Borders::ALL)
-        .border_style(theme.border_focused)
-        .title(title);
-    let inner = block.inner(modal);
-    frame.render_widget(block, modal);
-
-    let mut lines: Vec<Line> = Vec::new();
-    if !question.text.is_empty() {
-        lines.push(Line::from(Span::styled(
-            question.text.clone(),
-            theme.accent,
-        )));
-        lines.push(Line::from(""));
-    }
+    let mut rows = Vec::new();
+    let mut selected_start = 0;
+    let mut selected_end = 0;
     for (index, option) in question.choices.iter().enumerate() {
-        let active = index == state.selected && !state.is_custom_row();
-        let cursor = if active { "\u{25b8} " } else { "  " };
+        let selected = index == state.selected;
+        if selected {
+            selected_start = rows.len();
+        }
+        let cursor = if selected { "▸" } else { " " };
         let mark = if state.is_multiple() {
             if state.is_toggled(index) {
                 "[x] "
@@ -268,54 +249,180 @@ pub(super) fn draw_question_modal(
         } else {
             ""
         };
-        let label_style = if active {
+        let label = plain_text(&option.label, 300).unwrap_or_default();
+        let style = if selected {
             theme.role_assistant
         } else {
-            Style::default()
+            theme.text
         };
-        let mut spans = vec![
-            Span::styled(cursor.to_string(), theme.accent),
-            Span::styled(format!("{}. ", index + 1), theme.dim),
-            Span::styled(format!("{mark}{}", option.label), label_style),
-        ];
-        if !option.description.is_empty() {
-            spans.push(Span::styled(format!("  {}", option.description), theme.dim));
+        rows.extend(question_lines(
+            &format!("{cursor} {}. {mark}{label}", index + 1),
+            width,
+            style,
+        ));
+        if let Some(description) = plain_text(&option.description, 400) {
+            rows.extend(question_lines(&description, width, theme.dim));
         }
-        lines.push(Line::from(spans));
+        if selected {
+            selected_end = rows.len();
+        }
     }
     if state.has_custom() {
-        let active = state.is_custom_row();
-        let cursor = if active { "\u{25b8} " } else { "  " };
-        let style = if active {
-            theme.role_assistant
-        } else {
-            theme.dim
-        };
-        lines.push(Line::from(vec![
-            Span::styled(cursor.to_string(), theme.accent),
-            Span::styled("\u{270e} Type your own answer", style),
-        ]));
+        let selected = state.is_custom_row();
+        if selected {
+            selected_start = rows.len();
+        }
+        let cursor = if selected { "▸" } else { " " };
+        rows.extend(question_lines(
+            &format!("{cursor} Write my own answer"),
+            width,
+            if selected {
+                theme.role_assistant
+            } else {
+                theme.dim
+            },
+        ));
+        if selected {
+            selected_end = rows.len();
+        }
     }
-    if state.custom_mode {
-        lines.push(Line::from(""));
-        lines.push(Line::from(vec![
-            Span::styled("\u{276f} ", theme.accent),
-            Span::raw(state.custom_input.clone()),
-        ]));
-    }
-    lines.push(Line::from(""));
-    let hint = if state.custom_mode {
-        "type your answer \u{b7} Enter confirm \u{b7} Esc back"
-    } else if state.is_multiple() {
-        "space toggle \u{b7} 1-9 pick \u{b7} Enter confirm \u{b7} h back \u{b7} Esc reject"
-    } else {
-        "j/k move \u{b7} 1-9 pick \u{b7} Enter select \u{b7} h back \u{b7} Esc reject"
-    };
-    lines.push(Line::from(Span::styled(hint, theme.dim)));
 
-    frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), inner);
+    let offset = selected_end
+        .saturating_sub(height)
+        .min(selected_start)
+        .min(rows.len().saturating_sub(height));
+    rows.into_iter().skip(offset).take(height).collect()
 }
 
+fn asked_by_rows(
+    labels: &[String],
+    width: usize,
+    available: usize,
+    theme: &Theme,
+) -> Vec<Line<'static>> {
+    super::harness::label_lines(labels, width, theme)
+        .into_iter()
+        .take(available.saturating_sub(1))
+        .collect()
+}
+
+pub(super) fn draw_question_modal(
+    frame: &mut ratatui::Frame,
+    area: Rect,
+    state: &QuestionState,
+    later: bool,
+    theme: &Theme,
+) {
+    use ellmgate_app_core::question::QuestionDelivery;
+    use ellmgate_app_core::untrusted_text::plain_text;
+
+    let Some(question) = state.active() else {
+        return;
+    };
+    if area.width < 3 || area.height < 3 {
+        return;
+    }
+
+    let width_percent = if area.width < 72 { 100 } else { 72 };
+    let width = usize::from((area.width * width_percent / 100).saturating_sub(2));
+    let height = usize::from(area.height.saturating_sub(2));
+    let (current, total) = state.question_index();
+    let heading = plain_text(&question.heading, 30).unwrap_or_else(|| "Question".into());
+    let mut title = if total > 1 {
+        format!(" {}/{total} · {heading} ", current + 1)
+    } else {
+        format!(" {heading} ")
+    };
+
+    let enter = if current + 1 < total {
+        "Enter next"
+    } else {
+        "Enter send"
+    };
+    let footer = match (
+        state.delivery,
+        state.completed(),
+        state.custom_mode,
+        state.is_multiple(),
+    ) {
+        (QuestionDelivery::Sending, _, _, _) => "Sending…".into(),
+        (_, true, _, _) => "Enter retry · ← edit · Esc dismiss".into(),
+        (_, false, true, _) => format!("{enter} · Esc back"),
+        (_, false, false, true) => {
+            format!("↑↓ move · Space select · {enter} · ← back · Esc dismiss")
+        }
+        _ => format!("↑↓ move · {enter} · ← back · Esc dismiss"),
+    };
+    let footer = if later {
+        format!("{footer} · {}", super::harness::LATER_HINT)
+    } else {
+        footer
+    };
+    let mut footer_rows = question_lines(&footer, width, theme.dim);
+    footer_rows.truncate(height);
+    let available = height - footer_rows.len();
+    let feedback = (state.delivery == QuestionDelivery::Failed)
+        .then(|| question_lines("Could not send. Try again.", width, theme.conn_warn));
+    let feedback_limit = available.saturating_sub(usize::from(!state.completed()));
+    let feedback_rows = feedback
+        .unwrap_or_default()
+        .into_iter()
+        .take(feedback_limit)
+        .collect::<Vec<_>>();
+    let available = available - feedback_rows.len();
+
+    let asked_rows = asked_by_rows(&state.labels, width, available, theme);
+    let asked_count = asked_rows.len();
+    let available = available - asked_count;
+    let prompt_rows = plain_text(&question.text, 2500)
+        .map(|text| question_lines(&text, width, theme.accent))
+        .unwrap_or_default();
+    let prompt_limit = if state.completed() {
+        available
+    } else {
+        available.saturating_sub(2).min((available / 2).max(1))
+    };
+    let offset = if prompt_rows.len() > prompt_limit && prompt_limit > 0 {
+        let page_count = prompt_rows.len().div_ceil(prompt_limit);
+        let page = state.prompt_page.min(page_count - 1);
+        title = format!(" PgUp/Dn {}/{page_count} ·{} ", page + 1, title.trim_end());
+        page * prompt_limit
+    } else {
+        0
+    };
+    let mut lines: Vec<_> = asked_rows
+        .into_iter()
+        .chain(prompt_rows.into_iter().skip(offset).take(prompt_limit))
+        .collect();
+    let available = available - (lines.len() - asked_count);
+    if !state.completed() {
+        if state.custom_mode {
+            let input = plain_text(&state.custom_input, 4000).unwrap_or_default();
+            let input = if input.is_empty() {
+                "Write my own answer"
+            } else {
+                input.as_str()
+            };
+            let rows = question_lines(&format!("❯ {input}"), width, theme.text);
+            let offset = rows.len().saturating_sub(available);
+            lines.extend(rows.into_iter().skip(offset));
+        } else {
+            lines.extend(question_options(state, question, width, available, theme));
+        }
+    }
+    lines.extend(feedback_rows);
+    lines.extend(footer_rows);
+
+    let modal = centered_rect(area, width_percent, (lines.len() as u16).saturating_add(2));
+    frame.render_widget(Clear, modal);
+    let block = Block::new()
+        .borders(Borders::ALL)
+        .border_style(theme.border_focused)
+        .title(title);
+    let inner = block.inner(modal);
+    frame.render_widget(block, modal);
+    frame.render_widget(Paragraph::new(lines), inner);
+}
 pub(super) fn draw_fatal(frame: &mut ratatui::Frame, area: Rect, message: &str, theme: &Theme) {
     frame.render_widget(Clear, area);
     let modal = centered_rect(area, 74, fatal_height(message));
@@ -430,14 +537,20 @@ pub(super) fn draw_permission_modal(
     request: &ApprovalRequest,
     stage: &crate::state::PermissionStage,
     selected: usize,
+    later: bool,
     theme: &Theme,
 ) {
     use crate::state::PermissionStage;
 
-    let mut lines = vec![Line::from(vec![
-        Span::styled("action  ", theme.dim),
-        Span::styled(request.permission.clone(), theme.accent),
-    ])];
+    let labels = ellmgate_app_core::harness::labels::RequestOrigin::of_approval(request).labels();
+    let label_width = usize::from((composer_area.width * 66 / 100).saturating_sub(2));
+    let mut lines: Vec<Line> = super::harness::label_lines(&labels, label_width, theme)
+        .into_iter()
+        .chain(std::iter::once(Line::from(vec![
+            Span::styled("action  ", theme.dim),
+            Span::styled(request.permission.clone(), theme.accent),
+        ])))
+        .collect();
 
     match stage {
         PermissionStage::Ask => {
@@ -462,6 +575,15 @@ pub(super) fn draw_permission_modal(
                 ),
                 theme.dim,
             )));
+            if later {
+                lines.push(Line::from(Span::styled(
+                    format!(
+                        "{} \u{b7} back to the message box",
+                        super::harness::LATER_HINT
+                    ),
+                    theme.dim,
+                )));
+            }
         }
         PermissionStage::ConfirmAlways => {
             lines.push(Line::from(Span::styled(
@@ -533,7 +655,20 @@ pub(super) fn draw_permission_modal(
     );
 }
 
-pub(super) fn pane_block(title: String, focused: bool, theme: &Theme) -> Block<'static> {
+pub(super) const PERSONA_MARKER: &str = "\u{25cf}";
+
+pub(super) fn persona_marker(accent: Option<ratatui::style::Color>) -> Span<'static> {
+    match accent {
+        Some(colour) => Span::styled(PERSONA_MARKER, Style::new().fg(colour)),
+        None => Span::raw(" "),
+    }
+}
+
+pub(super) fn pane_block(
+    title: impl Into<Line<'static>>,
+    focused: bool,
+    theme: &Theme,
+) -> Block<'static> {
     Block::new()
         .borders(Borders::ALL)
         .border_style(theme.border(focused))
@@ -586,10 +721,12 @@ pub(super) fn draw_header(frame: &mut ratatui::Frame, area: Rect, app: &AppState
         })
         .collect();
     logo.push(Span::styled("  \u{b7}  ", theme.dim));
-    logo.push(Span::styled(
-        format!("\u{25c6} {agent}"),
-        theme.role_assistant,
-    ));
+    let diamond = match app.agent_accent(agent) {
+        Some(colour) => theme.role_assistant.fg(colour),
+        None => theme.role_assistant,
+    };
+    logo.push(Span::styled("\u{25c6}", diamond));
+    logo.push(Span::styled(format!(" {agent}"), theme.role_assistant));
     logo.push(Span::styled(model, theme.accent));
     if let Some((conn_label, conn_style)) = conn {
         logo.push(Span::styled(format!("   {conn_label}"), conn_style));

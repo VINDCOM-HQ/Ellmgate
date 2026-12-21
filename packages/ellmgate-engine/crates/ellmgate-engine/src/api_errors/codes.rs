@@ -90,6 +90,7 @@ error_codes! {
     DlpBlocked => "dlp_blocked", UNPROCESSABLE_ENTITY, "Your organisation's data policy blocked this message";
     WorktreeFailed => "worktree_failed", CONFLICT, "The worktree operation failed";
     MemoryDisabled => "memory_disabled", FORBIDDEN, "Memory is disabled by your administrator";
+    ImprovementUnavailable => "improvement_unavailable", CONFLICT, "The improvement loop is not available for this session";
     SessionExportsDisabled => "session_exports_disabled", FORBIDDEN, "Session exports are disabled by your administrator";
     PurposeNotAllowed => "purpose_not_allowed", FORBIDDEN, "Your administrator does not allow that purpose";
     PreviewExpired => "preview_expired", GONE, "The preview has expired. Preview the export again.";
@@ -102,6 +103,7 @@ error_codes! {
     ConsoleResponseTooLarge => "console_response_too_large", BAD_GATEWAY, "The admin console response was too large.";
     ConsoleUnavailable => "console_unavailable", SERVICE_UNAVAILABLE, "The admin console could not be reached.";
     DeploymentMismatch => "deployment_mismatch", CONFLICT, "The deployment does not match this enrolment.";
+    DeviceNotRecognised => "device_not_recognised", CONFLICT, "The admin console does not recognise this device's enrolment.";
     IdentityChanged => "identity_changed", CONFLICT, "Restart the local engine to change account.";
     ConsoleNotConfigured => "console_not_configured", CONFLICT, "No admin console is configured for this device.";
     ConfigUnverified => "config_unverified", BAD_GATEWAY, "The managed configuration could not be verified.";

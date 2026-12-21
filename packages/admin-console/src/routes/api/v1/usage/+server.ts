@@ -5,6 +5,7 @@ import { tokenUsageDailyTable, departmentTable } from "#schema"
 import { requireAnyPermission, resolveAllowedDepartmentIds } from "#lib/server/department-auth.ts"
 import { handleError, apiErrorResponse, parseInput } from "#lib/server/api-utils.ts"
 import { IsoDate, checkUsageRange } from "#lib/server/usage-range.ts"
+import { PersonaUsage } from "#lib/server/persona-usage.ts"
 import type { RequestHandler } from "./$types"
 
 const USAGE_REPORT_MAX_ROWS = 5000
@@ -12,7 +13,7 @@ const querySchema = z
   .object({
     from: IsoDate,
     to: IsoDate,
-    groupBy: z.enum(["day", "day_model", "model", "user", "agent", "department"]).default("day"),
+    groupBy: z.enum(["day", "day_model", "model", "user", "agent", "department", "persona"]).default("day"),
     departmentId: z.string().uuid().optional(),
   })
   .superRefine(checkUsageRange)
@@ -103,8 +104,18 @@ async function groupedRows(groupBy: keyof typeof groupColumns, conditions: SQL[]
   return rows as UsageRow[]
 }
 
-function reportRows(params: UsageQuery, conditions: SQL[]): Promise<UsageRow[]> {
-  return params.groupBy === "department" ? departmentRows(conditions) : groupedRows(params.groupBy, conditions)
+type Report = { readonly rows: UsageRow[]; readonly total?: UsageTotals; readonly truncated?: boolean }
+
+async function personaReport(params: UsageQuery, scope: PersonaUsage.Scope): Promise<Report> {
+  const report = await PersonaUsage.report(scope, { from: params.from, to: params.to, groupBy: "persona" })
+  const unattributed = report.unattributed.requestCount > 0 ? [{ personaName: null, ...report.unattributed }] : []
+  return { rows: [...report.rows, ...unattributed], total: totalsOf(report.period), truncated: report.truncated }
+}
+
+async function reportRows(params: UsageQuery, conditions: SQL[], scope: PersonaUsage.Scope): Promise<Report> {
+  if (params.groupBy === "persona") return personaReport(params, scope)
+  const rows = await (params.groupBy === "department" ? departmentRows(conditions) : groupedRows(params.groupBy, conditions))
+  return { rows }
 }
 
 async function reportTotals(conditions: SQL[]): Promise<{ total: UsageTotals; activeModelCount: number }> {
@@ -140,14 +151,18 @@ export const GET: RequestHandler = async ({ request, url }) => {
         : []
     const conditions = [eq(t.tenantId, auth.tenantId), gte(t.date, params.from), lte(t.date, params.to), ...scope]
 
-    const { total, activeModelCount } = await reportTotals(conditions)
-    const rows = await reportRows(params, conditions)
+    const totals = await reportTotals(conditions)
+    const departmentIds = params.departmentId ? [params.departmentId] : allowedDepartmentIds
+    const report = await reportRows(params, conditions, { tenantId: auth.tenantId, departmentIds })
+    const { rows } = report
+    const total = report.total ?? totals.total
+    const { activeModelCount } = totals
 
     return Response.json(
       {
         data: {
           rows: rows.slice(0, USAGE_REPORT_MAX_ROWS),
-          truncated: rows.length > USAGE_REPORT_MAX_ROWS,
+          truncated: report.truncated === true || rows.length > USAGE_REPORT_MAX_ROWS,
           total,
           currency: "USD",
           costBasis: "known_priced_subtotal",

@@ -22,6 +22,8 @@ it("preserves pricing uncertainty and counts cache writes once", async () => {
   expect(totalTokensFromRow(payload.total)).toBe(150)
 })
 
+const { resolveUsageApiGroupBy: resolveUsageApiGroupByFor } = await import("./usage-metrics")
+
 describe("usage-metrics department support", () => {
   it("counts department table columns", () => {
     expect(usageTableColumnCount("department")).toBe(10)
@@ -37,6 +39,22 @@ describe("usage-metrics department support", () => {
     const { resolveUsageApiGroupBy } = await import("./usage-metrics")
     expect(resolveUsageApiGroupBy("day")).toBe("day_model")
     expect(resolveUsageApiGroupBy("model")).toBe("model")
+  })
+
+  it("parses persona rows and keeps the unattributed row as a null persona", () => {
+    expect(usageTableColumnCount("persona")).toBe(8)
+    expect(resolveUsageApiGroupByFor("persona")).toBe("persona")
+    const payload = parseUsageApiPayload({
+      data: {
+        rows: [
+          { personaName: "reviewer", inputTokens: 10, costMicroCents: 170, requestCount: 3 },
+          { personaName: null, inputTokens: 90, costMicroCents: 1027, requestCount: 4 },
+        ],
+        total: { inputTokens: 100, costMicroCents: 1197, requestCount: 7 },
+        activeModelCount: 1,
+      },
+    })
+    expect(payload.rows.map((row) => row.personaName)).toEqual(["reviewer", null])
   })
 
   it("parses department grouped usage rows", () => {

@@ -17,6 +17,7 @@ import {
   modelKey,
   modelOptions,
 } from "./context-sessions-form"
+import { isSingleSentence } from "#lib/components/settings/setting-row.ts"
 
 describe("context and sessions form", () => {
   it("starts from the defaults: auto-compaction and pruning on, everything else blank", () => {
@@ -117,7 +118,30 @@ describe("context and sessions form", () => {
     for (const copy of Object.values(SETTING_COPY)) {
       expect(copy.help).not.toMatch(/[–—]/)
       expect(copy.label).not.toMatch(/[–—]/)
+      for (const line of copy.details) expect(line).not.toMatch(/[–—]/)
     }
+  })
+
+  it("keeps each setting's help to one sentence and moves the rest behind Learn more", () => {
+    for (const copy of Object.values(SETTING_COPY)) {
+      expect(isSingleSentence(copy.help)).toBe(true)
+      expect(copy.details.length).toBeGreaterThan(0)
+    }
+  })
+
+  it("keeps the privacy and retention warnings in view", () => {
+    expect(SETTING_COPY.compactionModel.help).toContain("conversation content is sent to this model's provider")
+    expect(SETTING_COPY.autoCompaction.help).toContain("in the web app the earlier messages are not kept")
+    expect(SETTING_COPY.gatewaySessionRetentionDays.help).toContain("including their shared links")
+  })
+
+  it("states the allowed ranges from the schema", () => {
+    expect(SETTING_COPY.compactionThresholdPercent.details).toContain(
+      `Enter ${MemoryConfig.THRESHOLD_PERCENT_MIN} to ${MemoryConfig.THRESHOLD_PERCENT_MAX}.`,
+    )
+    expect(SETTING_COPY.localSessionRetentionDays.details.join(" ")).toContain(
+      `${MemoryConfig.RETENTION_DAYS_MIN} to ${MemoryConfig.RETENTION_DAYS_MAX} days`,
+    )
   })
 })
 

@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm"
 import { db } from "#db"
 import {
-  agentPersonaTable,
   agentsMdRoleAssignmentTable,
   agentsMdTemplateTable,
   agentsMdUserAssignmentTable,
@@ -13,18 +12,13 @@ import {
 } from "#schema"
 import { AgentsMd } from "@vindcom/platform-core/schemas/agents-md"
 import { McpServerControlPlane } from "@vindcom/platform-core/schemas/mcp-server"
-import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { requireRole, validateCsrf } from "../../auth"
 import { ConfigPublisher } from "../../config-publisher"
-import { clearConsoleAssistantPersonaIfMatches } from "../../assistant-persona"
-import { BuiltInPersonaSeeds } from "../../built-in-persona-seeds"
 import { CommandInput } from "../../command-input"
 import { DeclarativePluginInput } from "../../declarative-plugin-input"
 import { validateDeclarativePluginIdentity } from "../../declarative-plugin-validation"
-import { PersonaDefaultGuard } from "../../persona-default-guard"
-import { PersonaInput } from "../../persona-input"
 import { SkillInput } from "../../skill-input"
-import { isUniqueViolation, skillNameTaken } from "../../skill-name-conflict"
+import { skillNameTaken } from "../../skill-name-conflict"
 import { publishAgentsMdChange } from "../../agents-md/http"
 import { getAgentsMdTemplate, setAgentsMdDefault, updateAgentsMdTemplate } from "../../agents-md/templates"
 import {
@@ -41,36 +35,11 @@ import { mcpServerApprovalNeedsAttribution, resolveMcpServerApprovalState } from
 import { assertServerIdentityAvailable } from "../../mcp-oauth-client"
 import { readTenantField } from "../../secret-fields"
 import { ConsoleRestore } from "../target"
+import { nullsOf, revalidated, withoutNulls } from "../restore-values"
 
 type Values = ConsoleRestore.Values
 
 const MANAGE_AI = "manage_ai"
-
-function nullsOf(values: Values, nullable: readonly string[]): Record<string, null> {
-  return Object.fromEntries(nullable.filter((field) => field in values && values[field] === null).map((field) => [field, null]))
-}
-
-function withoutNulls(values: Values, nullable: readonly string[]): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(values).filter(([field, value]) => !(nullable.includes(field) && value === null)))
-}
-
-const REFUSED_STATUSES = new Set([400, 404, 409, 422])
-
-function refusedBy(error: ApiError | null): ApiError {
-  if (error === null) return ConsoleRestore.invalid("Another object already uses this name")
-  if (error.code === "restore_invalid" || error.code === "changed_since") return error
-  return REFUSED_STATUSES.has(error.status) ? ConsoleRestore.invalid(error.message) : error
-}
-
-async function revalidated<T>(write: () => Promise<T>): Promise<T> {
-  try {
-    return await write()
-  } catch (error) {
-    if (error instanceof ApiError) throw refusedBy(error)
-    if (isUniqueViolation(error)) throw refusedBy(null)
-    throw error
-  }
-}
 
 async function publish(tenantId: string, source: string): Promise<void> {
   await ConfigPublisher.publishConfigChanged(tenantId, source)
@@ -80,95 +49,6 @@ async function authorizeWithCsrf(request: Request): ReturnType<ConsoleRestore.Ta
   const auth = await requireRole(request, MANAGE_AI)
   if (auth.session) validateCsrf(request, auth.session)
   return auth
-}
-
-const PERSONA_FIELDS = [
-  "name",
-  "description",
-  "specialty",
-  "mode",
-  "prompt",
-  "color",
-  "hidden",
-  "modelStrategy",
-  "model",
-  "routingRules",
-  "permission",
-  "enabled",
-] as const
-
-const PERSONA_NULLABLE = ["description", "specialty", "color"] as const
-
-async function lockedPersona(tenantId: string, id: string) {
-  const [row] = await db()
-    .select()
-    .from(agentPersonaTable)
-    .where(and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.id, id)))
-    .for("update")
-  return row ?? null
-}
-
-type PersonaRow = NonNullable<Awaited<ReturnType<typeof lockedPersona>>>
-
-async function assertPersonaName(tenantId: string, existing: PersonaRow, name: string | undefined): Promise<void> {
-  if (name === undefined || name === existing.name) return
-  if (BuiltInPersonaSeeds.isBuiltIn(existing.name)) throw ConsoleRestore.invalid("Built-in agents cannot be renamed.")
-  const [duplicate] = await db()
-    .select({ id: agentPersonaTable.id })
-    .from(agentPersonaTable)
-    .where(and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.name, name)))
-    .limit(1)
-  if (duplicate) throw ConsoleRestore.invalid("A persona with this name already exists")
-}
-
-function assertPersonaStrategy(existing: PersonaRow, update: PersonaInput.Update): void {
-  const strategy = update.modelStrategy ?? existing.modelStrategy
-  const model = update.model !== undefined ? update.model : existing.model
-  if (strategy === "fixed" && !model) throw ConsoleRestore.invalid("Model is required when model strategy is 'fixed'")
-  const rules = update.routingRules ?? existing.routingRules
-  if (strategy === "routed" && rules.length === 0) {
-    throw ConsoleRestore.invalid("At least one routing rule is required when model strategy is 'routed'")
-  }
-}
-
-function guardedPersonaFields(update: PersonaInput.Update): PersonaDefaultGuard.Fields {
-  return {
-    ...(update.name !== undefined ? { name: update.name } : {}),
-    ...(update.mode !== undefined ? { mode: update.mode } : {}),
-    ...(update.enabled !== undefined ? { enabled: update.enabled } : {}),
-    ...(update.hidden !== undefined ? { hidden: update.hidden } : {}),
-  }
-}
-
-const persona: ConsoleRestore.Target = {
-  resource: "personas",
-  authorize: ConsoleRestore.permission(MANAGE_AI),
-  fields: PERSONA_FIELDS,
-  secretFields: [],
-  recreate: false,
-  current: async (tenantId, resourceKey) => lockedPersona(tenantId, ConsoleRestore.key(resourceKey)),
-  apply: async ({ actor, resourceKey, values }) => {
-    const id = ConsoleRestore.key(resourceKey)
-    const existing = await lockedPersona(actor.tenantId, id)
-    if (!existing) throw ConsoleRestore.invalid("The persona no longer exists")
-    const update = ConsoleRestore.parse(PersonaInput.Update, withoutNulls(values, PERSONA_NULLABLE))
-    await assertPersonaName(actor.tenantId, existing, update.name)
-    assertPersonaStrategy(existing, update)
-    await revalidated(() =>
-      PersonaDefaultGuard.assertAllowed(actor.tenantId, { kind: "update", id, fields: guardedPersonaFields(update) }),
-    )
-    const [updated] = await revalidated(() =>
-      db()
-        .update(agentPersonaTable)
-        .set({ ...update, ...nullsOf(values, PERSONA_NULLABLE) })
-        .where(and(eq(agentPersonaTable.tenantId, actor.tenantId), eq(agentPersonaTable.id, id)))
-        .returning(),
-    )
-    if (!updated) throw ConsoleRestore.staleWrite()
-    if (update.enabled === false) await clearConsoleAssistantPersonaIfMatches(actor.tenantId, existing.name)
-    return { before: existing, after: updated }
-  },
-  publish: (tenantId) => publish(tenantId, "personas"),
 }
 
 const SKILL_FIELDS = ["name", "description", "content", "disabled"] as const
@@ -669,7 +549,6 @@ const mcpToolApproval: ConsoleRestore.Target = {
 }
 
 export const registryContentRestoreTargets: readonly ConsoleRestore.Target[] = [
-  persona,
   skill,
   command,
   declarativePlugin,

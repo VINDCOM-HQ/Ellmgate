@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsNotice from "#lib/components/settings/SettingsNotice.svelte"
   import { consoleFetch } from "#lib/console-fetch.ts"
   import { onMount, type ComponentProps } from "svelte"
   import { page } from "$app/state"
@@ -88,12 +89,12 @@
 </script>
 
 {#if !hidden}
-  <div class="card p-6 space-y-4">
-    <div class="flex items-center gap-3">
-      <LifeBuoy class="h-5 w-5 text-[var(--primary)]" />
+  <div class="card p-5 space-y-4">
+    <div class="flex items-start gap-3.5">
+      <LifeBuoy class="mt-0.5 h-[1.125rem] w-[1.125rem] shrink-0 text-[var(--primary)]" aria-hidden="true" />
       <div>
-        <h2 class="text-base font-medium text-[var(--foreground)]">Deployment recovery key</h2>
-        <p class="mt-0.5 text-sm text-[var(--muted-foreground)]">
+        <h3 class="text-sm font-medium text-[var(--foreground)]">Deployment recovery key</h3>
+        <p class="mt-1 max-w-[44rem] text-[0.8125rem] leading-5 text-[var(--muted-foreground)]">
           An offline key that lets a rebuilt console prove it is this deployment, so enrolled devices keep working.
           Without it, rebuilding the console means re-enrolling every device.
         </p>
@@ -103,11 +104,11 @@
     {#if sheet}
       <RecoveryKeySheet {sheet} confirmLabel="Done" onConfirmed={() => { sheet = null }} />
     {:else if status && !status.configured}
-      <p class="text-sm text-[var(--destructive)]">No recovery key is configured for this deployment.</p>
+      <SettingsNotice tone="error" role="status">No recovery key is configured for this deployment.</SettingsNotice>
       {#if action === "generate"}
         <label class="block text-sm">
           <span class="text-[var(--muted-foreground)]">Password (local accounts; SSO accounts must have signed in within the last five minutes)</span>
-          <input class="input mt-1 w-full" type="password" autocomplete="current-password" bind:value={password} />
+          <input class="input-field mt-1 w-full max-w-md" type="password" autocomplete="current-password" bind:value={password} />
         </label>
         <button class="btn-primary" onclick={generate} disabled={busy}>Generate recovery key</button>
       {:else}
@@ -127,10 +128,10 @@
         If the current key is lost it cannot be replaced; a future rebuild then requires re-enrolling the fleet.
       </p>
       {#if action === "rotate"}
-        <input type="file" accept="application/json" onchange={chooseProof} />
+        <input type="file" accept="application/json" aria-label="Rotation proof file" class="proof-file" onchange={chooseProof} />
         <label class="block text-sm">
           <span class="text-[var(--muted-foreground)]">Password (local accounts)</span>
-          <input class="input mt-1 w-full" type="password" autocomplete="current-password" bind:value={password} />
+          <input class="input-field mt-1 w-full max-w-md" type="password" autocomplete="current-password" bind:value={password} />
         </label>
         <button class="btn-secondary" onclick={rotate} disabled={busy || !proofText}>Apply rotation proof</button>
       {:else}
@@ -139,3 +140,29 @@
     {/if}
   </div>
 {/if}
+
+<style>
+  .proof-file {
+    display: block;
+    font-size: 0.875rem;
+    color: var(--ellmgate-text-secondary);
+  }
+
+  .proof-file::file-selector-button {
+    margin-right: 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background: var(--card);
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--ellmgate-text);
+    cursor: pointer;
+  }
+
+  .proof-file:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+</style>

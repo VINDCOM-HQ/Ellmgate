@@ -11,11 +11,9 @@ else
   echo "docker compose or podman compose is required" >&2
   exit 1
 fi
-args=("$@")
-no_build=()
-for arg in "${args[@]}"; do
+for arg in "$@"; do
   if [[ "$arg" == "up" || "$arg" == "create" || "$arg" == "run" ]]; then
-    no_build=(--no-build)
+    set -- "$@" --no-build
     break
   fi
 done
@@ -39,4 +37,4 @@ for overlay in "${enterprise_overlay%/*}"/compose.*.yml; do
   esac
   add_overlay "$overlay"
 done
-exec "${compose[@]}" "${files[@]}" "${args[@]}" "${no_build[@]}"
+exec "${compose[@]}" "${files[@]}" "$@"

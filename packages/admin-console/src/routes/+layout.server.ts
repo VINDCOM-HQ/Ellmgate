@@ -16,6 +16,9 @@ import { ensureCsrfCookie } from "#lib/server/csrf-cookie-sync.ts"
 import { sessionCookieName, clearAuthCookies } from "#lib/server/session-cookies.ts"
 import { filterUpdates } from "#lib/version-checker.ts"
 import { resolveAdminConsoleVersion } from "#lib/server/activation-console-version.ts"
+import { allowsLegacyCommunityReleaseDiscovery, readDeploymentReleaseCatalog, readPublicReleaseVersions } from "#lib/server/release-catalog-service.ts"
+import { installedServerVersions, releaseUpdateNotices, releaseVersionUpdateNotices } from "#lib/server/release-update-notices.ts"
+import type { UpdateNotice } from "#lib/update-notice.ts"
 import { License } from "@vindcom/platform-core/schemas/license"
 import { HouseTimestamp } from "@vindcom/platform-core/schemas/house-timestamp"
 import { consolePageAllowed } from "#lib/console-page-access.ts"
@@ -24,38 +27,29 @@ import type { LayoutServerLoad } from "./$types"
 const ADMIN_CONSOLE_VERSION = resolveAdminConsoleVersion()
 
 interface UpdateCache {
-  data: Array<{
-    component: "tui" | "admin_console"
-    currentVersion: string | null
-    latestVersion: string
-    releaseUrl: string
-  }>
+  data: UpdateNotice[]
+  dismissed: Array<{ component: string; version: string }>
   tenantId: string
+  includeLegacy: boolean
   fetchedAt: number
 }
 
 let updateCache: UpdateCache | null = null
 const UPDATE_CACHE_TTL_MS = 30_000
 
-async function getUpdatesForTenant(tenantId: string) {
-  if (updateCache && updateCache.tenantId === tenantId && Date.now() - updateCache.fetchedAt < UPDATE_CACHE_TTL_MS) {
-    return updateCache.data
+async function getNoticeInputs(tenantId: string, includeLegacy: boolean): Promise<UpdateCache> {
+  if (updateCache && updateCache.tenantId === tenantId && updateCache.includeLegacy === includeLegacy && Date.now() - updateCache.fetchedAt < UPDATE_CACHE_TTL_MS) {
+    return updateCache
   }
 
   try {
-    const versionRows = await db()
+    const versionRows = includeLegacy ? await db()
       .select({
         tuiLatestVersion: systemVersionTable.tuiLatestVersion,
         tuiReleaseUrl: systemVersionTable.tuiReleaseUrl,
-        adminConsoleVersion: systemVersionTable.adminConsoleVersion,
       })
       .from(systemVersionTable)
-      .limit(1)
-
-    if (versionRows.length === 0) {
-      updateCache = { data: [], tenantId, fetchedAt: Date.now() }
-      return []
-    }
+      .limit(1) : []
 
     const row = versionRows[0]
 
@@ -68,18 +62,30 @@ async function getUpdatesForTenant(tenantId: string) {
       .where(eq(updateDismissedTable.tenantId, tenantId))
 
     const updates = filterUpdates({
-      tuiLatestVersion: row.tuiLatestVersion,
-      tuiReleaseUrl: row.tuiReleaseUrl,
-      adminConsoleLatestVersion: row.adminConsoleVersion,
+      tuiLatestVersion: row?.tuiLatestVersion ?? null,
+      tuiReleaseUrl: row?.tuiReleaseUrl ?? null,
+      adminConsoleLatestVersion: null,
       runningAdminConsoleVersion: ADMIN_CONSOLE_VERSION,
       dismissedEntries: dismissedRows,
     })
 
-    updateCache = { data: updates, tenantId, fetchedAt: Date.now() }
-    return updates
+    updateCache = { data: updates, dismissed: dismissedRows, tenantId, includeLegacy, fetchedAt: Date.now() }
+    return updateCache
   } catch {
-    return []
+    return { data: [], dismissed: [], tenantId, includeLegacy, fetchedAt: Date.now() }
   }
+}
+
+async function getUpdatesForTenant(tenantId: string): Promise<UpdateNotice[]> {
+  const [legacy, catalog] = await Promise.all([
+    allowsLegacyCommunityReleaseDiscovery().then((allowed) => getNoticeInputs(tenantId, allowed)),
+    readDeploymentReleaseCatalog(tenantId).catch(() => null),
+  ])
+  const installed = installedServerVersions()
+  if (catalog) return releaseUpdateNotices(catalog, installed, legacy.dismissed)
+
+  const upstream = readPublicReleaseVersions(tenantId)
+  return upstream ? releaseVersionUpdateNotices(upstream, installed, legacy.dismissed) : legacy.data
 }
 
 export const load: LayoutServerLoad = async ({ cookies, url }) => {
@@ -123,19 +129,6 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
 
   const forcedChangeTarget = passwordChangeRequired ? PasswordChangeGate.pageRedirect(url.pathname) : null
   if (forcedChangeTarget) throw redirect(303, forcedChangeTarget)
-
-  let updates: Array<{
-    component: "tui" | "admin_console"
-    currentVersion: string | null
-    latestVersion: string
-    releaseUrl: string
-  }> = []
-
-  if (authenticated && tenantId && !passwordChangeRequired) {
-    try {
-      updates = await getUpdatesForTenant(tenantId)
-    } catch {}
-  }
 
   let ssoConfig: {
     idpType: string
@@ -210,6 +203,13 @@ export const load: LayoutServerLoad = async ({ cookies, url }) => {
       gettingStarted = null
       consoleUser = null
     }
+  }
+
+  let updates: UpdateNotice[] = []
+  if (tenantId && permissionFlags.manage_platform === true) {
+    try {
+      updates = await getUpdatesForTenant(tenantId)
+    } catch {}
   }
 
   let consoleAssistantLicensed = false

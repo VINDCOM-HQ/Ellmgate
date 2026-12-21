@@ -47,3 +47,13 @@ describe("WebuiSettings.KEYS", () => {
     expect(WebuiSettings.KEYS).toContain("VITE_ELLMGATE_WEBUI_USE_ADMIN_MODEL")
   })
 })
+
+describe("development loopback transport", () => {
+  it("never enables plaintext in production or falls back to build flags under runtime settings", () => {
+    const build = { VITE_ELLMGATE_ALLOW_LOCAL_HTTP: "true" }
+    expect(WebuiSettings.allowsLoopbackHttp({ runtime: {}, build })).toBe(false)
+    expect(WebuiSettings.allowsLoopbackHttp({ runtime: undefined, build })).toBe(import.meta.env.DEV === true)
+    expect(WebuiSettings.allowsLoopbackHttp({ runtime: build, build: {} })).toBe(import.meta.env.DEV === true)
+    expect(WebuiSettings.allowsLoopbackHttp({ runtime: { VITE_ELLMGATE_ALLOW_LOCAL_HTTP: "1" }, build })).toBe(false)
+  })
+})

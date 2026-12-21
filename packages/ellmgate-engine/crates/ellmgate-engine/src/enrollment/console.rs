@@ -20,15 +20,9 @@ pub(crate) use managed_dirs::{ManagedDirScope, carried};
 pub(crate) use managed_dirs::{managed_dir, provisioned_dir};
 
 pub(crate) fn is_production() -> bool {
-    if !cfg!(debug_assertions) {
-        return true;
-    }
-    let node_env =
-        crate::config::development_env("NODE_ENV").is_some_and(|value| value == "production");
-    let tls_cert = crate::config::development_env("TLS_CERT").is_some();
-    let require_https = crate::config::development_env("ELLMGATE_REQUIRE_HTTPS")
-        .is_some_and(|value| value == "true");
-    node_env || tls_cert || require_https
+    !ellmgate_engine_api::launch::development_transport()
+        || crate::config::development_env("NODE_ENV").as_deref() == Some("production")
+        || crate::config::development_env("ELLMGATE_REQUIRE_HTTPS").as_deref() == Some("true")
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

@@ -68,15 +68,13 @@ pub fn options_for(request: &ApprovalRequest) -> Vec<PermissionOption> {
 
 impl AppState {
     pub fn permission_options(&self) -> Vec<PermissionOption> {
-        self.permissions
-            .front()
+        self.blocking_permission()
             .map(options_for)
             .unwrap_or_default()
     }
 
     pub fn permission_offers_session(&self) -> bool {
-        self.permissions
-            .front()
+        self.blocking_permission()
             .is_some_and(|request| request.allow_for_session)
     }
 
@@ -97,7 +95,8 @@ impl AppState {
         decision: ApprovalDecisionKind,
         message: Option<String>,
     ) -> Option<Effect> {
-        let request = self.permissions.pop_front()?;
+        let index = self.blocking_permission_index()?;
+        let request = self.permissions.remove(index)?;
         self.permission_stage = PermissionStage::Ask;
         self.permission_selected = 0;
         self.last_answered_permission = Some(request.clone());
@@ -249,6 +248,9 @@ impl AppState {
     }
 
     pub(crate) fn permission_key(&mut self, code: KeyCode) -> Option<Effect> {
+        if self.park_opened_request(code) {
+            return None;
+        }
         match self.permission_stage.clone() {
             PermissionStage::Ask => self.ask_stage_key(code),
             PermissionStage::ConfirmAlways => self.confirm_session_stage_key(code),

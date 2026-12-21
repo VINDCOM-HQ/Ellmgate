@@ -88,6 +88,11 @@ fn validate_audience(audience: &Audience, policy: &Policy) -> Result<(), ApiErro
     if (!policy.audience.users && !audience.users.is_empty())
         || (!policy.audience.roles && !audience.roles.is_empty())
         || (!policy.audience.departments && !audience.departments.is_empty())
+        || (!policy.audience.include_sub_departments
+            && audience
+                .departments
+                .iter()
+                .any(|entry| entry.include_sub_departments))
     {
         return Err(ApiError::invalid_request(
             "audience",

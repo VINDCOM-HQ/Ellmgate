@@ -1,6 +1,8 @@
 mod audit_events;
 mod call;
 mod catalog;
+mod harness;
+mod listed_trigger;
 mod policy;
 mod recovery_notices;
 mod sessions;
@@ -9,6 +11,8 @@ mod turns;
 
 #[cfg(test)]
 mod device_reports_tests;
+#[cfg(test)]
+mod harness_tests;
 #[cfg(test)]
 mod idempotency_tests;
 #[cfg(test)]
@@ -22,10 +26,14 @@ pub use audit_events::AuditDelivery;
 pub(crate) use call::classify_reply;
 pub use call::{EngineError, EngineIncompatible};
 pub(crate) use call::{decode as decode_reply, engine_error, refusal_of};
+pub use harness::{IMPROVEMENT_UNAVAILABLE_CODE, is_improvement_unavailable};
+pub use listed_trigger::ListedTriggerResult;
 pub use policy::{POLICY_HOLD_CODE, is_engine_update_required, is_gone, is_policy_hold};
 pub use turns::TurnRequest;
 
 pub(crate) const API_PREFIX: &str = "/api/v1";
+const INVALID_ENGINE_URL: &str =
+    "The engine address must use HTTPS or an allowed loopback connection.";
 
 #[derive(Clone)]
 pub struct Client {
@@ -74,9 +82,32 @@ fn basic_auth_header(user: &str, pass: &str) -> String {
 
 impl Client {
     pub fn new(base_url: impl Into<String>) -> Self {
+        Self::from_tcp(crate::transport::engine_base_url(
+            &base_url.into(),
+            ellmgate_engine_api::launch::development_transport(),
+            false,
+        ))
+    }
+
+    pub fn for_attach(base_url: &str, reuse_local_engine: bool) -> anyhow::Result<Self> {
+        let allow_developer_http = ellmgate_engine_api::launch::development_transport();
+        let url =
+            crate::transport::engine_base_url(base_url, allow_developer_http, reuse_local_engine)
+                .ok_or_else(|| anyhow::anyhow!(INVALID_ENGINE_URL))?;
+        Ok(Self::from_tcp(Some(url)))
+    }
+
+    fn from_tcp(url: Option<reqwest::Url>) -> Self {
+        let (base, transport) = match url {
+            Some(url) => (
+                url.as_str().trim_end_matches('/').to_owned(),
+                crate::transport::local_http_client(),
+            ),
+            None => (String::new(), Err(INVALID_ENGINE_URL.to_owned())),
+        };
         Self {
-            base: base_url.into().trim_end_matches('/').to_string(),
-            transport: crate::transport::Transport::Tcp(crate::transport::local_http_client()),
+            base,
+            transport: crate::transport::Transport::Tcp(transport),
             auth: None,
             workspace: None,
             identity: client_identity().header_value(),

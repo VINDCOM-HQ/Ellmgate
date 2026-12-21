@@ -71,7 +71,10 @@
     }
   }
 
-  onMount(loadRules)
+  onMount(() => {
+    if (licensed) void loadRules()
+    else loading = false
+  })
 
   async function failureMessage(response: Response, fallback: string): Promise<string> {
     return errorMessageOf(await response.json().catch(() => null), fallback)
@@ -115,7 +118,7 @@
   async function deleteRule(rule: IdpRule) {
     const confirmed = await confirmDialog({
       title: "Delete IdP group rule",
-      message: `Delete the rule that places members of "${rule.idpGroupId}" in ${departmentLabel(rule.departmentId)}? People already assigned keep their department. New sign-ins stop using this rule.`,
+      message: `Delete the rule that places members of "${rule.idpGroupId}" in ${departmentLabel(rule.departmentId)}? People it assigned keep their department until they next sign in; then, unless another rule matches, it is removed.`,
       confirmLabel: "Delete rule",
     })
     if (!confirmed) return
@@ -166,6 +169,8 @@
 
   {#if canManageDepartments && !licensed}
     <LicenseFeatureGate access={ruleAccess} featureLabel={IDP_RULES_LOCKED_TEXT} compact />
+  {:else if !licensed}
+    <p class="text-xs text-[var(--ellmgate-text-secondary)]">{IDP_RULES_LOCKED_TEXT}</p>
   {/if}
 
   {#if canManage}
@@ -194,61 +199,63 @@
     </div>
   {/if}
 
-  <DataTable {loading} empty={rules.length === 0} emptyMessage="No IdP group rules configured." columns={canManage ? 5 : 4}>
-    {#snippet header()}
-      <tr>
-        <th>IdP group</th>
-        <th>Department</th>
-        <th>Priority</th>
-        <th>Enabled</th>
-        {#if canManage}
-          <th>Actions</th>
-        {/if}
-      </tr>
-    {/snippet}
-
-    {#each orderedRules as rule (rule.id)}
-      <tr>
-        <td class="font-mono text-xs">{rule.idpGroupId}</td>
-        <td class="text-sm">{departmentLabel(rule.departmentId)}</td>
-        <td>
+  {#if licensed}
+    <DataTable {loading} empty={rules.length === 0} emptyMessage="No IdP group rules configured." columns={canManage ? 5 : 4}>
+      {#snippet header()}
+        <tr>
+          <th>IdP group</th>
+          <th>Department</th>
+          <th>Priority</th>
+          <th>Enabled</th>
           {#if canManage}
-            <input
-              class="input-field w-24 text-sm"
-              inputmode="numeric"
-              aria-label="Priority for {rule.idpGroupId}"
-              value={priorityDrafts[rule.id] ?? String(rule.priority)}
-              disabled={busyRuleId === rule.id}
-              oninput={(e) => { priorityDrafts = { ...priorityDrafts, [rule.id]: e.currentTarget.value } }}
-              onchange={() => savePriority(rule)}
-            />
-          {:else}
-            <span class="tabular-nums">{rule.priority}</span>
+            <th>Actions</th>
           {/if}
-        </td>
-        <td>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={rule.enabled}
-            aria-label="Enable the rule for {rule.idpGroupId}"
-            class="toggle {rule.enabled ? 'toggle-on' : 'bg-slate-200 dark:bg-slate-600'}"
-            class:opacity-50={!canManage || busyRuleId === rule.id}
-            disabled={!canManage || busyRuleId === rule.id}
-            onclick={() => changeRule(rule, { enabled: !rule.enabled })}
-          >
-            <span class="toggle-dot {rule.enabled ? 'translate-x-6' : 'translate-x-1'}"></span>
-          </button>
-        </td>
-        {#if canManage}
+        </tr>
+      {/snippet}
+
+      {#each orderedRules as rule (rule.id)}
+        <tr>
+          <td class="font-mono text-xs">{rule.idpGroupId}</td>
+          <td class="text-sm">{departmentLabel(rule.departmentId)}</td>
           <td>
-            <button class="btn-ghost-destructive" disabled={busyRuleId === rule.id} onclick={() => deleteRule(rule)}>
-              <Trash2 class="h-3 w-3" />
-              Delete
+            {#if canManage}
+              <input
+                class="input-field w-24 text-sm"
+                inputmode="numeric"
+                aria-label="Priority for {rule.idpGroupId}"
+                value={priorityDrafts[rule.id] ?? String(rule.priority)}
+                disabled={busyRuleId === rule.id}
+                oninput={(e) => { priorityDrafts = { ...priorityDrafts, [rule.id]: e.currentTarget.value } }}
+                onchange={() => savePriority(rule)}
+              />
+            {:else}
+              <span class="tabular-nums">{rule.priority}</span>
+            {/if}
+          </td>
+          <td>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={rule.enabled}
+              aria-label="Enable the rule for {rule.idpGroupId}"
+              class="toggle {rule.enabled ? 'toggle-on' : 'toggle-off'}"
+              class:opacity-50={!canManage || busyRuleId === rule.id}
+              disabled={!canManage || busyRuleId === rule.id}
+              onclick={() => changeRule(rule, { enabled: !rule.enabled })}
+            >
+              <span class="toggle-dot {rule.enabled ? 'translate-x-6' : 'translate-x-1'}"></span>
             </button>
           </td>
-        {/if}
-      </tr>
-    {/each}
-  </DataTable>
+          {#if canManage}
+            <td>
+              <button class="btn-ghost-destructive" disabled={busyRuleId === rule.id} onclick={() => deleteRule(rule)}>
+                <Trash2 class="h-3 w-3" />
+                Delete
+              </button>
+            </td>
+          {/if}
+        </tr>
+      {/each}
+    </DataTable>
+  {/if}
 </div>

@@ -3,11 +3,12 @@ import { PgDialect } from "drizzle-orm/pg-core"
 import type { SQL } from "drizzle-orm"
 
 const dialect = new PgDialect()
-const captured: { condition?: SQL; rows: unknown[] } = { rows: [] }
+const captured: { condition?: SQL; rows: unknown[]; failure: Error | null } = { rows: [], failure: null }
 
 function chain() {
   const node: Record<string, unknown> = {
-    then: (resolve: (value: unknown) => unknown) => Promise.resolve(captured.rows).then(resolve),
+    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
+      (captured.failure ? Promise.reject(captured.failure) : Promise.resolve(captured.rows)).then(resolve, reject),
   }
   node.from = () => node
   node.limit = () => node
@@ -86,38 +87,54 @@ describe("findBootstrapCaller", () => {
 })
 
 describe("provisionBootstrapCaller", () => {
-  it("gives a newly provisioned identity provider user the department its groups map to", async () => {
-    const assigned: unknown[] = []
+  it("applies the department rules to a provisioned identity provider user through applyIdpDepartmentRules", async () => {
+    const applied: unknown[] = []
     const { provisionCallerWith } = await import("./bootstrap-caller")
     const user = await provisionCallerWith(
       TENANT,
       { subject: "00u1okta-subject", email: "member@idp.example", groups: ["finance", "staff"] },
       {
         provision: async (_tenantId, caller) => ({ id: CONSOLE_USER, idpUserId: caller.subject }),
-        departmentFor: async (_tenantId, groups) => (groups.includes("finance") ? "d-finance" : null),
-        assign: async (input) => {
-          assigned.push(input)
+        applyRules: async (input) => {
+          applied.push(input)
+          return "assigned"
         },
       },
     )
     expect(user).toEqual({ id: CONSOLE_USER, idpUserId: "00u1okta-subject" })
-    expect(assigned).toEqual([
-      { tenantId: TENANT, userId: CONSOLE_USER, departmentId: "d-finance", source: "idp_rule" },
-    ])
+    expect(applied).toEqual([{ tenantId: TENANT, userId: CONSOLE_USER, groupIds: ["finance", "staff"] }])
   })
 
-  it("assigns nothing when no rule matches or the token carries no groups", async () => {
-    const assigned: unknown[] = []
+  it("applies no rules when the token carries no groups", async () => {
+    const applied: unknown[] = []
     const { provisionCallerWith } = await import("./bootstrap-caller")
-    const deps = {
-      provision: async () => ({ id: CONSOLE_USER, idpUserId: "s" }),
-      departmentFor: async () => null,
-      assign: async (input: unknown) => {
-        assigned.push(input)
+    await provisionCallerWith(
+      TENANT,
+      { subject: "s", email: "s@idp.example", groups: [] },
+      {
+        provision: async () => ({ id: CONSOLE_USER, idpUserId: "s" }),
+        applyRules: async (input) => {
+          applied.push(input)
+          return "no_rule"
+        },
       },
+    )
+    expect(applied).toEqual([])
+  })
+
+  it("still returns the provisioned user when the department rule lookup fails", async () => {
+    const { provisionCallerWith } = await import("./bootstrap-caller")
+    const { applyIdpDepartmentRules } = await import("#lib/server/department-utils.ts")
+    captured.failure = new Error("database unavailable")
+    try {
+      const user = await provisionCallerWith(
+        TENANT,
+        { subject: "s", email: "s@idp.example", groups: ["finance"] },
+        { provision: async () => ({ id: CONSOLE_USER, idpUserId: "s" }), applyRules: applyIdpDepartmentRules },
+      )
+      expect(user).toEqual({ id: CONSOLE_USER, idpUserId: "s" })
+    } finally {
+      captured.failure = null
     }
-    await provisionCallerWith(TENANT, { subject: "s", email: "s@idp.example", groups: ["none"] }, deps)
-    await provisionCallerWith(TENANT, { subject: "s", email: "s@idp.example", groups: [] }, deps)
-    expect(assigned).toEqual([])
   })
 })

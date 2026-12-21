@@ -210,6 +210,21 @@ impl HttpProxy {
         };
 
         let parsed = parse_head(&head)?;
+        if plaintext_transport_denied(
+            &parsed.method,
+            ellmgate_engine_api::launch::development_transport(),
+        ) {
+            self.audit
+                .emit(
+                    Event::new(NetproxyEventKind::ConnectDenied)
+                        .proto(NetproxyProto::Http)
+                        .client_id(client_id)
+                        .reason("tls_required"),
+                )
+                .await;
+            let _ = stream.write_all(RESP_FORBIDDEN).await;
+            return Err(HttpError::MethodNotAllowed);
+        }
         match parsed.method.as_str() {
             "CONNECT" => self.handle_connect(stream, client_id, parsed).await,
             m if is_method_allowed(m) => {
@@ -573,3 +588,22 @@ pub async fn run(proxy: Arc<HttpProxy>, listener: TcpListener, shutdown: Shutdow
 #[cfg(test)]
 #[path = "http_proxy_tests.rs"]
 mod tests;
+
+fn plaintext_transport_denied(method: &str, development: bool) -> bool {
+    is_method_allowed(method) && !development
+}
+
+#[cfg(test)]
+mod transport_tests {
+    use super::plaintext_transport_denied;
+
+    #[test]
+    fn production_refuses_plaintext_forwarding_without_disabling_tunnels() {
+        assert!(!plaintext_transport_denied("CONNECT", false));
+        assert!(!plaintext_transport_denied("UNKNOWN", false));
+        for method in ["GET", "POST", "PUT", "DELETE", "HEAD"] {
+            assert!(plaintext_transport_denied(method, false));
+            assert!(!plaintext_transport_denied(method, true));
+        }
+    }
+}

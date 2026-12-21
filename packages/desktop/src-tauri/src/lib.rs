@@ -1,6 +1,7 @@
 mod app_detection;
 mod app_windows;
 mod audit_event;
+mod chromium_preview;
 mod constants;
 mod credential_store;
 mod debug_log;
@@ -25,6 +26,10 @@ mod open_workspace_path;
 mod packaged_scheme_handler;
 #[cfg(windows)]
 mod process_reaper;
+mod project_preview;
+mod project_preview_policy;
+mod project_terminal;
+mod project_terminal_transport;
 mod relaunch;
 mod remote_url;
 mod sandbox_commands;
@@ -69,6 +74,18 @@ macro_rules! desktop_commands {
             sign_in::refresh_sign_in,
             audit_event::record_audit_event,
             open_workspace_path::open_workspace_path,
+            project_preview::open_project_preview,
+            project_preview::resize_project_preview,
+            project_preview::close_project_preview,
+            project_preview::capture_project_preview,
+            project_preview::inspect_project_preview,
+            project_preview::read_chromium_preview_frame,
+            project_preview::write_chromium_preview_input,
+            project_preview::open_chromium_preview_devtools,
+            project_terminal::open_project_terminal,
+            project_terminal::write_project_terminal,
+            project_terminal::resize_project_terminal,
+            project_terminal::close_project_terminal,
             enrollment::engine_enrollment,
             relaunch::relaunch_clean,
             debug_log::write_debug_log,
@@ -110,9 +127,21 @@ fn write_typescript_bindings_to(
     surface: &tauri_specta::Builder<Wry>,
     destination: impl AsRef<std::path::Path>,
 ) -> Result<(), String> {
+    use std::io::Write;
+
+    let destination = destination.as_ref();
     surface
         .export(specta_typescript::Typescript::default(), destination)
-        .map_err(|failure| format!("Failed to export typescript bindings: {failure}"))
+        .map_err(|failure| format!("Failed to export typescript bindings: {failure}"))?;
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(destination)
+        .and_then(|mut file| {
+            file.write_all(
+                b"\nexport function projectTerminalChannel(onEvent: (event: ProjectTerminalEvent) => void): Channel<ProjectTerminalEvent> {\n\treturn new Channel<ProjectTerminalEvent>(onEvent);\n}\n",
+            )
+        })
+        .map_err(|failure| format!("Failed to export the terminal channel factory: {failure}"))
 }
 
 fn with_launch_plugins(app: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
@@ -171,8 +200,11 @@ fn with_desktop_plugins(app: tauri::Builder<Wry>) -> tauri::Builder<Wry> {
 }
 
 fn on_ready(app: &tauri::AppHandle) {
+    sign_in::discard_saved_sign_in();
     app.manage(sign_in::SignInSession::default());
     app.manage(EnterpriseMode(true));
+    app.manage(project_preview::ProjectPreview::default());
+    app.manage(project_terminal::ProjectTerminals::default());
     #[cfg(windows)]
     app.manage(window_chrome::SnapTargetSlot::default());
     if let Err(failure) = native_features::setup_tray(app) {
@@ -184,8 +216,23 @@ fn on_ready(app: &tauri::AppHandle) {
 }
 
 fn on_run_event(app: &tauri::AppHandle, event: RunEvent) {
-    if matches!(event, RunEvent::Exit) {
-        startup::stop_engine(app);
+    match event {
+        RunEvent::Exit => {
+            sign_in::end_at_exit(app);
+            startup::stop_engine(app);
+        }
+        RunEvent::ExitRequested { code, api, .. } if project_preview::defer_exit(app, code) => {
+            api.prevent_exit();
+        }
+        RunEvent::WindowEvent {
+            label,
+            event: tauri::WindowEvent::Destroyed,
+            ..
+        } if label == app_windows::MAIN_LABEL => {
+            project_preview::close_with_main(app);
+            project_terminal::close_with_main(app);
+        }
+        _ => {}
     }
 }
 

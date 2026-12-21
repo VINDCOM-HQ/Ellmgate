@@ -36,6 +36,7 @@ describe("AuditLogFilters", () => {
     ["a very long actor", { actor: "a".repeat(321) }],
     ["an end before the start", { from: "2026-11-02T00:00:00Z", to: "2026-11-01T00:00:00Z" }],
     ["an unknown filter", { tenantId: "f9000000-0000-4000-8000-000000000009" }],
+    ["an unknown activity", { activity: "tool_call" }],
   ])("rejects %s", (_name, query) => {
     expect(Query.safeParse(query).success).toBe(false)
   })
@@ -89,6 +90,18 @@ describe("auditLogConditions", () => {
     expect(AuditLogFilters.Query.safeParse({ fingerprint: `sha256:${"b".repeat(64)}` }).success).toBe(true)
   })
 
+  it("selects harness activity as device events with one of its actions, as parameters", () => {
+    const all = rendered({ activity: "harness" })
+    expect(all.sql).toContain('"audit_trail"."action" in')
+    expect(all.sql).toContain('"audit_trail"."resource" = ')
+    expect(all.params).toEqual(expect.arrayContaining(["agent_pep", "agent.tool_call.trigger_fired", "agent.tool_call.lesson_retired"]))
+    expect(all.params).toHaveLength(10)
+    const triggers = rendered({ activity: "harness_triggers" })
+    expect(triggers.params).toEqual(["agent.tool_call.trigger_fired", "agent.tool_call.trigger_refused", "agent_pep"])
+    expect(rendered({ activity: "lessons" }).params).toContain("agent.tool_call.lesson_refused")
+    expect(rendered({ activity: "improvement_loop" }).params).toContain("agent.tool_call.loop_selected")
+  })
+
   it("selects admin events as everything that is not a device or gateway event", () => {
     const query = rendered({ source: "admin" })
     expect(query.sql).toContain("not")
@@ -101,5 +114,12 @@ describe("auditLogFilterSummary", () => {
     expect(
       auditLogFilterSummary(Query.parse({ actor: "admin@corp.example", source: "device", action: "agent." })),
     ).toEqual({ filters: ["action", "actor", "source"], source: "device", action: "agent." })
+  })
+
+  it("records the activity filter", () => {
+    expect(auditLogFilterSummary(Query.parse({ activity: "harness_triggers" }))).toEqual({
+      filters: ["activity"],
+      activity: "harness_triggers",
+    })
   })
 })

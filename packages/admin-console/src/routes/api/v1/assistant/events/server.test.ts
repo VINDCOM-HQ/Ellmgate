@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 import { ApiError } from "#lib/server/api-utils.ts"
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
 import * as actualChatUtils from "#lib/server/chat-utils.ts"
@@ -30,7 +33,9 @@ mock.module("#lib/server/auth.ts", () => ({
   },
 }))
 
+import * as actualLicenseFeatures from "#lib/server/license-features.ts"
 mock.module("#lib/server/license-features.ts", () => ({
+  ...actualLicenseFeatures,
   requireLicenseFeature: async (_tenantId: string, feature: string) => {
     if (state.authMode === "unlicensed" && feature === "consoleAssistant") {
       throw new ApiError(403, "Feature not licensed")

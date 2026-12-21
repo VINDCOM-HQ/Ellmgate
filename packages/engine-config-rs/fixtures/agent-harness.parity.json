@@ -1,0 +1,2148 @@
+[
+  {
+    "name": "only a version",
+    "harness": {
+      "version": 1
+    },
+    "accepted": true
+  },
+  {
+    "name": "version at the largest safe integer",
+    "harness": {
+      "version": 9007199254740991
+    },
+    "accepted": true
+  },
+  {
+    "name": "version above the largest safe integer",
+    "harness": {
+      "version": 9007199254740992
+    },
+    "accepted": false
+  },
+  {
+    "name": "version zero",
+    "harness": {
+      "version": 0
+    },
+    "accepted": false
+  },
+  {
+    "name": "version as text",
+    "harness": {
+      "version": "1"
+    },
+    "accepted": false
+  },
+  {
+    "name": "fractional version",
+    "harness": {
+      "version": 1.5
+    },
+    "accepted": false
+  },
+  {
+    "name": "unknown member",
+    "harness": {
+      "version": 1,
+      "hooks": []
+    },
+    "accepted": false
+  },
+  {
+    "name": "working rules of 4000 characters",
+    "harness": {
+      "version": 1,
+      "workingRules": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    },
+    "accepted": true
+  },
+  {
+    "name": "working rules of 4001 characters",
+    "harness": {
+      "version": 1,
+      "workingRules": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr"
+    },
+    "accepted": false
+  },
+  {
+    "name": "working rules of 4000 astral characters",
+    "harness": {
+      "version": 1,
+      "workingRules": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "accepted": true
+  },
+  {
+    "name": "working rules of 4001 astral characters",
+    "harness": {
+      "version": 1,
+      "workingRules": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool guidance of 1000 code points",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "bash": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool guidance of 1002 code points",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "bash": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set of 128 tools",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "tool_0",
+        "tool_1",
+        "tool_2",
+        "tool_3",
+        "tool_4",
+        "tool_5",
+        "tool_6",
+        "tool_7",
+        "tool_8",
+        "tool_9",
+        "tool_10",
+        "tool_11",
+        "tool_12",
+        "tool_13",
+        "tool_14",
+        "tool_15",
+        "tool_16",
+        "tool_17",
+        "tool_18",
+        "tool_19",
+        "tool_20",
+        "tool_21",
+        "tool_22",
+        "tool_23",
+        "tool_24",
+        "tool_25",
+        "tool_26",
+        "tool_27",
+        "tool_28",
+        "tool_29",
+        "tool_30",
+        "tool_31",
+        "tool_32",
+        "tool_33",
+        "tool_34",
+        "tool_35",
+        "tool_36",
+        "tool_37",
+        "tool_38",
+        "tool_39",
+        "tool_40",
+        "tool_41",
+        "tool_42",
+        "tool_43",
+        "tool_44",
+        "tool_45",
+        "tool_46",
+        "tool_47",
+        "tool_48",
+        "tool_49",
+        "tool_50",
+        "tool_51",
+        "tool_52",
+        "tool_53",
+        "tool_54",
+        "tool_55",
+        "tool_56",
+        "tool_57",
+        "tool_58",
+        "tool_59",
+        "tool_60",
+        "tool_61",
+        "tool_62",
+        "tool_63",
+        "tool_64",
+        "tool_65",
+        "tool_66",
+        "tool_67",
+        "tool_68",
+        "tool_69",
+        "tool_70",
+        "tool_71",
+        "tool_72",
+        "tool_73",
+        "tool_74",
+        "tool_75",
+        "tool_76",
+        "tool_77",
+        "tool_78",
+        "tool_79",
+        "tool_80",
+        "tool_81",
+        "tool_82",
+        "tool_83",
+        "tool_84",
+        "tool_85",
+        "tool_86",
+        "tool_87",
+        "tool_88",
+        "tool_89",
+        "tool_90",
+        "tool_91",
+        "tool_92",
+        "tool_93",
+        "tool_94",
+        "tool_95",
+        "tool_96",
+        "tool_97",
+        "tool_98",
+        "tool_99",
+        "tool_100",
+        "tool_101",
+        "tool_102",
+        "tool_103",
+        "tool_104",
+        "tool_105",
+        "tool_106",
+        "tool_107",
+        "tool_108",
+        "tool_109",
+        "tool_110",
+        "tool_111",
+        "tool_112",
+        "tool_113",
+        "tool_114",
+        "tool_115",
+        "tool_116",
+        "tool_117",
+        "tool_118",
+        "tool_119",
+        "tool_120",
+        "tool_121",
+        "tool_122",
+        "tool_123",
+        "tool_124",
+        "tool_125",
+        "tool_126",
+        "tool_127"
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool set of 129 tools",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "tool_0",
+        "tool_1",
+        "tool_2",
+        "tool_3",
+        "tool_4",
+        "tool_5",
+        "tool_6",
+        "tool_7",
+        "tool_8",
+        "tool_9",
+        "tool_10",
+        "tool_11",
+        "tool_12",
+        "tool_13",
+        "tool_14",
+        "tool_15",
+        "tool_16",
+        "tool_17",
+        "tool_18",
+        "tool_19",
+        "tool_20",
+        "tool_21",
+        "tool_22",
+        "tool_23",
+        "tool_24",
+        "tool_25",
+        "tool_26",
+        "tool_27",
+        "tool_28",
+        "tool_29",
+        "tool_30",
+        "tool_31",
+        "tool_32",
+        "tool_33",
+        "tool_34",
+        "tool_35",
+        "tool_36",
+        "tool_37",
+        "tool_38",
+        "tool_39",
+        "tool_40",
+        "tool_41",
+        "tool_42",
+        "tool_43",
+        "tool_44",
+        "tool_45",
+        "tool_46",
+        "tool_47",
+        "tool_48",
+        "tool_49",
+        "tool_50",
+        "tool_51",
+        "tool_52",
+        "tool_53",
+        "tool_54",
+        "tool_55",
+        "tool_56",
+        "tool_57",
+        "tool_58",
+        "tool_59",
+        "tool_60",
+        "tool_61",
+        "tool_62",
+        "tool_63",
+        "tool_64",
+        "tool_65",
+        "tool_66",
+        "tool_67",
+        "tool_68",
+        "tool_69",
+        "tool_70",
+        "tool_71",
+        "tool_72",
+        "tool_73",
+        "tool_74",
+        "tool_75",
+        "tool_76",
+        "tool_77",
+        "tool_78",
+        "tool_79",
+        "tool_80",
+        "tool_81",
+        "tool_82",
+        "tool_83",
+        "tool_84",
+        "tool_85",
+        "tool_86",
+        "tool_87",
+        "tool_88",
+        "tool_89",
+        "tool_90",
+        "tool_91",
+        "tool_92",
+        "tool_93",
+        "tool_94",
+        "tool_95",
+        "tool_96",
+        "tool_97",
+        "tool_98",
+        "tool_99",
+        "tool_100",
+        "tool_101",
+        "tool_102",
+        "tool_103",
+        "tool_104",
+        "tool_105",
+        "tool_106",
+        "tool_107",
+        "tool_108",
+        "tool_109",
+        "tool_110",
+        "tool_111",
+        "tool_112",
+        "tool_113",
+        "tool_114",
+        "tool_115",
+        "tool_116",
+        "tool_117",
+        "tool_118",
+        "tool_119",
+        "tool_120",
+        "tool_121",
+        "tool_122",
+        "tool_123",
+        "tool_124",
+        "tool_125",
+        "tool_126",
+        "tool_127",
+        "tool_128"
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool name with every allowed character",
+    "harness": {
+      "version": 1,
+      "toolSet": ["mcp.server:tool_name-1"]
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool name of 128 characters",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool name of 129 characters",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "empty tool name",
+    "harness": {
+      "version": 1,
+      "toolSet": [""]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool name with a slash",
+    "harness": {
+      "version": 1,
+      "toolSet": ["a/b"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool name with a newline",
+    "harness": {
+      "version": 1,
+      "toolSet": ["bash\n"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set patterns with a trailing wildcard segment",
+    "harness": {
+      "version": 1,
+      "toolSet": ["read", "mcp:*", "mcp:github:*", "ext:*", "a.b-c_d:*"]
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool set pattern of 128 characters",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp:*"
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool set pattern of 129 characters",
+    "harness": {
+      "version": 1,
+      "toolSet": [
+        "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp:*"
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set wildcard alone",
+    "harness": {
+      "version": 1,
+      "toolSet": ["*"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set double wildcard",
+    "harness": {
+      "version": 1,
+      "toolSet": ["**"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set wildcard without a separator",
+    "harness": {
+      "version": 1,
+      "toolSet": ["mcp*"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set wildcard in the middle",
+    "harness": {
+      "version": 1,
+      "toolSet": ["a:*:b"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set wildcard with an empty prefix",
+    "harness": {
+      "version": 1,
+      "toolSet": [":*"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool set double wildcard segment",
+    "harness": {
+      "version": 1,
+      "toolSet": ["mcp:**"]
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool guidance for a wildcard pattern",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "mcp:*": "Use it."
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool guidance of 64 entries",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "tool_00": "Use it.",
+        "tool_01": "Use it.",
+        "tool_02": "Use it.",
+        "tool_03": "Use it.",
+        "tool_04": "Use it.",
+        "tool_05": "Use it.",
+        "tool_06": "Use it.",
+        "tool_07": "Use it.",
+        "tool_08": "Use it.",
+        "tool_09": "Use it.",
+        "tool_10": "Use it.",
+        "tool_11": "Use it.",
+        "tool_12": "Use it.",
+        "tool_13": "Use it.",
+        "tool_14": "Use it.",
+        "tool_15": "Use it.",
+        "tool_16": "Use it.",
+        "tool_17": "Use it.",
+        "tool_18": "Use it.",
+        "tool_19": "Use it.",
+        "tool_20": "Use it.",
+        "tool_21": "Use it.",
+        "tool_22": "Use it.",
+        "tool_23": "Use it.",
+        "tool_24": "Use it.",
+        "tool_25": "Use it.",
+        "tool_26": "Use it.",
+        "tool_27": "Use it.",
+        "tool_28": "Use it.",
+        "tool_29": "Use it.",
+        "tool_30": "Use it.",
+        "tool_31": "Use it.",
+        "tool_32": "Use it.",
+        "tool_33": "Use it.",
+        "tool_34": "Use it.",
+        "tool_35": "Use it.",
+        "tool_36": "Use it.",
+        "tool_37": "Use it.",
+        "tool_38": "Use it.",
+        "tool_39": "Use it.",
+        "tool_40": "Use it.",
+        "tool_41": "Use it.",
+        "tool_42": "Use it.",
+        "tool_43": "Use it.",
+        "tool_44": "Use it.",
+        "tool_45": "Use it.",
+        "tool_46": "Use it.",
+        "tool_47": "Use it.",
+        "tool_48": "Use it.",
+        "tool_49": "Use it.",
+        "tool_50": "Use it.",
+        "tool_51": "Use it.",
+        "tool_52": "Use it.",
+        "tool_53": "Use it.",
+        "tool_54": "Use it.",
+        "tool_55": "Use it.",
+        "tool_56": "Use it.",
+        "tool_57": "Use it.",
+        "tool_58": "Use it.",
+        "tool_59": "Use it.",
+        "tool_60": "Use it.",
+        "tool_61": "Use it.",
+        "tool_62": "Use it.",
+        "tool_63": "Use it."
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool guidance of 65 entries",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "tool_00": "Use it.",
+        "tool_01": "Use it.",
+        "tool_02": "Use it.",
+        "tool_03": "Use it.",
+        "tool_04": "Use it.",
+        "tool_05": "Use it.",
+        "tool_06": "Use it.",
+        "tool_07": "Use it.",
+        "tool_08": "Use it.",
+        "tool_09": "Use it.",
+        "tool_10": "Use it.",
+        "tool_11": "Use it.",
+        "tool_12": "Use it.",
+        "tool_13": "Use it.",
+        "tool_14": "Use it.",
+        "tool_15": "Use it.",
+        "tool_16": "Use it.",
+        "tool_17": "Use it.",
+        "tool_18": "Use it.",
+        "tool_19": "Use it.",
+        "tool_20": "Use it.",
+        "tool_21": "Use it.",
+        "tool_22": "Use it.",
+        "tool_23": "Use it.",
+        "tool_24": "Use it.",
+        "tool_25": "Use it.",
+        "tool_26": "Use it.",
+        "tool_27": "Use it.",
+        "tool_28": "Use it.",
+        "tool_29": "Use it.",
+        "tool_30": "Use it.",
+        "tool_31": "Use it.",
+        "tool_32": "Use it.",
+        "tool_33": "Use it.",
+        "tool_34": "Use it.",
+        "tool_35": "Use it.",
+        "tool_36": "Use it.",
+        "tool_37": "Use it.",
+        "tool_38": "Use it.",
+        "tool_39": "Use it.",
+        "tool_40": "Use it.",
+        "tool_41": "Use it.",
+        "tool_42": "Use it.",
+        "tool_43": "Use it.",
+        "tool_44": "Use it.",
+        "tool_45": "Use it.",
+        "tool_46": "Use it.",
+        "tool_47": "Use it.",
+        "tool_48": "Use it.",
+        "tool_49": "Use it.",
+        "tool_50": "Use it.",
+        "tool_51": "Use it.",
+        "tool_52": "Use it.",
+        "tool_53": "Use it.",
+        "tool_54": "Use it.",
+        "tool_55": "Use it.",
+        "tool_56": "Use it.",
+        "tool_57": "Use it.",
+        "tool_58": "Use it.",
+        "tool_59": "Use it.",
+        "tool_60": "Use it.",
+        "tool_61": "Use it.",
+        "tool_62": "Use it.",
+        "tool_63": "Use it.",
+        "tool_64": "Use it."
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool guidance of 1000 characters",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "bash": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "tool guidance of 1001 characters",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "bash": "ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "tool guidance for a malformed tool name",
+    "harness": {
+      "version": 1,
+      "toolGuidance": {
+        "two words": "Use it."
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation with defaults left out",
+    "harness": {
+      "version": 1,
+      "delegation": {}
+    },
+    "accepted": true
+  },
+  {
+    "name": "delegation at its limits",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "targets": [
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+          "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+        ],
+        "maxDepth": 2,
+        "maxParallel": 16,
+        "mode": "write",
+        "requireScope": true
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "delegation at its lower limits",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "maxDepth": 0,
+        "maxParallel": 1,
+        "mode": "read_only"
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "delegation depth 3",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "maxDepth": 3
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation parallel 0",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "maxParallel": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation parallel 17",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "maxParallel": 17
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation to every delivered custom persona",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "targets": [
+          "explore",
+          "@custom-personas"
+        ]
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "delegation of 33 targets",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "targets": [
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t",
+          "t"
+        ]
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation to an empty target",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "targets": [""]
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation target of 129 characters",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "targets": [
+          "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+        ]
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation in an unknown mode",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "mode": "admin"
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegation with an unknown member",
+    "harness": {
+      "version": 1,
+      "delegation": {
+        "scope": ["src/**"]
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "32 skills",
+    "harness": {
+      "version": 1,
+      "skills": [
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s"
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "33 skills",
+    "harness": {
+      "version": 1,
+      "skills": [
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s",
+        "s"
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "skill name of 129 characters",
+    "harness": {
+      "version": 1,
+      "skills": [
+        "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with its digest",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "check script for every interpreter",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "check-sh",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-bash",
+          "interpreter": "bash",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-pwsh",
+          "interpreter": "pwsh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-python",
+          "interpreter": "python",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-node",
+          "interpreter": "node",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "check script with astral content",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "emoji",
+          "interpreter": "sh",
+          "digest": "b5baad78c26de84950ad291ea99ba4dd209e409a7fda4ab2f280ead2c40f51cf",
+          "content": "echo 😀\n"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "16 check scripts",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "check-0",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-1",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-2",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-3",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-4",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-5",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-6",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-7",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-8",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-9",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-10",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-11",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-12",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-13",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-14",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-15",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "17 check scripts",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "check-0",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-1",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-2",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-3",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-4",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-5",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-6",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-7",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-8",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-9",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-10",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-11",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-12",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-13",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-14",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-15",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "check-16",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script whose digest names other content",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "rm -rf /\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with an uppercase digest",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16CC5C3C5389B84C1FD1569074D2E9343D4C6F33EAB38D863A3FD7899F554C4D",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with a short digest",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "ababababababababababababababababababababababababababababababab",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with an uppercase name",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "Lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with a 65 character name",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script with an unknown interpreter",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "ruby",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script without content",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "check script names repeated",
+    "harness": {
+      "version": 1,
+      "checkScripts": [
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        },
+        {
+          "name": "lint",
+          "interpreter": "sh",
+          "digest": "16cc5c3c5389b84c1fd1569074d2e9343d4c6f33eab38d863a3fd7899f554c4d",
+          "content": "bun run lint\n"
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger of every kind",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "file_changed",
+          "action": {
+            "kind": "run_script",
+            "script": "lint"
+          }
+        },
+        {
+          "event": "subagent_finished",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "researcher",
+            "prompt": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+          }
+        },
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "remind",
+            "text": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": ""
+          }
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "16 triggers",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "17 triggers",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        },
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger on an unknown event",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "on_start",
+          "action": {
+            "kind": "remind",
+            "text": "x"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger action of an unknown kind",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "run_command",
+            "command": "ls"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger action without a kind",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "before_finish",
+          "action": {
+            "text": "x"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger action with a member of another kind",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "before_finish",
+          "action": {
+            "kind": "remind",
+            "text": "x",
+            "script": "lint"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegate check prompt of 2001 characters",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "researcher",
+            "prompt": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "reminder of 501 characters",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "remind",
+            "text": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "limits at their upper bounds",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxSteps": 200,
+        "wallTimeMinutes": 1440,
+        "maxRetries": 10
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "limits at their lower bounds",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxSteps": 1,
+        "wallTimeMinutes": 1,
+        "maxRetries": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "201 steps",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxSteps": 201
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "zero steps",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxSteps": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "wall time of 1441 minutes",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "wallTimeMinutes": 1441
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "11 retries",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxRetries": 11
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "limits with an unknown member",
+    "harness": {
+      "version": 1,
+      "limits": {
+        "maxTokens": 10
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "improvement with defaults left out",
+    "harness": {
+      "version": 1,
+      "improvement": {}
+    },
+    "accepted": true
+  },
+  {
+    "name": "improvement at its bounds",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "mode": "automatic",
+        "candidates": 4,
+        "spendCeilingUsd": 1000
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "improvement with a tiny spend ceiling",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "mode": "off",
+        "candidates": 1,
+        "spendCeilingUsd": 0.01
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "improvement with 5 candidates",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "candidates": 5
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "improvement with no candidates",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "candidates": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "improvement with a zero spend ceiling",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "spendCeilingUsd": 0
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "improvement with a spend ceiling above 1000",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "spendCeilingUsd": 1000.5
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "improvement in an unknown mode",
+    "harness": {
+      "version": 1,
+      "improvement": {
+        "mode": "always"
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "lessons with defaults left out",
+    "harness": {
+      "version": 1,
+      "lessons": {}
+    },
+    "accepted": true
+  },
+  {
+    "name": "lessons at their bounds",
+    "harness": {
+      "version": 1,
+      "lessons": {
+        "enabled": true,
+        "maxKept": 50
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "lessons keeping none",
+    "harness": {
+      "version": 1,
+      "lessons": {
+        "enabled": false,
+        "maxKept": 0
+      }
+    },
+    "accepted": true
+  },
+  {
+    "name": "lessons keeping 51",
+    "harness": {
+      "version": 1,
+      "lessons": {
+        "maxKept": 51
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "lessons with an unknown member",
+    "harness": {
+      "version": 1,
+      "lessons": {
+        "shared": true
+      }
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger script at the check script name limit of 64",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "run_script",
+            "script": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+          }
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "trigger script of 65 characters",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "run_script",
+            "script": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "empty trigger script",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "run_script",
+            "script": ""
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger script with an upper-case letter",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "run_script",
+            "script": "Lint"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "trigger script with a path",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "run_script",
+            "script": "../lint"
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegate check persona at the name limit of 128",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "prompt": "Check."
+          }
+        }
+      ]
+    },
+    "accepted": true
+  },
+  {
+    "name": "delegate check persona of 129 characters",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "prompt": "Check."
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "empty delegate check persona",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "",
+            "prompt": "Check."
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegate check persona starting with a hyphen",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "-reviewer",
+            "prompt": "Check."
+          }
+        }
+      ]
+    },
+    "accepted": false
+  },
+  {
+    "name": "delegate check persona with an upper-case letter",
+    "harness": {
+      "version": 1,
+      "triggers": [
+        {
+          "event": "check_failed",
+          "action": {
+            "kind": "delegate_check",
+            "persona": "Reviewer",
+            "prompt": "Check."
+          }
+        }
+      ]
+    },
+    "accepted": false
+  }
+]

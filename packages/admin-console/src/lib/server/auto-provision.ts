@@ -1,11 +1,10 @@
 import { createHash, randomUUID } from "node:crypto"
 import { and, eq, or } from "drizzle-orm"
-import { EnterpriseAgents } from "@vindcom/platform-core/agents/enterprise-agents"
 import { db } from "#db"
 import { tenantTable, roleTable, policyTable, agentPersonaTable, userTable, roleSubjectAssignmentTable } from "#schema"
-import { assignPrimaryDepartment, resolveDepartmentFromIdpGroups } from "#lib/server/department-utils.ts"
+import { applyIdpDepartmentRules } from "#lib/server/department-utils.ts"
 import { isUuidString } from "./idp-directory"
-import { isServiceIdentity } from "./service-principal"
+import { isReservedHumanIdentity } from "./service-principal"
 import { generateAuditSigningKey } from "./signing-secret"
 import { seedDefaultEvalSuitesIfInstalled } from "./evaluations-lifecycle"
 import { applyPersonaPermissionDefaults, loadEnterprisePersonaDefaults } from "./enterprise-persona-defaults"
@@ -17,6 +16,7 @@ import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { foreignDeploymentTenant } from "./foreign-deployment-tenant"
 import { BUILT_IN_ROLES, GLOBAL_ADMINISTRATOR } from "#lib/built-in-roles.ts"
 import { defaultPolicyRows } from "./default-policies"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 const knownTenants = new Set<string>()
 const tenantIdCache = new Map<string, string>()
@@ -163,18 +163,43 @@ export async function ensureTenant(
   }
 }
 
-export async function ensureUser(params: {
-  tenantId: string
-  userId: string
-  email: string
-  displayName: string
-  idpGroupIds?: readonly string[]
-}): Promise<void> {
-  if (isServiceIdentity(params.userId)) {
+export type ProvisioningRuleInput = {
+  readonly tenantId: string
+  readonly idpGroupIds?: readonly string[]
+  readonly interactiveSignIn?: boolean
+  readonly groupsClaimComplete?: boolean
+}
+
+export type ProvisionedUser = {
+  readonly id: string
+  readonly created: boolean
+}
+
+export async function applyProvisioningDepartmentRules(
+  params: ProvisioningRuleInput,
+  user: ProvisionedUser,
+): Promise<void> {
+  if (!user.created && params.interactiveSignIn !== true) return
+  const groupIds = ReservedGroups.withoutReserved(params.idpGroupIds)
+  const revokeWithoutMatch = params.interactiveSignIn === true && params.groupsClaimComplete === true
+  if (groupIds.length === 0 && !revokeWithoutMatch) return
+  await applyIdpDepartmentRules({ tenantId: params.tenantId, userId: user.id, groupIds, revokeWithoutMatch })
+}
+
+export async function ensureUser(
+  params: ProvisioningRuleInput & {
+    readonly userId: string
+    readonly email: string
+    readonly displayName: string
+    readonly deferDepartmentRules?: boolean
+  },
+): Promise<ProvisionedUser | null> {
+  if (isReservedHumanIdentity(params.userId)) {
     throw new ApiError(403, "Service accounts cannot sign in")
   }
   const displayName = params.displayName.trim() || params.email.split("@")[0] || "User"
-  const [user] = await db()
+  const signedInAt = new Date()
+  const [created] = await db()
     .insert(userTable)
     .values({
       tenantId: params.tenantId,
@@ -183,32 +208,23 @@ export async function ensureUser(params: {
       email: params.email,
       displayName,
       enabled: true,
-      lastLoginAt: new Date(),
+      lastLoginAt: signedInAt,
     })
-    .onConflictDoUpdate({
-      target: [userTable.tenantId, userTable.idpUserId],
-      set: {
-        email: params.email,
-        displayName,
-        entraObjectId: params.userId,
-        lastLoginAt: new Date(),
-      },
-    })
+    .onConflictDoNothing({ target: [userTable.tenantId, userTable.idpUserId] })
     .returning({ id: userTable.id })
+  const [existing] = created
+    ? []
+    : await db()
+        .update(userTable)
+        .set({ email: params.email, displayName, entraObjectId: params.userId, lastLoginAt: signedInAt })
+        .where(and(eq(userTable.tenantId, params.tenantId), eq(userTable.idpUserId, params.userId)))
+        .returning({ id: userTable.id })
+  const row = created ?? existing
+  if (!row) return null
 
-  if (!user) return
-
-  if (params.idpGroupIds && params.idpGroupIds.length > 0) {
-    const departmentId = await resolveDepartmentFromIdpGroups(params.tenantId, params.idpGroupIds)
-    if (departmentId) {
-      await assignPrimaryDepartment({
-        tenantId: params.tenantId,
-        userId: user.id,
-        departmentId,
-        source: "idp_rule",
-      })
-    }
-  }
+  const user: ProvisionedUser = { id: row.id, created: created !== undefined }
+  if (params.deferDepartmentRules !== true) await applyProvisioningDepartmentRules(params, user)
+  return user
 }
 
 export class TenantAdminBootstrapError extends Error {
@@ -297,7 +313,6 @@ async function createDefaultRoles(
         name: role.name,
         applicability: role.applicability,
         idpGroupIds: role.name === GLOBAL_ADMINISTRATOR ? bootstrapAdminGroups : [],
-        entraGroupIds: [],
         permissions: { ...role.permissions },
         isSystem: true,
       })),
@@ -324,105 +339,9 @@ async function createDefaultPersonas(tenantId: string): Promise<void> {
     .limit(1)
   if (existingPersona) return
 
-  const orchestrator = EnterpriseAgents.getOrchestratorAgent()
   const contributions = await loadEnterprisePersonaDefaults()
 
-  const personas: (typeof agentPersonaTable.$inferInsert)[] = [
-    {
-      tenantId,
-      name: orchestrator.name,
-      description: orchestrator.description,
-      mode: orchestrator.mode,
-      prompt: orchestrator.prompt,
-      color: orchestrator.color ?? "#4A90D9",
-      hidden: false,
-      permission: orchestrator.permission,
-      enabled: true,
-    },
-    {
-      tenantId,
-      name: "security-review",
-      description: "Security analysis of code changes. Read-only, identifies OWASP Top 10 vulnerabilities.",
-      mode: "subagent",
-      prompt:
-        "You are the security review agent. Analyze code for security vulnerabilities including OWASP Top 10, injection attacks, authentication issues, and data exposure. You are read-only and cannot modify files.",
-      color: "#E74C3C",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        bash: "deny",
-        edit: "deny",
-        write: "deny",
-      },
-      enabled: true,
-    },
-    {
-      tenantId,
-      name: "code-review",
-      description: "Code quality review. Read-only, identifies bugs, patterns, and improvement opportunities.",
-      mode: "subagent",
-      prompt:
-        "You are the code review agent. Analyze code for quality issues, bugs, anti-patterns, and improvement opportunities. You are read-only and cannot modify files.",
-      color: "#3498DB",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        bash: "deny",
-        edit: "deny",
-        write: "deny",
-      },
-      enabled: true,
-    },
-    {
-      tenantId,
-      name: "documentation",
-      description: "Documentation updates. Can only write to *.md files.",
-      mode: "subagent",
-      prompt:
-        "You are the documentation agent. Write and update documentation files. You can only modify Markdown (.md) files.",
-      color: "#2ECC71",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        edit: { "*.md": "allow", "*": "deny" },
-        write: { "*.md": "allow", "*": "deny" },
-      },
-      enabled: true,
-    },
-    {
-      tenantId,
-      name: "test-writer",
-      description: "Test generation. Can only write to *.test.* and *.spec.* files.",
-      mode: "subagent",
-      prompt:
-        "You are the test writer agent. Generate comprehensive tests for the codebase. You can only modify test files (*.test.* and *.spec.*).",
-      color: "#9B59B6",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        edit: { "*.test.*": "allow", "*.spec.*": "allow", "*": "deny" },
-        write: { "*.test.*": "allow", "*.spec.*": "allow", "*": "deny" },
-      },
-      enabled: true,
-    },
-    ...BuiltInPersonaSeeds.seeds(tenantId),
-  ]
+  const personas: (typeof agentPersonaTable.$inferInsert)[] = BuiltInPersonaSeeds.seeds(tenantId)
 
   await db()
     .insert(agentPersonaTable)

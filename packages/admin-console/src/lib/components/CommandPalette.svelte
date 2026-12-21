@@ -5,6 +5,7 @@
     commandPaletteSectionLabel,
     canViewSidebarNavItem,
     sidebarNav,
+    visibleNavShortcuts,
     configSubsections,
     operationsSubsections,
   } from "#lib/sidebar-nav.ts"
@@ -40,11 +41,22 @@
         label: item.label,
         icon: item.icon,
         section: commandPaletteSectionLabel(item.section, item.subsection),
-        keywords: [] as string[],
+        keywords: [...(item.keywords ?? [])],
       })),
   )
 
-  const allItems = $derived(sidebarItems)
+  const shortcutItems = $derived(
+    visibleNavShortcuts(permissionFlags).map(({ shortcut, parent }) => ({
+      href: shortcut.href,
+      label: shortcut.label,
+      icon: shortcut.icon,
+      section: commandPaletteSectionLabel(parent.section, parent.subsection),
+      keywords: [...shortcut.keywords],
+      subtitle: `${parent.label} section`,
+    })),
+  )
+
+  const allItems = $derived<PaletteItem[]>([...sidebarItems, ...shortcutItems])
 
   function matchesQuery(item: PaletteItem, q: string): boolean {
     return (
@@ -112,14 +124,14 @@
   type PaletteSubgroup = { sub: string | null; items: PaletteItem[] }
   type PaletteGroup = { primary: string; icon: string | null; color: string; subgroups: PaletteSubgroup[] }
 
-  const fallbackChipColor = "#64748b"
+  const fallbackChipColor = "var(--ellmgate-text-secondary)"
 
   const primarySectionMeta = [
-    { label: "Overview", icon: null, color: "#64748b" },
-    { label: "Identity & Access", icon: "user-cog", color: "#3b82f6" },
-    { label: "Configuration", icon: "sliders-horizontal", color: "#8b5cf6" },
-    { label: "Operations", icon: "gauge", color: "#10b981" },
-    { label: "System", icon: "server", color: "#f59e0b" },
+    { label: "Overview", icon: null, color: "var(--ellmgate-text-secondary)" },
+    { label: "Identity & Access", icon: "user-cog", color: "var(--ellmgate-info)" },
+    { label: "Configuration", icon: "sliders-horizontal", color: "var(--ellmgate-accent)" },
+    { label: "Operations", icon: "gauge", color: "var(--ellmgate-success)" },
+    { label: "System", icon: "server", color: "var(--ellmgate-warning)" },
   ] as const
 
   const primaryOrder = primarySectionMeta.map((entry) => entry.label as string)
@@ -189,20 +201,20 @@
   {#snippet content()}
     <div class="flex h-full flex-col">
       <div class="flex items-center gap-3 border-b border-[var(--ellmgate-border)] px-4">
-        <Search class="h-4 w-4 text-slate-400 shrink-0" />
+        <Search class="h-4 w-4 text-[var(--ellmgate-text-secondary)] shrink-0" />
         <input
           bind:this={inputEl}
           bind:value={query}
           type="text"
           placeholder={placeholder}
-          class="flex-1 bg-transparent py-4 text-sm text-[var(--ellmgate-text)] placeholder:text-slate-400 focus:outline-none"
+          class="flex-1 bg-transparent py-4 text-sm text-[var(--ellmgate-text)] placeholder:text-[var(--ellmgate-text-secondary)] focus:outline-none"
           onkeydown={handleKeydown}
         />
       </div>
 
       <div class="flex-1 overflow-y-auto py-2" role="listbox" aria-live="polite">
         {#if flatItems.length === 0}
-          <div class="px-4 py-8 text-center text-sm text-slate-400">
+          <div class="px-4 py-8 text-center text-sm text-[var(--ellmgate-text-secondary)]">
             No results found
           </div>
         {:else}

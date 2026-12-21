@@ -17,6 +17,7 @@ pub(crate) struct OauthCallback {
 
 pub(crate) struct BoundLoopback {
     listener: TcpListener,
+    tls: Option<ellmgate_engine_api::transport_tls::TlsAcceptor>,
     path: String,
     pub(crate) redirect_uri: String,
 }
@@ -100,6 +101,7 @@ const ERROR_HTML: &str = r#"<!DOCTYPE html>
 const PORTS_BUSY: &str = "Every local sign-in port (19284 to 19286) is in use. Close other Ellmgate sign-ins and try again.";
 
 async fn bind_first_free(redirect_uri: &str, ports: &[u16]) -> Result<BoundLoopback, String> {
+    let tls = ellmgate_engine_api::transport_tls::from_env().map_err(|error| error.to_string())?;
     let (_configured, path) = parse_loopback_redirect(redirect_uri)?;
     for candidate in ports {
         let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, *candidate)).await else {
@@ -111,6 +113,7 @@ async fn bind_first_free(redirect_uri: &str, ports: &[u16]) -> Result<BoundLoopb
             .map_err(|_| String::from(PORTS_BUSY))?;
         return Ok(BoundLoopback {
             listener,
+            tls,
             path,
             redirect_uri: loopback_redirect(redirect_uri, port)?,
         });
@@ -131,7 +134,12 @@ pub(crate) async fn wait_for_callback(bound: BoundLoopback) -> Result<OauthCallb
 
 async fn accept_callback(bound: BoundLoopback) -> OauthCallback {
     loop {
-        let Ok((mut stream, _addr)) = bound.listener.accept().await else {
+        let Ok((stream, _addr)) = bound.listener.accept().await else {
+            continue;
+        };
+        let Ok(mut stream) =
+            ellmgate_engine_api::transport_tls::accept(stream, bound.tls.as_ref()).await
+        else {
             continue;
         };
         let Ok(target) = read_request_target(&mut stream).await else {
@@ -150,7 +158,9 @@ async fn accept_callback(bound: BoundLoopback) -> OauthCallback {
     }
 }
 
-async fn read_request_target(stream: &mut tokio::net::TcpStream) -> Result<String, String> {
+async fn read_request_target(
+    stream: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin),
+) -> Result<String, String> {
     let mut buf = vec![0u8; 8192];
     let mut filled = 0usize;
 
@@ -217,7 +227,7 @@ fn parse_callback_params(target: &str) -> OauthCallback {
 }
 
 async fn write_html(
-    stream: &mut tokio::net::TcpStream,
+    stream: &mut (impl tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin),
     status: u16,
     body: &str,
 ) -> std::io::Result<()> {
@@ -361,7 +371,7 @@ mod tests {
                 .is_err()
         );
         assert!(
-            bind_first_free("https://127.0.0.1:19284/auth/callback", &[0])
+            bind_first_free("https://example.com:19284/auth/callback", &[0])
                 .await
                 .is_err()
         );

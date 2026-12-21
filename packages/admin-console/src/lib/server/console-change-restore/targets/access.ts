@@ -89,6 +89,17 @@ async function publish(tenantId: string, section: string): Promise<void> {
 
 const ROLE_FIELDS = ["name", "entraGroupIds", "idpGroupIds", "permissions", "applicability"] as const
 
+function isEmptyGroupList(value: unknown): boolean {
+  return value === undefined || value === null || (Array.isArray(value) && value.length === 0)
+}
+
+function recordedRoleGroups(values: Values): Record<string, unknown> {
+  if (!("idpGroupIds" in values) && !("entraGroupIds" in values)) return {}
+  const legacy = values.entraGroupIds
+  const useLegacy = isEmptyGroupList(values.idpGroupIds) && Array.isArray(legacy)
+  return { idpGroupIds: useLegacy ? legacy : (values.idpGroupIds ?? []) }
+}
+
 export function roleUpdateOf(values: Values) {
   const permissions = values.permissions
   const settings = isRecord(permissions)
@@ -99,8 +110,8 @@ export function roleUpdateOf(values: Values) {
         advisorPolicy: permissions[ADVISOR_POLICY_KEY] ?? null,
       }
     : {}
-  const plain = ConsoleRestore.pickDefined(values, ["name", "entraGroupIds", "idpGroupIds", "applicability"])
-  return ConsoleRestore.parse(updateRoleSchema, { ...plain, ...settings })
+  const plain = ConsoleRestore.pickDefined(values, ["name", "applicability"])
+  return ConsoleRestore.parse(updateRoleSchema, { ...plain, ...recordedRoleGroups(values), ...settings })
 }
 
 const roles: ConsoleRestore.Target = {

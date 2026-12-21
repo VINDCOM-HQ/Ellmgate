@@ -11,6 +11,7 @@ const appPage: { data: Record<string, unknown>; url: URL } = {
   url: new URL("http://localhost/departments"),
 }
 
+mock.module("$app/navigation", () => ({ goto: async () => {} }))
 mock.module("$app/state", () => ({ page: appPage }))
 mock.module("#lib/stores/toast.svelte.ts", () => ({ addToast: () => undefined }))
 mock.module("#lib/dialogs.svelte.ts", () => ({ confirmDialog: async () => false }))
@@ -81,9 +82,70 @@ describe("departments page IdP group rules licence", () => {
     }
   })
 
+  it("says rules are neither shown nor applied without the licence, and shows no rules table", () => {
+    expect(LOCKED_TEXT).toContain("not shown and not applied at sign-in")
+    expect(LOCKED_TEXT).not.toContain("read only")
+    for (const canManage of [true, false]) {
+      const body = renderCard(canManage, "needs_enterprise")
+      expect(body).toContain(LOCKED_TEXT)
+      expect(body).not.toContain("<th>IdP group</th>")
+    }
+  })
+
+  it("shows the rules table once the licence is active", () => {
+    for (const canManage of [true, false]) {
+      const body = renderCard(canManage, "available")
+      expect(body).toContain("<th>IdP group</th>")
+      expect(body).not.toContain(LOCKED_TEXT)
+    }
+  })
+
+  it("loads rules only when the identity provider licence is active", () => {
+    const source = readFileSync(
+      join(import.meta.dir, "..", "..", "lib", "components", "departments", "DepartmentIdpRulesCard.svelte"),
+      "utf8",
+    )
+    expect(source).toMatch(/if \(licensed\) void loadRules\(\)/)
+    expect(source).not.toMatch(/onMount\(loadRules\)/)
+  })
+
   it("passes the identity provider licence state from the page data to the card", () => {
     const source = readFileSync(join(import.meta.dir, "+page.svelte"), "utf8")
     expect(source).toMatch(/licenseFeatureAccess\?\.oidcSso/)
     expect(source).toMatch(/<DepartmentIdpRulesCard[^>]*access=\{/)
+  })
+
+  it("mounts the card only with the identity provider licence, so Community never loads or upsells the rules", () => {
+    const source = readFileSync(join(import.meta.dir, "+page.svelte"), "utf8")
+    expect(source).toMatch(
+      /\{#if !loading && identityProviderGroupsAvailable\(page\.data\)\}\s*<DepartmentIdpRulesCard/,
+    )
+  })
+})
+
+describe("departments page in Community", () => {
+  function renderWith(licenseFeatureAccess: Record<string, string>): string {
+    appPage.data = { permissionFlags: { manage_departments: true }, licenseFeatureAccess }
+    return render(DepartmentsPage).body
+  }
+
+  it("never mentions IdP group rules or the identity provider upsell without the licence", () => {
+    for (const oidcSso of ["needs_enterprise", "unavailable"]) {
+      const body = renderWith({ oidcSso })
+      expect(body).not.toContain("IdP group rules")
+      expect(body).not.toContain(LOCKED_TEXT)
+      expect(body).not.toContain("Activate Enterprise")
+      expect(body).not.toMatch(/identity provider/i)
+    }
+  })
+
+  it("describes IdP group rules in the help only with the licence", () => {
+    const source = readFileSync(join(import.meta.dir, "+page.svelte"), "utf8")
+    const mentions = source.split("IdP group rules</strong>").length - 1
+    expect(mentions).toBe(1)
+    expect(source).toMatch(
+      /\{#if identityProviderGroupsAvailable\(page\.data\)\}\s*<strong[^>]*>IdP group rules<\/strong>/,
+    )
+    expect(source).not.toContain("without it the rules stay visible")
   })
 })

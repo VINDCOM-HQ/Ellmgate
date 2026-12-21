@@ -14,11 +14,6 @@ ignoreUntil = 2026-12-24
 reason = "lru 0.12.5 via ratatui 0.29. Unsound LruCache::pop when a value's Drop panics; the fix (0.18.2) needs the ratatui 0.30 upgrade. ratatui caches layout values whose Drop cannot panic."
 
 [[IgnoredVulns]]
-id = "GHSA-3924-r96c-gp9w"
-ignoreUntil = 2026-12-14
-reason = "minimatch 11.0.9 nested under glob 14.0.6 in sdks/vscode dev tooling only (mocha, @vscode/test-cli, test-exclude). Low severity. The fix, minimatch 11.0.10, was published 2026-11-30 and is held back by the 14-day release age rule until 2026-12-14, when it is pinned through the sdks/vscode overrides. Needs attacker-chosen patterns in the shared matcher cache; these tools only see the repository's own globs, and none ship in the VSIX."
-
-[[IgnoredVulns]]
 id = "GHSA-g3hv-75wg-m249"
 ignoreUntil = 2026-12-24
 reason = "minimatch 9.0.9 and 10.2.6 in sdks/vscode dev tooling only (mocha, @vscode/test-cli, @vscode/vsce, typescript-eslint). Fixed only in minimatch 11, outside every dependent's range. Needs an attacker-supplied glob pattern; these tools only see the repository's own globs, and none ship in the VSIX."
@@ -147,33 +142,3 @@ reason = "Unmaintained notice for unsafe-libyaml 0.2.11, no fixed release. Pulle
 id = "RUSTSEC-2024-0320"
 ignoreUntil = 2027-03-10
 reason = "Unmaintained notice for yaml-rust 0.4.5, no fixed release. Pulled in by syntect through typst-library in the Enterprise document renderer lockfiles."
-
-[[IgnoredVulns]]
-id = "GHSA-2xp8-p559-r942"
-ignoreUntil = 2026-12-16
-reason = "Deeply nested selectors overflow the parser call stack. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
-
-[[IgnoredVulns]]
-id = "GHSA-4x64-245j-54h4"
-ignoreUntil = 2026-12-16
-reason = "Raw CSS structural delimiters are accepted and re-emitted in selectors. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
-
-[[IgnoredVulns]]
-id = "GHSA-9j36-46c5-8qff"
-ignoreUntil = 2026-12-16
-reason = "Serializing deeply nested selector ASTs exhausts the call stack. css-what 7.0.0 in bun.lock, a build-only dependency reached through astro and svgo (svgo 4.1.0 and css-select 6.0.0 require ^7.0.0) in packages/website and packages/webdocs. It runs only at website and documentation build time, optimising repository-owned SVGs, and never sees untrusted input or ships in any product. The fix, css-what 8.1.0, is under the 14-day release age rule and is a major version that svgo and css-select do not yet accept. Revisit on 2026-12-16."
-
-[[IgnoredVulns]]
-id = "CVE-2026-141400"
-ignoreUntil = 2026-12-16
-reason = "Alias of GHSA-2xp8-p559-r942 (css-what 7.0.0, build-only through astro and svgo); see that entry."
-
-[[IgnoredVulns]]
-id = "CVE-2026-141401"
-ignoreUntil = 2026-12-16
-reason = "Alias of GHSA-4x64-245j-54h4 (css-what 7.0.0, build-only through astro and svgo); see that entry."
-
-[[IgnoredVulns]]
-id = "CVE-2026-141399"
-ignoreUntil = 2026-12-16
-reason = "Alias of GHSA-9j36-46c5-8qff (css-what 7.0.0, build-only through astro and svgo); see that entry."

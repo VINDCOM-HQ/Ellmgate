@@ -3,7 +3,7 @@ import { createEffect, createMemo } from "solid-js"
 import { createStore } from "solid-js/store"
 import { defineScopedContext } from "@ellmgate-ai/ui/providers/scoped-context"
 import { StoreScope, createStoredState } from "@/utils/stored-state"
-import { dict as en } from "@/i18n/en"
+import { dict as en, sessionWorkspace } from "@/i18n/en"
 import { dict as zhHans } from "@/i18n/zh-Hans"
 import { dict as zhHant } from "@/i18n/zh-Hant"
 import { dict as ko } from "@/i18n/ko"
@@ -39,7 +39,7 @@ import { browserLocale, isLocale, LOCALES, type Locale } from "./locales"
 
 export type { Locale } from "./locales"
 
-type Dictionary = i18n.Flatten<typeof en & typeof uiEn>
+type Dictionary = i18n.Flatten<typeof en & typeof uiEn & typeof sessionWorkspace>
 export type TranslationKey = keyof Dictionary
 
 type Pack = readonly [Record<keyof typeof en, string>, Record<keyof typeof uiEn, string>]
@@ -62,7 +62,7 @@ const OVERLAYS = {
   bs: [bs, uiBs],
 } satisfies Record<Exclude<Locale, "en">, Pack>
 
-const ENGLISH: Dictionary = i18n.flatten({ ...en, ...uiEn })
+const ENGLISH: Dictionary = i18n.flatten({ ...en, ...uiEn, ...sessionWorkspace })
 
 function dictionaryFor(locale: Locale): Dictionary {
   if (locale === "en") return ENGLISH

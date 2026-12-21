@@ -761,7 +761,7 @@ fn the_in_memory_spill_follows_the_same_priority() {
             (identity("dev", "desktop"), entry.event)
         }))
         .collect();
-    let dropped = bound_spill(&mut spill, 4);
+    let dropped = bound_spill(&mut spill, 4).total();
     assert_eq!(dropped, 9);
     assert_eq!(
         spill

@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::event_data::*;
+use crate::harness::HarnessTriggerRanEvent;
+use crate::improvement::ImprovementProgressEvent;
 
 macro_rules! engine_events {
     ($($variant:ident => $name:literal : $data:ty),+ $(,)?) => {
@@ -69,6 +71,8 @@ engine_events! {
     WorkspaceInstructionsSynced => "workspace.instructions.synced": WorkspaceInstructionsSyncedEvent,
     SettingsChanged => "settings.changed": SettingsChangedEvent,
     ConsoleHeartbeatRefused => "console.heartbeat.refused": ConsoleHeartbeatRefusedEvent,
+    ImprovementProgress => "improvement.progress": ImprovementProgressEvent,
+    HarnessTriggerRan => "harness.trigger.ran": HarnessTriggerRanEvent,
 }
 
 impl EngineEvent {

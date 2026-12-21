@@ -1,7 +1,9 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair};
+use rcgen::{
+    BasicConstraints, CertificateParams, DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair,
+};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -70,6 +72,21 @@ fn current_authority(name: &str) -> Authority {
 }
 
 fn leaf(issuer: &Authority, names: &[&str]) -> (String, String) {
+    let now = SystemTime::now();
+    leaf_for_period(
+        issuer,
+        names,
+        now - Duration::from_secs(1800),
+        now + Duration::from_secs(1800),
+    )
+}
+
+fn leaf_for_period(
+    issuer: &Authority,
+    names: &[&str],
+    not_before: SystemTime,
+    not_after: SystemTime,
+) -> (String, String) {
     let key = KeyPair::generate().expect("leaf key");
     let mut params = CertificateParams::new(
         names
@@ -79,6 +96,9 @@ fn leaf(issuer: &Authority, names: &[&str]) -> (String, String) {
     )
     .expect("leaf params");
     params.is_ca = IsCa::ExplicitNoCa;
+    params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    params.not_before = not_before.into();
+    params.not_after = not_after.into();
     let certificate = params
         .signed_by(&key, &issuer.issuer)
         .expect("leaf certificate");
@@ -305,7 +325,11 @@ async fn a_server_with_the_wrong_name_is_refused_even_with_a_trusted_authority()
 
 #[test]
 fn trust_is_never_read_from_the_process_environment() {
-    for file in ["network_trust.rs", "network_trust/verifier.rs"] {
+    for file in [
+        "network_trust.rs",
+        "network_trust/verifier.rs",
+        "network_trust/verifier/apple.rs",
+    ] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("src")
             .join(file);
@@ -313,6 +337,27 @@ fn trust_is_never_read_from_the_process_environment() {
         assert!(!source.contains("env::var"), "{file}");
         assert!(!source.contains("danger_accept_invalid"), "{file}");
     }
+}
+
+#[tokio::test]
+async fn an_expired_server_leaf_is_refused_even_with_a_trusted_authority() {
+    let ca = current_authority("Expired Leaf Test Root");
+    let now = SystemTime::now();
+    let (certificate, key) = leaf_for_period(
+        &ca,
+        &["localhost"],
+        now - Duration::from_secs(1800),
+        now - Duration::from_secs(300),
+    );
+    let address = tls_server(&certificate, &key).await;
+    let client = client_trusting(usable_authorities(&[ca.pem], now));
+    assert!(
+        client
+            .get(format!("https://localhost:{}/", address.port()))
+            .send()
+            .await
+            .is_err()
+    );
 }
 
 #[test]

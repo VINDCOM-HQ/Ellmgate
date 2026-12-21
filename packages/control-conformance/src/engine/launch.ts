@@ -286,9 +286,13 @@ export function engineProfile(input: {
       ELLMGATE_SERVER_PASSWORD: password,
       ELLMGATE_ADMIN_CONSOLE_URL: input.consoleUrl,
       ELLMGATE_GATEWAY_URL: input.gatewayUrl,
+      ...(/^http:\/\/(?:127\.0\.0\.1|\[::1\])(?::[0-9]+)?(?:\/|$)/.test(input.gatewayUrl)
+        ? { ELLMGATE_ALLOW_LOCAL_HTTP: "true" }
+        : {}),
       ELLMGATE_CONFIG_TRUST_ANCHOR: input.trustAnchor,
       [CLOCK_OFFSET_ENV]: clockFile,
       NODE_ENV: "test",
+      ELLMGATE_ENV: "development",
     },
   }
 }

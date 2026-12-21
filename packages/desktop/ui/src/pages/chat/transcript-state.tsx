@@ -9,7 +9,7 @@ export function TranscriptLoading() {
   return (
     <div class="flex size-full items-center justify-center pb-[var(--prompt-height,11.25rem)]" role="status">
       <div class="flex items-center gap-2.5 type-body text-muted-foreground">
-        <Spinner class="size-4 text-primary" />
+        <Spinner class="size-4 text-primary-strong" />
         <span>{t("shared.state.loading")}</span>
       </div>
     </div>

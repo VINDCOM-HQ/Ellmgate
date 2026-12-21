@@ -10,6 +10,20 @@ pub(crate) trait Surroundings {
     fn trust(&self, path: &str) -> ScriptTrust;
     fn resolve(&self, name: &str) -> Resolution;
     fn repository(&self, directory: Option<&str>) -> RepositoryCode;
+    fn path_of(&self, path: &str) -> PathBuf {
+        PathBuf::from(path)
+    }
+    fn git_alias(
+        &self,
+        context: &super::git::AliasContext,
+        name: &str,
+    ) -> super::git::ConfigLookup {
+        let _ = (context, name);
+        super::git::ConfigLookup {
+            alias: super::git::AliasLookup::Missing,
+            risky: Vec::new(),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -110,6 +124,18 @@ impl<'a> Live<'a> {
 }
 
 impl Surroundings for Live<'_> {
+    fn path_of(&self, path: &str) -> PathBuf {
+        resolve_in(self.cwd, path)
+    }
+
+    fn git_alias(
+        &self,
+        context: &super::git::AliasContext,
+        name: &str,
+    ) -> super::git::ConfigLookup {
+        super::git::alias(Path::new(self.cwd), context, name)
+    }
+
     fn script(&self, path: &str) -> Option<String> {
         let resolved = resolve_in(self.cwd, path);
         let body = read_script_text(&resolved);

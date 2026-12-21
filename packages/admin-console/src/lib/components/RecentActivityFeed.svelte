@@ -41,9 +41,9 @@
   <div class="space-y-3">
     {#each Array(5) as _}
       <div class="flex items-center gap-3 animate-pulse py-1">
-        <div class="h-9 w-9 rounded-lg bg-slate-200 dark:bg-slate-700"></div>
+        <div class="h-9 w-9 rounded-lg bg-[color-mix(in_srgb,var(--ellmgate-text)_10%,transparent)]"></div>
         <div class="flex-1 space-y-1.5">
-          <div class="h-3.5 w-2/3 rounded bg-slate-200 dark:bg-slate-700"></div>
+          <div class="h-3.5 w-2/3 rounded bg-[color-mix(in_srgb,var(--ellmgate-text)_10%,transparent)]"></div>
           <div class="h-2.5 w-1/2 rounded bg-[color-mix(in_srgb,var(--ellmgate-surface)_70%,var(--ellmgate-background))]"></div>
         </div>
       </div>
@@ -83,7 +83,7 @@
         </div>
         <time
           datetime={entry.createdAt}
-          class="text-xs text-slate-400 shrink-0 pt-1 tabular-nums"
+          class="text-xs text-[var(--ellmgate-text-secondary)] shrink-0 pt-1 tabular-nums"
           title={new Date(entry.createdAt).toLocaleString()}
         >
           {formatTime(entry.createdAt)}

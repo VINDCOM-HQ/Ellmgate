@@ -42,7 +42,7 @@ async fn stub_gateway(
     tokio::spawn(async move {
         let _ = axum::serve(listener, router).await;
     });
-    format!("http://{address}")
+    crate::gateway_device::fixture_url(address)
 }
 
 async fn outcome_from(base_url: String) -> FetchOutcome {
@@ -158,7 +158,7 @@ async fn an_unreachable_or_failing_gateway_is_reported_as_unavailable() {
     let address = listener.local_addr().expect("free port address");
     drop(listener);
     assert_eq!(
-        problem_of(outcome_from(format!("http://{address}")).await),
+        problem_of(outcome_from(crate::gateway_device::fixture_url(address)).await),
         Some(McpInventoryProblem::GatewayUnavailable)
     );
 

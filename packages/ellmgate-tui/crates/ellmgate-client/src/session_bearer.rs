@@ -6,6 +6,7 @@ use ellmgate_engine_api::enrollment::{
 use crate::client::{Client, EngineError, refusal_of};
 
 const DEPLOYMENT_MISMATCH_CODE: &str = "deployment_mismatch";
+const DEVICE_NOT_RECOGNISED_CODE: &str = "device_not_recognised";
 const ENROLLMENT_REVOKED_CODE: &str = "enrollment_revoked";
 const ENROLLED_DEVICE_REQUIRED_CODE: &str = "enrolled_device_required";
 const MAX_CONSOLE_HOST_LEN: usize = 260;
@@ -31,6 +32,7 @@ pub enum SessionBearerError {
     UntrustedConsole,
     IdentityMismatch,
     DeploymentMismatch { console_host: Option<String> },
+    DeviceNotRecognised { console_host: Option<String> },
     EnrollmentRevoked,
     EnrolledDeviceRequired,
     SessionExpired,
@@ -50,11 +52,22 @@ impl std::fmt::Display for SessionBearerError {
             } => {
                 return write!(
                     f,
-                    "This device is enrolled to a different Ellmgate deployment ({host})"
+                    "This device is enrolled with a different Ellmgate deployment ({host})"
                 );
             }
             Self::DeploymentMismatch { console_host: None } => {
-                "This device is enrolled to a different Ellmgate deployment"
+                "This device is enrolled with a different Ellmgate deployment"
+            }
+            Self::DeviceNotRecognised {
+                console_host: Some(host),
+            } => {
+                return write!(
+                    f,
+                    "The admin console at {host} does not recognise this device's enrolment; the device may have been unenrolled, or the console was replaced by a different deployment"
+                );
+            }
+            Self::DeviceNotRecognised { console_host: None } => {
+                "Your organisation's admin console does not recognise this device's enrolment; the device may have been unenrolled, or the console was replaced by a different deployment"
             }
             Self::EnrollmentRevoked => "This device's enrolment was revoked by your administrator",
             Self::EnrolledDeviceRequired => "This organisation requires an enrolled device",
@@ -73,7 +86,10 @@ impl SessionBearerError {
             Self::UntrustedConsole => {
                 "Ask your administrator to re-enrol this device with the console's current signing key."
             }
-            Self::DeploymentMismatch { .. } | Self::EnrollmentRevoked => "Ask IT to re-enrol it.",
+            Self::DeploymentMismatch { .. } | Self::DeviceNotRecognised { .. } => {
+                "Ask your IT administrator to re-enrol it for this organisation."
+            }
+            Self::EnrollmentRevoked => "Ask IT to re-enrol it.",
             Self::EnrolledDeviceRequired => "Ask IT to enrol this device.",
             Self::SessionExpired | Self::ReauthenticationRequired => "Sign in again to continue.",
             _ => "Restart Ellmgate and sign in again.",
@@ -86,6 +102,7 @@ impl SessionBearerError {
             Self::UntrustedConsole => "untrusted_console",
             Self::IdentityMismatch => "identity_changed",
             Self::DeploymentMismatch { .. } => "deployment_mismatch",
+            Self::DeviceNotRecognised { .. } => "device_not_recognised",
             Self::EnrollmentRevoked => "enrollment_revoked",
             Self::EnrolledDeviceRequired => "enrolled_device_required",
             Self::SessionExpired => "session_expired",
@@ -124,6 +141,30 @@ fn console_host(error: &EngineError) -> Option<String> {
         .and_then(displayable_console_host)
 }
 
+const CONFIG_UNVERIFIED_CODE: &str = "config_unverified";
+
+pub(crate) fn enrolment_refusal_text(error: &EngineError) -> Option<String> {
+    let host = console_host(error);
+    match error.code.as_str() {
+        DEPLOYMENT_MISMATCH_CODE => {
+            Some(SessionBearerError::DeploymentMismatch { console_host: host }.message())
+        }
+        DEVICE_NOT_RECOGNISED_CODE => {
+            Some(SessionBearerError::DeviceNotRecognised { console_host: host }.message())
+        }
+        ENROLLMENT_REVOKED_CODE => Some(SessionBearerError::EnrollmentRevoked.message()),
+        CONFIG_UNVERIFIED_CODE => Some(match host {
+            Some(host) => format!(
+                "This device could not verify your organisation's configuration from {host}. If that admin console was replaced or reinstalled, this device is still enrolled with the old one. Ask your IT administrator to re-enrol it for this organisation."
+            ),
+            None => String::from(
+                "This device could not verify your organisation's configuration. If the admin console was replaced or reinstalled, this device is still enrolled with the old one. Ask your IT administrator to re-enrol it for this organisation.",
+            ),
+        }),
+        _ => None,
+    }
+}
+
 pub(crate) fn bearer_failure(error: &EngineError) -> SessionBearerError {
     match (error.status, error.code.as_str()) {
         (401, crate::session_expiry::REAUTHENTICATION_REQUIRED_CODE) => {
@@ -133,6 +174,9 @@ pub(crate) fn bearer_failure(error: &EngineError) -> SessionBearerError {
         (401, _) => SessionBearerError::Invalid,
         (502, _) => SessionBearerError::UntrustedConsole,
         (409, DEPLOYMENT_MISMATCH_CODE) => SessionBearerError::DeploymentMismatch {
+            console_host: console_host(error),
+        },
+        (409, DEVICE_NOT_RECOGNISED_CODE) => SessionBearerError::DeviceNotRecognised {
             console_host: console_host(error),
         },
         (409, _) => SessionBearerError::IdentityMismatch,

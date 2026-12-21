@@ -1,0 +1,17 @@
+{
+  "id": "qn_01jcz8k3m5n6p7q8r9s0t00004",
+  "sessionId": "sn_01jcz8k3m5n6p7q8r9s0t00002",
+  "rootSessionId": "sn_01jcz8k3m5n6p7q8r9s0t00001",
+  "agent": "code-review",
+  "harnessCheckSubAgent": {
+    "persona": "code-review",
+    "event": "file_changed"
+  },
+  "items": [
+    {
+      "text": "Should the review cover the generated files?",
+      "heading": "Scope",
+      "choices": []
+    }
+  ]
+}

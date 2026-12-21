@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { usesAdvancedModelConfig } from "#lib/server/license-guard-pure.ts"
 import { DEFAULT_FORM, type ModelForm } from "./models-form-utils"
-import { catalogueModelOptionFields, modelOptionsForLicense, modelOptionsFromForm } from "./model-options-payload"
+import { modelOptionsForLicense, modelOptionsFromForm } from "./model-options-payload"
 
 const advancedForm: ModelForm = {
   ...DEFAULT_FORM,
@@ -24,18 +24,8 @@ const advancedForm: ModelForm = {
   mistralSafePrompt: "false",
 }
 
-describe("catalogue output limit on Community", () => {
-  it("does not prefill the catalogue output limit when advanced model config is unavailable", () => {
-    expect(catalogueModelOptionFields(8192, false)).toEqual({ showModelOptions: false, maxOutputTokens: "" })
-    expect(catalogueModelOptionFields(null, false)).toEqual({ showModelOptions: false, maxOutputTokens: "" })
-  })
-
-  it("prefills the catalogue output limit when advanced model config is available", () => {
-    expect(catalogueModelOptionFields(8192, true)).toEqual({ showModelOptions: true, maxOutputTokens: "8192" })
-    expect(catalogueModelOptionFields(0, true)).toEqual({ showModelOptions: false, maxOutputTokens: "" })
-  })
-
-  it("drops the catalogue output limit from a Community save so it is not advanced model config", () => {
+describe("model output limit edition boundary", () => {
+  it("drops the output limit from a Community save so it is not advanced model config", () => {
     const saved = modelOptionsForLicense(
       { isSmallModel: true, reasoning: true, inputModalities: ["text", "image"], maxOutputTokens: 8192 },
       false,
@@ -44,7 +34,7 @@ describe("catalogue output limit on Community", () => {
     expect(usesAdvancedModelConfig({ providerConfig: {}, pricing: null, modelOptions: saved })).toBe(false)
   })
 
-  it("keeps the catalogue output limit on an Enterprise save", () => {
+  it("keeps the output limit on an Enterprise save", () => {
     const saved = modelOptionsForLicense({ maxOutputTokens: 8192, reasoning: true }, true)
     expect(saved).toEqual({ maxOutputTokens: 8192, reasoning: true })
     expect(usesAdvancedModelConfig({ providerConfig: {}, pricing: null, modelOptions: saved })).toBe(true)

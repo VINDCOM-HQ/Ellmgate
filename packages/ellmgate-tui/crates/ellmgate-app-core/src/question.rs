@@ -1,7 +1,36 @@
 use ellmgate_engine_api::approval::{QuestionItem, QuestionPrompt};
 
+use crate::untrusted_text::plain_text;
+
+const AGENT_NAME_LIMIT: usize = 40;
+
+pub fn asked_by(agent: Option<&str>) -> Option<String> {
+    let name = plain_text(agent?, AGENT_NAME_LIMIT)?;
+    Some(format!("Asked by the {name} sub-agent"))
+}
+
+#[derive(Default)]
+struct QuestionDraft {
+    selected: usize,
+    toggled: Vec<usize>,
+    custom_mode: bool,
+    custom_input: String,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum QuestionDelivery {
+    #[default]
+    Ready,
+    Sending,
+    Failed,
+}
+
 pub struct QuestionState {
     pub id: String,
+    pub session_id: String,
+    pub root_session_id: Option<String>,
+    pub agent: Option<String>,
+    pub labels: Vec<String>,
     pub questions: Vec<QuestionItem>,
     pub current: usize,
     pub answers: Vec<Vec<String>>,
@@ -9,12 +38,21 @@ pub struct QuestionState {
     pub toggled: Vec<usize>,
     pub custom_mode: bool,
     pub custom_input: String,
+    pub delivery: QuestionDelivery,
+    pub prompt_page: usize,
+    drafts: Vec<Option<QuestionDraft>>,
 }
 
 impl QuestionState {
     pub fn new(request: QuestionPrompt) -> Self {
+        let drafts = (0..request.items.len()).map(|_| None).collect();
+        let labels = crate::harness::labels::RequestOrigin::of_question(&request).labels();
         Self {
+            labels,
             id: request.id,
+            session_id: request.session_id,
+            root_session_id: request.root_session_id,
+            agent: request.agent,
             questions: request.items,
             current: 0,
             answers: Vec::new(),
@@ -22,11 +60,18 @@ impl QuestionState {
             toggled: Vec::new(),
             custom_mode: false,
             custom_input: String::new(),
+            delivery: QuestionDelivery::Ready,
+            prompt_page: 0,
+            drafts,
         }
     }
 
     pub fn active(&self) -> Option<&QuestionItem> {
-        self.questions.get(self.current)
+        self.questions.get(self.question_index().0)
+    }
+
+    pub fn completed(&self) -> bool {
+        self.current >= self.questions.len()
     }
 
     pub fn option_count(&self) -> usize {
@@ -56,7 +101,27 @@ impl QuestionState {
     }
 
     pub fn question_index(&self) -> (usize, usize) {
-        (self.current, self.questions.len())
+        (
+            self.current.min(self.questions.len().saturating_sub(1)),
+            self.questions.len(),
+        )
+    }
+
+    fn save_draft(&mut self) {
+        self.drafts[self.current] = Some(QuestionDraft {
+            selected: self.selected,
+            toggled: std::mem::take(&mut self.toggled),
+            custom_mode: self.custom_mode,
+            custom_input: std::mem::take(&mut self.custom_input),
+        });
+    }
+
+    fn restore_draft(&mut self) {
+        let draft = self.drafts[self.current].take().unwrap_or_default();
+        self.selected = draft.selected;
+        self.toggled = draft.toggled;
+        self.custom_mode = draft.custom_mode;
+        self.custom_input = draft.custom_input;
     }
 
     pub fn move_down(&mut self) {
@@ -77,18 +142,24 @@ impl QuestionState {
     }
 
     pub fn go_back(&mut self) -> bool {
-        if self.custom_mode {
+        if self.completed() {
+            if self.current == 0 {
+                return false;
+            }
+        } else if self.custom_mode {
             self.custom_mode = false;
             return true;
-        }
-        if self.current == 0 {
-            return false;
+        } else {
+            if self.current == 0 {
+                return false;
+            }
+            self.save_draft();
         }
         self.current -= 1;
+        self.prompt_page = 0;
         self.answers.pop();
-        self.selected = 0;
-        self.toggled.clear();
-        self.custom_input.clear();
+        self.delivery = QuestionDelivery::Ready;
+        self.restore_draft();
         true
     }
 
@@ -98,6 +169,16 @@ impl QuestionState {
 
     pub fn push_custom(&mut self, ch: char) {
         self.custom_input.push(ch);
+    }
+
+    pub fn paste_custom(&mut self, text: &str) {
+        self.custom_input.extend(text.chars().filter_map(|ch| {
+            if ch.is_whitespace() {
+                Some(' ')
+            } else {
+                (!ch.is_control()).then_some(ch)
+            }
+        }));
     }
 
     pub fn pop_custom(&mut self) {
@@ -116,6 +197,9 @@ impl QuestionState {
     }
 
     pub fn commit(&mut self) -> bool {
+        if self.completed() {
+            return !self.answers.is_empty();
+        }
         let answer: Vec<String> = if self.custom_mode {
             let text = self.custom_input.trim().to_string();
             if text.is_empty() {
@@ -160,13 +244,17 @@ impl QuestionState {
         } else {
             Vec::new()
         };
+        if answer.is_empty() {
+            return false;
+        }
         self.answers.push(answer);
+        self.save_draft();
         self.current += 1;
-        self.selected = 0;
-        self.toggled.clear();
-        self.custom_mode = false;
-        self.custom_input.clear();
-        self.current >= self.questions.len()
+        self.prompt_page = 0;
+        if !self.completed() {
+            self.restore_draft();
+        }
+        self.completed()
     }
 }
 
@@ -275,6 +363,36 @@ mod tests {
         state.enter_custom();
         assert!(!state.commit());
         assert!(state.answers.is_empty());
+    }
+
+    #[test]
+    fn a_batch_keeps_typed_and_selected_answers_when_moving_back() {
+        let request: QuestionPrompt = serde_json::from_str(
+            r#"{"id":"q","sessionId":"s","items":[{"text":"First?","heading":"H","allowMultiple":true,"allowCustom":true,"choices":[{"label":"A","description":""}]},{"text":"Second?","heading":"H","choices":[{"label":"B","description":""}]}]}"#,
+        )
+        .unwrap();
+        let mut state = QuestionState::new(request);
+        assert!(!state.commit());
+        assert_eq!(state.current, 0);
+        state.toggle();
+        state.select(state.option_count());
+        state.enter_custom();
+        state.paste_custom("typed choice");
+        assert!(!state.commit());
+        assert_eq!(state.current, 1);
+        assert!(state.go_back());
+        assert!(state.custom_mode);
+        assert_eq!(state.custom_input, "typed choice");
+        assert!(state.is_toggled(0));
+        assert!(!state.commit());
+        assert!(state.commit());
+        assert_eq!(
+            state.answers,
+            vec![
+                vec![String::from("A"), String::from("typed choice")],
+                vec![String::from("B")]
+            ]
+        );
     }
 
     #[test]

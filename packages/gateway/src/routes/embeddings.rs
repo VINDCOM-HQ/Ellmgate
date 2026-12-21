@@ -302,6 +302,7 @@ async fn post_embeddings_inner(
             selected: &selected,
             session_id: None,
             request_id,
+            persona_name: None,
             reservation: budget_reservation,
         },
         estimated_input_tokens,
@@ -384,6 +385,7 @@ async fn post_embeddings_inner(
             client_id: authed.client_id().map(str::to_string),
             client_type: authed.client_type().map(str::to_string),
             usage_source: authed.usage_source().map(str::to_string),
+            persona_name: None,
             occurred_at: crate::clock::now()
                 - chrono::Duration::milliseconds(
                     start.elapsed().as_millis().min(i64::MAX as u128) as i64

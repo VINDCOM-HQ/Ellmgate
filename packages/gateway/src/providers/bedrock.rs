@@ -54,6 +54,10 @@ impl Default for BedrockProvider {
 
 #[async_trait]
 impl ChatProvider for BedrockProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -273,6 +277,8 @@ struct StreamState {
     usage_sent: bool,
     finish_reason: Option<String>,
     tool_blocks: HashMap<i32, ToolAccum>,
+    indexes: std::collections::HashSet<i32>,
+    limits: crate::client_tools::Limits,
 }
 
 impl StreamState {
@@ -280,6 +286,16 @@ impl StreamState {
         match event {
             ConverseStreamOutput::ContentBlockStart(start) => {
                 if let Some(ContentBlockStart::ToolUse(tu)) = start.start() {
+                    if start.content_block_index() < 0
+                        || !self.indexes.insert(start.content_block_index())
+                        || !self.limits.begin()
+                        || !self.limits.charge(tu.tool_use_id().len() + tu.name().len())
+                        || tu.tool_use_id().len() > 256
+                        || tu.name().len() > 128
+                        || self.finish_reason.is_some()
+                    {
+                        return vec![Err(crate::client_tools::invalid_call())];
+                    }
                     self.tool_blocks.insert(
                         start.content_block_index(),
                         ToolAccum {
@@ -298,9 +314,16 @@ impl StreamState {
                         vec![Ok(ChatEvent::Delta(t))]
                     }
                     Some(ContentBlockDelta::ToolUse(tu)) => {
-                        if let Some(acc) = self.tool_blocks.get_mut(&idx) {
-                            acc.json.push_str(tu.input());
+                        let Some(acc) = self.tool_blocks.get_mut(&idx) else {
+                            return vec![Err(crate::client_tools::invalid_call())];
+                        };
+                        if !self.limits.charge(tu.input().len())
+                            || acc.json.len() + tu.input().len()
+                                > crate::client_tools::MAX_ARGUMENTS
+                        {
+                            return vec![Err(crate::client_tools::invalid_call())];
                         }
+                        acc.json.push_str(tu.input());
                         Vec::new()
                     }
                     Some(ContentBlockDelta::ReasoningContent(rc)) => match rc {
@@ -341,6 +364,9 @@ impl StreamState {
                 }
             }
             ConverseStreamOutput::MessageStop(stop) => {
+                if self.finish_reason.is_some() || !self.tool_blocks.is_empty() {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                }
                 self.finish_reason = Some(map_stop_reason(stop.stop_reason()));
                 Vec::new()
             }
@@ -349,6 +375,11 @@ impl StreamState {
     }
 
     fn finish_on_stream_end(&mut self) -> Vec<Result<ChatEvent, ProviderError>> {
+        if self.limits.started()
+            && (self.finish_reason.as_deref() != Some("tool_calls") || !self.tool_blocks.is_empty())
+        {
+            return vec![Err(crate::client_tools::invalid_call())];
+        }
         let mut out = Vec::new();
         if !self.usage_sent {
             out.push(Ok(self.usage_event()));
@@ -375,6 +406,7 @@ fn map_stop_reason(reason: &StopReason) -> String {
     match reason {
         StopReason::ToolUse => "tool_calls",
         StopReason::MaxTokens => "length",
+        StopReason::GuardrailIntervened | StopReason::ContentFiltered => "content_filter",
         _ => "stop",
     }
     .to_string()

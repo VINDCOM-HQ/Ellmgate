@@ -4,7 +4,7 @@ import { env } from "#runtime-env"
 import { IdentityProviderStore } from "#lib/server/identity-provider-store.ts"
 import { apiErrorResponse } from "#lib/server/api-utils.ts"
 import { loadEnterpriseOidcLogin } from "#lib/server/enterprise-loader.ts"
-import { ensureTenant, ensureUser } from "#lib/server/auto-provision.ts"
+import { applyProvisioningDepartmentRules, ensureTenant, ensureUser } from "#lib/server/auto-provision.ts"
 import { establishBrowserSession } from "#lib/server/session-cookies.ts"
 import { auditAuthEvent } from "#lib/server/auth.ts"
 import { assertCallerNotSuspended } from "#lib/server/account-suspension.ts"
@@ -16,6 +16,7 @@ import { ConsoleAccess } from "#lib/server/console-access.ts"
 import { BrowserSessionPaths } from "#lib/browser-session-paths.ts"
 import { consoleSignInRefusal } from "./console-access-refusal"
 import { idpSubjectSpace } from "#lib/server/subject-space.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 type OidcLogin = Awaited<ReturnType<typeof loadEnterpriseOidcLogin>>
 type CodeExchange = Awaited<ReturnType<OidcLogin["completeOidcCodeExchange"]>>
@@ -57,22 +58,29 @@ export async function signInWithCode(input: {
   const result = await exchangeCode(oidc, input.body)
   if (typeof result === "number") return authenticationFailed(result)
   const { idpType, idpToken, idpTokenExp, refreshToken, normalized } = result
+  const groups = ReservedGroups.withoutReserved(normalized.groups)
   const subjectSpace = idpSubjectSpace(idpType)
 
-  const tenantId = await ensureTenant(normalized.tenantDirectoryId, idpType, normalized.groups, normalized.userId)
-  await ensureUser({
+  const tenantId = await ensureTenant(normalized.tenantDirectoryId, idpType, groups, normalized.userId)
+  const ruleInput = {
     tenantId,
+    idpGroupIds: groups,
+    interactiveSignIn: true,
+    groupsClaimComplete: normalized.groupsClaimComplete === true,
+  }
+  const provisioned = await ensureUser({
+    ...ruleInput,
     userId: normalized.userId,
     email: normalized.email,
     displayName: normalized.displayName ?? "",
-    idpGroupIds: normalized.groups,
+    deferDepartmentRules: true,
   })
   await assertCallerNotSuspended(tenantId, normalized.userId, subjectSpace)
   const credentials = await CredentialStateStore.read(tenantId, normalized.userId, subjectSpace)
   if (credentials && !credentials.enabled) return authenticationFailed(403)
 
   const clientIp = requestClientAddress(input.request)
-  const consoleAccess = await ConsoleAccess.allowed({ tenantId, userId: normalized.userId, roles: normalized.groups })
+  const consoleAccess = await ConsoleAccess.allowed({ tenantId, userId: normalized.userId, roles: groups })
   if (!consoleAccess) {
     return consoleSignInRefusal({
       tenantId,
@@ -82,13 +90,14 @@ export async function signInWithCode(input: {
       path: BrowserSessionPaths.COLLECTION,
     })
   }
+  if (provisioned) await applyProvisioningDepartmentRules(ruleInput, provisioned)
   await establishBrowserSession({
     cookies: input.cookies,
     tenantId,
     userId: normalized.userId,
     email: normalized.email,
     displayName: normalized.displayName,
-    groups: normalized.groups,
+    groups,
     directoryId: normalized.tenantDirectoryId,
     idpType,
     idpToken,

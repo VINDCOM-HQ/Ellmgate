@@ -1,6 +1,7 @@
 import { requireRole } from "#lib/server/auth.ts"
-import { recordConsoleChange } from "#lib/server/console-change.ts"
+import { recordConsoleChangeAtomically } from "#lib/server/console-change.ts"
 import { handleError } from "#lib/server/api-utils.ts"
+import { withTenantDbTransaction } from "#db"
 import {
   deleteGatewayMcpToolAllowlistEntryForAdmin,
   getGatewayMcpToolAllowlistEntryForAdmin,
@@ -22,20 +23,20 @@ export const GET: RequestHandler = async ({ request, params }) => {
 export const DELETE: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
-    const current = await getGatewayMcpToolAllowlistEntryForAdmin({ tenantId: auth.tenantId, entryId: params.id })
-    const result = await deleteGatewayMcpToolAllowlistEntryForAdmin({
-      tenantId: auth.tenantId,
-      entryId: params.id,
+    return await withTenantDbTransaction(auth.tenantId, async () => {
+      const current = await getGatewayMcpToolAllowlistEntryForAdmin({ tenantId: auth.tenantId, entryId: params.id })
+      const result = await deleteGatewayMcpToolAllowlistEntryForAdmin({
+        tenantId: auth.tenantId,
+        entryId: params.id,
+      })
+      if (!result.ok) throw gatewayStoreRefusal(result.reasonCode)
+      await recordConsoleChangeAtomically(auth, request, 204, {
+        resourceId: params.id,
+        before: current.ok ? current.entry : null,
+        after: null,
+      })
+      return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
     })
-    if (!result.ok) {
-      throw gatewayStoreRefusal(result.reasonCode)
-    }
-    await recordConsoleChange(auth, request, 204, {
-      resourceId: params.id,
-      before: current.ok ? current.entry : null,
-      after: null,
-    })
-    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
   } catch (e) {
     return handleError(e)
   }

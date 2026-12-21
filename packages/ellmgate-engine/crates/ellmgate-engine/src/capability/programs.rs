@@ -212,7 +212,10 @@ pub(super) fn git_runs_configured_code(args: &[&str]) -> bool {
         };
         let env_named = *arg == "--config-env" || arg.starts_with("--config-env=");
         arg.starts_with("--exec-path=")
-            || setting.is_some_and(|setting| env_named || git_setting_is_risky(setting))
+            || setting.is_some_and(|setting| {
+                env_named
+                    || (git_setting_is_risky(setting) && !super::code::models_git_setting(setting))
+            })
     })
 }
 
@@ -229,10 +232,12 @@ pub(super) fn git_capabilities(args: &[&str]) -> Vec<Capability> {
     if git_writes(subcommand, rest) {
         capabilities.push(FileWrite);
     }
+    let submodule_status = subcommand == "submodule" && rest.first() == Some(&"status");
     if matches!(
         subcommand,
         "clone" | "fetch" | "pull" | "push" | "ls-remote" | "archive" | "submodule"
-    ) || (subcommand == "remote" && rest.first().is_some_and(|word| *word == "update"))
+    ) && !submodule_status
+        || (subcommand == "remote" && rest.first().is_some_and(|word| *word == "update"))
     {
         capabilities.push(NetworkOutbound);
     }
@@ -275,6 +280,8 @@ fn git_writes(subcommand: &str, rest: &[&str]) -> bool {
         "stash" => !rest
             .first()
             .is_some_and(|word| matches!(*word, "list" | "show")),
+        "worktree" => rest.first() != Some(&"list"),
+        "submodule" => rest.first() != Some(&"status"),
         "config" => !rest.iter().any(|arg| {
             matches!(
                 *arg,

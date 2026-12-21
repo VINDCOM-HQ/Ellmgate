@@ -13,6 +13,6 @@
       <label for="chargeback-to" class="block text-xs font-medium text-[var(--ellmgate-text-secondary)] mb-1">To (UTC)</label>
       <input id="chargeback-to" type="date" bind:value={toDate} class="input-field" />
     </div>
-    <button onclick={exportChargeback} class="btn-primary">Export Chargeback CSV</button>
+    <button onclick={exportChargeback} class="btn-primary">Export chargeback CSV</button>
   </div>
 </div>

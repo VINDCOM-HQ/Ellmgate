@@ -6,6 +6,7 @@ import { ApiError } from "#lib/server/api-utils.ts"
 import { resolveMatchedRoleIdsForSubject } from "#lib/server/subject-role-resolution.ts"
 import { resolveEffectiveAgentsMd } from "./resolve"
 import { validationError } from "@vindcom/platform-core/http/api-error"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export type AgentsMdEffectiveView = {
   readonly user: { readonly id: string; readonly displayName: string; readonly email: string }
@@ -46,13 +47,23 @@ export async function resolveAgentsMdEffectiveForUser(
       displayName: userTable.displayName,
       email: userTable.email,
       idpUserId: userTable.idpUserId,
+      idpGroupsSnapshot: userTable.idpGroupsSnapshot,
+      isOwner: userTable.isOwner,
     })
     .from(userTable)
     .where(and(eq(userTable.tenantId, tenantId), eq(userTable.id, userId)))
     .limit(1)
   if (!user) throw new ApiError(404, "User not found")
 
-  const matchedRoleIds = await resolveMatchedRoleIdsForSubject({ tenantId, subjectId: user.idpUserId, groups })
+  const subjectGroups = ReservedGroups.forSubject({
+    isOwner: user.isOwner,
+    externalGroups: [...(user.idpGroupsSnapshot ?? []), ...groups],
+  })
+  const matchedRoleIds = await resolveMatchedRoleIdsForSubject({
+    tenantId,
+    subjectId: user.idpUserId,
+    groups: [...new Set(subjectGroups)],
+  })
   const matchedRoles =
     matchedRoleIds.length === 0
       ? []

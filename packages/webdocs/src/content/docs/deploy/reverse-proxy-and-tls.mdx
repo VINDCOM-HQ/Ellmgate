@@ -3,7 +3,7 @@ title: "Reverse Proxy and TLS"
 description: "Publish the Admin Console, gateway and WebUI over HTTPS behind a reverse proxy: forwarded headers, streaming responses, body sizes, CORS and an example nginx configuration."
 ---
 
-Neither the console nor the gateway should face the internet directly. Put a TLS-terminating reverse proxy or load balancer in front of them. The gateway cannot terminate TLS itself; the console can, but a proxy is simpler to operate.
+Use HTTPS for the Admin Console, Gateway, and WebUI origins. Configure native TLS on every network listener. A reverse proxy or load balancer must verify and encrypt its upstream connections too. Restrict access to the deployment to the networks that need it.
 
 ---
 
@@ -35,7 +35,7 @@ The console reads these settings for proxied requests. Compose passes `ADMIN_CON
 
 | Setting             | Default                            | Set it to                                                                               |
 | ------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `ADMIN_CONSOLE_URL` | `http://localhost:3000`            | The public origin, `https://console.example.com`, with no trailing slash                |
+| `ADMIN_CONSOLE_URL` | `https://localhost:3000`           | The public origin, `https://console.example.com`, with no trailing slash                |
 | `ADDRESS_HEADER`    | Unset: the socket peer address     | `x-forwarded-for`, so rate limits and audit records see the real client                 |
 | `XFF_DEPTH`         | `1`                                | The number of proxies that append to `X-Forwarded-For`                                  |
 | `PROTOCOL_HEADER`   | Unset: the console assumes `https` | `x-forwarded-proto` only if your proxy always overwrites it                             |
@@ -53,7 +53,7 @@ The console sends `Strict-Transport-Security` while `SECURE_COOKIES=true`, and i
 
 ### Console Terminating TLS Itself
 
-Set `TLS_CERT` and `TLS_KEY` to PEM files inside the container (for example under `/app/certs`), and optionally `TLS_CA`. The console serves HTTPS on port 3000 only when both files exist; otherwise it logs a warning and serves HTTP. The bundled health check calls `http://localhost:3000/health`, so change it to HTTPS if you do this.
+Set `TLS_CERT` and `TLS_KEY` to readable PEM files inside the container. Missing or invalid files stop startup when TLS is configured. The bundled health check verifies HTTPS on the local listener using the hostname in `ADMIN_CONSOLE_URL`. Set `TLS_HEALTH_SERVER_NAME` in the container environment when the Console has a different internal certificate name, and mount the public CA certificate as `TLS_CA` for a private CA.
 
 ---
 
@@ -74,7 +74,7 @@ The default trusted list covers every private range. Narrow it so a host on your
 
 Clients sign the URL they call into every DPoP proof and device proof. The gateway rebuilds that URL from how the request reached it, not from a configured address:
 
-- **Scheme.** The gateway's own listener is plain HTTP, so the scheme is `http`, unless the connecting address is inside `GATEWAY_TRUSTED_PROXY_CIDRS` and sends `X-Forwarded-Proto` of `http` or `https`. A trusted proxy that sends no `X-Forwarded-Proto`, or another value, also gets `http`.
+- **Scheme.** The gateway uses the listener transport unless a trusted proxy supplies an `X-Forwarded-Proto` value of `http` or `https`.
 - **Host.** The `Host` header, or `X-Forwarded-Host` from a trusted proxy.
 - **Untrusted peers.** Forwarded headers from any other address are ignored, and a scheme the client writes into the request itself is never trusted.
 
@@ -83,7 +83,21 @@ So behind a TLS proxy:
 1. The proxy's address must be inside `GATEWAY_TRUSTED_PROXY_CIDRS`. The default covers the private ranges and loopback.
 2. The proxy must send `X-Forwarded-Proto: https`, and `X-Forwarded-Host` if it changes the host, as the example below does.
 
-Otherwise proofs signed for the `https` URL fail with `invalid_dpop_proof` or `device_proof_invalid`, and the gateway answers "The gateway could not verify this device's proof of its key". A client that calls the gateway directly over `http`, for example `http://localhost:8787`, needs none of this: its proofs match the plain HTTP listener.
+Otherwise proofs signed for the `https` URL fail with `invalid_dpop_proof` or `device_proof_invalid`, and the gateway answers "The gateway could not verify this device's proof of its key". Native TLS uses the HTTPS transport directly for proof validation.
+
+### Gateway Terminating TLS Itself
+
+Use `docker-compose.gateway-tls.yml` with the base Compose file. Set `HOST_GATEWAY_TLS_CERT_FILE` and `HOST_GATEWAY_TLS_KEY_FILE` to the PEM chain and private key on the host. The chain starts with the serving certificate. Compose mounts the files separately and read-only. The Gateway process needs read access to both. Keep the key out of the certificate authority bundle, images, and `.env`.
+
+The Gateway loads the certificate and key at startup. After replacing them, recreate the Gateway container so it reads the new files, and check that it becomes healthy over HTTPS.
+
+Set `GATEWAY_TLS_HEALTH_SERVER_NAME` to a DNS name or IP address in the serving certificate. For a private CA, set `GATEWAY_TLS_HEALTH_CA_FILE=/app/certs/deployment-ca.crt` and include that CA in the mounted trust bundle. The built-in health check connects to the local listener and verifies the configured name and trust chain. The browser uses its platform trust policy. For clients backed by the Engine, distribute the public CA through [protected machine policy](/admin-console/mdm-deployment#corporate-proxy) for enrolment and through signed Console settings for managed trust. Server-side clients, including Console Assistant, need the CA in their own runtime trust bundle.
+
+Set `GATEWAY_URL` and the WebUI Gateway URL to the HTTPS origin clients can reach, including the published port when it differs from 443. The native TLS overlay disables forwarded-header trust and binds the Console and WebUI to host loopback, where you can reach them through your own HTTPS proxy. Set `GATEWAY_ADMIN_CONSOLE_URL` to the Console HTTPS endpoint the Gateway container can reach. If the Console certificate uses a private CA, set `GATEWAY_EXTRA_CA_FILE` to the trust bundle path inside the Gateway container. On a Gateway reachable from an untrusted network, use network controls or a proxy to restrict probes and operational endpoints.
+
+### Local Development
+
+In source development, set `ELLMGATE_ENV=development` and `ELLMGATE_ALLOW_LOCAL_HTTP=true` in the Console package's `.env` and in the debug Engine's process environment. `NODE_ENV=production` vetoes plaintext, and release Rust binaries require TLS regardless of the environment. Missing or unknown modes require TLS. The debug TUI launcher can load its local `.env` and pass the environment to the Engine. For Vite development, set `VITE_ELLMGATE_ALLOW_LOCAL_HTTP=true` in the WebUI's `.env.local`. Use a numeric loopback Gateway URL such as `http://127.0.0.1:8787` and bind its listener to loopback. When testing HTTPS behavior, use a local CA and a serving certificate valid for the URL under test. Keep the local CA key private and install only its public certificate where the test clients need to verify it.
 
 ### MCP Per-User OAuth Behind a Proxy
 
@@ -121,7 +135,7 @@ Neither service allows credentialed CORS. The console always allows its own `ADM
 
 ## WebUI Security Headers
 
-The WebUI image serves its own headers: a strict `Content-Security-Policy` whose `connect-src` lists only the gateway, the console and, with Enterprise SSO, the identity provider; `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; and a `Permissions-Policy`. With the default `ELLMGATE_WEBUI_HSTS=auto` it sends `Strict-Transport-Security` only when the proxy sets `X-Forwarded-Proto: https`. Do not strip these headers at the proxy.
+The WebUI image serves its own headers: a strict `Content-Security-Policy` whose `connect-src` lists only the gateway, the console and, with Enterprise SSO, the identity provider; `X-Frame-Options: DENY`; `X-Content-Type-Options: nosniff`; `Referrer-Policy: strict-origin-when-cross-origin`; and a `Permissions-Policy`. With the default `ELLMGATE_WEBUI_HSTS=auto` native TLS sends `Strict-Transport-Security` on every response. Do not strip these headers at the proxy.
 
 ---
 
@@ -140,7 +154,11 @@ server {
     client_max_body_size 50m;
 
     location / {
-        proxy_pass http://127.0.0.1:3000;
+        proxy_pass https://127.0.0.1:3000;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/example/upstream-ca.pem;
+        proxy_ssl_server_name on;
+        proxy_ssl_name admin-console;
         proxy_http_version 1.1;
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
@@ -161,7 +179,11 @@ server {
     client_max_body_size 48m;
 
     location / {
-        proxy_pass http://127.0.0.1:8787;
+        proxy_pass https://127.0.0.1:8787;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/example/upstream-ca.pem;
+        proxy_ssl_server_name on;
+        proxy_ssl_name gateway;
         proxy_http_version 1.1;
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
@@ -176,7 +198,7 @@ server {
 }
 ```
 
-Setting `X-Forwarded-For` to `$remote_addr` (rather than appending) stops a client from injecting its own entries. Redirect port 80 to 443 in a separate server block.
+Setting `X-Forwarded-For` to `$remote_addr` (rather than appending) stops a client from injecting its own entries. Keep port 80 closed for this TLS-only deployment. Configure certificate issuance through TLS-ALPN or a separately managed DNS challenge.
 
 ---
 

@@ -16,7 +16,7 @@ const DISCOVERY: DiscoveryDocument = {
 const CONFIG: OidcAuthProvider.Config = {
   discoveryUrl: "https://idp.example.com/.well-known/openid-configuration",
   clientId: "agent-client-id",
-  redirectUri: "http://localhost:19284/auth/callback",
+  redirectUri: "https://localhost:19284/auth/callback",
   scopes: ["openid", "profile", "email", "offline_access"],
   adminConsoleUrl: "https://admin.example.com",
 }

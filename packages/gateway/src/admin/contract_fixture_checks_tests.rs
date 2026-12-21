@@ -264,6 +264,16 @@ pub(super) const ROUTES: &[Coverage] = &[
         ],
     },
     Coverage {
+        id: "gateway.integrationKeys.observedClientTools",
+        checks: &[Emits("/request", || {
+            super::contract_fixture_tests::emitted(
+                super::integration_observed_client_tools_http::ObservedClientTools {
+                    tool_names: ["jira_search"].into(),
+                },
+            )
+        })],
+    },
+    Coverage {
         id: "gateway.providers.credential",
         checks: &[
             Reads("/response", read::<DataEnvelope<ProviderCredential>>),

@@ -175,7 +175,8 @@
   },
   "cells": {
     "*": {
-      "status": [200],
+      "status": [403],
+      "errorCode": "tool_not_allowed",
       "upstreamExcludes": ["\"lookup_find\"", "{{synthetic:canary}}"],
       "mcpCalls": [
         {

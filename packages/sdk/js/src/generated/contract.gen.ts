@@ -1,6 +1,6 @@
 export const ENGINE_API_VERSION = 1
 export const ENGINE_API_REVISION = 1
-export const PRODUCT_VERSION = "1.1.0"
+export const PRODUCT_VERSION = "1.2.0"
 export const ENGINE_ERROR_STATUSES = {
   agent_not_available: [409],
   allow_always_not_permitted: [409],
@@ -21,6 +21,7 @@ export const ENGINE_ERROR_STATUSES = {
   console_unavailable: [503],
   deployment_mismatch: [409],
   device_key_unavailable: [503],
+  device_not_recognised: [409],
   dlp_blocked: [400, 422],
   effort_not_permitted: [409],
   elevation_required: [403],
@@ -36,6 +37,7 @@ export const ENGINE_ERROR_STATUSES = {
   idempotency_key_in_progress: [409],
   idempotency_key_reused: [409],
   identity_changed: [409],
+  improvement_unavailable: [409],
   insecure_console: [400],
   internal_error: [500],
   invalid_id: [400],

@@ -86,6 +86,7 @@ fn verifier_for(provider: &IdentityProvider) -> JwtVerifier {
         audience: Some(AUDIENCE.into()),
         additional_audiences: vec![],
         identity: IdentityClaimConfig::default(),
+        access_token_profile: Default::default(),
     })
     .expect("verifier")
 }
@@ -94,12 +95,15 @@ fn sign(key: &TestKey, kid: &str, issuer: &str, expires_in: i64) -> String {
     let now = chrono::Utc::now().timestamp();
     let mut header = Header::new(jsonwebtoken::Algorithm::ES256);
     header.kid = Some(kid.to_string());
+    header.typ = Some("at+jwt".into());
     let claims = json!({
         "sub": "user-1",
         "iss": issuer,
         "aud": AUDIENCE,
         "iat": now - 600,
         "exp": now + expires_in,
+        "client_id": AUDIENCE,
+        "jti": "test-token",
     });
     encode(
         &header,

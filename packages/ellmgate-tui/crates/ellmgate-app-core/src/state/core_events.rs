@@ -41,6 +41,7 @@ impl AppState {
                 self.drain_queue(Some(&session_id))
             }
             AppEvent::SessionExport(event) => self.session_export_event(event),
+            AppEvent::Harness(event) => self.apply_harness_event(event),
             event @ (AppEvent::SessionApprovalRefused(..)
             | AppEvent::PolicyHoldRefused(..)
             | AppEvent::SessionRefreshed(..)
@@ -105,6 +106,7 @@ impl AppState {
                     ListKind::Drafts => DRAFTS_TITLE,
                     ListKind::StatusConfig => "status line · Enter toggles",
                     ListKind::BackgroundProcesses => return None,
+                    ListKind::Lessons => LESSONS_TITLE,
                 };
                 let items = if kind == ListKind::Status {
                     self.status_rows(items)
@@ -117,11 +119,9 @@ impl AppState {
                 }
                 let picker_items = items
                     .into_iter()
-                    .map(|(id, label, detail)| PickerItem {
-                        id,
-                        label,
-                        detail,
-                        selectable: true,
+                    .map(|row| {
+                        let accent = self.persona_accent(row.accent.as_deref());
+                        PickerItem::new(row.id, row.label, row.detail).with_accent(accent)
                     })
                     .collect();
                 self.overlay = Some(Overlay::List {
@@ -160,12 +160,11 @@ impl AppState {
                             human_tokens(stat.tokens),
                             stat.cost
                         );
-                        PickerItem {
-                            id: stat.id.clone(),
-                            label: self.session_title(&stat.id),
-                            detail: self.task_detail(&stat.id, &summary),
-                            selectable: true,
-                        }
+                        PickerItem::new(
+                            stat.id.clone(),
+                            self.session_title(&stat.id),
+                            self.task_detail(&stat.id, &summary),
+                        )
                     })
                     .collect();
                 let mut picker = PickerState::new("subagents", items);
@@ -181,6 +180,15 @@ impl AppState {
                 self.overlay = Some(Overlay::Tasks(picker));
                 None
             }
+            AppEvent::QuestionsLoaded {
+                session_id,
+                revision,
+                prompts,
+            } => self.questions_loaded(session_id, revision, prompts),
+            AppEvent::QuestionDelivered {
+                request_id,
+                accepted,
+            } => self.question_delivered(&request_id, accepted),
             AppEvent::TranscriptLoaded(session_id, messages) => {
                 if self.loading.as_deref() != Some(session_id.as_str()) {
                     return None;
@@ -188,7 +196,10 @@ impl AppState {
                 self.loading = None;
                 self.session_diff.clear();
                 let focus_composer = std::mem::take(&mut self.focus_composer_next);
-                let transcript = Transcript::new(session_id.clone(), messages);
+                let mut transcript = Transcript::new(session_id.clone(), messages);
+                if let Some(previous) = self.transcript.as_ref() {
+                    transcript.carry_live_triggers(previous);
+                }
                 self.pending_child_calls = transcript.task_child_sessions();
                 let still_streaming = transcript.messages.last().is_some_and(|entry| {
                     entry.is_assistant()
@@ -225,6 +236,8 @@ impl AppState {
                     "tui: transcript bulk-loaded"
                 );
                 self.transcript = Some(transcript);
+                self.tree_opened(&session_id);
+                self.harness.trigger_history_due = Some(session_id.clone());
                 self.finish_startup_transcript(&session_id);
                 self.focus = if focus_composer {
                     Focus::Composer
@@ -390,11 +403,8 @@ impl AppState {
                 }
                 let items = checkpoints
                     .into_iter()
-                    .map(|checkpoint| PickerItem {
-                        id: checkpoint.id,
-                        label: checkpoint.name,
-                        detail: String::new(),
-                        selectable: true,
+                    .map(|checkpoint| {
+                        PickerItem::new(checkpoint.id, checkpoint.name, String::new())
                     })
                     .collect();
                 self.overlay = Some(Overlay::Checkpoints(PickerState::new(
@@ -460,7 +470,6 @@ impl AppState {
             | AppEvent::ReauthRequired
             | AppEvent::RuntimeSessionExpired(..)
             | AppEvent::RuntimeReauthenticationRequired
-            | AppEvent::EngineSessionProbed { .. }
             | AppEvent::ModelRefused(..)
             | AppEvent::ConfigProvisioned(..)
             | AppEvent::ConfigRefreshTick

@@ -137,8 +137,8 @@
         {:else if recoveryPending}
           <div class="login-error" role="alert">
             <span>
-              Your account was created, but the recovery key could not be generated. Generate it from the Encryption
-              page before enrolling devices.
+              Your account was created, but the recovery key could not be generated. Generate it in Settings, under
+              Encryption &amp; keys, before enrolling devices.
             </span>
           </div>
           <button type="button" class="login-button" onclick={() => window.location.replace("/")}>
@@ -224,9 +224,9 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
-    background: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 15%, transparent);
-    color: var(--ellmgate-primary, #3fbf8f);
-    border: 1px solid color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 30%, transparent);
+    background: color-mix(in srgb, var(--ellmgate-primary) 15%, transparent);
+    color: var(--ellmgate-primary);
+    border: 1px solid color-mix(in srgb, var(--ellmgate-primary) 30%, transparent);
   }
 
   .setup-steps {
@@ -244,7 +244,7 @@
     align-items: center;
     gap: 0.75rem;
     font-size: 0.875rem;
-    color: #94a3b8;
+    color: var(--auth-muted);
     line-height: 1.4;
   }
 
@@ -259,19 +259,19 @@
     place-items: center;
     font-size: 0.75rem;
     font-weight: 700;
-    background: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 14%, transparent);
-    color: var(--ellmgate-primary, #3fbf8f);
-    border: 1px solid color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 30%, transparent);
+    background: color-mix(in srgb, var(--ellmgate-primary) 14%, transparent);
+    color: var(--ellmgate-primary);
+    border: 1px solid color-mix(in srgb, var(--ellmgate-primary) 30%, transparent);
   }
 
   .setup-step-current {
-    color: #f1f5f9;
+    color: var(--auth-text);
     font-weight: 600;
   }
 
   .setup-step-current::before {
-    background: var(--ellmgate-primary, #3fbf8f);
-    color: var(--primary-foreground, #06281c);
+    background: var(--ellmgate-primary);
+    color: var(--primary-foreground);
     border-color: transparent;
   }
 
@@ -281,6 +281,6 @@
   }
 
   .setup-field-warn {
-    color: var(--ellmgate-error, #ef4444);
+    color: var(--ellmgate-error);
   }
 </style>

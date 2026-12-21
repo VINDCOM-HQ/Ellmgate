@@ -24,14 +24,14 @@ export const MODEL_CATALOG_CARDS: readonly ModelCatalogCard[] = [
   },
   {
     id: "llm",
-    label: "LLM / Chat",
-    description: "Agent reasoning, tool use, and chat completion.",
+    label: "Chat",
+    description: "Writes replies for agents, the WebUI and integrations.",
     selectable: true,
   },
   {
     id: "embedding",
-    label: "Embedding",
-    description: "Vector search, RAG indexing, and semantic similarity.",
+    label: "Embeddings",
+    description: "Turns text into numbers used to search by meaning. Never chats.",
     selectable: true,
   },
   {
@@ -78,6 +78,32 @@ export const MODEL_CATALOG_CARDS: readonly ModelCatalogCard[] = [
   },
 ] as const
 
+export type ModelTypeChoice = {
+  id: Extract<ModelType, "llm" | "embedding">
+  label: string
+  summary: string
+  usedBy: string
+}
+
+export const MODEL_TYPE_CHOICES: readonly ModelTypeChoice[] = [
+  {
+    id: "llm",
+    label: "Chat",
+    summary: "Writes replies. People and agents send it a conversation and it answers.",
+    usedBy: "Used by agents in the TUI, Desktop app and VS Code, by the WebUI and by integration keys. Every deployment needs at least one.",
+  },
+  {
+    id: "embedding",
+    label: "Embeddings",
+    summary: "Turns text into numbers that capture its meaning, so similar text can be found even when the words differ. It never chats.",
+    usedBy: "The Enterprise wiki can use one to find relevant wiki pages, and apps can call one through the gateway with an integration key. Agents and the WebUI never use it. Most deployments do not need one.",
+  },
+] as const
+
+export function modelTypeChoice(modelType: ModelType): ModelTypeChoice | undefined {
+  return MODEL_TYPE_CHOICES.find((choice) => choice.id === modelType)
+}
+
 const EMBEDDING_PROVIDER_SET = new Set<string>(EMBEDDING_ADMIN_PROVIDERS)
 
 export function isEmbeddingCatalogProvider(providerId: string): boolean {
@@ -89,39 +115,35 @@ export function modelTypeLabel(modelType: ModelType): string {
   return card?.label ?? modelType
 }
 
-export function modelTypeBadgeVariant(modelType: ModelType): "blue" | "purple" | "green" | "amber" | "gray" {
+export function modelTypeBadgeVariant(modelType: ModelType): "blue" | "cyan" | "green" | "amber" | "gray" {
   if (modelType === "llm") return "blue"
-  if (modelType === "embedding") return "purple"
+  if (modelType === "embedding") return "cyan"
   if (modelType === "reranker") return "green"
   if (modelType === "moderation") return "amber"
   return "gray"
 }
 
+const MODEL_TYPE_CHART_SLOT: Readonly<Record<ModelType, number>> = {
+  llm: 1,
+  embedding: 2,
+  reranker: 3,
+  moderation: 4,
+  stt: 7,
+  tts: 6,
+  "realtime-speech": 9,
+  "image-generation": 8,
+  "video-generation": 5,
+}
+
 export function modelTypeChartColor(modelType: ModelType | "all"): string {
-  if (modelType === "all") return "#64748b"
-  if (modelType === "llm") return "#3b82f6"
-  if (modelType === "embedding") return "#21b6c7"
-  if (modelType === "reranker") return "#22c55e"
-  if (modelType === "moderation") return "#f59e0b"
-  if (modelType === "stt") return "#06b6d4"
-  if (modelType === "tts") return "#14b8a6"
-  if (modelType === "realtime-speech") return "#ec4899"
-  if (modelType === "image-generation") return "#f97316"
-  if (modelType === "video-generation") return "#ef4444"
-  return "#94a3b8"
+  if (modelType === "all") return "var(--ellmgate-text-secondary)"
+  const slot = MODEL_TYPE_CHART_SLOT[modelType]
+  return slot ? `var(--chart-${slot})` : "var(--chart-5)"
 }
 
 export function modelTypeColorClass(modelType: ModelType): string {
-  if (modelType === "llm") return "bg-blue-500"
-  if (modelType === "embedding") return "bg-cyan-500"
-  if (modelType === "reranker") return "bg-green-500"
-  if (modelType === "moderation") return "bg-amber-500"
-  if (modelType === "stt") return "bg-cyan-500"
-  if (modelType === "tts") return "bg-teal-500"
-  if (modelType === "realtime-speech") return "bg-pink-500"
-  if (modelType === "image-generation") return "bg-orange-500"
-  if (modelType === "video-generation") return "bg-red-500"
-  return "bg-slate-400"
+  const slot = MODEL_TYPE_CHART_SLOT[modelType]
+  return slot ? `bg-[var(--chart-${slot})]` : "bg-[var(--chart-5)]"
 }
 
 export type ModelCatalogChartSegment = {
@@ -179,7 +201,6 @@ export function buildModelCatalogSummaryLine(
 }
 
 export function chartShortLabel(label: string): string {
-  if (label === "LLM / Chat") return "LLM"
   if (label === "Speech-to-Text") return "STT"
   if (label === "Text-to-Speech") return "TTS"
   if (label === "Realtime Voice") return "Voice"
@@ -207,7 +228,7 @@ export function buildModelCatalogTotalColumn(totalCount: number): ModelCatalogDi
     count: totalCount,
     sharePercent: 100,
     color: modelTypeChartColor("all"),
-    colorClass: "bg-slate-400",
+    colorClass: "bg-[var(--ellmgate-text-secondary)]",
     selectable: true,
     isTotal: true,
   }

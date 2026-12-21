@@ -43,7 +43,7 @@ fn expected_digest<'a>(digests: &'a Map<String, Value>, name: &str) -> Option<&'
         .and_then(|(_, value)| value.as_str())
 }
 
-fn constant_time_eq(left: &str, right: &str) -> bool {
+pub(crate) fn constant_time_eq(left: &str, right: &str) -> bool {
     left.len() == right.len()
         && left
             .bytes()

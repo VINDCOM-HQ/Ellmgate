@@ -28,7 +28,15 @@ const FADE_OUT_MS = 100
 
 function listenForEscape(dismiss: () => void) {
   const onKey = (event: KeyboardEvent) => {
-    if (event.key !== "Escape") return
+    if (event.key !== "Escape" || event.defaultPrevented) return
+    const target = event.target
+    if (
+      target instanceof Element &&
+      target.closest(
+        '[data-component="chooser-panel"][data-expanded], [data-slot="chooser-anchor"][aria-expanded="true"]',
+      )
+    )
+      return
     event.preventDefault()
     event.stopPropagation()
     dismiss()

@@ -48,6 +48,7 @@ export const POST: RequestHandler = async ({ request }) => {
       await touchIntegrationAgentHeartbeat(row.agentRegistrationId)
     }
 
+    const rules = IntegrationAccessKey.ClientExecutionRules.parse(row.clientExecutionRules)
     const payload: IntegrationAccessKey.ValidateResponse = {
       keyId: row.id,
       tenantId: row.tenantId,
@@ -59,6 +60,7 @@ export const POST: RequestHandler = async ({ request }) => {
       rateLimitRpm: row.rateLimitRpm,
       ipAllowlist: row.ipAllowlist ?? [],
       mcpServerNames: row.mcpServerNames ?? [],
+      ...(rules.length === 0 ? {} : { clientExecutionRules: rules }),
       allowClientDeclaredTools: row.allowClientDeclaredTools ?? false,
       plantCanaryTokens: row.plantCanaryTokens ?? true,
     }

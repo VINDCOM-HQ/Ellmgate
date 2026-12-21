@@ -138,7 +138,7 @@ export function bunTestSpecs(root: string, env: Record<string, string>): Command
 }
 
 export type RustTarget = {
-  readonly env?: Record<string, string>
+  readonly testEnv?: Record<string, string>
   readonly label: string
   readonly dir: string
   readonly featureArgs: readonly string[]
@@ -147,11 +147,35 @@ export type RustTarget = {
 }
 
 export const COMMUNITY_RUST_TARGETS: readonly RustTarget[] = [
-  { label: "gateway", dir: "packages/gateway", featureArgs: [], checkOnly: false },
-  { label: "engine", dir: "packages/ellmgate-engine", featureArgs: [], checkOnly: false },
-  { label: "tui", dir: "packages/ellmgate-tui", featureArgs: [], checkOnly: false },
+  {
+    label: "gateway",
+    dir: "packages/gateway",
+    featureArgs: [],
+    checkOnly: false,
+    testEnv: { ELLMGATE_ENV: "development", NODE_ENV: "test" },
+  },
+  {
+    label: "engine",
+    dir: "packages/ellmgate-engine",
+    featureArgs: [],
+    checkOnly: false,
+    testEnv: { ELLMGATE_ENV: "development", NODE_ENV: "test", ELLMGATE_ALLOW_LOCAL_HTTP: "true" },
+  },
+  {
+    label: "tui",
+    dir: "packages/ellmgate-tui",
+    featureArgs: [],
+    checkOnly: false,
+    testEnv: { ELLMGATE_ENV: "development", NODE_ENV: "test" },
+  },
   { label: "platform-log", dir: "packages/platform-log-rs", featureArgs: ["--all-features"], checkOnly: false },
-  { label: "desktop-oidc", dir: "packages/desktop-oidc", featureArgs: [], checkOnly: false },
+  {
+    label: "desktop-oidc",
+    dir: "packages/desktop-oidc",
+    featureArgs: [],
+    checkOnly: false,
+    testEnv: { ELLMGATE_ENV: "development", NODE_ENV: "test" },
+  },
   { label: "product-version", dir: "packages/product-version-rs", featureArgs: [], checkOnly: false },
   { label: "windows-resource", dir: "packages/windows-resource-rs", featureArgs: [], checkOnly: false },
   { label: "process-self", dir: "packages/process-self-rs", featureArgs: ["--all-features"], checkOnly: false },
@@ -173,7 +197,7 @@ function targetDirEnv(baseEnv: Record<string, string>, target: RustTarget): Reco
 export function rustSpecs(root: string, baseEnv: Record<string, string>): CommandSpec[] {
   return COMMUNITY_RUST_TARGETS.flatMap((target) => {
     const cwd = join(root, target.dir)
-    const env = { ...baseEnv, ...targetDirEnv(baseEnv, target), ...(target.env ?? {}) }
+    const env = { ...baseEnv, ...targetDirEnv(baseEnv, target) }
     if (target.checkOnly) {
       return [
         { name: `cargo check ${target.label}`, cwd, argv: ["cargo", "check", "--locked", ...target.featureArgs], env },
@@ -181,7 +205,12 @@ export function rustSpecs(root: string, baseEnv: Record<string, string>): Comman
     }
     return [
       { name: `cargo build ${target.label}`, cwd, argv: ["cargo", "build", "--locked", ...target.featureArgs], env },
-      { name: `cargo test ${target.label}`, cwd, argv: ["cargo", "test", "--locked", ...target.featureArgs], env },
+      {
+        name: `cargo test ${target.label}`,
+        cwd,
+        argv: ["cargo", "test", "--locked", ...target.featureArgs],
+        env: { ...env, ...target.testEnv },
+      },
       {
         name: `cargo clippy ${target.label}`,
         cwd,

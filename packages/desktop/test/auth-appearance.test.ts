@@ -71,4 +71,31 @@ describe("darkenForSignIn", () => {
     darkenForSignIn({ root: root.target, storage: undefined, prefersDark: () => false })
     expect(root.target.dataset.theme).toBe("dark")
   })
+
+  it("darkens a chosen light theme with the same palette", () => {
+    const root = fakeRoot()
+    const restore = darkenForSignIn({
+      root: root.target,
+      storage: storageWith(JSON.stringify({ theme: "amber-light", light: "amber-light", dark: "dusk-dark" })),
+      prefersDark: () => true,
+    })
+    expect(root.target.dataset.theme).toBe("dark")
+    expect(root.target.dataset.palette).toBe("amber")
+    restore()
+    expect(root.target.dataset.theme).toBe("light")
+    expect(root.target.dataset.palette).toBe("amber")
+  })
+
+  it("restores the system's light or dark theme when the person follows the system", () => {
+    const root = fakeRoot()
+    const restore = darkenForSignIn({
+      root: root.target,
+      storage: storageWith(JSON.stringify({ theme: "system", light: "rose-light", dark: "aqua-dark" })),
+      prefersDark: () => false,
+    })
+    expect(root.target.dataset.palette).toBe("rose")
+    restore()
+    expect(root.target.dataset.theme).toBe("light")
+    expect(root.target.dataset.palette).toBe("rose")
+  })
 })

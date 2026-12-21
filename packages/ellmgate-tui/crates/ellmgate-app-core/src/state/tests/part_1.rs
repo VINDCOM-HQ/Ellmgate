@@ -796,6 +796,9 @@ fn choosing_the_engine_default_agent_in_the_picker_clears_the_choice_so_the_engi
                 String::from("Reviews changes"),
             ),
         ]
+        .into_iter()
+        .map(ListRow::from)
+        .collect::<Vec<_>>()
     };
 
     assert!(matches!(

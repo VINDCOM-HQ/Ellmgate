@@ -90,10 +90,11 @@ export function useWindowChrome() {
   const prefs = usePreferences()
   const panes = useWorkbench()
 
-  createEffect(() => {
-    const pinned = prefs.desktop.alwaysOnTop()
-    void host.setAlwaysOnTop?.(pinned).catch(() => undefined)
-  })
+  createEffect(
+    on(prefs.ready, (ready) => {
+      if (ready && prefs.desktop.alwaysOnTop()) void host.setAlwaysOnTop?.(true).catch(() => undefined)
+    }),
+  )
 
   createEffect(() => {
     const width = panes.sidebar.opened() ? panes.sidebar.width() : SIDEBAR_RAIL_WIDTH

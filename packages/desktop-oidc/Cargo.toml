@@ -12,7 +12,7 @@ name = "desktop_oidc"
 path = "src/lib.rs"
 
 [dependencies]
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json"] }
 base64 = "0.22"
 sha2 = "0.10"
 getrandom = "0.4"

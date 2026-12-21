@@ -399,8 +399,8 @@
         "literal": "[STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE].map(|which| unsafe {"
       },
       "lines": {
-        "from": 119,
-        "to": 119
+        "from": 130,
+        "to": 130
       },
       "reason": "GetStdHandle returns a borrowed process standard handle that is never closed here, and SetHandleInformation only changes its inherit flag after the invalid-handle check",
       "owner": "@VINDCOM-HQ/vindcom_eng",
@@ -413,8 +413,8 @@
         "literal": "unsafe {"
       },
       "lines": {
-        "from": 161,
-        "to": 161
+        "from": 172,
+        "to": 172
       },
       "reason": "CreateProcessWithLogonW FFI with NUL-terminated user, password, application and directory strings, a mutable command-line buffer as the API requires and a sized STARTUPINFOW; all outlive the call and the returned handles are owned by ChildHandles",
       "owner": "@VINDCOM-HQ/vindcom_eng",
@@ -1414,6 +1414,608 @@
       "owner": "@VINDCOM-HQ/vindcom_eng",
       "added": "2026-12-10",
       "expires": "2027-06-10"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_linux.rs",
+      "match": {
+        "literal": "overlay.connect_get_child_position(|_, child| unsafe {"
+      },
+      "lines": {
+        "from": 27,
+        "to": 27
+      },
+      "reason": "GTK reads a Rectangle from the private geometry key on the GTK thread. The only writer stores that type on the same widget, and the callback clones it synchronously.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_linux.rs",
+      "match": {
+        "literal": "unsafe { view.set_data(PREVIEW_GEOMETRY, bounds) };"
+      },
+      "lines": {
+        "from": 57,
+        "to": 57
+      },
+      "reason": "GTK stores an owned Rectangle under a private widget key. The only reader requests the same type and clones it on the GTK thread before the borrow ends.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe { stream.Stat(&mut stats, STATFLAG_NONAME) }.ok()?;"
+      },
+      "lines": {
+        "from": 111,
+        "to": 111
+      },
+      "reason": "COM Stat receives a writable stack STATSTG and requests no allocated name. The result is checked, and its reported size is bounded before allocating.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 118,
+        "to": 118
+      },
+      "reason": "COM Seek and Read operate on a live owned stream. Read receives a sized initialized buffer and stack byte count, and the exact length is checked before PNG validation.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe { controller.IsVisible(&mut visible) }.ok()?;"
+      },
+      "lines": {
+        "from": 134,
+        "to": 134
+      },
+      "reason": "The live WebView2 controller is queried on its UI thread with a writable stack BOOL. A failed query or hidden view stops capture.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "let view = unsafe { controller.CoreWebView2() }.ok()?;"
+      },
+      "lines": {
+        "from": 139,
+        "to": 139
+      },
+      "reason": "The WebView2 controller is borrowed from the live native view on its UI thread. The returned COM interface owns its reference and failures stop capture.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "let stream = unsafe { CreateStreamOnHGlobal(HGLOBAL::default(), true) }.ok()?;"
+      },
+      "lines": {
+        "from": 140,
+        "to": 140
+      },
+      "reason": "A null HGLOBAL asks COM to allocate an in-memory stream. The delete-on-release flag transfers backing storage ownership to the returned stream.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 149,
+        "to": 149
+      },
+      "reason": "CapturePreview receives a live WebView2 interface, an owned in-memory IStream, and a COM completion handler that retains the stream until completion.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "let png = unsafe {"
+      },
+      "lines": {
+        "from": 185,
+        "to": 185
+      },
+      "reason": "AppKit encodes a live bitmap obtained from the snapshot image on the main thread with an owned empty options dictionary. Encoded bytes are bounded before copying.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "let Some(view) = (unsafe { native.inner().cast::<WKWebView>().as_ref() }) else {"
+      },
+      "lines": {
+        "from": 195,
+        "to": 195
+      },
+      "reason": "Tauri supplies a live WKWebView pointer on the main thread. The erased pointer is null-checked and only borrowed for the native capture setup.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe { image.as_ref() }.and_then(encode)"
+      },
+      "lines": {
+        "from": 208,
+        "to": 208
+      },
+      "reason": "WebKit owns the callback image for the synchronous callback. A null NSError and a non-null NSImage are required before encoding it without retaining the raw pointer.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_snapshot.rs",
+      "match": {
+        "literal": "unsafe { view.takeSnapshotWithConfiguration_completionHandler(None, &done) };"
+      },
+      "lines": {
+        "from": 215,
+        "to": 215
+      },
+      "reason": "WebKit snapshots a live WKWebView on the main thread with its default configuration and a typed completion block owned by the asynchronous native API.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/src-tauri/src/project_preview_windows.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 115,
+        "to": 115
+      },
+      "reason": "The UI-thread document filter uses interfaces from the live WebView2 environment and registers all document request source kinds. It checks COM results, releases the URI with the COM allocator helper, and installs a response before returning.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-11",
+      "expires": "2027-06-11"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/lib.rs",
+      "match": {
+        "literal": "let pixels = unsafe { std::slice::from_raw_parts(pixels, (WIDTH * HEIGHT * 4) as usize) };"
+      },
+      "lines": {
+        "from": 92,
+        "to": 92
+      },
+      "reason": "CEF owns the BGRA memory during the paint callback and supplies four bytes per pixel. The probe checks the pointer and fixed positive dimensions before reading and keeps only the copied Vec.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/lib.rs",
+      "match": {
+        "literal": "#[unsafe(no_mangle)]"
+      },
+      "lines": {
+        "from": 349,
+        "to": 349
+      },
+      "reason": "The CEF console bootstrap resolves RunConsoleMain by this exact C symbol in its adjacent DLL. The signature matches the native header and forwards the bootstrap-owned non-null sandbox context to CEF.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/preview.rs",
+      "match": {
+        "literal": "let mut rgba = unsafe { std::slice::from_raw_parts(pixels, length) }.to_vec();"
+      },
+      "lines": {
+        "from": 402,
+        "to": 402
+      },
+      "reason": "CEF owns the callback buffer until return. The handler only accepts a visible backing buffer with a non-null pointer and dimensions matching a validated viewport. It immediately copies the bytes without retaining the pointer.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "#[unsafe(super(NSApplication))]"
+      },
+      "lines": {
+        "from": 10,
+        "to": 10
+      },
+      "reason": "objc2 defines the subclass of the actual AppKit NSApplication class in the dedicated browser process. Initialization requires the current AppKit main thread before accessing its shared instance.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "#[unsafe(method(sendEvent:))]"
+      },
+      "lines": {
+        "from": 15,
+        "to": 15
+      },
+      "reason": "The override matches the AppKit sendEvent selector with a borrowed NSEvent and void return on the main-thread-only NSApplication subclass.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe fn dispatch_event(&self, event: &NSEvent) {"
+      },
+      "lines": {
+        "from": 16,
+        "to": 16
+      },
+      "reason": "AppKit invokes this method with a live NSEvent for the duration of the call. Reentrant dispatch restores the prior state after the superclass returns, and the event is never retained.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "let _: () = unsafe { msg_send![super(self), sendEvent: event] };"
+      },
+      "lines": {
+        "from": 18,
+        "to": 18
+      },
+      "reason": "Dispatch calls the existing AppKit superclass method with the borrowed live event, on the same main thread. The selector and void return match NSApplication sendEvent.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe impl CrAppProtocol for EllmgateBrowserApplication {"
+      },
+      "lines": {
+        "from": 23,
+        "to": 23
+      },
+      "reason": "The main-thread browser application implements the Chromium event-dispatch status protocol with the objc2 Bool representation.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "#[unsafe(method(isHandlingSendEvent))]"
+      },
+      "lines": {
+        "from": 24,
+        "to": 24
+      },
+      "reason": "The registered selector takes no arguments and returns the Objective-C Bool required by CEF for the current dispatch state.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe fn is_handling_send_event(&self) -> Bool {"
+      },
+      "lines": {
+        "from": 25,
+        "to": 25
+      },
+      "reason": "This main-thread-only getter reads the instance dispatch flag without dereferencing foreign memory.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe impl CrAppControlProtocol for EllmgateBrowserApplication {"
+      },
+      "lines": {
+        "from": 30,
+        "to": 30
+      },
+      "reason": "This subclass implements the CEF control protocol over its main-thread event flag, alongside the required read protocol.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "#[unsafe(method(setHandlingSendEvent:))]"
+      },
+      "lines": {
+        "from": 31,
+        "to": 31
+      },
+      "reason": "The registered selector takes the Objective-C Bool that CEF passes and returns void, matching the protocol declaration.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe fn set_handling_send_event(&self, handling: Bool) {"
+      },
+      "lines": {
+        "from": 32,
+        "to": 32
+      },
+      "reason": "The main-thread-only setter stores the typed Bool on the live instance and does not hold foreign pointers.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "unsafe impl CefAppProtocol for EllmgateBrowserApplication {}"
+      },
+      "lines": {
+        "from": 37,
+        "to": 37
+      },
+      "reason": "The marker conformance declares the implemented CEF event protocols on the dedicated browser-process AppKit subclass.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/desktop/chromium-probe/src/macos_application.rs",
+      "match": {
+        "literal": "#[unsafe(method(sharedApplication))]"
+      },
+      "lines": {
+        "from": 42,
+        "to": 42
+      },
+      "reason": "The inherited selector returns the retained shared AppKit instance. Its caller supplies a main-thread marker and dynamically verifies the registered browser subclass.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/apple.rs",
+      "match": {
+        "literal": "unsafe extern \"C\" {"
+      },
+      "lines": {
+        "from": 30,
+        "to": 30
+      },
+      "reason": "Security.framework declaration uses the SDK SecTrustRef, writable SecTrustResultType output and OSStatus ABI.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/apple.rs",
+      "match": {
+        "literal": "let status_domain = unsafe { CFString::wrap_under_get_rule(kCFErrorDomainOSStatus) };"
+      },
+      "lines": {
+        "from": 158,
+        "to": 158
+      },
+      "reason": "Core Foundation owns the process-lifetime OSStatus domain constant. The Get-rule wrapper retains its borrowed reference.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/apple.rs",
+      "match": {
+        "literal": "let status = unsafe { SecTrustGetTrustResult(trust.as_concrete_TypeRef(), &mut result) };"
+      },
+      "lines": {
+        "from": 173,
+        "to": 173
+      },
+      "reason": "SecTrust stays borrowed and the result lives on the stack for the synchronous Security.framework call. Both status and result are checked.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "unsafe { CertCloseStore(self.0, 0) };"
+      },
+      "lines": {
+        "from": 21,
+        "to": 21
+      },
+      "reason": "The store wrapper exclusively owns the non-null memory store from CertOpenStore and closes it once during drop.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "unsafe { CertFreeCertificateContext(self.0) };"
+      },
+      "lines": {
+        "from": 27,
+        "to": 27
+      },
+      "reason": "The leaf wrapper owns the certificate context returned by CertCreateCertificateContext and releases that reference once.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "unsafe { CertFreeCertificateChain(self.0) };"
+      },
+      "lines": {
+        "from": 33,
+        "to": 33
+      },
+      "reason": "The chain wrapper owns a non-null CertGetCertificateChain result and frees it once after all policy reads finish.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "let leaf = unsafe {"
+      },
+      "lines": {
+        "from": 68,
+        "to": 68
+      },
+      "reason": "The leaf DER slice stays live with a checked u32 byte count during context creation. A null return is rejected before ownership transfer.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "if unsafe {"
+      },
+      "lines": {
+        "from": 84,
+        "to": 84
+      },
+      "reason": "The owned leaf and OCSP blob with a checked size and live borrowed input bytes outlive the synchronous property setter. Failure rejects the chain.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "let store = unsafe {"
+      },
+      "lines": {
+        "from": 96,
+        "to": 96
+      },
+      "reason": "The in-memory store uses the documented provider constant and no external parameters. Null is rejected before wrapping the handle.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "if unsafe {"
+      },
+      "lines": {
+        "from": 114,
+        "to": 114
+      },
+      "reason": "The owned store outlives each add operation. Certificate slices remain live for their checked byte lengths and no output context is requested.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "if unsafe {"
+      },
+      "lines": {
+        "from": 151,
+        "to": 151
+      },
+      "reason": "The borrowed leaf, store, timestamp and requested usage buffers remain live during chain construction. Status and the output pointer are checked.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "let errors = unsafe { (*chain.0).TrustStatus.dwErrorStatus };"
+      },
+      "lines": {
+        "from": 172,
+        "to": 172
+      },
+      "reason": "The chain wrapper holds a checked non-null CryptoAPI context while reading its trust status before any release.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "if unsafe {"
+      },
+      "lines": {
+        "from": 201,
+        "to": 201
+      },
+      "reason": "The SSL policy borrows the owned chain, terminated hostname, callback data and correctly sized stack output for the synchronous verification call.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/network_trust/verifier/windows.rs",
+      "match": {
+        "literal": "unsafe {"
+      },
+      "lines": {
+        "from": 217,
+        "to": 217
+      },
+      "reason": "The owned chain pins all nested CryptoAPI objects. Counts and pointers are checked before indexing the last element and borrowing bounded DER bytes.",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-12",
+      "expires": "2027-06-12"
+    },
+    {
+      "path": "packages/ellmgate-engine/crates/ellmgate-engine/src/protected_locations/windows_identity.rs",
+      "match": {
+        "literal": "let (opened, id_read, index_read) = unsafe {"
+      },
+      "lines": {
+        "from": 30,
+        "to": 30
+      },
+      "reason": "Win32 CreateFileW with zero access rights and FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT on a local, non-UNC path, then GetFileInformationByHandleEx(FileIdInfo) and GetFileInformationByHandle into fully initialised structs owned by the caller, and CloseHandle; only the volume serial, file id and link count are read, so a write can be matched to a protected file by identity (owner approval 2026-12-17, phase 0 round 4 item 8, updated for round 5 item 6)",
+      "owner": "@VINDCOM-HQ/vindcom_eng",
+      "added": "2026-12-17",
+      "expires": "2027-06-17"
     }
   ]
 }

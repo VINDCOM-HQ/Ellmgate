@@ -69,6 +69,13 @@ impl OpenAiProvider {
 
 #[async_trait]
 impl ChatProvider for OpenAiProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
+    fn supports_reasoning_history(&self) -> bool {
+        self.endpoint.reasoning_history_field.is_some()
+    }
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -87,6 +94,16 @@ impl ChatProvider for OpenAiProvider {
         let base = self.resolve_root(creds).await?;
 
         let use_responses = uses_responses_api(&self.endpoint, &base, &req);
+        if req
+            .messages
+            .iter()
+            .any(|message| message.reasoning.is_some())
+            && (use_responses || !self.supports_reasoning_history())
+        {
+            return Err(ProviderError::BadRequest(
+                "reasoning history is unsupported for this provider protocol".into(),
+            ));
+        }
         let (url, body) = if use_responses {
             (
                 format!("{base}/responses"),
@@ -314,6 +331,7 @@ pub(crate) fn build_body_tuned(
     extras: &ProviderExtras,
 ) -> serde_json::Value {
     const GENERIC: OpenAiEndpoint = OpenAiEndpoint {
+        reasoning_history_field: None,
         default_api_root: None,
         vendor_suffixes: &[],
         output_limit: OutputLimit::MaxTokens,
@@ -362,7 +380,21 @@ pub(crate) fn build_endpoint_body(
         service_tier: extras.service_tier.map(|tier| tier.as_str()),
         safe_prompt: extras.safe_prompt,
     };
-    serde_json::to_value(body).unwrap_or(serde_json::Value::Null)
+    let mut body = serde_json::to_value(body).unwrap_or(serde_json::Value::Null);
+    if let Some(field) = endpoint.reasoning_history_field
+        && let Some(messages) = body
+            .get_mut("messages")
+            .and_then(serde_json::Value::as_array_mut)
+    {
+        for (wire, source) in messages.iter_mut().zip(&req.messages) {
+            if source.role == super::MessageRole::Assistant
+                && let Some(reasoning) = source.reasoning.as_ref()
+            {
+                wire[field] = serde_json::Value::String(reasoning.as_str().to_owned());
+            }
+        }
+    }
+    body
 }
 
 #[cfg(test)]
@@ -376,3 +408,7 @@ mod tests;
 #[cfg(test)]
 #[path = "openai_sampling_tests.rs"]
 mod sampling_tests;
+
+#[cfg(test)]
+#[path = "openai_reasoning_http_tests.rs"]
+mod reasoning_http_tests;

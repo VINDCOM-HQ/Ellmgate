@@ -16,6 +16,10 @@ struct Fixture {
 }
 
 fn fixture(label: &str) -> Fixture {
+    fixture_in(label, None)
+}
+
+fn fixture_in(label: &str, directory: Option<String>) -> Fixture {
     let nonce = nanos();
     let state = AppState {
         client: reqwest::Client::new(),
@@ -23,7 +27,8 @@ fn fixture(label: &str) -> Fixture {
             std::env::temp_dir().join(format!("ellmgate-compaction-{label}-{nonce}")),
         ),
     };
-    let directory = format!("/tmp/ellmgate-compaction-dir-{label}-{nonce}");
+    let directory =
+        directory.unwrap_or_else(|| format!("/tmp/ellmgate-compaction-dir-{label}-{nonce}"));
     let session_id = format!("ses_compaction_{label}_{nonce}");
     let parent_id = String::from("msg_0000000000000000000000parent");
     crate::store::test_support::seed_session(
@@ -140,7 +145,7 @@ async fn gateway(responses: Vec<String>) -> (String, tokio::sync::mpsc::Unbounde
             let _ = stream.shutdown().await;
         }
     });
-    (format!("http://{address}"), receiver)
+    (crate::gateway_device::fixture_url(address), receiver)
 }
 
 fn summary_stream() -> String {
@@ -246,4 +251,85 @@ async fn without_an_organisation_model_a_failure_is_not_retried() {
         crate::gateway_failure::GATEWAY_REQUEST_FAILED_ERROR_NAME
     );
     assert!(stored_session(&fixture)["time"].get("compacting").is_none());
+}
+
+#[tokio::test]
+async fn repository_index_holds_compaction_until_the_gateway_can_receive_it() {
+    let _cache = crate::repository_index::TEST_CACHE_GUARD.lock().await;
+    let workspace = std::env::temp_dir().join(format!("ellmgate-git-compaction-{}", nanos()));
+    std::fs::create_dir_all(&workspace).unwrap();
+    std::fs::write(workspace.join("Cargo.toml"), "[workspace]").unwrap();
+    std::fs::write(workspace.join("main.rs"), "fn compose_summary() {}").unwrap();
+    let directory = dunce::canonicalize(&workspace)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let fixture = fixture_in("repository-index", Some(directory));
+    let (base_url, mut calls) = gateway(vec![summary_stream(), summary_stream()]).await;
+    let mut turn = Box::pin(run_compaction_using(
+        &fixture.state,
+        request(&fixture),
+        Ok((base_url, String::from("token"))),
+        None,
+    ));
+
+    crate::repository_index::hold_snapshot_until(&fixture.directory, async {
+        tokio::select! {
+            biased;
+            result = &mut turn => panic!("Compaction ran before repository readiness: {result:?}"),
+            () = tokio::time::sleep(std::time::Duration::from_millis(50)) => {}
+        }
+        assert!(matches!(
+            calls.try_recv(),
+            Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+        ));
+    })
+    .await;
+
+    let summary = tokio::time::timeout(std::time::Duration::from_secs(10), turn)
+        .await
+        .unwrap()
+        .unwrap();
+    let body = calls.try_recv().unwrap();
+    assert_eq!(body["model"], "user-model");
+    assert_eq!(summary["info"]["summary"], true);
+    assert!(matches!(
+        calls.try_recv(),
+        Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+    ));
+    let _ = std::fs::remove_dir_all(workspace);
+}
+
+#[tokio::test]
+async fn repository_index_failure_stops_compaction_before_gateway_and_fallback() {
+    let _cache = crate::repository_index::TEST_CACHE_GUARD.lock().await;
+    let workspace = std::env::temp_dir().join(format!("ellmgate-index-failure-{}", nanos()));
+    std::fs::create_dir_all(&workspace).unwrap();
+    std::fs::write(workspace.join("Cargo.toml"), "[workspace]").unwrap();
+    std::fs::write(workspace.join(".gitignore"), "a".repeat(65_537)).unwrap();
+    let directory = dunce::canonicalize(&workspace)
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let fixture = fixture_in("repository-index-failure", Some(directory));
+    let (base_url, mut calls) = gateway(vec![summary_stream(), summary_stream()]).await;
+    let result = run_compaction_using(
+        &fixture.state,
+        request(&fixture),
+        Ok((base_url, String::from("token"))),
+        Some(json!({ "providerId": "openai", "modelId": "admin-model" })),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(result["info"]["finish"], "repository_index_failed");
+    assert_eq!(result["info"]["summary"], false);
+    assert!(result["info"]["error"].is_object());
+    assert!(matches!(
+        calls.try_recv(),
+        Err(tokio::sync::mpsc::error::TryRecvError::Empty)
+    ));
+    let _ = std::fs::remove_dir_all(workspace);
 }

@@ -15,6 +15,7 @@
     "paths": {
       "@ellmgate-ai/sdk/refusal-text": ["../../packages/sdk/js/src/refusal-text.ts"],
       "@ellmgate-ai/sdk/budget-notice": ["../../packages/sdk/js/src/budget-notice.ts"],
+      "@ellmgate-ai/sdk/model-file-input": ["../../packages/sdk/js/src/model-file-input.ts"],
       "@ellmgate-ai/sdk/device-report-view": ["../../packages/sdk/js/src/device-report-view.ts"]
     }
   },

@@ -155,6 +155,13 @@ describe("PATCH /api/v1/tenant default agent per app", () => {
     expect((await put({ disabledNativeAgents: ["explore", "plan"] })).status).toBe(200)
   })
 
+  it("keeps a switch-off of the former console seeds, which are engine built-ins", async () => {
+    const formerSeeds = ["orchestrator", "security-review", "code-review", "test-writer", "documentation"]
+    expect((await put({ disabledNativeAgents: ["explore", ...formerSeeds] })).status).toBe(200)
+    expect(tenantWrites().at(-1)?.values).toMatchObject({ disabledNativeAgents: ["explore", ...formerSeeds] })
+    expect((await put({ disabledNativeAgents: ["spec-writer"] })).status).toBe(400)
+  })
+
   it("refuses a built-in default that the same request switches off", async () => {
     expect((await put({ defaultAgents: { tui: "plan" }, disabledNativeAgents: ["plan"] })).status).toBe(400)
   })

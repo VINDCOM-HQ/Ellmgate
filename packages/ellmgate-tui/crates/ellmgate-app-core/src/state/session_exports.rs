@@ -57,7 +57,8 @@ impl AppState {
     }
 
     pub(crate) fn command_visible(&self, id: &str) -> bool {
-        !SESSION_EXPORT_COMMANDS.contains(&id) || self.session_exports_enabled()
+        let export_shown = !SESSION_EXPORT_COMMANDS.contains(&id) || self.session_exports_enabled();
+        export_shown && self.improve_command_visible(id)
     }
 
     fn exports_disabled_notice(&mut self) {

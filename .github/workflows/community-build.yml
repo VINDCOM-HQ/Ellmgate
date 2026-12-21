@@ -27,7 +27,7 @@ jobs:
   community-build:
     name: Community build check (non-blocking)
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
@@ -82,6 +82,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev
+
+      - name: Set up native certificate trust and secret-service dependencies
+        uses: ./.github/actions/linux-native-test-deps
+
+      - name: Community Rust build cache
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4
+        with:
+          shared-key: community-build-ubuntu-24.04
+          workspaces: |
+            . -> ../community-target
+            . -> ../community-target/desktop-check
+          cache-bin: false
 
       - name: Run the Community build check
         env:

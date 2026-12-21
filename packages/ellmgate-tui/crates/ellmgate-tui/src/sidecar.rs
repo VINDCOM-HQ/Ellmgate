@@ -68,19 +68,24 @@ fn runtime_socket_dir() -> Result<std::path::PathBuf> {
 }
 
 #[cfg(any(not(unix), test))]
-async fn forward_engine_stdout<R, W>(stdout: R, mut log: W, port: tokio::sync::oneshot::Sender<u16>)
-where
+async fn forward_engine_stdout<R, W>(
+    stdout: R,
+    mut log: W,
+    address: tokio::sync::oneshot::Sender<String>,
+    allow_development_http: bool,
+) where
     R: tokio::io::AsyncRead + Unpin,
     W: std::io::Write,
 {
     use tokio::io::AsyncBufReadExt;
 
     let mut lines = tokio::io::BufReader::new(stdout).lines();
-    let mut port = Some(port);
+    let mut address = Some(address);
     while let Ok(Some(line)) = lines.next_line().await {
         let _ = writeln!(log, "{line}");
-        if let Some(announced) = ellmgate_engine_api::launch::listening_port(&line)
-            && let Some(sender) = port.take()
+        if let Some(announced) =
+            ellmgate_engine_api::launch::listening_url(&line, allow_development_http)
+            && let Some(sender) = address.take()
         {
             let _ = sender.send(announced);
         }
@@ -334,7 +339,12 @@ pub async fn spawn(managed_dir: &Path, directory: Option<&str>) -> Result<Sideca
             .take()
             .context("could not read the ellmgate engine output")?;
         let (sender, receiver) = tokio::sync::oneshot::channel();
-        tokio::spawn(forward_engine_stdout(stdout, out, sender));
+        tokio::spawn(forward_engine_stdout(
+            stdout,
+            out,
+            sender,
+            ellmgate_engine_api::launch::allow_development_http_listener(),
+        ));
         receiver
     };
     #[cfg(not(unix))]
@@ -362,9 +372,9 @@ pub async fn spawn(managed_dir: &Path, directory: Option<&str>) -> Result<Sideca
         }
         #[cfg(not(unix))]
         if url.is_none()
-            && let Ok(port) = announced.try_recv()
+            && let Ok(address) = announced.try_recv()
         {
-            url = Some(ellmgate_engine_api::launch::loopback_url(port));
+            url = Some(address);
         }
         #[cfg(not(unix))]
         let listening = url.is_some();

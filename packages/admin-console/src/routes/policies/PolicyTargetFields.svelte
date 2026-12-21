@@ -41,8 +41,8 @@
         <button
           class="inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm transition-colors
             {selectedRoleIds.includes(role.id)
-              ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-400'
-              : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-slate-300'}"
+              ? 'border-[var(--ellmgate-primary)] bg-[color-mix(in_srgb,var(--ellmgate-primary)_10%,transparent)] text-[var(--ellmgate-text)]'
+              : 'border-[var(--ellmgate-border)] text-[var(--ellmgate-text-secondary)] hover:border-[color-mix(in_srgb,var(--ellmgate-text)_30%,var(--ellmgate-border))]'}"
           onclick={() => toggleRole(role.id)}
         >
           {#if selectedRoleIds.includes(role.id)}
@@ -65,5 +65,5 @@
     loading={usersLoading}
     onchange={onUsersChange}
   />
-  <p class="mt-1.5 text-xs text-slate-400">{policyTargetSummary(selectedRoleIds.length, selectedUserIds.length)}</p>
+  <p class="mt-1.5 text-xs text-[var(--ellmgate-text-secondary)]">{policyTargetSummary(selectedRoleIds.length, selectedUserIds.length)}</p>
 </div>

@@ -57,7 +57,7 @@ export function assertingFetch(gateway: GatewayTarget, transport: typeof fetch =
     const assertion = await gateway.assert({ method: requestMethodOf(input, init), path })
     const headers = requestHeadersOf(input, init)
     headers.set(ConsoleGatewayAssertion.HEADER, assertion)
-    return transport(input, { ...init, headers })
+    return transport(input, { ...init, headers, redirect: "error" })
   }
 }
 

@@ -15,18 +15,27 @@
     {
       "description": "bash rm against a default protected path denies even with an empty ruleset",
       "shell": "bash",
-      "command": "rm .env",
+      "command": "rm .pypirc",
       "permission": "bash",
-      "patterns": ["rm .env"],
+      "patterns": ["rm .pypirc"],
       "ruleset": [],
       "expectedAction": "deny"
     },
     {
+      "description": "a secret file is not a built-in intent deny; the shell gate forces an ask for it instead",
+      "shell": "bash",
+      "command": "rm .env",
+      "permission": "bash",
+      "patterns": ["rm .env"],
+      "ruleset": [],
+      "expectedAction": "ask"
+    },
+    {
       "description": "quote-spliced rm binary still resolves to the delete intent and hits the protected-path deny",
       "shell": "bash",
-      "command": "r\"\"m .env",
+      "command": "r\"\"m .pypirc",
       "permission": "bash",
-      "patterns": ["r\"\"m .env"],
+      "patterns": ["r\"\"m .pypirc"],
       "ruleset": [],
       "expectedAction": "deny"
     },
@@ -118,32 +127,32 @@
     {
       "description": "cmd.exe del against a protected path denies regardless of shell dialect",
       "shell": "cmd",
-      "command": "del /f .env",
+      "command": "del /f .pypirc",
       "permission": "bash",
-      "patterns": ["del /f .env"],
+      "patterns": ["del /f .pypirc"],
       "ruleset": [],
       "expectedAction": "deny"
     },
     {
       "description": "a built-in protected path stays denied even when an intent-scoped allow and a literal allow both cover the command (built-in protections are fixed)",
       "shell": "bash",
-      "command": "rm .env.example",
+      "command": "rm .pypirc",
       "permission": "bash",
-      "patterns": ["rm .env.example"],
+      "patterns": ["rm .pypirc"],
       "ruleset": [
         { "permission": "bash", "pattern": "*", "action": "allow" },
-        { "permission": "bash", "intent": "delete", "pathPattern": ".env.example", "pattern": "*", "action": "allow" }
+        { "permission": "bash", "intent": "delete", "pathPattern": ".pypirc", "pattern": "*", "action": "allow" }
       ],
       "expectedAction": "deny"
     },
     {
       "description": "an intent-scoped allow by itself cannot lift the built-in protected-path deny",
       "shell": "bash",
-      "command": "rm .env.example",
+      "command": "rm .pypirc",
       "permission": "bash",
-      "patterns": ["rm .env.example"],
+      "patterns": ["rm .pypirc"],
       "ruleset": [
-        { "permission": "bash", "intent": "delete", "pathPattern": ".env.example", "pattern": "*", "action": "allow" }
+        { "permission": "bash", "intent": "delete", "pathPattern": ".pypirc", "pattern": "*", "action": "allow" }
       ],
       "expectedAction": "deny"
     },
@@ -198,6 +207,117 @@
           "pattern": "*",
           "action": "deny"
         }
+      ],
+      "expectedAction": "deny"
+    },
+    {
+      "description": "a setup-style secret file is not a built-in intent deny; the shell gate forces an ask for it instead",
+      "shell": "bash",
+      "command": "rm .npmrc",
+      "permission": "bash",
+      "patterns": ["rm .npmrc"],
+      "ruleset": [],
+      "expectedAction": "ask"
+    },
+    {
+      "description": "a generated key file under a catch-all allow is left to the shell gate's forced secret-file ask",
+      "shell": "bash",
+      "command": "rm dev.key",
+      "permission": "bash",
+      "patterns": ["rm dev.key"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "allow"
+    },
+    {
+      "description": "a catch-all allow decides an ungoverned write intent",
+      "shell": "bash",
+      "command": "mkdir build",
+      "permission": "bash",
+      "patterns": ["mkdir build"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "allow"
+    },
+    {
+      "description": "a catch-all allow decides an ungoverned read intent",
+      "shell": "bash",
+      "command": "cat README.md",
+      "permission": "bash",
+      "patterns": ["cat README.md"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "allow"
+    },
+    {
+      "description": "a catch-all allow decides an ungoverned network intent",
+      "shell": "bash",
+      "command": "curl https://example.com",
+      "permission": "bash",
+      "patterns": ["curl https://example.com"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "allow"
+    },
+    {
+      "description": "a bash ask after the catch-all decides the call, so its intents keep the ask",
+      "shell": "bash",
+      "command": "mkdir build",
+      "permission": "bash",
+      "patterns": ["mkdir build"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" },
+        { "permission": "bash", "pattern": "*", "action": "ask" }
+      ],
+      "expectedAction": "ask"
+    },
+    {
+      "description": "a tool-level bash allow is not a catch-all and does not allow side effects by itself",
+      "shell": "bash",
+      "command": "mkdir build",
+      "permission": "bash",
+      "patterns": ["mkdir build"],
+      "ruleset": [
+        { "permission": "bash", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "ask"
+    },
+    {
+      "description": "explore-shaped rules (every tool denied, bash allowed) still ask before rm",
+      "shell": "bash",
+      "command": "rm notes.txt",
+      "permission": "bash",
+      "patterns": ["rm notes.txt"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "deny" },
+        { "permission": "bash", "pattern": "*", "action": "allow" }
+      ],
+      "expectedAction": "ask"
+    },
+    {
+      "description": "a network intent deny beats a catch-all allow",
+      "shell": "bash",
+      "command": "curl https://example.com",
+      "permission": "bash",
+      "patterns": ["curl https://example.com"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" },
+        { "permission": "*", "intent": "network", "pattern": "*", "action": "deny" }
+      ],
+      "expectedAction": "deny"
+    },
+    {
+      "description": "a built-in protected path stays denied under a catch-all allow",
+      "shell": "bash",
+      "command": "rm -rf .git/hooks",
+      "permission": "bash",
+      "patterns": ["rm -rf .git/hooks"],
+      "ruleset": [
+        { "permission": "*", "pattern": "*", "action": "allow" }
       ],
       "expectedAction": "deny"
     }

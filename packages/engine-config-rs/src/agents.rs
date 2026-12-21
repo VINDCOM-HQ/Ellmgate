@@ -1,13 +1,21 @@
 use serde::{Deserialize, Serialize};
 
+use crate::harness::HarnessDefinition;
 use crate::models::ModelRef;
 use crate::permissions::PolicyRule;
 
-pub const BUILT_IN_AGENTS: [&str; 7] = [
+pub const BUILT_IN_AGENTS: [&str; 14] = [
     "build",
     "plan",
+    "spec",
+    "harness",
     "general",
     "explore",
+    "orchestrator",
+    "security-review",
+    "code-review",
+    "test-writer",
+    "documentation",
     "title",
     "summary",
     "compaction",
@@ -124,6 +132,10 @@ pub struct Persona {
     pub model: Option<ModelRef>,
     pub routing_rules: Vec<RoutingRule>,
     pub permissions: Vec<PolicyRule>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness: Option<HarnessDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apps: Option<Vec<ClientAppName>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -143,13 +155,20 @@ pub struct DefaultAgents {
     pub fallback: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ClientApp {
     Desktop,
     Tui,
     Vscode,
     Webui,
     Bots,
+}
+
+pub type ClientAppName = ClientApp;
+
+impl ClientApp {
+    pub const ALL: [&'static str; 5] = ["desktop", "tui", "vscode", "webui", "bots"];
 }
 
 impl DefaultAgents {

@@ -1,3 +1,4 @@
+import { createUniqueId } from "solid-js"
 import { Select } from "@ellmgate-ai/ui/controls/select"
 import { Switch } from "@ellmgate-ai/ui/controls/switch"
 import { useLocale } from "@/context/locale/locale"
@@ -13,12 +14,8 @@ const toneAudition = createToneAudition(playChime)
 
 export type RowCopyKey =
   | "preferences.row.language"
-  | "preferences.row.scheme"
-  | "preferences.row.accent"
+  | "preferences.row.theme"
   | "preferences.row.font"
-  | "preferences.row.whatsNew"
-  | "preferences.row.autoCheck"
-  | "preferences.row.manualCheck"
 
 export function useRowCopy() {
   const { t } = useLocale()
@@ -28,10 +25,18 @@ export function useRowCopy() {
 type RowText = { action: string; title: string; description: string }
 
 export function ToggleRow(props: RowText & { checked: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+  const labelId = createUniqueId()
+  const descriptionId = labelId + "-description"
   return (
-    <SettingsRow title={props.title} description={props.description}>
+    <SettingsRow title={props.title} description={props.description} labelId={labelId} descriptionId={descriptionId}>
       <div data-action={props.action}>
-        <Switch checked={props.checked} disabled={props.disabled} onChange={(on) => props.onChange(on)} />
+        <Switch
+          aria-labelledby={labelId}
+          aria-describedby={descriptionId}
+          checked={props.checked}
+          disabled={props.disabled}
+          onChange={(on) => props.onChange(on)}
+        />
       </div>
     </SettingsRow>
   )

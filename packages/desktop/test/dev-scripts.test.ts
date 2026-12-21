@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test"
 import { join } from "node:path"
 import { z } from "zod"
+import { tauriExecutable } from "../scripts/dev-app"
 
 const Manifest = z.object({ scripts: z.record(z.string(), z.string()) })
 const TauriConfig = z.object({ build: z.object({ beforeDevCommand: z.string() }) })
@@ -18,12 +19,19 @@ describe("Desktop dev start-up", () => {
     expect(desktop.scripts.predev).toBeUndefined()
     expect(desktop.scripts.dev).toBe("vite")
     expect(desktop.scripts["stage-sidecars"]).toBe("bun ./scripts/stage-dev-sidecars.ts")
-    expect(desktop.scripts["dev:app"]).toBe("bun run stage-sidecars && tauri dev")
+    expect(desktop.scripts["dev:app"]).toBe("bun run stage-sidecars && bun ./scripts/dev-app.ts")
   })
 
   it("keeps Tauri's beforeDevCommand to the Vite server alone", async () => {
     const config = await json(join(DESKTOP, "src-tauri", "tauri.conf.json"), TauriConfig)
     expect(config.build.beforeDevCommand).toBe("bun run dev")
+  })
+
+  it("starts Tauri through a Bun launcher so the Desktop .env reaches the app and engine", async () => {
+    const launcher = await Bun.file(join(DESKTOP, "scripts", "dev-app.ts")).text()
+    expect(launcher).toContain("launchWithPackageEnv(DESKTOP_DIR")
+    expect(tauriExecutable(join(DESKTOP, "node_modules", ".bin"), undefined).toLowerCase()).toContain("tauri")
+    expect(() => tauriExecutable(join(DESKTOP, "missing-bin"), "")).toThrow("Tauri CLI was not found")
   })
 
   it("starts the Desktop from the repository root through dev:app", async () => {

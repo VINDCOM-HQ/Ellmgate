@@ -62,6 +62,11 @@ const fn refusal_source(source: crate::permission::DenialSource) -> RefusalSourc
 }
 
 pub fn permission_denied_by(denial: &crate::permission::Denial) -> anyhow::Error {
+    if denial.permission == crate::protected_locations::PERMISSION
+        || denial.permission == crate::delegation::READ_ONLY_SHELL_PERMISSION
+    {
+        return limit_reached(denial.pattern.clone());
+    }
     let source = refusal_source(denial.source);
     let refusal = match source {
         RefusalSource::Organisation => {
@@ -117,6 +122,19 @@ pub fn elevated_refused() -> anyhow::Error {
     })
 }
 
+pub fn limit_reached(message: String) -> anyhow::Error {
+    anyhow::Error::new(ToolRefusal {
+        failure: ToolFailure::PermissionDenied,
+        feedback: None,
+        message,
+        reason: None,
+        source: Some(RefusalSource::BuiltIn),
+        detail: None,
+        class: None,
+        rule: None,
+    })
+}
+
 pub fn not_run_by_policy() -> anyhow::Error {
     refusal(
         ToolFailure::Error,
@@ -125,7 +143,7 @@ pub fn not_run_by_policy() -> anyhow::Error {
     )
 }
 
-fn capability_class(capability: crate::capability::Capability) -> RefusalClass {
+pub(crate) fn capability_class(capability: crate::capability::Capability) -> RefusalClass {
     use crate::capability::Capability;
     match capability {
         Capability::FileDelete => RefusalClass::FileDelete,
@@ -142,6 +160,9 @@ fn capability_class(capability: crate::capability::Capability) -> RefusalClass {
         Capability::GitDestructive => RefusalClass::GitDestructive,
         Capability::DestructiveIo => RefusalClass::DestructiveIo,
         Capability::DiskWriteBulk => RefusalClass::DiskWriteBulk,
+        Capability::PersistenceWrite => RefusalClass::FileWrite,
+        Capability::RootDelete => RefusalClass::FileDelete,
+        Capability::CredentialStoreWrite => RefusalClass::FileWrite,
     }
 }
 

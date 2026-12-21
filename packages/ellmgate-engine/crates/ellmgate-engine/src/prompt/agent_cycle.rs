@@ -25,6 +25,47 @@ pub(crate) async fn drive_session(
     worktree: &str,
     cwd: &str,
 ) -> anyhow::Result<Value> {
+    drive_session_for_client(state, directory, session_id, worktree, cwd, None).await
+}
+
+#[cfg(test)]
+pub(crate) async fn drive_session_with_limits(
+    state: &AppState,
+    directory: &str,
+    session_id: &str,
+    worktree: &str,
+    cwd: &str,
+    limits: crate::delegation::TurnLimits,
+) -> anyhow::Result<Value> {
+    drive_limited(state, directory, (session_id, worktree, cwd), None, limits).await
+}
+
+pub(super) async fn drive_session_for_client(
+    state: &AppState,
+    directory: &str,
+    session_id: &str,
+    worktree: &str,
+    cwd: &str,
+    client: Option<ellmgate_engine_config::ClientApp>,
+) -> anyhow::Result<Value> {
+    drive_limited(
+        state,
+        directory,
+        (session_id, worktree, cwd),
+        client,
+        crate::delegation::TurnLimits::default(),
+    )
+    .await
+}
+
+async fn drive_limited(
+    state: &AppState,
+    directory: &str,
+    place: (&str, &str, &str),
+    client: Option<ellmgate_engine_config::ClientApp>,
+    limits: crate::delegation::TurnLimits,
+) -> anyhow::Result<Value> {
+    let (session_id, worktree, cwd) = place;
     let mut clock = crate::turn_timing::PhaseClock::start("turn", session_id);
     let history = session::assemble_messages(state, directory, session_id);
     clock.mark("history");
@@ -38,6 +79,7 @@ pub(crate) async fn drive_session(
     let resolved_agent = Some(crate::turn_gate::gate_agent_available(
         directory, session_id, &agent,
     )?);
+    let limits = harness_step::turn_limits(session_id, &agent, limits);
     let routing = turn_routing(state, directory, session_id, &last_user);
     let agent_settings = crate::agent_request::gated_settings(
         directory,
@@ -63,6 +105,11 @@ pub(crate) async fn drive_session(
         &crate::store::workspace_of(directory),
         session_id,
     )?;
+    if let Some(ran) =
+        crate::improvement::run_instead(state, directory, session_id, &agent, (worktree, cwd)).await
+    {
+        return ran;
+    }
 
     crate::policy_block::begin_turn(state, directory, session_id);
 
@@ -111,12 +158,28 @@ pub(crate) async fn drive_session(
             .await;
     clock.mark("mcp_inventory");
     let mcp_endpoint = crate::gateway::endpoint();
+    let mut tree_watch = crate::delegation::TreeWatch::start();
+    let (ruleset, agent_only_ruleset) = session_rulesets(state, directory, session_id, &agent);
+    let _scope = crate::delegation::ScopeLease::new(session_id);
     let TurnTools {
         tool_defs,
         declarative_keys,
         mcp_keys,
-    } = turn_tools(directory, &mcp_inventory);
-    let (ruleset, agent_only_ruleset) = session_rulesets(directory, &agent);
+    } = session_turn_tools(
+        &ToolRequest {
+            directory,
+            session_id,
+            agent: &agent,
+        },
+        &mcp_inventory,
+        client,
+    );
+    let offered = unoffered_tools::OfferedTools::of(&tool_defs);
+    let offers_session_view = tool_defs.iter().any(|definition| {
+        definition.pointer("/function/name").and_then(Value::as_str)
+            == Some(tools::session_view::NAME)
+    });
+    crate::protected_locations::begin_turn(session_id);
     let mut policy_blocks = crate::policy_block::TurnBlocks::begin(
         crate::policy_block::BlockSettings::current(),
         directory,
@@ -134,10 +197,12 @@ pub(crate) async fn drive_session(
             provider_id: &provider_id,
             directory,
             cwd,
+            agent: &agent,
             agent_prompt: resolved_agent
                 .as_ref()
                 .and_then(|value| value.get("prompt"))
                 .and_then(Value::as_str),
+            offered: &crate::turn_tools::names(&tool_defs),
         },
         &mut clock,
     );
@@ -155,8 +220,7 @@ pub(crate) async fn drive_session(
     clock.mark("model_catalog");
     let snapshots = step_snapshot::StepSnapshots::open(state, worktree, directory).await;
     clock.mark("snapshot_store");
-    let mut total_cost = 0.0f64;
-    let mut total_tokens = zero_tokens();
+    let mut usage = step_usage::StepUsage::default();
 
     let mut step: i64 = 0;
     let mut last_compaction_step: i64 = -10;
@@ -170,9 +234,22 @@ pub(crate) async fn drive_session(
     };
 
     session::set_status(directory, session_id, "busy");
+    let step_place = harness_step::StepPlace {
+        state,
+        directory,
+        session_id,
+        agent: &agent,
+        worktree,
+        cwd,
+        assistant_id: &assistant_id,
+        offered: &offered,
+    };
 
     loop {
         step += 1;
+        if harness_step::out_of_steps(&step_place, &mut tree_watch, &limits, step, &mut assistant) {
+            break;
+        }
         if step > 1 {
             clock = crate::turn_timing::PhaseClock::start("step", session_id);
         }
@@ -503,14 +580,14 @@ pub(crate) async fn drive_session(
         if let Some(step_tokens) = &tokens {
             crate::compaction::record_step_usage(session_id, step_tokens, &model_limit, threshold);
         }
-        if let Some(step) = &tokens {
-            total_tokens = step.clone();
-            total_cost += compute_cost(&cost_table, step);
-        }
+        let step_cost = tokens
+            .as_ref()
+            .map_or(0.0, |step| usage.record(&cost_table, step));
+        let (turn_cost, turn_tokens) = usage.totals();
         if let Value::Object(map) = &mut assistant {
             map.insert(String::from("finish"), json!(outcome.finish_reason));
-            map.insert(String::from("tokens"), total_tokens.clone());
-            map.insert(String::from("cost"), json!(total_cost));
+            map.insert(String::from("tokens"), turn_tokens.clone());
+            map.insert(String::from("cost"), json!(turn_cost));
         }
         session::update_message(state, directory, &assistant);
 
@@ -526,6 +603,17 @@ pub(crate) async fn drive_session(
                     &assistant_id,
                     invocation,
                     Err(crate::tool_refusal::not_run_by_policy()),
+                );
+                continue;
+            }
+            if invocation.name == tools::session_view::NAME && !offers_session_view {
+                finish_tool_part(
+                    state,
+                    directory,
+                    session_id,
+                    &assistant_id,
+                    invocation,
+                    Err(anyhow::anyhow!("The session view tool is unavailable")),
                 );
                 continue;
             }
@@ -572,33 +660,12 @@ pub(crate) async fn drive_session(
                 );
                 continue;
             }
-            if let Some(refusal) = invocation.rejection.or_else(|| {
-                crate::bot_seam::hooks().refuse_tool(
-                    &invocation.name,
-                    &invocation.input,
-                    mcp_inventory
-                        .tool(&invocation.name)
-                        .map(|tool| tool.server_name.as_str()),
-                    directory,
-                )
-            }) {
-                finish_tool_part(
-                    state,
-                    directory,
-                    session_id,
-                    &assistant_id,
-                    invocation,
-                    Err(anyhow::anyhow!(refusal)),
-                );
-                continue;
-            }
-            if let Some(refused) = crate::elevated_execution::screen(
-                directory,
-                session_id,
-                &invocation.name,
-                mcp_keys.contains(&invocation.name),
-            )
-            .await
+            let mcp_server = mcp_inventory
+                .tool(&invocation.name)
+                .map(|tool| tool.server_name.as_str());
+            let gateway_tool = mcp_keys.contains(&invocation.name);
+            if let Some(refused) =
+                harness_step::refused_call(&step_place, invocation, mcp_server, gateway_tool).await
             {
                 finish_tool_part(
                     state,
@@ -610,8 +677,14 @@ pub(crate) async fn drive_session(
                 );
                 continue;
             }
+            let interaction_gate = GateContext {
+                directory,
+                session_id,
+                ruleset: &ruleset,
+                agent_ruleset: &agent_only_ruleset,
+            };
             if is_interaction_tool(&invocation.name)
-                && let Some(denied) = interaction_denied(&invocation.name, &ruleset)
+                && let Some(denied) = interaction_refusal(&interaction_gate, &invocation.name).await
             {
                 finish_tool_part(
                     state,
@@ -823,6 +896,20 @@ pub(crate) async fn drive_session(
             )
             .await;
             let result = match decision {
+                Some(crate::permission::Decision::Allowed)
+                    if invocation.name == crate::repository_index::NAME =>
+                {
+                    crate::repository_index::lookup(
+                        directory,
+                        &agent,
+                        &canonical_input,
+                        &abort_token,
+                    )
+                    .await
+                }
+                None if invocation.name == crate::repository_index::NAME => {
+                    Err(anyhow::anyhow!("Invalid repository lookup query"))
+                }
                 None | Some(crate::permission::Decision::Allowed) => {
                     run_tool(&invocation.name, &canonical_input, ctx).await
                 }
@@ -878,7 +965,7 @@ pub(crate) async fn drive_session(
             "type": "step-finish",
             "reason": step_reason,
             "tokens": tokens.unwrap_or_else(|| json!({ "input": 0, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 } })),
-            "cost": 0,
+            "cost": step_cost,
         });
         session::update_part(state, directory, &step_finish, None);
 
@@ -899,7 +986,13 @@ pub(crate) async fn drive_session(
             publish_turn_cancelled(directory, session_id, &assistant_id, &mut assistant);
             break;
         }
-        if last_step {
+        let step_end = harness_step::StepEnd {
+            last_step,
+            halted: halt_after_reject || policy_end.is_some(),
+            files_changed: step_changes_files,
+            calls: &outcome.tool_calls,
+        };
+        if harness_step::ends_turn(&step_place, &abort_token, step_end).await {
             break;
         }
     }
@@ -910,7 +1003,8 @@ pub(crate) async fn drive_session(
         crate::policy_block::finish(state, directory, session_id, &assistant_id, end);
     }
     crate::abort::clear(session_id);
-    Ok(finish_turn(
+    let (cost, tokens) = usage.totals();
+    let finished = finish_turn(
         state,
         directory,
         session_id,
@@ -918,8 +1012,10 @@ pub(crate) async fn drive_session(
         &assistant_id,
         TurnTotals {
             steps: step,
-            cost: total_cost,
-            tokens: &total_tokens,
+            cost,
+            tokens,
         },
-    ))
+    );
+    crate::run_usage::settle(state, directory, session_id).await;
+    Ok(finished)
 }

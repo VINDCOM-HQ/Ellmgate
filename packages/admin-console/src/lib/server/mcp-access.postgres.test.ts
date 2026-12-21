@@ -421,3 +421,57 @@ describe.skipIf(!available)("foreign-tenant negative controls through the resolv
     expect(decision.allowedTools).toEqual([])
   })
 })
+
+describe.skipIf(!available)("persona availability gates the persona lens against a live schema", () => {
+  const PERSONA = "11110000-0000-4000-8000-0000000000f1"
+
+  async function seedPersonaWithAudience(audience: { roleIds?: string[]; departmentIds?: string[] }) {
+    await sql`DELETE FROM "persona_availability"`
+    await sql`DELETE FROM "agent_persona" WHERE "id" = ${PERSONA}`
+    await sql`INSERT INTO "agent_persona" ("id", "tenant_id", "name", "mode", "prompt", "permission")
+              VALUES (${PERSONA}, ${HOME_TENANT}, 'release-helper', 'subagent', 'Help.', '{}'::jsonb)`
+    await sql`INSERT INTO "persona_availability" ("tenant_id", "persona_name", "role_ids", "department_ids")
+              VALUES (${HOME_TENANT}, 'release-helper', ${audience.roleIds ?? null}::uuid[],
+                ${audience.departmentIds ?? null}::uuid[])`
+    await clearGrants()
+    for (const [principalType, column, principalId] of [
+      ["user", "principal_user_id", HOME_USER],
+      ["agent_persona", "principal_agent_persona_id", PERSONA],
+    ] as const) {
+      await insertServerGrant({
+        tenantId: HOME_TENANT,
+        mcpServerId: HOME_SERVER,
+        principalType,
+        column,
+        principalId,
+        effect: "allow",
+      })
+    }
+  }
+
+  test("a member of the persona's audience department gets the persona's MCP tools", async () => {
+    await seedPersonaWithAudience({ departmentIds: [HOME_DEPARTMENT] })
+    const decision = await resolveMcpAccess({ ...homeSubject, agentPersonaId: PERSONA })
+    expect(decision.principalStatus).toBe("active")
+    expect(decision.allowedTools.map((entry) => entry.toolName).sort()).toEqual(["create_issue", "delete_repo"])
+  })
+
+  test("a person outside the persona's audience gets no persona-keyed MCP tool", async () => {
+    await seedPersonaWithAudience({ roleIds: [HOME_ROLE] })
+    const outside = await resolveMcpAccess({ ...homeSubject, agentPersonaId: PERSONA })
+    expect(outside.principalStatus).toBe("unknown")
+    expect(outside.allowedTools).toEqual([])
+    expect(outside.servers).toEqual([])
+    const inside = await resolveMcpAccess({ ...homeSubject, idpGroups: ["group-alpha"], agentPersonaId: PERSONA })
+    expect(inside.allowedTools).toHaveLength(2)
+  })
+
+  test("foreign-tenant control: an availability row in another tenant leaves the home persona alone", async () => {
+    await seedPersonaWithAudience({})
+    await sql`DELETE FROM "persona_availability"`
+    await sql`INSERT INTO "persona_availability" ("tenant_id", "persona_name", "user_ids")
+              VALUES (${FOREIGN_TENANT}, 'release-helper', ARRAY[${FOREIGN_USER}]::uuid[])`
+    const decision = await resolveMcpAccess({ ...homeSubject, agentPersonaId: PERSONA })
+    expect(decision.allowedTools).toHaveLength(2)
+  })
+})

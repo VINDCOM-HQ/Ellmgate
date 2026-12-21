@@ -56,6 +56,10 @@ export type AgentProfile = {
    * True for the agent the admin console sets as the default for the calling interface.
    */
   isDefault?: boolean
+  /**
+   * True when this person's managed configuration targets the agent for the improvement loop, its harness has the loop switched on and sets a positive spend ceiling. startImprovement can still answer improvement_unavailable for per-session reasons.
+   */
+  improvementOffered?: boolean
 }
 
 /**
@@ -84,6 +88,10 @@ export type AgentSession = {
   toolRules?: ToolRuleSet
   rewind?: SessionRewind
   policyHold?: PolicyHold
+  /**
+   * Cost and tokens of the session and its sub-agents, once recorded
+   */
+  usage?: SessionUsage
 }
 
 /**
@@ -109,6 +117,26 @@ export type ApprovalDecision = {
 export type ApprovalRequest = {
   id: string
   sessionId: string
+  /**
+   * Set when a sub-agent asks for the decision: the session of the conversation the person sees. sessionId is the sub-agent's own session, which answers go to
+   */
+  rootSessionId?: string
+  /**
+   * Set when a sub-agent asks for the decision: the name of the asking agent, for labelling
+   */
+  agent?: string
+  /**
+   * Set when an improvement-loop attempt asks for the decision
+   */
+  probe?: ProbeLabel
+  /**
+   * Set when a harness check script's run asks
+   */
+  harnessCheck?: HarnessCheckLabel
+  /**
+   * Set when a reviewer sub-agent started by a harness check (delegate_check) asks
+   */
+  harnessCheckSubAgent?: HarnessCheckSubAgentLabel
   permission: string
   patterns: Array<string>
   metadata: ApprovalMetadata
@@ -568,6 +596,8 @@ export type EngineEventName =
   | "workspace.instructions.synced"
   | "settings.changed"
   | "console.heartbeat.refused"
+  | "improvement.progress"
+  | "harness.trigger.ran"
 
 /**
  * Engine product version and API compatibility
@@ -806,6 +836,12 @@ export type EventFrame =
   | ({
       event: "console.heartbeat.refused"
     } & ConsoleHeartbeatRefusedFrame)
+  | ({
+      event: "improvement.progress"
+    } & ImprovementProgressFrame)
+  | ({
+      event: "harness.trigger.ran"
+    } & HarnessTriggerRanFrame)
 
 /**
  * A file changed by a session
@@ -1674,6 +1710,26 @@ export type QuestionItem = {
 export type QuestionPrompt = {
   id: string
   sessionId: string
+  /**
+   * Set when a sub-agent asks the questions: the session of the conversation the person sees. sessionId is the sub-agent's own session, which answers go to
+   */
+  rootSessionId?: string
+  /**
+   * Set when a sub-agent asks the questions: the name of the asking agent, for labelling
+   */
+  agent?: string
+  /**
+   * Set when an improvement-loop attempt asks the questions
+   */
+  probe?: ProbeLabel
+  /**
+   * Set when a harness check script's run asks
+   */
+  harnessCheck?: HarnessCheckLabel
+  /**
+   * Set when a reviewer sub-agent started by a harness check (delegate_check) asks
+   */
+  harnessCheckSubAgent?: HarnessCheckSubAgentLabel
   items: Array<QuestionItem>
   toolCall?: ToolCallRef
 }
@@ -2357,6 +2413,34 @@ export type SessionExportRevocation = {
 export type SessionIdle = {
   sessionId: string
   status: "idle"
+}
+
+export type SessionSearchHit = {
+  session: AgentSession
+  textMatch?: SessionSearchMatch
+}
+
+export type SessionSearchMatch = {
+  messageId: string
+  blockId: string
+  /**
+   * A short excerpt for a transcript text match
+   */
+  excerpt: string
+}
+
+export type SessionSearchPage = {
+  data: Array<SessionSearchHit>
+  nextCursor: string | null
+}
+
+export type SessionSearchRequest = {
+  query: string
+  archived: boolean
+  /**
+   * Next cursor for the same query, project and archive view
+   */
+  cursor?: string
 }
 
 /**
@@ -4117,6 +4201,354 @@ export type EffortPolicy = {
 }
 
 /**
+ * The improvement-loop attempt that asked
+ */
+export type ProbeLabel = {
+  loopId: string
+  index: number
+}
+
+/**
+ * The harness trigger event that ran an action
+ */
+export type HarnessTriggerEvent = "file_changed" | "subagent_finished" | "check_failed" | "before_finish"
+
+/**
+ * The harness check script whose run asked
+ */
+export type HarnessCheckLabel = {
+  /**
+   * The check script name
+   */
+  script: string
+  event: HarnessTriggerEvent
+}
+
+/**
+ * The reviewer sub-agent a harness check started (delegate_check) that asked
+ */
+export type HarnessCheckSubAgentLabel = {
+  /**
+   * The reviewer persona
+   */
+  persona: string
+  event: HarnessTriggerEvent
+}
+
+/**
+ * What a harness trigger did
+ */
+export type HarnessTriggerAction = "run_script" | "delegate_check" | "remind"
+
+/**
+ * How a harness trigger action ended
+ */
+export type HarnessTriggerOutcome =
+  | "passed"
+  | "failed"
+  | "delegated"
+  | "reminded"
+  | "rejected"
+  | "denied"
+  | "stopped"
+  | "not_run"
+  | "limit"
+  | "unknown_script"
+  | "digest_mismatch"
+  | "stage_failed"
+  | "unsupported_shell"
+  | "delegation_refused"
+
+/**
+ * A harness trigger action finished. Carries no script content or output
+ */
+export type HarnessTriggerRanEvent = {
+  /**
+   * Identifies this one trigger result; the same id is on the stored result that listTriggerResults returns
+   */
+  resultId: string
+  /**
+   * The session whose step fired the trigger
+   */
+  sessionId: string
+  /**
+   * Set when that session is a sub-agent: the conversation the person sees
+   */
+  rootSessionId?: string
+  event: HarnessTriggerEvent
+  action: HarnessTriggerAction
+  /**
+   * The check script name for run_script, the reviewer persona for delegate_check, reminder for remind
+   */
+  name: string
+  outcome: HarnessTriggerOutcome
+  /**
+   * The check script's exit code when the outcome is failed
+   */
+  exitCode?: number
+  /**
+   * The reviewer sub-agent's session when the outcome is delegated
+   */
+  childSessionId?: string
+}
+
+/**
+ * SSE frame of harness.trigger.ran
+ */
+export type HarnessTriggerRanFrame = {
+  event: "harness.trigger.ran"
+  /**
+   * Absolute workspace path; null for engine-wide events
+   */
+  workspace: string | null
+  data: HarnessTriggerRanEvent
+}
+
+/**
+ * A recorded harness trigger result: the harness.trigger.ran fields plus when it was recorded. Carries no script content, output or reminder text
+ */
+export type TriggerResult = {
+  /**
+   * Identifies this one trigger result; the live harness.trigger.ran event for it carries the same id
+   */
+  resultId: string
+  /**
+   * The session whose step fired the trigger
+   */
+  sessionId: string
+  /**
+   * Set when that session is a sub-agent: the conversation the person sees
+   */
+  rootSessionId?: string
+  event: HarnessTriggerEvent
+  action: HarnessTriggerAction
+  /**
+   * The check script name for run_script, the reviewer persona for delegate_check, reminder for remind
+   */
+  name: string
+  outcome: HarnessTriggerOutcome
+  /**
+   * The check script's exit code when the outcome is failed
+   */
+  exitCode?: number
+  /**
+   * The reviewer sub-agent's session when the outcome is delegated
+   */
+  childSessionId?: string
+  createdAt: Timestamp
+  /**
+   * The message the trigger ran after, when the engine knows it
+   */
+  messageId?: string
+}
+
+/**
+ * Trigger results of a session and every session in its sub-agent tree (the first 256 sessions found), a step still running included, oldest first, at most 200 (the newest)
+ */
+export type TriggerResultList = {
+  data: Array<TriggerResult>
+}
+
+/**
+ * Cost and tokens added up over model calls
+ */
+export type UsageTotals = {
+  costUsd: number
+  tokens: TokenUsage
+}
+
+/**
+ * Cost and tokens of one persona within a session tree
+ */
+export type PersonaUsage = {
+  persona: string
+  costUsd: number
+  tokens: TokenUsage
+}
+
+/**
+ * A session's cost: its own model calls, its whole sub-agent tree, and the tree per persona. Updated when a sub-agent run finishes
+ */
+export type SessionUsage = {
+  own: UsageTotals
+  subtree: UsageTotals
+  byPersona: Array<PersonaUsage>
+}
+
+/**
+ * queued: admitted but not started (waiting for a place or a file scope); running; waiting: running and waiting on the person (an approval or a question); finished; failed: its last reply ended with an error; stopped: cancelled, or stopped before it started
+ */
+export type SubAgentStatus = "queued" | "running" | "waiting" | "finished" | "failed" | "stopped"
+
+/**
+ * One sub-agent session in a session's tree
+ */
+export type SubAgentRun = {
+  sessionId: string
+  /**
+   * The session that started it
+   */
+  parentId: string
+  /**
+   * The sub-agent's persona
+   */
+  agent?: string
+  title: string
+  status: SubAgentStatus
+  /**
+   * The file scope a writing sub-agent is held to
+   */
+  scope?: Array<string>
+  /**
+   * Set while the sub-agent is an improvement-loop attempt
+   */
+  probe?: ProbeLabel
+  createdAt: Timestamp
+  usage?: SessionUsage
+}
+
+/**
+ * Every sub-agent below a session, parents before their children, oldest first, at most 256 (the newest)
+ */
+export type SubAgentRunList = {
+  data: Array<SubAgentRun>
+}
+
+/**
+ * Where a lesson came from
+ */
+export type LessonEvidence = {
+  loopId: string
+  sessionId: string
+  candidate: number
+}
+
+/**
+ * How a lesson was made
+ */
+export type LessonProvenance = {
+  persona: string
+  harnessVersion: number
+  providerId: string
+  modelId: string
+  recordedAt: Timestamp
+}
+
+/**
+ * A lesson kept for this person, persona and workspace
+ */
+export type HarnessLesson = {
+  id: string
+  workspacePath: string
+  persona: string
+  kind: LessonKind
+  subject?: string
+  /**
+   * The sentence the engine renders for this kind and subject
+   */
+  note: string
+  status: LessonStatus
+  evidence: LessonEvidence
+  provenance: LessonProvenance
+  createdAt: Timestamp
+  expiresAt: Timestamp
+  keptAt?: Timestamp
+  wins: number
+  losses: number
+  retired: boolean
+}
+
+/**
+ * Lessons kept in this workspace
+ */
+export type HarnessLessonList = {
+  data: Array<HarnessLesson>
+}
+
+/**
+ * How many lessons were removed
+ */
+export type LessonsCleared = {
+  removedCount: number
+}
+
+/**
+ * Where an improvement loop is
+ */
+export type ImprovementPhase =
+  | "starting"
+  | "base"
+  | "proposing"
+  | "probing"
+  | "composing"
+  | "selecting"
+  | "applying"
+  | "reflecting"
+  | "finished"
+
+/**
+ * State of one attempt
+ */
+export type ImprovementProbeStatus = "waiting" | "running" | "finished" | "failed" | "stopped"
+
+/**
+ * One attempt of an improvement loop
+ */
+export type ProbeProgress = {
+  index: number
+  sessionId: string
+  status: ImprovementProbeStatus
+  costUsd: number
+}
+
+/**
+ * An improvement loop moved on
+ */
+export type ImprovementProgressEvent = {
+  sessionId: string
+  loopId: string
+  phase: ImprovementPhase
+  probes: Array<ProbeProgress>
+  costUsd: number
+  ceilingUsd: number
+  pendingLesson?: HarnessLesson
+}
+
+/**
+ * SSE frame of improvement.progress
+ */
+export type ImprovementProgressFrame = {
+  event: "improvement.progress"
+  /**
+   * Absolute workspace path; null for engine-wide events
+   */
+  workspace: string | null
+  data: ImprovementProgressEvent
+}
+
+/**
+ * The approach a lesson recommends, from a fixed list
+ */
+export type LessonKind =
+  | "read_failing_test_first"
+  | "run_targeted_tests_before_full"
+  | "check_types_before_tests"
+  | "inspect_callers_before_changing_signature"
+  | "prefer_existing_helper"
+  | "split_change_by_module"
+  | "reproduce_before_fixing"
+  | "update_docs_with_code"
+  | "add_regression_test"
+  | "check_config_schema"
+  | "narrow_search_scope"
+  | "verify_generated_files"
+
+/**
+ * Pending until the person keeps it; only kept lessons are used
+ */
+export type LessonStatus = "pending" | "kept"
+
+/**
  * Session id
  */
 export type SessionId = string
@@ -4180,6 +4612,11 @@ export type ProcessId = string
  * 16 to 128 letters, digits, hyphens or underscores, minted once per user action and kept on every retry. A replay with the same request answers 200 with the original reply; the same key with a different request is 409 idempotency_key_reused; a replay while the first request runs is 409 idempotency_key_in_progress
  */
 export type IdempotencyKey = string
+
+/**
+ * Lesson id
+ */
+export type LessonId = string
 
 export type GetSystemHealthData = {
   body?: never
@@ -5096,6 +5533,35 @@ export type CreateSessionResponses = {
 
 export type CreateSessionResponse = CreateSessionResponses[keyof CreateSessionResponses]
 
+export type SearchSessionsData = {
+  body: SessionSearchRequest
+  path?: never
+  query?: never
+  url: "/api/v1/session-search"
+}
+
+export type SearchSessionsErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type SearchSessionsError = SearchSessionsErrors[keyof SearchSessionsErrors]
+
+export type SearchSessionsResponses = {
+  /**
+   * Search hits from one batch of chats. A batch may have no hits and still have a next cursor.
+   */
+  200: SessionSearchPage
+}
+
+export type SearchSessionsResponse = SearchSessionsResponses[keyof SearchSessionsResponses]
+
 export type ListSessionActivityData = {
   body?: never
   path?: never
@@ -5273,6 +5739,74 @@ export type ListChildSessionsResponses = {
 }
 
 export type ListChildSessionsResponse = ListChildSessionsResponses[keyof ListChildSessionsResponses]
+
+export type ListSubAgentsData = {
+  body?: never
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/sub-agents"
+}
+
+export type ListSubAgentsErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type ListSubAgentsError = ListSubAgentsErrors[keyof ListSubAgentsErrors]
+
+export type ListSubAgentsResponses = {
+  /**
+   * SubAgentRunList
+   */
+  200: SubAgentRunList
+}
+
+export type ListSubAgentsResponse = ListSubAgentsResponses[keyof ListSubAgentsResponses]
+
+export type ListTriggerResultsData = {
+  body?: never
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/trigger-results"
+}
+
+export type ListTriggerResultsErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type ListTriggerResultsError = ListTriggerResultsErrors[keyof ListTriggerResultsErrors]
+
+export type ListTriggerResultsResponses = {
+  /**
+   * TriggerResultList
+   */
+  200: TriggerResultList
+}
+
+export type ListTriggerResultsResponse = ListTriggerResultsResponses[keyof ListTriggerResultsResponses]
 
 export type ForkSessionData = {
   body?: ForkSessionRequest
@@ -7630,3 +8164,214 @@ export type RemoveDeviceEnrollmentResponses = {
 }
 
 export type RemoveDeviceEnrollmentResponse = RemoveDeviceEnrollmentResponses[keyof RemoveDeviceEnrollmentResponses]
+
+export type ClearLessonsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v1/lessons"
+}
+
+export type ClearLessonsErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type ClearLessonsError = ClearLessonsErrors[keyof ClearLessonsErrors]
+
+export type ClearLessonsResponses = {
+  /**
+   * LessonsCleared
+   */
+  200: {
+    data: LessonsCleared
+  }
+}
+
+export type ClearLessonsResponse = ClearLessonsResponses[keyof ClearLessonsResponses]
+
+export type ListLessonsData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * Only this persona
+     */
+    persona?: string
+  }
+  url: "/api/v1/lessons"
+}
+
+export type ListLessonsErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type ListLessonsError = ListLessonsErrors[keyof ListLessonsErrors]
+
+export type ListLessonsResponses = {
+  /**
+   * HarnessLessonList
+   */
+  200: HarnessLessonList
+}
+
+export type ListLessonsResponse = ListLessonsResponses[keyof ListLessonsResponses]
+
+export type DeleteLessonData = {
+  body?: never
+  path: {
+    /**
+     * Lesson id
+     */
+    lessonId: string
+  }
+  query?: never
+  url: "/api/v1/lessons/{lessonId}"
+}
+
+export type DeleteLessonErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type DeleteLessonError = DeleteLessonErrors[keyof DeleteLessonErrors]
+
+export type DeleteLessonResponses = {
+  /**
+   * No content
+   */
+  204: void
+}
+
+export type DeleteLessonResponse = DeleteLessonResponses[keyof DeleteLessonResponses]
+
+export type StartImprovementData = {
+  body: SendMessageRequest
+  headers?: {
+    /**
+     * 16 to 128 letters, digits, hyphens or underscores, minted once per user action and kept on every retry. A replay with the same request answers 200 with the original reply; the same key with a different request is 409 idempotency_key_reused; a replay while the first request runs is 409 idempotency_key_in_progress
+     */
+    "Idempotency-Key"?: string
+  }
+  path: {
+    /**
+     * Session id
+     */
+    sessionId: string
+  }
+  query?: never
+  url: "/api/v1/sessions/{sessionId}/improvements"
+}
+
+export type StartImprovementErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type StartImprovementError = StartImprovementErrors[keyof StartImprovementErrors]
+
+export type StartImprovementResponses = {
+  /**
+   * TurnAccepted
+   */
+  202: {
+    data: TurnAccepted
+  }
+}
+
+export type StartImprovementResponse = StartImprovementResponses[keyof StartImprovementResponses]
+
+export type KeepLessonData = {
+  body?: never
+  path: {
+    /**
+     * Lesson id
+     */
+    lessonId: string
+  }
+  query?: never
+  url: "/api/v1/lessons/{lessonId}/confirmation"
+}
+
+export type KeepLessonErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type KeepLessonError = KeepLessonErrors[keyof KeepLessonErrors]
+
+export type KeepLessonResponses = {
+  /**
+   * HarnessLesson
+   */
+  200: {
+    data: HarnessLesson
+  }
+}
+
+export type KeepLessonResponse = KeepLessonResponses[keyof KeepLessonResponses]
+
+export type DiscardLessonData = {
+  body?: never
+  path: {
+    /**
+     * Lesson id
+     */
+    lessonId: string
+  }
+  query?: never
+  url: "/api/v1/lessons/{lessonId}/dismissal"
+}
+
+export type DiscardLessonErrors = {
+  /**
+   * Error envelope
+   */
+  "4XX": ErrorResponse
+  /**
+   * Error envelope
+   */
+  "5XX": ErrorResponse
+}
+
+export type DiscardLessonError = DiscardLessonErrors[keyof DiscardLessonErrors]
+
+export type DiscardLessonResponses = {
+  /**
+   * No content
+   */
+  204: void
+}
+
+export type DiscardLessonResponse = DiscardLessonResponses[keyof DiscardLessonResponses]

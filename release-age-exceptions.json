@@ -89,9 +89,16 @@
   },
   {
     "kind": "image",
+    "name": "cgr.dev/chainguard/glibc-dynamic",
+    "version": "sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22",
+    "advisory": "CVE-2026-136270",
+    "reason": "The 2026-11-19 glibc-dynamic build carries glibc 2.44-r24, affected by the high CVE-2026-136270 and CVE-2026-146838 fixed in 2.44-r34; the 2026-12-19 build ships 2.44-r38. Owner approved taking it early on 2026-12-22; turns 14 days old on 2027-01-02"
+  },
+  {
+    "kind": "image",
     "name": "cgr.dev/chainguard/nginx",
-    "version": "sha256:4d55e189f7a719394e102b83d5037f95461d13b90eddb46a7a9e16653d10b4dc",
-    "advisory": "CVE-2026-107493",
-    "reason": "The 2026-11-19 nginx build carries openssl-4.0-libssl and -libcrypto 4.0.3-r8, affected by CVE-2026-107493 and 12 other OpenSSL advisories fixed in 4.0.4-r0; the 2026-12-03 build ships 4.0.4-r0. Owner approved taking it early on 2026-12-05; turns 14 days old on 2026-12-17"
+    "version": "sha256:d3a7b97eb956c84b4818456e886afa019629f66b0dee9265ce5fd78c8fbec714",
+    "advisory": "CVE-2026-136270",
+    "reason": "The 2026-12-03 nginx build carries glibc 2.44-r31, affected by the high CVE-2026-136270 and CVE-2026-146838 fixed in 2.44-r34; the 2026-12-19 build ships 2.44-r38. Owner approved taking it early on 2026-12-22; turns 14 days old on 2027-01-02"
   }
 ]

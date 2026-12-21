@@ -10,7 +10,6 @@ pub(crate) type Entry = (ClientAuditKind, &'static str);
 
 pub(crate) const SIGNED_OUT: Entry = (ClientAuditKind::Logout, "signed_out");
 pub(crate) const CANCELLED: &str = "cancelled";
-pub(crate) const KEYSTORE_UNAVAILABLE: &str = "keystore_unavailable";
 const SESSION_EXPIRED: &str = "session_expired";
 const IDP_REFUSED: &str = "idp_refused";
 
@@ -18,7 +17,6 @@ const IDP_REFUSED: &str = "idp_refused";
 pub(crate) enum SignInKind {
     Interactive,
     Reauthentication,
-    Resumed,
 }
 
 impl SignInKind {
@@ -34,7 +32,6 @@ impl SignInKind {
         match self {
             Self::Interactive => "interactive",
             Self::Reauthentication => "reauthentication",
-            Self::Resumed => "session_resumed",
         }
     }
 }

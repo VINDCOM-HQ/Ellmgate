@@ -94,6 +94,17 @@ fn grant_group(args: &Args, group: &[u8]) -> Result<()> {
         })
 }
 
+fn grant_group_reads(read_paths: &[PathBuf], group: &[u8]) {
+    let refused = read_paths
+        .iter()
+        .filter(|path| path.is_dir())
+        .filter(|path| crate::read_grant::ensure_read_tree(path, group).is_err())
+        .count();
+    if refused > 0 {
+        eprintln!("ellmgate-sandbox: warning: the sandbox account could not be allowed to read a read-only folder, so a command that reads it will fail");
+    }
+}
+
 fn random_suffix() -> Result<String> {
     let mut random = [0u8; 16];
     fill_random(&mut random)?;
@@ -184,6 +195,7 @@ pub fn run_as_account(args: &Args, kind: AccountKind, system: &Path) -> Result<i
         ensure_read_access(&args.home, &group)
             .context("failed to let the sandbox account read the home folder")?;
     }
+    grant_group_reads(&args.read_paths, &group);
     let request = write_request(&args.state_dir, &args.forwarded_argv()?)?;
     let job = JobObject::create(args.mode).context("failed to create Job Object")?;
     let process = launch_inner(kind, &request.0, system)?;

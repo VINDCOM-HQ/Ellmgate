@@ -29,11 +29,13 @@ pub const USER_CONFIG_KEYS: &[&str] = &[
 ];
 
 pub const MANAGED_ONLY_CONFIG_KEYS: &[&str] = &[
+    "agentAvailability",
     "auditRecording",
     "dlp",
     "documents",
     "elevatedExecution",
     "extensions",
+    "improvementPolicy",
     "logging",
     "networkProxy",
     "permission_intents",
@@ -42,6 +44,7 @@ pub const MANAGED_ONLY_CONFIG_KEYS: &[&str] = &[
     "policyControls",
     "security",
     "sessionExports",
+    "subagentPolicy",
     "trustedCaCertificates",
 ];
 
@@ -61,6 +64,8 @@ pub const RETIRED_CONFIG_KEYS: &[&str] = &[
     "experimental.harness.enabled",
     "experimental.harness.evaluator_run_tests",
     "experimental.harness.evaluator_test_command",
+    "experimental.harness.max_evaluator_retries",
+    "experimental.harness.max_sprints",
     "experimental.mcp_timeout",
     "experimental.openTelemetry",
     "experimental.primary_tools",
@@ -192,6 +197,21 @@ mod tests {
         assert_eq!(ignored, vec![key]);
         assert!(!config.contains_key(key));
         assert_eq!(config.get("model"), Some(&json!("anthropic/claude")));
+    }
+
+    #[test]
+    fn user_config_agent_availability_is_ignored() {
+        assert_ignored("agentAvailability");
+    }
+
+    #[test]
+    fn a_user_config_sub_agent_policy_is_ignored() {
+        assert_ignored("subagentPolicy");
+    }
+
+    #[test]
+    fn a_user_config_improvement_policy_is_ignored() {
+        assert_ignored("improvementPolicy");
     }
 
     #[test]

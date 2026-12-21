@@ -332,9 +332,13 @@ describe("gateway-ops-display hardening", () => {
     expect(denied.whatHappened).toContain("usage-view permission")
     expect(denied.safeToInfer).toContain("intentionally omitted")
     expect(denied.safeToInfer).not.toMatch(/tenantId|userId|igk_|sk-/)
-    expect(denied.nextAction).toContain("IdP groups")
+    expect(denied.nextAction).toContain("on one of your roles")
+    expect(denied.nextAction).not.toMatch(/IdP|identity provider/i)
     expect(gatewayOpsStatusMessage("denied_or_invalid_scope", "permission_denied")).toContain("permission")
     expect(gatewayOpsEmptyStateDetail("denied_or_invalid_scope", "permission_denied")).toContain("usage-view")
+    expect(gatewayOpsEmptyStateDetail("denied_or_invalid_scope", "permission_denied")).not.toMatch(
+      /IdP|identity provider/i,
+    )
     const invalid = gatewayOpsSoftStateGuidance("denied_or_invalid_scope", true, "invalid_query")
     expect(invalid.whatHappened).toContain("filter")
     expect(invalid.safeToInfer).toContain("filter validation")

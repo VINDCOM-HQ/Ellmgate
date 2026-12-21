@@ -1,5 +1,6 @@
 import Redis from "ioredis"
 import { env } from "#runtime-env"
+import { redisTlsOptions } from "../../../scripts/redis-tls"
 import { logger } from "./server-logger"
 
 let commandClient: Redis | null = null
@@ -13,7 +14,6 @@ function createClient(label: string): Redis {
   const config = env()
   const redisUrl = config.REDIS_URL
 
-  const useTls = redisUrl.startsWith("rediss://")
   const client = new Redis(redisUrl, {
     lazyConnect: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
@@ -23,7 +23,7 @@ function createClient(label: string): Redis {
       return Math.min(times * 1000, 10_000)
     },
     enableOfflineQueue: false,
-    ...(useTls ? { tls: { rejectUnauthorized: true } } : {}),
+    ...redisTlsOptions(redisUrl, config.REDIS_TLS_CA_FILE),
   })
 
   client.on("error", (err) => {

@@ -3,7 +3,6 @@
     buildModelCatalogChartSegments,
     buildModelCatalogDisplayColumns,
     buildModelCatalogLinePoints,
-    buildModelCatalogPieRings,
     buildModelCatalogSummaryLine,
     chartShortLabel,
     modelCatalogBarHeightPercent,
@@ -20,6 +19,7 @@
     yAxisTickValues,
   } from "#lib/utils/usage-chart.ts"
   import type { ModelType } from "@vindcom/platform-core/schemas/llm-config"
+  import DonutChart from "#lib/components/DonutChart.svelte"
 
   let {
     models = [] as Array<{ modelType: ModelType }>,
@@ -39,7 +39,17 @@
 
   const segments = $derived(buildModelCatalogChartSegments(models))
   const displayColumns = $derived(buildModelCatalogDisplayColumns(segments, models.length, chartView))
-  const pieRings = $derived(buildModelCatalogPieRings(segments))
+  const donutSegments = $derived(
+    segments
+      .filter((segment) => segment.count > 0)
+      .map((segment) => ({
+        key: segment.id,
+        label: segment.label,
+        value: segment.count,
+        color: segment.color,
+        detail: segment.description,
+      })),
+  )
   const legendSegments = $derived(segments.filter((segment) => segment.count > 0))
   const totalCount = $derived(models.length)
   const maxCount = $derived(Math.max(totalCount, 1))
@@ -53,12 +63,6 @@
 
   let hoveredBarIndex = $state<number | null>(null)
   let hoveredLineIndex = $state<number | null>(null)
-  let hoveredPieKey = $state<ModelCatalogFilter | null>(null)
-
-  function clearPieHover() {
-    hoveredPieKey = null
-  }
-
   const hoveredColumn = $derived(
     hoveredBarIndex === null ? null : displayColumns[hoveredBarIndex] ?? null,
   )
@@ -90,16 +94,16 @@
 
 {#if loading}
   <div class="flex gap-3">
-    <div class="w-10 shrink-0 animate-pulse rounded bg-slate-200 dark:bg-slate-700" style="height: {CHART_HEIGHT_PX}px"></div>
+    <div class="w-10 shrink-0 animate-pulse rounded bg-[color-mix(in_srgb,var(--ellmgate-text)_10%,transparent)]" style="height: {CHART_HEIGHT_PX}px"></div>
     <div class="flex flex-1 items-end justify-center gap-3 animate-pulse" style="height: {CHART_HEIGHT_PX}px">
       {#each [35, 55, 40, 70] as heightPct}
-        <div class="w-14 rounded-t bg-slate-200 dark:bg-slate-700" style="height: {heightPct}%"></div>
+        <div class="w-14 rounded-t bg-[color-mix(in_srgb,var(--ellmgate-text)_10%,transparent)]" style="height: {heightPct}%"></div>
       {/each}
     </div>
   </div>
 {:else if displayColumns.length <= 1 && totalCount === 0}
   <div
-    class="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
+    class="flex items-center justify-center rounded-lg border border-dashed border-[var(--ellmgate-border)] text-sm text-[var(--ellmgate-text-secondary)]"
     style="height: {CHART_HEIGHT_PX}px"
   >
     No models configured yet.
@@ -110,25 +114,12 @@
     · {summaryLine}
   </p>
 
-  {#if chartType === "pie"}
-    <p class="mb-3 text-xs text-[var(--ellmgate-text-secondary)]">
-      <span class="font-medium text-[var(--ellmgate-text)]">Type mix</span>
-      {#if totalCount > 0}
-        · {totalCount.toLocaleString()} model{totalCount === 1 ? "" : "s"} total
-      {:else}
-        · No models configured yet
-      {/if}
-    </p>
-  {/if}
-
-  {#if legendSegments.length > 0}
+  {#if legendSegments.length > 0 && chartType !== "pie"}
     <div class="mb-3 flex flex-wrap gap-x-4 gap-y-1">
-      {#if chartType !== "pie"}
-        <span class="inline-flex items-center gap-1.5 text-[10px] text-[var(--ellmgate-text-secondary)]">
-          <span class="h-2 w-2 rounded-sm bg-slate-400"></span>
-          Total
-        </span>
-      {/if}
+      <span class="inline-flex items-center gap-1.5 text-[10px] text-[var(--ellmgate-text-secondary)]">
+        <span class="h-2 w-2 rounded-sm bg-[var(--ellmgate-text-secondary)]"></span>
+        Total
+      </span>
       {#each legendSegments as segment (segment.id)}
         <span class="inline-flex items-center gap-1.5 text-[10px] text-[var(--ellmgate-text-secondary)]">
           <span class="h-2 w-2 rounded-sm {segment.colorClass}"></span>
@@ -139,80 +130,18 @@
   {/if}
 
   {#if chartType === "pie"}
-    {#if pieRings.length === 0}
-      <div
-        class="flex items-center justify-center rounded-lg border border-dashed border-slate-200 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-        style="height: {CHART_HEIGHT_PX}px"
-      >
-        No models configured yet.
-      </div>
-    {:else}
-      <div
-        class="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,220px)_1fr]"
-        role="group"
-        onmouseleave={clearPieHover}
-      >
-        <div class="mx-auto w-full max-w-[220px]" style="height: {CHART_HEIGHT_PX}px">
-          <svg viewBox="0 0 100 100" class="h-full w-full" role="img" aria-label="Model catalog ring chart by type">
-            {#each pieRings as ring (ring.id)}
-              <path
-                d={ring.trackPath}
-                fill="currentColor"
-                class="text-[var(--ellmgate-border)]"
-              />
-              <path
-                d={ring.fillPath}
-                fill={ring.color}
-                class="cursor-pointer transition-opacity"
-                class:opacity-100={hoveredPieKey === null || hoveredPieKey === ring.id}
-                class:opacity-45={hoveredPieKey !== null && hoveredPieKey !== ring.id}
-                role="button"
-                tabindex="0"
-                aria-label="{ring.label}: {ring.count} models ({ring.sharePercent}%)"
-                onclick={() => handleSelect(ring.id, ring.selectable)}
-                onkeydown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault()
-                    handleSelect(ring.id, ring.selectable)
-                  }
-                }}
-                onmouseenter={() => { hoveredPieKey = ring.id }}
-                onfocus={() => { hoveredPieKey = ring.id }}
-                onblur={clearPieHover}
-              />
-            {/each}
-          </svg>
-        </div>
-        <div class="space-y-2">
-          {#each pieRings as ring (ring.id)}
-            <button
-              type="button"
-              class="flex w-full items-center justify-between gap-3 rounded-lg border border-transparent px-3 py-2 text-left text-xs transition-colors cursor-pointer
-                {selectedFilter === ring.id
-                ? 'ring-1 chart-accent-ring bg-slate-50 dark:bg-slate-800'
-                : ''}
-                {hoveredPieKey === ring.id
-                ? 'ring-1 chart-accent-ring bg-slate-50 dark:bg-slate-800'
-                : ''}"
-              onclick={() => handleSelect(ring.id, ring.selectable)}
-              onmouseenter={() => { hoveredPieKey = ring.id }}
-            >
-              <span class="inline-flex items-center gap-2 text-[var(--ellmgate-text)]">
-                <span class="h-2.5 w-2.5 rounded-sm {ring.colorClass}"></span>
-                {ring.label}
-              </span>
-              <span class="tabular-nums text-[var(--ellmgate-text-secondary)]">
-                {ring.count.toLocaleString()} ({ring.sharePercent}%)
-              </span>
-            </button>
-          {/each}
-        </div>
-      </div>
-    {/if}
+    <DonutChart
+      segments={donutSegments}
+      centerValue={totalCount.toLocaleString()}
+      centerLabel={totalCount === 1 ? "model" : "models"}
+      ariaLabel="Configured models by type"
+      selectedKey={selectedFilter === "all" ? null : selectedFilter}
+      onSelect={onSelectFilter ? (key) => handleSelect(key, true) : undefined}
+    />
   {:else}
     <div class="flex gap-2">
       <div
-        class="flex w-10 shrink-0 flex-col justify-between py-0.5 text-right text-[10px] tabular-nums text-slate-400"
+        class="flex w-10 shrink-0 flex-col justify-between py-0.5 text-right text-[10px] tabular-nums text-[var(--ellmgate-text-secondary)]"
         style="height: {CHART_HEIGHT_PX}px"
         aria-hidden="true"
       >
@@ -240,8 +169,8 @@
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 h-full w-full px-1 pb-px">
               <defs>
                 <linearGradient id={lineGradientId} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#6366f1" stop-opacity="0.25" />
-                  <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+                  <stop offset="0%" style="stop-color: var(--chart-1); stop-opacity: 0.22" />
+                  <stop offset="100%" style="stop-color: var(--chart-1); stop-opacity: 0" />
                 </linearGradient>
               </defs>
               {#if lineAreaPath}
@@ -251,7 +180,7 @@
                 <path
                   d={linePath}
                   fill="none"
-                  stroke="#6366f1"
+                  style="stroke: var(--chart-1)"
                   stroke-width="2"
                   vector-effect="non-scaling-stroke"
                   stroke-linecap="round"
@@ -262,7 +191,7 @@
 
             {#if hoveredLinePoint}
               <div
-                class="pointer-events-none absolute z-20 mb-2 -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                class="pointer-events-none absolute z-20 mb-2 -translate-x-1/2 rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-surface)] px-3 py-2 text-xs shadow-lg"
                 style="left: {hoveredLinePoint.xPercent}%; bottom: calc(100% - {hoveredLinePoint.yPercent}%);"
                 role="tooltip"
               >
@@ -278,7 +207,7 @@
                 {#if point.count > 0}
                   <button
                     type="button"
-                    class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--ellmgate-primary)] shadow-sm transition-transform dark:border-slate-900"
+                    class="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--ellmgate-surface)] bg-[var(--ellmgate-primary)] shadow-sm transition-transform"
                     class:scale-125={hoveredLineIndex === point.index}
                     style="left: {point.xPercent}%; top: {point.yPercent}%;"
                     aria-label="{point.label}: {point.count} models"
@@ -304,13 +233,11 @@
                 {@const tooltip = renderTooltip(column)}
                 <button
                   type="button"
-                  class="relative flex h-full shrink-0 cursor-crosshair flex-col justify-end {barSlotClass}"
+                  class="relative flex h-full shrink-0 cursor-crosshair flex-col justify-end {barSlotClass} {isHovered ? 'bg-[color-mix(in_srgb,var(--ellmgate-text)_5%,transparent)]' : ''}"
                   class:ring-1={isSelected}
                   class:chart-accent-ring={isSelected}
                   class:ring-inset={isSelected}
                   class:rounded-t={isSelected}
-                  class:bg-slate-50={isHovered}
-                  class:dark:bg-slate-800={isHovered}
                   disabled={!column.selectable}
                   onmouseenter={() => { hoveredBarIndex = index }}
                   onfocus={() => { hoveredBarIndex = index }}
@@ -320,7 +247,7 @@
                 >
                   {#if isHovered}
                     <div
-                      class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 min-w-[200px] -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900"
+                      class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 min-w-[200px] -translate-x-1/2 rounded-lg border border-[var(--ellmgate-border)] bg-[var(--ellmgate-surface)] px-3 py-2.5 text-xs shadow-lg"
                       role="tooltip"
                     >
                       <p class="font-medium text-[var(--ellmgate-text)]">{tooltip.title}</p>
@@ -350,7 +277,7 @@
               class="shrink-0 text-center text-[10px] {barSlotClass}
                 {columnIsSelected(column)
                 ? 'font-medium text-[var(--ellmgate-primary)]'
-                : 'text-slate-400'}"
+                : 'text-[var(--ellmgate-text-secondary)]'}"
             >
               {column.isTotal ? "Total" : chartShortLabel(column.label)}
             </span>

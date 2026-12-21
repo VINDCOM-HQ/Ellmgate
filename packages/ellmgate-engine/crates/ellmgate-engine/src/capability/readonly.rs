@@ -137,7 +137,8 @@ fn operand_rule(
         "set_display_only" => Err(String::from("set can only display")),
         "sed_script_no_execute_or_write" => sed_scripts(tokens, operands),
         TEST_RULE => test_expression(args),
-        _ => Err(format!("{} has an unknown argument rule", program.name)),
+        other => super::readonly_rules::rule(program, other, args, operands)
+            .unwrap_or_else(|| Err(format!("{} has an unknown argument rule", program.name))),
     }
 }
 
@@ -194,7 +195,8 @@ fn sets_variable(word: &Word) -> bool {
 }
 
 fn admits_by_flags(dialect: Dialect, program: &Program, args: &[Word]) -> Result<(), String> {
-    if program.constrained() && args.iter().any(|word| word.dynamic && !is_block(word)) {
+    let loops = program.operand_rule.as_deref() == Some(super::readonly_rules::FOR_RULE);
+    if program.constrained() && !loops && args.iter().any(|word| word.dynamic && !is_block(word)) {
         return Err(format!("{} has a dynamic argument", program.name));
     }
     if dialect == Dialect::PowerShell
@@ -270,6 +272,9 @@ pub(super) fn listed_tokens(
 fn admits_listed(program: &Program, args: &[Word]) -> Result<(), String> {
     let listed = program.options.clone().unwrap_or_default();
     if listed.style.as_deref() == Some("any") {
+        if let Some(word) = args.iter().find(|word| denied_word(program, word)) {
+            return Err(format!("{} {} is not read-only", program.name, word.text));
+        }
         let operands: Vec<&Word> = args.iter().collect();
         return limits(program, |_| false, &operands);
     }
@@ -320,7 +325,63 @@ fn admits_listed(program: &Program, args: &[Word]) -> Result<(), String> {
     }
 }
 
+fn denied_word(program: &Program, word: &Word) -> bool {
+    let name = word
+        .text
+        .split_once('=')
+        .map_or(word.text.as_str(), |(name, _)| name);
+    program.denied_flags.iter().any(|flag| flag == name)
+        || program
+            .denied_flag_prefixes
+            .iter()
+            .any(|prefix| word.text.starts_with(prefix.as_str()))
+}
+
+fn admits_subcommand(dialect: Dialect, program: &Program, args: &[Word]) -> Result<(), String> {
+    let listed = program.options.clone().unwrap_or_default();
+    let Some((tokens, index)) = listed_tokens(&listed, args, true) else {
+        return Err(format!("{} has an unknown option style", program.name));
+    };
+    if let Some(token) = tokens
+        .iter()
+        .find(|token| matches!(token, Token::Unknown(_) | Token::Dynamic(_)))
+    {
+        let text = match token {
+            Token::Unknown(flag) => flag.clone(),
+            _ => String::from("a dynamic argument"),
+        };
+        return Err(format!(
+            "{} {text} is not on the read-only list",
+            program.name
+        ));
+    }
+    let Some(index) = index else {
+        if program.required_any_flag.is_empty() {
+            return Err(format!("{} needs a read subcommand", program.name));
+        }
+        return limits(
+            program,
+            |wanted| wanted.iter().any(|flag| options::has(&tokens, flag)),
+            &[],
+        );
+    };
+    let name = &args[index];
+    if name.dynamic || name.split {
+        return Err(format!("{} has a dynamic argument", program.name));
+    }
+    match find(&program.subcommands, &name.text, dialect != Dialect::Posix) {
+        Some(sub) => admits(dialect, sub, &args[index + 1..]),
+        None => Err(format!(
+            "{} {} is not on the read-only list",
+            program.name, name.text
+        )),
+    }
+}
+
 pub(super) fn admits(dialect: Dialect, program: &Program, args: &[Word]) -> Result<(), String> {
+    if !program.subcommands.is_empty() {
+        return admits_subcommand(dialect, program, args);
+    }
     match dialect {
         Dialect::Posix => admits_listed(program, args),
         Dialect::PowerShell | Dialect::Cmd => admits_by_flags(dialect, program, args),

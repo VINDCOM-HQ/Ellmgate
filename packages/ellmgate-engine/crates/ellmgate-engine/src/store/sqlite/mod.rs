@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use super::error::{RepoError, RepoResult};
 
 mod leases;
+mod lessons;
 mod records;
 mod sessions;
 mod transcript;

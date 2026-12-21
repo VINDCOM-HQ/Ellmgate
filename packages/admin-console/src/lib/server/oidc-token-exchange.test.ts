@@ -14,6 +14,7 @@ const state = {
   verifyCalls: [] as Array<{ audiences: readonly string[] }>,
   tenant: TENANT as string | null,
   ensured: [] as Array<Record<string, unknown>>,
+  rulesApplied: [] as Array<Record<string, unknown>>,
   suspended: false,
   issueCalls: [] as Array<{ auth: Record<string, unknown>; input: Record<string, unknown> }>,
   issueFailure: null as { status: number } | null,
@@ -62,6 +63,10 @@ mock.module("#lib/server/tenant-cache.ts", () => ({ TenantCache: { resolve: asyn
 mock.module("#lib/server/auto-provision.ts", () => ({
   ensureUser: async (input: Record<string, unknown>) => {
     state.ensured.push(input)
+    return { id: "user-row", created: true }
+  },
+  applyProvisioningDepartmentRules: async (input: Record<string, unknown>) => {
+    state.rulesApplied.push(input)
   },
 }))
 mock.module("#lib/server/account-suspension.ts", () => ({
@@ -128,6 +133,7 @@ describe("TokenExchangeGrant.handle", () => {
     state.verifyCalls = []
     state.tenant = TENANT
     state.ensured = []
+    state.rulesApplied = []
     state.suspended = false
     state.issueCalls = []
     state.issueFailure = null
@@ -247,6 +253,8 @@ describe("TokenExchangeGrant.handle", () => {
     state.tenant = TENANT
     state.suspended = true
     expect((await exchange()).body.error).toBe("access_denied")
+    expect(state.rulesApplied).toEqual([])
+    expect(state.ensured.at(-1)).toMatchObject({ deferDepartmentRules: true })
     state.suspended = false
     state.issueFailure = { status: 401 }
     expect((await exchange()).body.error).toBe("invalid_grant")

@@ -1,7 +1,7 @@
 import { nowMs } from "@vindcom/admin-console-core/clock"
 import { generateOpaqueToken, storeAuthCode, type AuthCodeData } from "../oidc-authz"
-import { LocalAuth } from "../local-auth"
 import type { LocalIdentity } from "../local-admin"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace ChallengeCode {
   export type Binding = {
@@ -15,7 +15,7 @@ export namespace ChallengeCode {
     const data: AuthCodeData = {
       sub: identity.userUuid,
       tid: identity.tenantId,
-      groups: identity.isOwner ? [LocalAuth.LOCAL_ADMIN_GROUP] : [],
+      groups: ReservedGroups.forSubject({ isOwner: identity.isOwner, externalGroups: [] }),
       email: identity.email,
       clientId: binding.clientId,
       codeChallenge: binding.codeChallenge,

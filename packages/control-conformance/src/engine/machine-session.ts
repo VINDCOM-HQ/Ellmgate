@@ -21,7 +21,9 @@ import {
   imageTag,
   LANE_DIR,
   laneMarker,
+  machineConsoleEndpoint,
   machinePolicy,
+  type MachineConsoleTls,
   networkFor,
   newEnginePassword,
   readLog,
@@ -44,6 +46,7 @@ export type MachineStack = {
   readonly dir: string
   readonly logDir: string
   readonly state: StackState
+  readonly consoleTls?: MachineConsoleTls
 }
 
 export type Spawned = { readonly exited: Promise<number>; readonly kill: () => void }
@@ -149,16 +152,16 @@ export async function startMachineEngine(
   client: ConsoleClient,
   deps: MachineDeps,
 ): Promise<MachineEngine> {
+  const { consolePort, ...console } = machineConsoleEndpoint(consoleUrl(stack.state), stack.consoleTls)
   const cargo = prepareMachineLane(stack, deps)
   const key = stackKey(stack.dir)
   const name = containerName(key)
   const port = stack.state.ports.machine
-  const console = consoleUrl(stack.state)
   const identity = await deployment(client)
   const token = await machineToken(client)
   const password = newEnginePassword()
   const runDir: ScratchDir = createScratchDirSync("machine-lane")
-  writeRunDir(runDir.path, machinePolicy({ consoleUrl: console, ...identity }))
+  writeRunDir(runDir.path, machinePolicy({ ...console, ...identity }))
   const logFile = join(stack.logDir, "machine-engine.log")
   clearLog(logFile)
   deps.docker.run(["rm", "-f", name])
@@ -170,7 +173,7 @@ export async function startMachineEngine(
       cargo,
       runDir: runDir.path,
       env: {
-        CONSOLE_PORT: String(stack.state.ports.console),
+        CONSOLE_PORT: String(consolePort),
         GATEWAY_PORT: String(stack.state.ports.gateway),
         ENGINE_PORT: String(port),
         CLOCK_OFFSET_MS: String(Math.max(0, Math.floor(stack.state.clockOffsetMs))),

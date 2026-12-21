@@ -11,6 +11,7 @@ mod pinned_tests;
 #[cfg(test)]
 pub(crate) mod test_support;
 #[cfg(test)]
+#[path = "outbound_tests.rs"]
 mod tests;
 
 use std::sync::{Arc, OnceLock};
@@ -19,7 +20,7 @@ use once_cell::sync::Lazy;
 
 use bypass::{Bypass, normalised_host};
 pub use pinned::{PinnedError, send_by_name, send_pinned};
-use trust::ExtraRoots;
+pub(crate) use trust::ExtraRoots;
 
 pub const PROXY_ENV: &str = "GATEWAY_OUTBOUND_PROXY";
 pub const NO_PROXY_ENV: &str = "GATEWAY_OUTBOUND_NO_PROXY";
@@ -36,11 +37,9 @@ const AMBIENT_PROXY_ENVS: [&str; 6] = [
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OutboundError {
-    #[error(
-        "{PROXY_ENV} must be an absolute http:// or https:// proxy URL such as http://proxy.internal:3128"
-    )]
+    #[error("{PROXY_ENV} must be an absolute proxy URL such as https://proxy.internal:8443")]
     ProxyUrlInvalid,
-    #[error("{PROXY_ENV} must use http:// or https://, not {0}://")]
+    #[error("{PROXY_ENV} requires https:// outside explicit development; refused scheme {0}")]
     ProxyScheme(String),
     #[error(
         "{PROXY_ENV} must name only the proxy host and port, without a path, query or fragment"
@@ -123,9 +122,14 @@ struct ProxyTarget {
 
 impl ProxyTarget {
     fn parse(raw: &str) -> Result<Self, OutboundError> {
+        Self::parse_with_policy(raw, gateway_core::transport_policy::development())
+    }
+
+    fn parse_with_policy(raw: &str, development: bool) -> Result<Self, OutboundError> {
         let url = reqwest::Url::parse(raw.trim()).map_err(|_| OutboundError::ProxyUrlInvalid)?;
         match url.scheme() {
-            "http" | "https" => {}
+            "https" => {}
+            "http" if development => {}
             other => return Err(OutboundError::ProxyScheme(other.chars().take(16).collect())),
         }
         if url.host_str().is_none_or(str::is_empty) || url.cannot_be_a_base() {
@@ -295,7 +299,9 @@ impl OutboundNetwork {
 
     fn with_trust(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
         self.inner.roots.certificates().iter().cloned().fold(
-            builder.user_agent(crate::gateway_identity::user_agent()),
+            builder
+                .user_agent(crate::gateway_identity::user_agent())
+                .https_only(!gateway_core::transport_policy::development()),
             reqwest::ClientBuilder::add_root_certificate,
         )
     }
@@ -305,7 +311,36 @@ impl OutboundNetwork {
     }
 
     pub fn configure(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
-        let builder = self.with_trust(builder.no_proxy());
+        self.with_proxy(self.with_trust(builder))
+    }
+
+    fn scoped_client_builder(&self) -> reqwest::ClientBuilder {
+        reqwest::Client::builder()
+            .user_agent(crate::gateway_identity::user_agent())
+            .tls_built_in_root_certs(false)
+            .https_only(!gateway_core::transport_policy::development())
+    }
+
+    pub fn client_builder_with_certificate(
+        &self,
+        certificate: reqwest::Certificate,
+    ) -> reqwest::ClientBuilder {
+        self.with_proxy(
+            self.scoped_client_builder()
+                .add_root_certificate(certificate),
+        )
+    }
+
+    pub(crate) fn client_builder_with_roots(&self, roots: &ExtraRoots) -> reqwest::ClientBuilder {
+        let builder = roots.certificates().iter().cloned().fold(
+            self.scoped_client_builder(),
+            reqwest::ClientBuilder::add_root_certificate,
+        );
+        self.with_proxy(builder)
+    }
+
+    fn with_proxy(&self, builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+        let builder = builder.no_proxy();
         match &self.inner.proxy {
             Some(proxy) => {
                 let inner = Arc::clone(&self.inner);
@@ -341,8 +376,12 @@ fn route_for(inner: &Inner, url: &reqwest::Url) -> Route {
 
 static INSTALLED: OnceLock<(OutboundNetwork, reqwest::Client)> = OnceLock::new();
 static UNCONFIGURED: Lazy<OutboundNetwork> = Lazy::new(OutboundNetwork::default);
-static UNCONFIGURED_CLIENT: Lazy<reqwest::Client> =
-    Lazy::new(|| UNCONFIGURED.client_builder().build().unwrap_or_default());
+static UNCONFIGURED_CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
+    UNCONFIGURED.client_builder().build().unwrap_or_else(|_| {
+        tracing::error!("could not construct the default verified TLS client");
+        std::process::exit(1)
+    })
+});
 
 pub fn install(network: OutboundNetwork) -> Result<(), OutboundError> {
     let client = network

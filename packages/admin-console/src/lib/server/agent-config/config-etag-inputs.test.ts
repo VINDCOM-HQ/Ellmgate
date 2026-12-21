@@ -167,13 +167,16 @@ const AUTH = {
 const LIVE_USAGE =
   "Usage limits carry live counters that change on every request; the heartbeat refreshes them and the gateway enforces the limit, so they must not move the ETag."
 
+const CALLER_DEPARTMENTS =
+  "The caller's departments are resolved per request in resolveConfigCaller, for usage limits and persona availability; the audience part of the ETag carries them, and the heartbeat refreshes the usage counters."
+
 const TENANT_DATA_KEY =
   "The tenant data key only unwraps the sealed audit fingerprint key; rotating it reseals the same key, so the body does not change."
 
 const READ_ONLY_BY_THE_BODY: Readonly<Record<string, string>> = {
   user: "The caller's own user row only identifies the subject; the role membership digest and the AGENTS.md subject digest cover what it selects.",
-  user_department_membership: LIVE_USAGE,
-  department: LIVE_USAGE,
+  user_department_membership: CALLER_DEPARTMENTS,
+  department: CALLER_DEPARTMENTS,
   token_usage_event: LIVE_USAGE,
   token_limit_reservation: LIVE_USAGE,
   audit_fingerprint_key:
@@ -262,6 +265,25 @@ describe("device config elevated execution", () => {
       boundTo: { subject: USER_ID, deviceKeyThumbprint: null },
     })
     expect(built.body.requiredEngineContract).toBe(ManagedConfigV2.ENGINE_CONTRACT)
+  })
+})
+
+describe("device config persona audience", () => {
+  test("the ETag moves when the caller's user, roles or departments change and holds when they do not", async () => {
+    const caller = await auditTrailCaller()
+    const etagFor = (audience: string) =>
+      computeAgentConfigEtag(TENANT_ID, caller.licenseCtx, caller.agentsMd, caller.auditRecording, "", audience)
+    const base = await etagFor(`audience:${USER_ID};roles:${ROLE_ID};departments:`)
+    expect(await etagFor(`audience:${USER_ID};roles:${ROLE_ID};departments:`)).toBe(base)
+    expect(await etagFor(`audience:${USER_ID};roles:${ROLE_ID};departments:d1`)).not.toBe(base)
+    expect(await etagFor(`audience:${USER_ID};roles:;departments:`)).not.toBe(base)
+    expect(await etagFor(`audience:other;roles:${ROLE_ID};departments:`)).not.toBe(base)
+  })
+
+  test("the device config route and the body build use the same audience part", async () => {
+    const caller = await auditTrailCaller()
+    const built = await buildManagedConfig({ ...caller, idpUserId: USER_ID, hostname: "build-01", seedDefaults: false })
+    expect(built.etag).toBe(caller.etag)
   })
 })
 

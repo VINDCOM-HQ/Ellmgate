@@ -4,7 +4,6 @@ import * as actualAuth from "#lib/server/auth.ts"
 import * as schema from "#schema"
 
 const TENANT = "a1000000-0000-4000-8000-000000000001"
-const PERSONA = "b1000000-0000-4000-8000-000000000001"
 const SKILL = "b1000000-0000-4000-8000-000000000002"
 const COMMAND = "b1000000-0000-4000-8000-000000000003"
 const PLUGIN = "b1000000-0000-4000-8000-000000000004"
@@ -86,14 +85,6 @@ mock.module("#lib/server/config-publisher.ts", () => ({
   ConfigPublisher: { publishConfigChanged: async (_tenantId: string, source: string) => state.published.push(source) },
 }))
 
-mock.module("#lib/server/persona-default-guard.ts", () => ({
-  PersonaDefaultGuard: { assertAllowed: async () => undefined },
-}))
-
-mock.module("#lib/server/assistant-persona.ts", () => ({
-  clearConsoleAssistantPersonaIfMatches: async () => undefined,
-}))
-
 mock.module("#lib/server/skill-name-conflict.ts", () => ({
   skillNameTaken: async () => state.skillNameTaken,
   isUniqueViolation: () => false,
@@ -160,23 +151,6 @@ const MANIFEST = {
   tools: [{ name: "current", description: "Current weather", request: { method: "GET", url: "https://weather.example/current" } }],
 }
 
-const PERSONA_ROW = {
-  id: PERSONA,
-  tenantId: TENANT,
-  name: "reviewer",
-  description: "Reviews code",
-  specialty: null,
-  mode: "subagent",
-  prompt: "Review carefully",
-  color: null,
-  hidden: false,
-  modelStrategy: "inherit",
-  model: null,
-  routingRules: [],
-  permission: {},
-  enabled: true,
-}
-
 const SERVER_ROW = {
   id: SERVER,
   tenantId: TENANT,
@@ -208,7 +182,6 @@ beforeEach(() => {
   state.published = []
   state.skillNameTaken = false
   state.rows = new Map<object, Row[]>([
-    [schema.agentPersonaTable, [PERSONA_ROW]],
     [schema.managedSkillTable, [{ id: SKILL, tenantId: TENANT, name: "lint", description: "Lints", content: "x", disabled: false }]],
     [schema.managedCommandTable, [{ id: COMMAND, tenantId: TENANT, name: "deploy", template: "go", description: null, agent: null, model: null, subtask: null }]],
     [
@@ -234,7 +207,6 @@ describe("registry and content restore targets", () => {
       "declarative-plugins",
       "mcp-servers",
       "mcp-servers.tools.approval",
-      "personas",
       "skills",
     ])
     expect(target("mcp-servers").secretFields).toEqual(["secrets", "headers", "tenantCredential", "env"])
@@ -245,23 +217,6 @@ describe("registry and content restore targets", () => {
   it("recreates only objects with no dependants and no unrecorded content", () => {
     const recreatable = registryContentRestoreTargets.filter((entry) => entry.recreate).map((entry) => entry.resource)
     expect(recreatable.sort()).toEqual(["agents-md.assignments.users", "commands", "declarative-plugins"])
-  })
-
-  it("restores a persona's settings through the edit route's checks and publishes the change", async () => {
-    const applied = await apply("personas", PERSONA, { enabled: false, mode: "primary", description: null })
-    expect(applied.after).toMatchObject({ enabled: false, mode: "primary", description: null })
-    expect(state.writes[0]?.values).toEqual({ enabled: false, mode: "primary", description: null })
-    await target("personas").publish(TENANT)
-    expect(state.published).toEqual(["personas"])
-  })
-
-  it("refuses persona values the current schema rejects", async () => {
-    expect(await refusal(apply("personas", PERSONA, { name: "Not Valid!" }))).toEqual({ status: 409, code: "restore_invalid" })
-    expect(await refusal(apply("personas", PERSONA, { modelStrategy: "fixed" }))).toEqual({
-      status: 409,
-      code: "restore_invalid",
-    })
-    expect(state.writes).toEqual([])
   })
 
   it("refuses a skill name another skill now holds", async () => {

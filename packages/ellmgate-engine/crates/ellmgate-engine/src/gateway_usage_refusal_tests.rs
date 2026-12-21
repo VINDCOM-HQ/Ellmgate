@@ -34,7 +34,7 @@ async fn spawn_reply(raw: String) -> String {
             let _ = stream.shutdown().await;
         }
     });
-    format!("http://{addr}")
+    crate::gateway_device::fixture_url(addr)
 }
 
 async fn first_event(raw: String) -> Option<GatewayEvent> {

@@ -1,0 +1,35 @@
+name: Linux native test dependencies
+description: Install DBus build dependencies and prepare the system certificate store for native transport tests
+runs:
+  using: composite
+  steps:
+    - name: Verify the Ubuntu native trust configuration
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ca-certificates libdbus-1-dev pkg-config
+        sudo chmod go-w /usr /usr/share /usr/share/ca-certificates /usr/share/ca-certificates/mozilla
+        sudo /usr/bin/python3 - <<'PY'
+        from pathlib import Path
+
+        config = Path("/etc/ca-certificates.conf")
+        certificates = Path("/usr/share/ca-certificates")
+        original = config.read_text(encoding="utf-8")
+        retained = []
+        for line in original.splitlines(keepends=True):
+            entry = line.strip()
+            if entry.startswith("!"):
+                name = Path(entry[1:])
+                if name.is_absolute() or ".." in name.parts or name.suffix != ".crt":
+                    raise ValueError(f"Invalid deselected CA path: {name}")
+                try:
+                    (certificates / name).lstat()
+                except FileNotFoundError:
+                    print(f"Removing a reference to a missing CA: {name}")
+                    continue
+            retained.append(line)
+        updated = "".join(retained)
+        if updated != original:
+            config.write_text(updated, encoding="utf-8")
+        PY
+        sudo update-ca-certificates --fresh

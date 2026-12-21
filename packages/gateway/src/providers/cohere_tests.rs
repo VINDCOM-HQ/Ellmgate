@@ -230,6 +230,7 @@ fn build_body_omits_tools_when_absent() {
 #[test]
 fn build_body_serializes_assistant_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -264,6 +265,7 @@ fn build_body_serializes_assistant_tool_calls() {
 #[test]
 fn build_body_keeps_assistant_text_alongside_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: "Let me check.".into(),
         tool_calls: Some(vec![ToolCall {
@@ -287,6 +289,7 @@ fn build_body_keeps_assistant_text_alongside_tool_calls() {
 #[test]
 fn build_body_translates_tool_result_turn() {
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "18C and sunny".into(),
         tool_calls: None,
@@ -364,4 +367,18 @@ fn parse_embeddings_response_defaults_tokens_when_absent() {
 fn parse_embeddings_response_rejects_missing_float() {
     let json = serde_json::json!({ "embeddings": { "int8": [[1]] } });
     assert!(serde_json::from_value::<CohereEmbeddingsReply>(json).is_err());
+}
+
+#[test]
+fn a_missing_tool_end_refuses_even_a_complete_message() {
+    let mut state = StreamState::default();
+    state.collect(parse(r#"{"type":"tool-call-start","index":0,"delta":{"message":{"tool_calls":[{"id":"call","function":{"name":"read","arguments":"{}"}}]}}}"#));
+    assert!(matches!(
+        state
+            .collect(parse(
+                r#"{"type":"message-end","delta":{"finish_reason":"complete"}}"#
+            ))
+            .as_slice(),
+        [Err(_)]
+    ));
 }

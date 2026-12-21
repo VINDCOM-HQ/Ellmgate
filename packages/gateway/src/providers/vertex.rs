@@ -116,6 +116,10 @@ impl VertexProvider {
 
 #[async_trait]
 impl ChatProvider for VertexProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -195,7 +199,7 @@ impl ChatProvider for VertexProvider {
                     continue;
                 }
                 match serde_json::from_str::<GeminiChunk>(data) {
-                    Ok(chunk) => {
+                    Ok(chunk) if chunk.unambiguous(data) => {
                         let events = state.collect(chunk);
                         for ev in events {
                             if tx.send(ev).await.is_err() {
@@ -203,8 +207,10 @@ impl ChatProvider for VertexProvider {
                             }
                         }
                     }
-                    Err(_) => {
+                    _ => {
                         debug!("vertex chunk could not be parsed");
+                        let _ = tx.send(Err(crate::client_tools::invalid_call())).await;
+                        return;
                     }
                 }
             }

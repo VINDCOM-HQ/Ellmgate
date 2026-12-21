@@ -2,6 +2,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
+pub(crate) const ISOLATED_MACHINE: bool =
+    cfg!(any(test, all(debug_assertions, ellmgate_test_machine)));
 pub(crate) const MAX_MACHINE_DOCUMENT_BYTES: u64 = 64 * 1024;
 pub(crate) const MACHINE_RECORD_FILE: &str = "enrollment-record.json";
 #[cfg(not(target_os = "windows"))]
@@ -40,6 +42,9 @@ pub(crate) fn machine_path(name: &str) -> Result<PathBuf, Rejected> {
 }
 
 pub(crate) fn read_machine_document(name: &str) -> Result<Option<Vec<u8>>, Rejected> {
+    if ISOLATED_MACHINE {
+        return Ok(None);
+    }
     read_protected(&machine_path(name)?)
 }
 
@@ -122,6 +127,18 @@ pub(crate) fn log_rejection(document: &'static str, rejected: &Rejected) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_engines_do_not_inherit_host_enrolment() {
+        assert!(matches!(
+            crate::enrollment::policy::read_unscoped_machine_policy(),
+            Ok(None)
+        ));
+        assert!(matches!(
+            read_machine_document(MACHINE_RECORD_FILE),
+            Ok(None)
+        ));
+    }
 
     #[test]
     fn machine_documents_live_in_an_administrator_location() {

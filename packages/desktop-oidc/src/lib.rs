@@ -6,6 +6,7 @@ pub mod loopback;
 pub mod refresh;
 pub mod refusal;
 pub mod remote;
+pub mod revoke;
 pub mod token_error;
 pub mod token_exchange;
 

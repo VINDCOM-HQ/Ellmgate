@@ -113,7 +113,7 @@
   [data-slot="prose-copy"] {
     position: absolute;
     top: 6px;
-    right: 6px;
+    inset-inline-end: 6px;
     z-index: 1;
     opacity: 0;
     transition: opacity 150ms ease;
@@ -135,6 +135,23 @@
 
   [data-component="prose-code"]:is(:hover, :focus-within) [data-slot="prose-copy"] {
     opacity: 1;
+  }
+
+  [data-component="prose-code"][data-terminal-action] {
+    pre {
+      padding-block-start: 42px;
+    }
+
+    [data-slot="prose-copy"] {
+      opacity: 1;
+    }
+
+    [data-slot="prose-run"] {
+      position: absolute;
+      top: 6px;
+      inset-inline-end: 38px;
+      z-index: 1;
+    }
   }
 
   table {

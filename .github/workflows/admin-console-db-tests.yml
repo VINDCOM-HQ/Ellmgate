@@ -51,11 +51,12 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      ELLMGATE_ENV: development
       DATABASE_URL: postgresql://test:test@localhost:5432/admin_console_test
       DB_TEST_ADMIN_URL: postgresql://test:test@localhost:5432/admin_console_test
       ADMIN_CONSOLE_DOTENV_DISABLED: "1"
       ADMIN_CONSOLE_URL: http://127.0.0.1:5173
-      GATEWAY_URL: http://127.0.0.1:8787
+      GATEWAY_URL: https://gateway.example.invalid
       REDIS_URL: redis://127.0.0.1:6379
       REQUIRE_REDIS_TLS: "false"
       SECURE_COOKIES: "false"
@@ -154,6 +155,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      ELLMGATE_ENV: development
       DATABASE_URL: postgresql://console:console@127.0.0.1:5432/admin_console_e2e_web_test
       ADMIN_CONSOLE_DOTENV_DISABLED: "1"
       REDIS_URL: redis://127.0.0.1:6379
@@ -163,7 +165,7 @@ jobs:
       GATEWAY_TO_CONSOLE_TOKEN: "ci-web-access-e2e-gateway-to-console-token"
       CONSOLE_TO_GATEWAY_TOKEN: "ci-web-access-e2e-console-to-gateway-token"
       ADMIN_CONSOLE_URL: http://127.0.0.1:5513
-      GATEWAY_URL: http://127.0.0.1:8787
+      GATEWAY_URL: https://gateway.example.invalid
       E2E_WIKI_FIXTURE: "1"
       PLAYWRIGHT_PORT: "5513"
       PLAYWRIGHT_BASE_URL: http://127.0.0.1:5513

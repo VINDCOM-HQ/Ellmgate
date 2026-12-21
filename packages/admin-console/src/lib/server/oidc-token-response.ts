@@ -9,6 +9,8 @@ import { generateOpaqueToken, storeRefreshToken, type RefreshData } from "./oidc
 import { OAUTH_NO_STORE, oauthErrorResponse } from "./oauth-error-response"
 import { env } from "#runtime-env"
 import { CONSOLE_SUBJECT_SPACE } from "#lib/server/subject-space.ts"
+import { resolveCallerPrincipal } from "#lib/server/principal-subject.ts"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export namespace TokenEndpoint {
   export type Grant = {
@@ -31,6 +33,11 @@ export namespace TokenEndpoint {
       { error: "access_denied", error_description: IdpRefusal.consoleReasonText(reason), reason },
       { status: 400, headers: OAUTH_NO_STORE },
     )
+  }
+
+  async function grantGroups(grant: Grant): Promise<string[]> {
+    const principal = await resolveCallerPrincipal(grant.tid, grant.sub)
+    return ReservedGroups.forSubject({ isOwner: principal.isOwner, externalGroups: grant.groups })
   }
 
   function includesOpenId(scope: string): boolean {
@@ -60,11 +67,12 @@ export namespace TokenEndpoint {
 
     const scope = grant.scope ?? LocalTokens.DEFAULT_SCOPE
     const credentialVersion = grant.credentialVersion ?? 0
+    const groups = await grantGroups(grant)
     const subject = {
       issuer: env().ADMIN_CONSOLE_URL,
       subject: grant.sub,
       tenantId: grant.tid,
-      groups: grant.groups,
+      groups,
       email: grant.email,
       clientId: grant.clientId,
       authTime: grant.authTime,
@@ -77,7 +85,7 @@ export namespace TokenEndpoint {
     const refreshData: RefreshData = {
       sub: grant.sub,
       tid: grant.tid,
-      groups: [...grant.groups],
+      groups,
       email: grant.email,
       clientId: grant.clientId,
       scope,

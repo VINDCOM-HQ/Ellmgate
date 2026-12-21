@@ -37,6 +37,8 @@ pub struct IntegrationKeyValidation {
     pub ip_allowlist: Vec<String>,
     pub mcp_server_names: Vec<String>,
     pub allow_client_declared_tools: bool,
+    #[serde(default)]
+    pub client_execution_rules: super::ClientExecutionRules,
     #[serde(default = "plants_canary_tokens_by_default")]
     pub plant_canary_tokens: bool,
 }
@@ -109,6 +111,8 @@ pub struct McpToolAllowlist {
     pub empty: bool,
     pub policy_version: String,
     pub allowlist_entries: Vec<String>,
+    #[serde(default)]
+    pub blocklist_entries: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

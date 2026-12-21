@@ -33,7 +33,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
     await noteConfigContract(request, signalContext(request, auth.tenantId, resolved.user?.id ?? null), hostname)
     if (ifNoneMatchHolds(request, resolved.etag)) return notModified(resolved.etag)
 
-    const { tenant, user, matchedRoles, licenseCtx, agentsMd, auditRecording, elevatedExecution } = resolved
+    const { tenant, user, matchedRoles, licenseCtx, agentsMd, auditRecording, elevatedExecution, departmentIds } =
+      resolved
     const config = await buildManagedConfig({
       tenant,
       user,
@@ -45,6 +46,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
       seedDefaults: false,
       auditRecording,
       elevatedExecution,
+      departmentIds,
     })
 
     const rawBody = JSON.stringify(config.body)

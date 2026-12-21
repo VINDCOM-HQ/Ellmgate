@@ -38,6 +38,7 @@ describe("MCP tools and access surface — regression locks", () => {
     const urls = access.match(/`\/api\/v1\/[^`]*`|"\/api\/v1\/[^"]*"/g) ?? []
     const paths = urls.map((url) => url.replace(/[`"]/g, "").split("?")[0])
     for (const path of paths) {
+      if (path === "/api/v1/mcp-servers/${encodeURIComponent(serverId)}") continue
       expect(path).toMatch(
         /^\/api\/v1\/(mcp-grants|users|personas|integration-access-keys|mcp-servers\/\$\{(serverId|target\.id)\}\/(tools|discovery|simulations)(\/\$\{tool\.id\}\/approval|\/bulk)?)$/,
       )

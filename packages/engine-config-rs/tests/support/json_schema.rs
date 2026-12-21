@@ -59,6 +59,29 @@ fn check(root: &Value, schema: &Value, instance: &Value, path: &str) -> Vec<Stri
     {
         found.push(format!("{path}: shorter than {min}"));
     }
+    if let (Some(max), Some(text)) = (
+        schema.get("maxLength").and_then(Value::as_u64),
+        instance.as_str(),
+    ) && (text.chars().count() as u64) > max
+    {
+        found.push(format!("{path}: longer than {max}"));
+    }
+    if let (Some(min), Some(number)) = (
+        schema.get("exclusiveMinimum").and_then(Value::as_f64),
+        instance.as_f64(),
+    ) && number <= min
+    {
+        found.push(format!("{path}: not above {min}"));
+    }
+    if let Some(options) = schema.get("oneOf").and_then(Value::as_array) {
+        let matching = options
+            .iter()
+            .filter(|option| check(root, option, instance, path).is_empty())
+            .count();
+        if matching != 1 {
+            found.push(format!("{path}: matches {matching} of oneOf"));
+        }
+    }
     if let (Some(pattern), Some(text)) = (
         schema.get("pattern").and_then(Value::as_str),
         instance.as_str(),
@@ -86,6 +109,11 @@ fn check(root: &Value, schema: &Value, instance: &Value, path: &str) -> Vec<Stri
         {
             found.push(format!("{path}: fewer than {min} items"));
         }
+        if let Some(max) = schema.get("maxItems").and_then(Value::as_u64)
+            && (items.len() as u64) > max
+        {
+            found.push(format!("{path}: more than {max} items"));
+        }
         if let Some(item_schema) = schema.get("items") {
             for (index, item) in items.iter().enumerate() {
                 found.extend(check(root, item_schema, item, &format!("{path}/{index}")));
@@ -94,6 +122,11 @@ fn check(root: &Value, schema: &Value, instance: &Value, path: &str) -> Vec<Stri
     }
     if let Some(object) = instance.as_object() {
         let properties = schema.get("properties").and_then(Value::as_object);
+        if let Some(max) = schema.get("maxProperties").and_then(Value::as_u64)
+            && (object.len() as u64) > max
+        {
+            found.push(format!("{path}: more than {max} members"));
+        }
         if let Some(required) = schema.get("required").and_then(Value::as_array) {
             for key in required.iter().filter_map(Value::as_str) {
                 if !object.contains_key(key) {

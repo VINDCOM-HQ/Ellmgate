@@ -65,6 +65,7 @@ pub struct ShareDialog {
     pub candidates: Vec<AudienceCandidate>,
     pub cursor: usize,
     pub selected: Vec<AudienceCandidate>,
+    pub include_sub_departments: bool,
     pub ttl_input: String,
     pub max_ttl_days: u32,
     pub preview: Option<SessionExportPreview>,
@@ -137,6 +138,7 @@ impl ShareDialog {
             candidates: Vec::new(),
             cursor: 0,
             selected: Vec::new(),
+            include_sub_departments: false,
             ttl_input: default_ttl.to_string(),
             max_ttl_days,
             preview: None,
@@ -163,6 +165,15 @@ impl ShareDialog {
             .parse::<u32>()
             .ok()
             .filter(|days| (1..=self.max_ttl_days).contains(days))
+    }
+
+    pub fn can_include_sub_departments(&self) -> bool {
+        self.rules.departments
+            && self.rules.include_sub_departments
+            && self
+                .selected
+                .iter()
+                .any(|entry| entry.kind == AudienceKind::Department)
     }
 
     pub fn is_selected(&self, candidate: &AudienceCandidate) -> bool {
@@ -224,6 +235,10 @@ impl ShareDialog {
                 }
                 ShareCommand::None
             }
+            KeyCode::Tab if self.can_include_sub_departments() => {
+                self.include_sub_departments = !self.include_sub_departments;
+                ShareCommand::None
+            }
             KeyCode::Char(' ') => {
                 self.toggle_cursor();
                 ShareCommand::None
@@ -260,6 +275,9 @@ impl ShareDialog {
         let Some(candidate) = self.candidates.get(self.cursor).cloned() else {
             return;
         };
+        if candidate.kind == AudienceKind::Department {
+            self.include_sub_departments = false;
+        }
         if self.is_selected(&candidate) {
             self.selected
                 .retain(|chosen| !(chosen.kind == candidate.kind && chosen.id == candidate.id));
@@ -388,7 +406,8 @@ impl ShareDialog {
                 .into_iter()
                 .map(|id| DepartmentAudience {
                     id,
-                    include_sub_departments: self.rules.include_sub_departments,
+                    include_sub_departments: self.rules.include_sub_departments
+                        && self.include_sub_departments,
                 })
                 .collect(),
         )
@@ -415,6 +434,9 @@ impl ShareDialog {
         match result {
             Ok(search) => {
                 self.rules = search.audience;
+                if !self.can_include_sub_departments() {
+                    self.include_sub_departments = false;
+                }
                 self.candidates = candidates_from_search(&search);
                 self.cursor = self.cursor.min(self.candidates.len().saturating_sub(1));
             }

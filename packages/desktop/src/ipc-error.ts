@@ -15,6 +15,10 @@ export const IPC_ERROR_CODES = [
   "sandbox_unavailable",
   "autostart_unavailable",
   "window_unavailable",
+  "preview_address_invalid",
+  "preview_unavailable",
+  "terminal_unavailable",
+  "terminal_restricted",
 ] as const satisfies readonly GeneratedIpcErrorCode[]
 
 export const IpcErrorCode = z.enum(IPC_ERROR_CODES)

@@ -126,7 +126,10 @@ fn function_call_emits_tool_call_with_json_string_args() {
             name,
             arguments,
         }) => {
-            assert_eq!(id, "call_1");
+            assert!(
+                id.strip_prefix("call_")
+                    .is_some_and(|raw| uuid::Uuid::parse_str(raw).is_ok())
+            );
             assert_eq!(name, "get_weather");
             assert_eq!(arguments, r#"{"city":"Perth"}"#);
         }
@@ -193,8 +196,21 @@ fn thought_part_emits_reasoning() {
 fn maps_finish_reasons() {
     assert_eq!(map_finish_reason("STOP"), "stop");
     assert_eq!(map_finish_reason("MAX_TOKENS"), "length");
-    assert_eq!(map_finish_reason("SAFETY"), "stop");
-    assert_eq!(map_finish_reason("RECITATION"), "stop");
+    for reason in [
+        "SAFETY",
+        "RECITATION",
+        "LANGUAGE",
+        "ESCALATION",
+        "PUP_LIMITED_DISABLED",
+        "BLOCKLIST",
+        "PROHIBITED_CONTENT",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_RECITATION",
+        "IMAGE_PROHIBITED_CONTENT",
+    ] {
+        assert_eq!(map_finish_reason(reason), "content_filter");
+    }
     assert_eq!(map_finish_reason("SOMETHING_NEW"), "stop");
 }
 
@@ -264,6 +280,7 @@ fn build_body_omits_tools_when_absent() {
 #[test]
 fn build_body_translates_assistant_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -298,6 +315,7 @@ fn build_body_translates_assistant_tool_calls() {
 #[test]
 fn build_body_translates_tool_result_to_function_response() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -312,6 +330,7 @@ fn build_body_translates_tool_result_to_function_response() {
         attachments: Vec::new(),
     };
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "18C and sunny".into(),
         tool_calls: None,
@@ -331,6 +350,7 @@ fn build_body_translates_tool_result_to_function_response() {
 #[test]
 fn build_body_tool_result_json_content_passthrough() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -345,6 +365,7 @@ fn build_body_tool_result_json_content_passthrough() {
         attachments: Vec::new(),
     };
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: r#"{"temp":18,"sky":"clear"}"#.into(),
         tool_calls: None,
@@ -596,11 +617,13 @@ fn carried_image(name: &str) -> crate::providers::Attachment {
 fn carried_conversation() -> Vec<ChatMessage> {
     vec![
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("earlier-image")],
             ..ChatMessage::text(MessageRole::User, "first question".into())
         },
         ChatMessage::text(MessageRole::Assistant, "first answer".into()),
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("latest-image")],
             ..ChatMessage::text(MessageRole::User, "second question".into())
         },
@@ -635,4 +658,13 @@ fn every_user_message_carries_its_own_attachments() {
     };
     let body = build_body(&request).expect("body");
     assert_each_image_follows_its_own_question(&body);
+}
+
+#[test]
+fn a_truncated_candidate_cannot_promote_a_call_to_success() {
+    let raw = r#"{"candidates":[{"content":{"parts":[{"functionCall":{"name":"read","args":{}}}]},"finishReason":"MAX_TOKENS"}]}"#;
+    assert!(matches!(
+        StreamState::default().collect(parse(raw)).as_slice(),
+        [Err(_)]
+    ));
 }

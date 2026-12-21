@@ -1,7 +1,5 @@
 import { test, expect, describe } from "bun:test"
-import "./support/memory-keystore"
-
-const { BrandingLoader } = await import("@vindcom/platform-core/branding/branding-loader")
+import { BrandingLoader } from "@vindcom/platform-core/branding/branding-loader"
 
 describe("BrandingLoader", () => {
   test("getAppName returns Ellmgate", () => {

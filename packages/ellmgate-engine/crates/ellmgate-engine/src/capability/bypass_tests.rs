@@ -120,7 +120,16 @@ fn short_flag_clusters_and_risky_configuration() {
         "git -c clean.requireForce=false clean -dx",
         Capability::FileDelete
     ));
-    assert!(analysed(Dialect::Posix, "git -c alias.x='!rm -rf ~/x' x").indeterminate);
+    assert!(has(
+        Dialect::Posix,
+        "git -c alias.x='!rm -rf ~/x' x",
+        Capability::ArbitraryCode
+    ));
+    assert!(has(
+        Dialect::Posix,
+        "git -c alias.x='!rm -rf ~/x' x",
+        Capability::FileDelete
+    ));
     assert!(!analysed(Dialect::Posix, "git -c user.name=bot commit -m x").indeterminate);
     for command in [
         "perl -le 'unlink q(x)'",
@@ -246,5 +255,23 @@ async fn a_command_that_cannot_be_understood_asks_wherever_the_plain_command_wou
         &ruleset,
     )
     .await;
-    assert!(outcome.prompted().is_some(), "{outcome:?}");
+    let plain = settle(
+        "bypass-opaque-plain",
+        "/bin/bash",
+        "bash",
+        json!({ "command": "rm -rf ~" }),
+        &ruleset,
+    )
+    .await;
+    assert!(plain.denied(), "{plain:?}");
+    assert!(outcome.denied(), "{outcome:?}");
+    let opaque = settle(
+        "bypass-opaque-substitution",
+        "/bin/bash",
+        "bash",
+        json!({ "command": "$(printf rm) -rf build" }),
+        &ruleset,
+    )
+    .await;
+    assert!(opaque.prompted().is_some() || opaque.denied(), "{opaque:?}");
 }

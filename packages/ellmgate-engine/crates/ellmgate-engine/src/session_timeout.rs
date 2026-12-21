@@ -138,6 +138,18 @@ fn restored(store: &SecureStore, console: &AdminConsole) -> Tracker {
     Tracker::restore(store, &console_key(console), bound.as_deref())
 }
 
+pub(crate) fn forget_console(store: &SecureStore, console: &AdminConsole) -> anyhow::Result<()> {
+    let key = console_key(console);
+    store.remove(&[sink::RECORD_NAMESPACE, &key])?;
+    store.remove(&[sink::POLICY_NAMESPACE, &key])?;
+    with_tracker(|current| {
+        if current.console_key() == Some(key.as_str()) {
+            *current = Tracker::default();
+        }
+    });
+    Ok(())
+}
+
 pub(crate) fn restore(console: &AdminConsole) {
     let Some(store) = store() else {
         return;

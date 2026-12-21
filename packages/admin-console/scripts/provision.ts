@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 import { ensureDatabase, runMigrationChains } from "./run-migrations"
 import { consoleMigrationChains } from "./enterprise-console-migrations"
@@ -16,7 +17,7 @@ if (!DATABASE_URL) {
 
 await ensureDatabase(DATABASE_URL)
 
-const client = postgres(DATABASE_URL, { max: 1 })
+const client = postgres(DATABASE_URL, { max: 1, ...postgresTlsOptions(DATABASE_URL) })
 
 try {
   await runMigrationChains(client, await consoleMigrationChains(APP_ROOT), {

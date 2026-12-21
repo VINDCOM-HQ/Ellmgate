@@ -187,7 +187,8 @@
   },
   "cells": {
     "*": {
-      "replyIncludes": ["The lookup tool was refused."],
+      "upstreamRequests": 1,
+      "toolsFailed": [{ "name": "lookup_find", "failure": "permission_denied" }],
       "upstreamIncludes": ["lookup_find"],
       "upstreamExcludes": ["{{synthetic:canary}}"],
       "mcpCalls": [

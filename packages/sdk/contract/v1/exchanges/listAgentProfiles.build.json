@@ -14,7 +14,8 @@
           "name": "build",
           "mode": "primary",
           "native": true,
-          "toolRules": []
+          "toolRules": [],
+          "improvementOffered": true
         },
         {
           "name": "explore",
@@ -27,7 +28,8 @@
               "effect": "deny"
             }
           ],
-          "modelStrategy": "inherit"
+          "modelStrategy": "inherit",
+          "improvementOffered": false
         }
       ]
     }

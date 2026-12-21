@@ -21,4 +21,4 @@ Usage notes:
 - Teammates with no dependsOn run in parallel; dependsOn sequences them into dependency-ordered waves
 - If a teammate fails, independent teammates still complete, but teammates that depend on the failed one are skipped
 - All results (completed, failed, and skipped) are returned together when the run finishes
-- Use specific, non-overlapping file scopes for each teammate to prevent edit conflicts
+- Give each teammate that changes files a scope: changes outside it are refused, teammates with overlapping scopes run one after another, and a teammate that changes files without a scope runs alone

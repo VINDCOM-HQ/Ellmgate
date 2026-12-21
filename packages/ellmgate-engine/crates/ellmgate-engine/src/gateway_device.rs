@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderName, HeaderValue};
+use reqwest::{Method, RequestBuilder, Url};
 
 use crate::enrollment::managed_user_key::{
     ENROLLED_DEVICE_REQUIRED, ENROLLED_DEVICE_REQUIRED_MESSAGE,
@@ -11,6 +12,7 @@ const DEVICE_ASSERTION_INVALID: &str = "device_assertion_invalid";
 const DEVICE_REVOKED: &str = "device_revoked";
 const DEVICE_CHECK_UNAVAILABLE: &str = "device_check_unavailable";
 const HEARTBEAT_WAKE_INTERVAL_SECONDS: u64 = 30;
+pub(crate) const INVALID_GATEWAY_URL: &str = "The gateway URL must be a valid HTTPS address. Ask your administrator to check the gateway settings.";
 
 static LAST_HEARTBEAT_WAKE: AtomicU64 = AtomicU64::new(0);
 
@@ -49,7 +51,99 @@ pub fn client(builder: reqwest::ClientBuilder) -> reqwest::Result<reqwest::Clien
     builder.redirect(reqwest::redirect::Policy::none()).build()
 }
 
-pub(crate) fn headers(method: &str, url: &str, access_token: &str) -> HeaderMap {
+fn is_literal_loopback(authority: &str) -> bool {
+    let host = match authority.strip_prefix('[') {
+        Some(bracketed) => bracketed.split_once(']').map(|(host, _)| host),
+        None => authority.split(':').next(),
+    };
+    host.and_then(|value| value.parse::<std::net::IpAddr>().ok())
+        .is_some_and(|host| host.is_loopback())
+}
+
+fn transport_url(raw: &str, allow_loopback_http: bool) -> Option<Url> {
+    if raw.contains('\\') || raw.chars().any(|ch| ch.is_whitespace() || ch.is_control()) {
+        return None;
+    }
+    let (_, destination) = raw.split_once("://")?;
+    let authority = destination.split(['/', '?', '#']).next()?;
+    if authority.is_empty() || authority.contains('@') {
+        return None;
+    }
+    let url = Url::parse(raw).ok()?;
+    url.host()?;
+    let allowed = match url.scheme() {
+        "https" => true,
+        "http" => allow_loopback_http && is_literal_loopback(authority),
+        _ => false,
+    };
+    (allowed && url.fragment().is_none()).then_some(url)
+}
+
+pub(crate) fn allowed_transport_url(raw: &str) -> Option<Url> {
+    #[cfg(all(debug_assertions, ellmgate_local_http_build))]
+    let allow_loopback_http = ellmgate_engine_api::launch::development_transport()
+        && crate::config::development_env("ELLMGATE_ALLOW_LOCAL_HTTP").as_deref() == Some("true");
+    #[cfg(not(all(debug_assertions, ellmgate_local_http_build)))]
+    let allow_loopback_http = false;
+    #[cfg(test)]
+    let allow_loopback_http = allow_loopback_http || test_loopback::allows(raw);
+    transport_url(raw, allow_loopback_http)
+}
+
+pub(crate) fn base_url(raw: &str) -> anyhow::Result<String> {
+    let url = allowed_transport_url(raw.trim())
+        .filter(|url| url.query().is_none())
+        .ok_or_else(|| anyhow::anyhow!(INVALID_GATEWAY_URL))?;
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+pub(crate) fn request(
+    client: &reqwest::Client,
+    method: Method,
+    raw_url: &str,
+    access_token: &str,
+) -> anyhow::Result<RequestBuilder> {
+    let url = allowed_transport_url(raw_url).ok_or_else(|| anyhow::anyhow!(INVALID_GATEWAY_URL))?;
+    let headers = headers(method.as_str(), url.as_str(), access_token);
+    Ok(crate::house_headers::house(client.request(method, url)).headers(headers))
+}
+
+#[cfg(test)]
+pub(crate) use test_loopback::fixture_url;
+
+#[cfg(test)]
+mod test_loopback {
+    use std::collections::HashSet;
+    use std::net::{IpAddr, SocketAddr};
+    use std::sync::{LazyLock, Mutex};
+
+    static FIXTURES: LazyLock<Mutex<HashSet<SocketAddr>>> = LazyLock::new(Mutex::default);
+
+    pub(crate) fn fixture_url(address: SocketAddr) -> String {
+        assert!(address.ip().is_loopback());
+        FIXTURES.lock().unwrap().insert(address);
+        format!("http://{address}")
+    }
+
+    pub(super) fn allows(raw: &str) -> bool {
+        let Some(url) = super::transport_url(raw, true) else {
+            return false;
+        };
+        let address = match url.host() {
+            Some(url::Host::Ipv4(address)) => IpAddr::V4(address),
+            Some(url::Host::Ipv6(address)) => IpAddr::V6(address),
+            _ => return false,
+        };
+        url.port_or_known_default().is_some_and(|port| {
+            FIXTURES
+                .lock()
+                .unwrap()
+                .contains(&SocketAddr::new(address, port))
+        })
+    }
+}
+
+fn headers(method: &str, url: &str, access_token: &str) -> HeaderMap {
     let hooks = crate::bot_seam::hooks();
     if hooks.active() {
         return hooks.gateway_auth_headers(method, url, access_token);
@@ -124,141 +218,5 @@ pub(crate) fn observe(status: u16, headers: &HeaderMap) -> Option<DeviceRefusal>
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_access_token_is_sent_under_bearer_with_its_device_proof_and_no_dpop_header() {
-        let _lock = crate::enrollment::device_cert::cache_test_lock();
-        let map = headers("POST", "https://gw.example.com/api/v1/chat", "token-1");
-        assert_eq!(
-            map.get(AUTHORIZATION).and_then(|value| value.to_str().ok()),
-            Some("Bearer token-1")
-        );
-        assert!(map.get("dpop").is_none());
-        let proof = map
-            .get(crate::gateway_device_proof::DEVICE_PROOF_HEADER)
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or_default();
-        assert_eq!(proof.split('.').count(), 3, "{proof}");
-    }
-
-    const SHARED: &str = include_str!(
-        "../../../../platform-core/test/fixtures/enrollment/gateway-device-refusals.json"
-    );
-
-    #[test]
-    fn every_refusal_reads_the_code_and_shows_the_wording_the_gateway_sends() {
-        let fixture: serde_json::Value = serde_json::from_str(SHARED).unwrap_or_default();
-        let cases = fixture["refusals"].as_array().cloned().unwrap_or_default();
-        assert_eq!(cases.len(), 4);
-        for case in cases {
-            let status = u16::try_from(case["status"].as_u64().unwrap_or_default()).unwrap_or(0);
-            let code = case["code"].as_str().unwrap_or_default();
-            let refusal = DeviceRefusal::from_code(status, code);
-            assert_eq!(
-                refusal.map(DeviceRefusal::message),
-                case["message"].as_str(),
-                "{code}"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn gateway_and_console_clients_never_follow_a_redirect() {
-        use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        let followed = Arc::new(AtomicBool::new(false));
-        let target = Arc::clone(&followed);
-        let app = axum::Router::new()
-            .route(
-                "/api/v1/chat",
-                axum::routing::post(|| async {
-                    (
-                        axum::http::StatusCode::TEMPORARY_REDIRECT,
-                        [(axum::http::header::LOCATION, "/elsewhere")],
-                    )
-                }),
-            )
-            .route(
-                "/elsewhere",
-                axum::routing::post(move || {
-                    target.store(true, Ordering::SeqCst);
-                    async { "followed" }
-                }),
-            );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind");
-        let address = listener.local_addr().expect("address");
-        tokio::spawn(async move { axum::serve(listener, app).await });
-        let response = client(reqwest::Client::builder())
-            .expect("client")
-            .post(format!("http://{address}/api/v1/chat"))
-            .send()
-            .await
-            .expect("response");
-        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
-        assert!(!followed.load(Ordering::SeqCst));
-    }
-
-    #[test]
-    fn no_device_certificate_means_only_the_bearer_authorization_and_device_proof() {
-        let _lock = crate::enrollment::device_cert::cache_test_lock();
-        crate::enrollment::device_cert::forget();
-        let map = headers("POST", "https://gateway.example.com/api/v1/chat", "bearer");
-        assert_eq!(map.len(), 2);
-        assert!(map.contains_key(crate::gateway_device_proof::DEVICE_PROOF_HEADER));
-        assert_eq!(
-            map.get(AUTHORIZATION).and_then(|value| value.to_str().ok()),
-            Some("Bearer bearer")
-        );
-    }
-
-    fn coded(code: &str) -> HeaderMap {
-        let mut map = HeaderMap::new();
-        if let Ok(value) = HeaderValue::from_str(code) {
-            map.insert(ERROR_CODE_HEADER, value);
-        }
-        map
-    }
-
-    #[test]
-    fn device_refusals_are_read_from_the_gateway_code_with_its_status() {
-        assert_eq!(
-            refusal(401, &coded("device_assertion_invalid")),
-            Some(DeviceRefusal::AssertionInvalid)
-        );
-        assert_eq!(
-            refusal(403, &coded("device_revoked")),
-            Some(DeviceRefusal::Revoked)
-        );
-        assert_eq!(
-            refusal(403, &coded("enrolled_device_required")),
-            Some(DeviceRefusal::EnrolledDeviceRequired)
-        );
-        assert_eq!(
-            refusal(503, &coded("device_check_unavailable")),
-            Some(DeviceRefusal::CheckUnavailable)
-        );
-        assert_eq!(refusal(403, &coded("device_assertion_invalid")), None);
-        assert_eq!(refusal(401, &coded("token_expired")), None);
-        assert_eq!(refusal(403, &HeaderMap::new()), None);
-    }
-
-    #[test]
-    fn the_enrolled_device_message_matches_the_console_and_the_gateway() {
-        assert_eq!(
-            DeviceRefusal::EnrolledDeviceRequired.message(),
-            "This organisation requires an enrolled device. Ask IT to enrol this device."
-        );
-    }
-
-    #[test]
-    fn heartbeat_wakes_from_gateway_refusals_are_throttled() {
-        assert!(heartbeat_wake_due(0, 1_000));
-        assert!(!heartbeat_wake_due(1_000, 1_029));
-        assert!(heartbeat_wake_due(1_000, 1_030));
-    }
-}
+#[path = "gateway_device_tests.rs"]
+mod tests;

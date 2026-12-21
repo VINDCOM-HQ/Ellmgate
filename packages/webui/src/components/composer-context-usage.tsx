@@ -57,7 +57,7 @@ export function ComposerContextUsage(props: ComposerContextUsageProps) {
           </div>
         </WebuiMessageActionTooltip>
         <Show when={props.onSummarize}>
-          <WebuiMessageActionTooltip label="Summarize conversation to free context" placement="top">
+          <WebuiMessageActionTooltip label="Keep the last four messages on this branch. Earlier messages are replaced by a summary, and their attachments and other branches from them are removed." placement="top">
             <button
               type="button"
               class="webui-composer-context-usage__summarize rounded-full border border-border px-2.5 py-1 text-11-medium text-muted-foreground transition-colors hover:bg-[color:var(--webui-hover-subtle)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"

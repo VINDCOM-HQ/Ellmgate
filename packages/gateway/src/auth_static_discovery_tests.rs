@@ -80,6 +80,7 @@ fn static_verifier(server: &IssuerServer, issuer: Option<&str>) -> JwtVerifier {
         audience: Some("agent-client".to_string()),
         additional_audiences: vec!["webui-client".to_string()],
         identity: issuer.map_or_else(IdentityClaimConfig::default, identity),
+        access_token_profile: Default::default(),
     })
     .expect("verifier")
 }
@@ -100,6 +101,25 @@ async fn the_static_constructor_accepts_only_its_configured_issuer() {
             .verify(&mint(&key, &claims(LOCAL_ISSUER, "agent-client")))
             .await,
     );
+}
+
+#[tokio::test]
+async fn api_verifier_requires_an_access_token_profile() {
+    let key = test_key("profile-1");
+    let server = issuer_server(&key, DiscoveryAnswer::Honest).await;
+    let verifier = static_verifier(&server, Some(&server.issuer));
+    let claims = claims(&server.issuer, "agent-client");
+    assert!(verifier.verify(&mint(&key, &claims)).await.is_ok());
+    assert_unauthenticated(
+        verifier
+            .verify(&mint_typed(&key, &claims, Some("JWT")))
+            .await,
+    );
+    let mut missing_issued_at = claims;
+    let fields = missing_issued_at.as_object_mut().expect("JWT claims");
+    let issued_at = fields.remove("iat").expect("issued-at claim");
+    fields.insert("nbf".to_string(), issued_at);
+    assert_unauthenticated(verifier.verify(&mint(&key, &missing_issued_at)).await);
 }
 
 #[tokio::test]

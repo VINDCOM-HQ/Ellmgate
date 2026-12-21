@@ -47,7 +47,7 @@ async fn managed_plugin_dispatch_uses_current_runtime_bearer_and_observes_remova
     std::fs::create_dir_all(&root).unwrap();
     let fixture = ManagedFixture { root, server };
     let mut config = json!({
-        "gateway":{"enabled":true,"url":format!("http://{address}")},
+        "gateway":{"enabled":true,"url":crate::gateway_device::fixture_url(address)},
         "declarativePlugins":[{"manifest":{
             "apiVersion":"ellmgate.plugin/v1","name":"review-plugin","description":"Fixture",
             "tools":[{"name":"echo","description":"Echo","input":{"text":{"type":"string","required":true}},"transform":{"output":"local-output-must-not-run"}}]

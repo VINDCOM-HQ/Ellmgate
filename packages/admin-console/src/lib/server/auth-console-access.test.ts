@@ -34,7 +34,10 @@ mock.module("./auth-mode", () => ({
   ssoEnvConfigured: () => false,
   assertLocalAuthAllowed: () => {},
 }))
-mock.module("./principal-subject", () => ({ resolveIdpSubjectForPrincipal: async () => "local:member@example.test" }))
+mock.module("./principal-subject", () => ({
+  resolveIdpSubjectForPrincipal: async () => "local:member@example.test",
+  resolveCallerPrincipal: async () => ({ subjectId: "local:member@example.test", isOwner: false }),
+}))
 mock.module("./local-issuer-tokens", () => ({
   LocalTokens: {
     verifyAccessToken: async () => ({

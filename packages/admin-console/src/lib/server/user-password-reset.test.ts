@@ -177,6 +177,18 @@ describe("resetUserPassword", () => {
     expect(roleLookups[0]).toMatchObject({ groups: ["engineering"] })
   })
 
+  it("combines the owner flag with the owner's group snapshot, dropping reserved names from the snapshot", async () => {
+    users = [row({ id: OWNER_ID, isOwner: true, idpGroupsSnapshot: ["engineering", "local_admin_group"] })]
+    await refusal(reset(OWNER_ID))
+    expect(roleLookups[0]).toMatchObject({ groups: ["local_admin_group", "engineering"] })
+  })
+
+  it("never resolves the owner group from a non-owner's identity provider snapshot", async () => {
+    users = [row({ id: TARGET_ID, idpGroupsSnapshot: ["local_admin_group", "LOCAL_ADMIN_GROUP", "engineering"] })]
+    await reset(TARGET_ID)
+    expect(roleLookups[0]).toMatchObject({ groups: ["engineering"] })
+  })
+
   it("reports when some sessions or refresh tokens could not be revoked", async () => {
     revocationCounts = { sessionsRevoked: null, refreshTokensRevoked: 1 }
     const outcome = await reset(TARGET_ID)

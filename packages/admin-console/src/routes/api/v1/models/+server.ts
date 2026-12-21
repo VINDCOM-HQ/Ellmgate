@@ -8,6 +8,7 @@ import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.t
 import { validateProviderConfig } from "#lib/server/llm-config-validator.ts"
 import { getEffectiveLicenseContext } from "#lib/server/license-features.ts"
 import { assertModelWriteAllowed } from "#lib/server/license-models-guard.ts"
+import { EditionLimitGuard } from "#lib/server/edition-limit-guard.ts"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { LlmConfig, ModelTypeSchema, inferModelTypeFromModelId } from "@vindcom/platform-core/schemas/llm-config"
 import { ModelPricing } from "@vindcom/platform-core/schemas/model-pricing"
@@ -75,20 +76,24 @@ export const POST: RequestHandler = async ({ request }) => {
           ? await encryptTenantField(body.providerConfig, auth.tenantId, "llm_config.provider_config")
           : null
 
-      const [model] = await db()
-        .insert(llmConfigTable)
-        .values({
-          tenantId: auth.tenantId,
-          providerId: body.providerId,
-          modelId: body.modelId,
-          modelType: body.modelType ?? inferModelTypeFromModelId(body.modelId),
-          enabled: body.enabled,
-          providerConfigEnc,
-          allowedRoleIds: body.allowedRoleIds,
-          pricing: body.pricing ?? null,
-          modelOptions: body.modelOptions,
-        })
-        .returning()
+      const model = await db().transaction(async (tx) => {
+        await EditionLimitGuard.assertCanAdd(tx, auth.tenantId, "models", [body.modelId])
+        const [inserted] = await tx
+          .insert(llmConfigTable)
+          .values({
+            tenantId: auth.tenantId,
+            providerId: body.providerId,
+            modelId: body.modelId,
+            modelType: body.modelType ?? inferModelTypeFromModelId(body.modelId),
+            enabled: body.enabled,
+            providerConfigEnc,
+            allowedRoleIds: body.allowedRoleIds,
+            pricing: body.pricing ?? null,
+            modelOptions: body.modelOptions,
+          })
+          .returning()
+        return inserted
+      })
 
       await recordConsoleChange(auth, request, 201, { resourceId: model.id, before: null, after: model })
       ConfigPublisher.publishConfigChanged(auth.tenantId, "models")

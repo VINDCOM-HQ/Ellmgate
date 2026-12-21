@@ -78,7 +78,7 @@ describe("POST /api/v1/updates/dismissal", () => {
   })
 
   it("answers 400 to a version that is empty or too long", async () => {
-    for (const version of ["", "1".repeat(33)]) {
+    for (const version of ["", "1".repeat(65)]) {
       expect((await dismiss({ component: "tui", version })).status).toBe(400)
     }
     expect(fake.writes).toHaveLength(0)

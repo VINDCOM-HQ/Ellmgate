@@ -6,7 +6,7 @@ const SRC_DIR = join(import.meta.dir, "..", "..")
 const ROUTES_DIR = join(SRC_DIR, "routes")
 
 const AUDIT_CALL =
-  /\bauditLog\w*\(|\bauditTrailTable\b|\bauditAuthEvent\(|\brecordConsoleChange(?:Atomically)?\(|\brecordAuditEntryChange\(|\bconsoleChangeSink\(/
+  /\bauditLog\w*\(|\bauditTrailTable\b|\bauditAuthEvent\(|\brecordConsoleChange(?:Atomically)?\(|\brecordCredentialChange\(|\brecordAuditEntryChange\(|\bconsoleChangeSink\(/
 
 const MUTATING_EXPORT =
   /export\s+(?:const|let|async\s+function|function)\s+(?:POST|PUT|PATCH|DELETE)\b|export\s*\{[^}]*\b(?:POST|PUT|PATCH|DELETE)\b[^}]*\}/
@@ -77,6 +77,8 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "internal/v1/gateway/request-logs/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/trace-spans/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/integration-access-keys/validations/+server.ts": GATEWAY_HOT_PATH,
+  "internal/v1/gateway/integration-access-keys/[keyId]/observed-client-tools/+server.ts":
+    "bounded integration tool-name observations only, with no changes to credential, configuration or policy",
   "internal/v1/gateway/integration-access-keys/[keyId]/budget-reservations/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/integration-access-keys/[keyId]/budget-settlements/+server.ts": GATEWAY_HOT_PATH,
   "internal/v1/gateway/mcp-servers/resolutions/+server.ts": GATEWAY_HOT_PATH,

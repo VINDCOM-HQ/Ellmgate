@@ -33,7 +33,7 @@ function DesktopNav(props: Pick<FrameProps, "hover" | "sidebar">) {
       aria-label={navLabel()}
       data-component="nav-rail-desktop"
       class="relative hidden shrink-0 xl:block"
-      classList={{ "border-r border-border/60": panel.opened() }}
+      
       style={{ width: desktopSidebarWidth(panel.opened(), panel.width()) }}
       ref={(el) => props.hover.setNav(el)}
       onMouseEnter={props.hover.onNavEnter}
@@ -73,7 +73,7 @@ function MobileNav(props: Pick<FrameProps, "sidebar">) {
       <nav
         aria-label={navLabel()}
         data-component="nav-rail-mobile"
-        class="@container fixed top-10 bottom-0 left-0 z-50 w-72 bg-background transition-transform duration-200 ease-out"
+        class="@container fixed top-10 bottom-0 left-0 z-50 w-72 bg-frame shadow-overlay transition-transform duration-200 ease-out"
         classList={{ "translate-x-0": shown(), "-translate-x-full": !shown() }}
         onClick={(event) => event.stopPropagation()}
       >
@@ -90,8 +90,10 @@ export function SidebarFrame(props: FrameProps) {
       <DesktopNav hover={props.hover} sidebar={props.sidebar} />
       <MobileNav sidebar={props.sidebar} />
       <main
-        class="flex size-full flex-col items-start overflow-x-hidden border-t border-border contain-strict"
-        classList={{ "xl:rounded-tl-sm xl:border-l": !panel.opened() }}
+        data-component="app-panel"
+        data-sidebar={panel.opened() ? "open" : "closed"}
+        class="app-panel flex min-w-0 flex-1 flex-col items-start overflow-hidden contain-strict"
+        classList={{ "xl:ml-1.5": !panel.opened() }}
       >
         <Show when={props.ready} fallback={<div class="size-full" />}>
           {props.children}

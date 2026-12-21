@@ -50,6 +50,7 @@ fn providers() -> ProviderRegistry {
 
 fn caller() -> CallerMeta {
     CallerMeta {
+        include_assistant_message_id: false,
         ip: Some("203.0.113.9".into()),
         user_agent: Some("model-availability-test".into()),
         trace: None,

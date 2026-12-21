@@ -5,9 +5,11 @@ import {
   detectPopoverTrigger,
   hasOnlyEmptyText,
   historyKeyAllowed,
+  improveShown,
   mentionStart,
   orderedTabPaths,
   primaryAction,
+  sessionTopLevel,
   workspaceLabel,
 } from "./composer-rules"
 
@@ -15,6 +17,14 @@ describe("detectPopoverTrigger", () => {
   test("opens mentions for an @ word before the caret", () => {
     expect(detectPopoverTrigger("look at @src/ma", 15)).toEqual({ kind: "at", query: "src/ma" })
     expect(detectPopoverTrigger("look @x and more", 16)).toBeUndefined()
+  })
+
+  test("leaves an email address as text while accepting a mention after punctuation", () => {
+    const email = "Reply to alguém+team@example.org"
+    expect(detectPopoverTrigger(email, email.length)).toBeUndefined()
+    expect(mentionStart(email, email.length)).toBeUndefined()
+    expect(detectPopoverTrigger("(@src", 5)).toEqual({ kind: "at", query: "src" })
+    expect(mentionStart("(@src", 5)).toBe(1)
   })
 
   test("reads backslashes in an @ path as folder separators", () => {
@@ -123,6 +133,46 @@ describe("hasOnlyEmptyText", () => {
     expect(hasOnlyEmptyText([{ type: "text", content: " \u200B ", start: 0, end: 3 }])).toBe(true)
     expect(hasOnlyEmptyText([{ type: "file", path: "a", content: "@a", start: 0, end: 2 }])).toBe(false)
     expect(hasOnlyEmptyText([{ type: "text", content: "x", start: 0, end: 1 }])).toBe(false)
+  })
+})
+
+describe("improveShown", () => {
+  const offering = { improvementOffered: true }
+  const idle = { mode: "normal", working: false, agent: offering, topLevel: true, loopRunning: false } as const
+
+  test("offers Improve for an idle plain prompt in a top-level chat when the agent offers the loop", () => {
+    expect(improveShown(idle)).toBe(true)
+  })
+
+  test("hides Improve when the agent does not offer the loop or says nothing", () => {
+    expect(improveShown({ ...idle, agent: { improvementOffered: false } })).toBe(false)
+    expect(improveShown({ ...idle, agent: {} })).toBe(false)
+    expect(improveShown({ ...idle, agent: undefined })).toBe(false)
+  })
+
+  test("hides Improve in shell mode and while the agent works", () => {
+    expect(improveShown({ ...idle, mode: "shell" })).toBe(false)
+    expect(improveShown({ ...idle, working: true })).toBe(false)
+  })
+
+  test("hides Improve in a sub-agent's session", () => {
+    expect(improveShown({ ...idle, topLevel: false })).toBe(false)
+  })
+
+  test("hides Improve while an improvement loop runs in the chat", () => {
+    expect(improveShown({ ...idle, loopRunning: true })).toBe(false)
+  })
+})
+
+describe("sessionTopLevel", () => {
+  test("reads a new chat and a loaded chat without a parent as top-level", () => {
+    expect(sessionTopLevel(undefined, undefined)).toBe(true)
+    expect(sessionTopLevel("sn_root", {})).toBe(true)
+  })
+
+  test("reads a sub-agent's session, or one not loaded yet, as not top-level", () => {
+    expect(sessionTopLevel("sn_child", { parentId: "sn_root" })).toBe(false)
+    expect(sessionTopLevel("sn_unknown", undefined)).toBe(false)
   })
 })
 

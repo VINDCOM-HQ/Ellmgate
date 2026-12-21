@@ -36,7 +36,7 @@ jobs:
     name: Community cell (fake provider)
     needs: harness
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
@@ -127,7 +127,7 @@ jobs:
     needs: harness
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/develop'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     environment: control-conformance-live
     services:
       postgres:
@@ -249,7 +249,7 @@ jobs:
     name: Community cell (machine-scope engine lane)
     needs: harness
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     services:
       postgres:
         image: pgvector/pgvector:pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd

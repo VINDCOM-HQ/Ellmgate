@@ -5,7 +5,12 @@ import {
   REVIEWED_ACCESS_ROLE_PERMISSIONS,
 } from "@vindcom/platform-core/security/role-matching"
 import { roleUsesDepartmentScope } from "./department-scope"
+import { IDENTITY_PROVIDER_NOT_CONFIGURED_NOTE, type IdentityProviderGroupsAccess } from "./identity-provider-groups"
 export { roleUsesDepartmentScope }
+export type { IdentityProviderGroupsAccess }
+
+export const CONSOLE_OWNER_GROUP_ID = "local_admin_group"
+export const CONSOLE_OWNER_GROUP_LABEL = "Console owner account (built in)"
 
 export const ROLE_APPLICABILITIES = ["tenant_default", "explicit_subjects", "explicit_groups"] as const
 export type RoleApplicability = (typeof ROLE_APPLICABILITIES)[number]
@@ -62,7 +67,6 @@ export interface RolePayload {
   permissions: Record<string, boolean>
   effortPolicy: RoleEffortForm
   idpGroupIds: string[]
-  entraGroupIds: string[]
   assignedUserIds?: string[]
   departmentScopeId: string | null
 }
@@ -71,11 +75,11 @@ export interface ApplicabilityChoice {
   readonly value: RoleApplicability
   readonly label: string
   readonly description: string
+  readonly disabled?: boolean
+  readonly note?: string
 }
 
 const DEFAULT_EFFORT: RoleEffortForm = { maxEffort: "max", defaultEffort: "auto", allowAuto: true }
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const FRIENDLY_ERRORS: Readonly<Record<string, string>> = {
   unknown_applicability: "Choose who this role applies to.",
@@ -139,12 +143,34 @@ export function roleGroupIdsOf(role: RoleRecord): string[] {
   return [...(idp.length > 0 ? idp : (role.entraGroupIds ?? []))]
 }
 
-export function roleToForm(role: RoleRecord, assignedUserIds: readonly string[]): RoleFormState {
+export function storedApplicability(role: RoleRecord): RoleApplicability {
+  return isApplicability(role.applicability) ? role.applicability : "explicit_groups"
+}
+
+export function holdsConsoleOwnerGroup(groupIds: readonly string[]): boolean {
+  return groupIds.includes(CONSOLE_OWNER_GROUP_ID)
+}
+
+function isConsoleOwnerMapping(role: RoleRecord): boolean {
+  return storedApplicability(role) === "explicit_groups" && holdsConsoleOwnerGroup(roleGroupIdsOf(role))
+}
+
+function editableApplicability(role: RoleRecord, groups: IdentityProviderGroupsAccess): RoleApplicability {
+  const stored = storedApplicability(role)
+  if (stored !== "explicit_groups" || groups !== "unavailable" || isConsoleOwnerMapping(role)) return stored
+  return "explicit_subjects"
+}
+
+export function roleToForm(
+  role: RoleRecord,
+  assignedUserIds: readonly string[],
+  groups: IdentityProviderGroupsAccess,
+): RoleFormState {
   const permissions = role.permissions ?? {}
   const effort = EffortFormSchema.safeParse(permissions.effortPolicy)
   return {
     name: role.name,
-    applicability: isApplicability(role.applicability) ? role.applicability : "explicit_groups",
+    applicability: editableApplicability(role, groups),
     flags: trueFlags(permissions),
     groupIds: roleGroupIdsOf(role),
     assignedUserIds: [...assignedUserIds],
@@ -166,7 +192,6 @@ export function formToPayload(form: RoleFormState): RolePayload {
     permissions: trueFlags(form.flags),
     effortPolicy: { ...form.effort },
     idpGroupIds: groupIds,
-    entraGroupIds: groupIds.filter((id) => UUID_PATTERN.test(id)),
     departmentScopeId: roleUsesDepartmentScope(form.flags) ? form.departmentScopeId || null : null,
   }
   return form.applicability === "explicit_subjects" ? { ...base, assignedUserIds: unique(form.assignedUserIds) } : base
@@ -207,14 +232,15 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`
 }
 
-export function appliesToSummary(role: RoleRecord): string {
+export function appliesToSummary(role: RoleRecord, groups: IdentityProviderGroupsAccess): string {
   if (role.applicability === "tenant_default") return "Everyone"
   if (role.applicability === "explicit_subjects") {
     const count = role.assignedUserCount ?? 0
     return count > 0 ? plural(count, "user") : "Nobody yet"
   }
-  const groups = roleGroupIdsOf(role).length
-  return groups > 0 ? plural(groups, "IdP group") : "Nobody yet"
+  if (groups === "unavailable") return isConsoleOwnerMapping(role) ? "Console owner" : "Nobody yet"
+  const groupCount = roleGroupIdsOf(role).length
+  return groupCount > 0 ? plural(groupCount, "IdP group") : "Nobody yet"
 }
 
 const CHOICES: Readonly<Record<RoleApplicability, ApplicabilityChoice>> = {
@@ -235,9 +261,29 @@ const CHOICES: Readonly<Record<RoleApplicability, ApplicabilityChoice>> = {
   },
 }
 
-export function applicabilityChoices(ssoConfigured: boolean, current: RoleApplicability): ApplicabilityChoice[] {
-  const offerGroups = ssoConfigured || current === "explicit_groups"
-  return [CHOICES.tenant_default, CHOICES.explicit_subjects, ...(offerGroups ? [CHOICES.explicit_groups] : [])]
+const CONSOLE_OWNER_CHOICE: ApplicabilityChoice = {
+  value: "explicit_groups",
+  label: CONSOLE_OWNER_GROUP_LABEL,
+  description: "The console owner holds this role. Choose Specific users to give it to named people instead.",
+}
+
+function groupChoice(groups: IdentityProviderGroupsAccess, storedRole: RoleRecord | null): ApplicabilityChoice | null {
+  if (groups === "available") return CHOICES.explicit_groups
+  const storedGroups = storedRole !== null && storedApplicability(storedRole) === "explicit_groups"
+  if (groups === "unconfigured") {
+    return storedGroups
+      ? CHOICES.explicit_groups
+      : { ...CHOICES.explicit_groups, disabled: true, note: IDENTITY_PROVIDER_NOT_CONFIGURED_NOTE }
+  }
+  return storedRole !== null && isConsoleOwnerMapping(storedRole) ? CONSOLE_OWNER_CHOICE : null
+}
+
+export function applicabilityChoices(
+  groups: IdentityProviderGroupsAccess,
+  storedRole: RoleRecord | null,
+): ApplicabilityChoice[] {
+  const extra = groupChoice(groups, storedRole)
+  return [CHOICES.tenant_default, CHOICES.explicit_subjects, ...(extra ? [extra] : [])]
 }
 
 export function parseGroupIds(text: string): string[] {

@@ -95,6 +95,9 @@ event_kinds! {
     PolicyRepeatedBlock => "policy.repeated_block", Internal, Workspace;
     ElevatedExecutionRefused => "execution.elevated_refused", Internal, Workspace;
     ElevatedExecutionSession => "execution.elevated_session", Internal, Workspace;
+    HarnessAudit => "harness.audit", Internal, Workspace;
+    HarnessTriggerRan => "harness.trigger.ran", Public, Workspace;
+    ImprovementProgress => "improvement.progress", Public, Workspace;
 }
 
 impl EventKind {

@@ -10,6 +10,7 @@
     saving,
     canManage,
     onSave,
+    showSave = true,
   }: {
     departments: readonly Department[]
     memberships: readonly DepartmentMembership[]
@@ -18,6 +19,7 @@
     saving: boolean
     canManage: boolean
     onSave: () => void
+    showSave?: boolean
   } = $props()
 
   function departmentLabel(departmentId: string): string {
@@ -32,15 +34,15 @@
   </h3>
   <div class="space-y-3">
     {#if canManage}
-      <select class="select-field w-full" bind:value={selectedDepartmentId}>
+      <select aria-label="Primary department" disabled={saving} class="select-field w-full" bind:value={selectedDepartmentId}>
         <option value="">Unassigned</option>
         {#each departments as department}
           <option value={department.id}>{department.name} ({department.code})</option>
         {/each}
       </select>
-      <button class="btn-primary" disabled={saving || !selectedDepartmentId} onclick={onSave}>
+      {#if showSave}<button class="btn-primary" disabled={saving || !selectedDepartmentId} onclick={onSave}>
         {saving ? "Saving..." : "Assign Primary Department"}
-      </button>
+      </button>{/if}
     {:else}
       <p class="text-sm text-[var(--ellmgate-text)]">
         {primaryDepartment ? `${primaryDepartment.name} (${primaryDepartment.code})` : "Unassigned"}
@@ -49,7 +51,7 @@
     {#if memberships.length > 0}
       <div class="space-y-1">
         {#each memberships as membership}
-          <p class="text-xs text-slate-500">
+          <p class="text-xs text-[var(--ellmgate-text-secondary)]">
             {departmentLabel(membership.departmentId)} · from {formatDate(membership.effectiveFrom)}
             {#if membership.effectiveTo} · to {formatDate(membership.effectiveTo)}{/if}
           </p>

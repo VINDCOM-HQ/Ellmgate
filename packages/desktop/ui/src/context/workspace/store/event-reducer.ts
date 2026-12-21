@@ -182,7 +182,7 @@ function applySessionFrame(ctx: DirectoryEventInput, frame: EventFrame) {
       dropSession(ctx, frame.data.session)
       return
     case "session.plan.changed":
-      ctx.setStore("todo", frame.data.sessionId, reconcile(frame.data.items, { key: "id" }))
+      ctx.setStore("todo", frame.data.sessionId, frame.data.items)
       return
     case "session.activity.changed":
       ctx.setStore("session_status", frame.data.activity.sessionId, reconcile(frame.data.activity))

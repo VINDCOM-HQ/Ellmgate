@@ -11,6 +11,10 @@ Web Search Policy controls which domains the AI agent may reach when it searches
 
 Open **Configuration → Integrations → Web Search** in the Admin Console (`/web-search`). The page heading reads **Web Search Policy**.
 
+:::caution[Web search needs the search index]
+Searches run on the Ellmgate search index, a SearXNG service that must be deployed alongside the gateway and the Admin Console. Without it, web search does not work and agents are told search is unavailable. The status at the top of the page says whether it is working. See [Install with Docker Compose](/deploy/docker-compose#search-index-searxng).
+:::
+
 <Screenshot
   light={adminConsoleWebSearchLight}
   dark={adminConsoleWebSearchDark}
@@ -19,15 +23,36 @@ Open **Configuration → Integrations → Web Search** in the Admin Console (`/w
 
 ---
 
+## How the Page Is Laid Out
+
+- **Header.** Badges show the saved policy: **Enforced**, **Observe only** or **Off**, and **Blocklist** or **Allowlist**. **Unsaved changes** appears beside them while you have edits that are not saved. The help button opens a short set-up guide.
+- **Search service status.** One line under the header says whether web search is working, and what to do when it is not (see [Search service status](#search-service-status)).
+- **Sections.** The list on the left opens one section at a time, and the address keeps it (for example `/web-search#activity`):
+
+| Section                    | What it holds                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------ |
+| **Rules**                  | Whether the policy applies, the filtering mode and enforcement                 |
+| **Domains**                | Blocked categories, custom blocked domains and allowed domains                 |
+| **Privacy & local access** | Recording search terms, and whether AI shell commands can reach local services |
+| **Test a domain**          | How the saved policy treats a host                                             |
+| **Threat feeds**           | Enterprise only: live threat lists. Community Edition has no such section      |
+| **Search service**         | The search index and the engines behind it                                     |
+| **Activity**               | Recent web access across your organisation                                     |
+
+**Save Policy** sits at the end of Rules, Domains and Privacy & local access, and saves all three together. The other sections have their own actions.
+
+---
+
 ## Who Can Open and Change It
 
-| Action                                                                                    | Permission needed                                                                          |
-| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Open the page and read the policy                                                         | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`) |
-| Save the policy                                                                           | **Manage AI configuration** (`manage_ai`)                                                  |
-| See and use **Test a domain**, **Threat feeds**, **Search index health** and **Activity** | **Manage AI configuration** (`manage_ai`)                                                  |
+| Action                                                    | Permission needed                                                                                                          |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Open the page, read the policy and see the search service | **Manage AI configuration** (`manage_ai`) or **View configuration** (`view_configuration`)                                 |
+| Save the policy                                           | **Manage AI configuration** (`manage_ai`)                                                                                  |
+| See and use **Test a domain** and **Activity**            | **Manage AI configuration** (`manage_ai`)                                                                                  |
+| See **Threat feeds**                                      | An Enterprise licence, and **Manage security** (`manage_security`) or **View configuration** (`view_configuration`) to see |
 
-People with only **View configuration** see a note in place of the last four sections. Every save is recorded in the audit trail as `web_search_policy.update`, with the settings before and after.
+People who cannot save see the policy read only, with the note "Read only. Saving needs the Manage AI configuration permission." and no **Save Policy** button. Sections they cannot use are not shown. Every save is recorded in the audit trail as `web_search_policy.update`, with the settings before and after.
 
 ---
 
@@ -37,7 +62,7 @@ Every web search and every page fetch the AI makes runs on your Ellmgate gateway
 
 Before it runs a search or a fetch, the gateway loads this policy from the admin console. If it cannot load the policy, it refuses the request rather than running it unfiltered.
 
-Searches use your organisation's Ellmgate search index, a search service bundled with Ellmgate that runs alongside the gateway and queries several public search engines on your behalf. It needs no API key, and only the search text is sent to those engines. The **Search index** section of the page states this; there is nothing to choose there. Whoever operates your Ellmgate deployment runs the index and, when needed, tunes which engines it uses (see [Platform Getting Started](/platform/getting-started)). The admin console cannot point Ellmgate at a different search index or search service. Config packs exported from older versions that name a search index still import; that part is ignored.
+Searches use your organisation's Ellmgate search index, a search service bundled with Ellmgate that runs alongside the gateway and queries several public search engines on your behalf. It needs no API key, and only the search text is sent to those engines. There is nothing to choose on the page; the status at the top says whether the index is working. Whoever operates your Ellmgate deployment runs the index and, when needed, tunes which engines it uses (see [Platform Getting Started](/platform/getting-started)). The admin console cannot point Ellmgate at a different search index or search service. Config packs exported from older versions that name a search index still import; that part is ignored.
 
 Every result is checked against this policy before an agent sees it. If the index cannot be reached or fails, the agent is told the search is unavailable; it never receives an empty result list in place of an error.
 
@@ -74,12 +99,12 @@ Choose the mode that fits your organisation's security posture:
 
 ## Enforce or observe
 
-Under **Enforcement**, choose how the domain rules are applied:
+Under **Rules → Enforcement**, choose how the domain rules are applied:
 
-| Setting                                      | Behaviour                                                                                                                                                                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Enforce** (default)                        | Blocked sites are refused and blocked search results are withheld. Each block is recorded in the activity log, and a refused site counts as a policy block under **When a policy blocks an action** on the Policies page. |
-| **Observe only (log what would be blocked)** | Nothing is blocked by the domain rules. Every search, fetch, shell command or MCP tool call the rules would have blocked goes ahead and is recorded in the activity log with the outcome **Would block**.                 |
+| Setting               | Behaviour                                                                                                                                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Enforce** (default) | Blocked sites are refused and blocked search results are withheld. Each block is recorded in the activity log, and a refused site counts as a policy block under **When a policy blocks an action** on the Policies page. |
+| **Observe only**      | Nothing is blocked by the domain rules. Every search, fetch, shell command or MCP tool call the rules would have blocked goes ahead and is recorded in the activity log with the outcome **Would block**.                 |
 
 Observe only is for trying out a new or stricter policy before switching it on. Save the policy in observe mode, let people work normally for a few days, review the **Would block** entries in the activity log, adjust the lists, then switch back to **Enforce**.
 
@@ -89,7 +114,7 @@ Observe mode only relaxes the domain rules. These protections stay on in both mo
 - Search text and fetch addresses that contain a credential or secret are refused. With an Enterprise licence, data protection scanning also applies.
 - Rate limits still apply.
 
-While observe mode is on, the page shows a warning, because agents can reach every site, including those your lists name as blocked.
+While observe mode is on, the page shows a warning under Enforcement and the header badge reads **Observe only** once saved, because agents can reach every site, including those your lists name as blocked.
 
 ---
 
@@ -97,7 +122,7 @@ While observe mode is on, the page shows a warning, because agents can reach eve
 
 On Windows, macOS and Linux, when a [sandbox policy](/admin-console/sandbox-policies) applies to the machine and this policy is set to **Enforce**, the TUI, Desktop and VS Code run each AI shell command so that it can reach the network only through a policy proxy on the user's machine. The proxy applies these domain rules to every connection, including addresses a script builds at run time.
 
-Under **Enforcement**, the switch **Allow AI shell commands to reach local services** decides whether those commands can also reach services on the user's own computer.
+Under **Privacy & local access**, the switch **Allow AI shell commands to reach local services** decides whether those commands can also reach services on the user's own computer.
 
 | Setting          | Behaviour                                                                                                                                                                                                                                                                                             |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -114,7 +139,7 @@ A config pack that does not set it imports it as on, the default.
 
 ## Blocked categories
 
-In blocklist mode, the **Blocked categories** card lets you block whole categories of websites. Tick a category to block it and select **Save Policy**.
+In blocklist mode, the **Blocked categories** card under **Domains** lets you block whole categories of websites. Tick a category to block it and select **Save Policy**.
 
 | Category                            | What it covers                                                                                                                     |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,7 +189,7 @@ The test uses the policy as last saved, not unsaved changes on the page. If a ho
 
 ## Threat feeds (Enterprise)
 
-The bundled **Malware and phishing** category is refreshed only with each Ellmgate release. With an Enterprise licence, the **Threat feeds** card lets you import live threat intelligence lists that your organisation subscribes to, so new malicious domains are blocked between releases. On Community Edition the card explains that threat feeds need an Enterprise licence.
+The bundled **Malware and phishing** category is refreshed only with each Ellmgate release. With an Enterprise licence, the **Threat feeds** section lets you import live threat intelligence lists that your organisation subscribes to, so new malicious domains are blocked between releases. Community Edition does not show the section.
 
 To add a feed, select **Add feed** and enter:
 
@@ -229,40 +254,43 @@ The admin console checks each entry the gateway sends on its own. An entry that 
 
 ---
 
-## Search index health
+## Search service status
 
-The **Search index health** card shows whether the gateway can reach the search index and which public engines behind it are responding. The gateway checks the index directly; it never runs a real search to do so.
+Web search runs on the Ellmgate search index (SearXNG). The gateway checks it and the Admin Console shows the answer in two places: one line at the top of the page, and the **Search service** section with the detail. The gateway reads the index's configuration directly; it never runs a real search to check.
 
-| Status             | Meaning                                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| **Healthy**        | The index is reachable and its engines are responding.                                                                       |
-| **Degraded**       | The index is reachable but some engines have recently stopped responding. Searches still work, with fewer sources.           |
-| **Down**           | The index cannot be reached, or every general engine has recently stopped responding. Agents are told search is unavailable. |
-| **Not configured** | The gateway has no search index address.                                                                                     |
-| **Unknown**        | The admin console could not ask the gateway, for example because the gateway is not running or is not configured.            |
+| Status line                                                        | Badge in Search service | Meaning                                                                                                                      |
+| ------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **Web search is working.**                                         | **Healthy**             | The index is reachable and its engines are responding.                                                                       |
+| **Web search is working with fewer sources.**                      | **Degraded**            | Some engines have recently stopped responding. Searches still work, with fewer sources.                                      |
+| **Web search is not working.**                                     | **Down**                | The index cannot be reached, or every general engine has recently stopped responding. Agents are told search is unavailable. |
+| **Web search will not work until the search service is deployed.** | **Not configured**      | The gateway has no search index address (`GATEWAY_WEB_SEARCH_URL`). Agents are told search is unavailable.                   |
+| **Web search status is unknown.**                                  | **Unknown**             | The admin console could not ask the gateway, for example because the gateway is not running or is not configured.            |
 
-For each category (general, news, IT, science), the card shows how many engines are enabled and names any that have not responded in the last 30 minutes. **Last checked** shows when the gateway ran the check. Select the refresh button to check again.
+When web search is not working, the line explains why and links to the deployment steps in [Install with Docker Compose](/deploy/docker-compose#search-index-searxng), or to this section when engines are failing. Page fetches do not use the index and keep working. Select the refresh button on the line or in the section to check again.
 
-The admin console asks the gateway using the `GATEWAY_URL` and `CONSOLE_TO_GATEWAY_TOKEN` settings it already uses for other gateway administration. If `CONSOLE_TO_GATEWAY_TOKEN` is missing, the card shows **Unknown** and explains why. The admin console waits up to 10 seconds for the gateway's answer, longer than the gateway itself waits for the index, so a slow index is reported as such rather than as **Unknown**.
+In the **Search service** section, for each category (general, news, IT, science), you see how many engines are enabled and any that have not responded in the last 30 minutes. **Last checked** shows when the gateway ran the check.
+
+The admin console asks the gateway using the `GATEWAY_URL` and `CONSOLE_TO_GATEWAY_TOKEN` settings it already uses for other gateway administration. If `CONSOLE_TO_GATEWAY_TOKEN` is missing, the status is **Unknown** and the line says why. The admin console waits up to 10 seconds for the gateway's answer, longer than the gateway itself waits for the index, so a slow index is reported as such rather than as **Unknown**.
 
 ---
 
 ## Configuring the Policy
 
 1. Open **Configuration → Integrations → Web Search**.
-2. Make sure **Enable Web Search Policy** is switched on. When it is off, the other settings are hidden and no domain filtering applies.
-3. Under **Enforcement**, choose **Enforce** or **Observe only (log what would be blocked)**.
-4. Under **Filtering Mode**, choose **Blocklist** or **Allowlist**.
-5. Add domains:
-   - In **Blocklist** mode, tick any **Blocked categories** and type domains under **Custom Blocked Domains**, clicking **Add** (or pressing Enter) after each. Add exceptions under **Allowed Domains (Exceptions)**.
-   - In **Allowlist** mode, add every permitted domain under **Allowed Domains**.
-6. Click **Save Policy**.
+2. Check the status at the top of the page reads **Web search is working.** If it does not, follow its link first.
+3. Under **Rules**, make sure **Apply the web search policy** is on. When it is off, the other settings are hidden and no domain filtering applies.
+4. Under **Rules**, choose **Blocklist** or **Allowlist** under **Filtering mode**, and **Enforce** or **Observe only** under **Enforcement**.
+5. Under **Domains**:
+   - In **Blocklist** mode, tick any **Blocked categories** and type domains under **Custom blocked domains**, selecting **Add** (or pressing Enter) after each. Add exceptions under **Allowed domains (exceptions)**.
+   - In **Allowlist** mode, add every permitted domain under **Allowed domains**.
+6. Optionally, change the settings under **Privacy & local access**.
+7. Select **Save Policy**.
 
 If someone else saved the policy after you opened the page, the save is refused with **The policy was changed since this page loaded.** Reload the page and make your change again.
 
 ### Changes apply only after you save
 
-Selecting **Add**, removing a domain, ticking a category or changing any setting on this page changes only what you see. Nothing is enforced until you select **Save Policy**. While the page has changes that are not saved, it shows **Unsaved changes — Save to apply** at the top of the page and beside **Save Policy**. If you try to leave the page, reload it or close the tab with unsaved changes, the console asks you to confirm before your changes are discarded. Putting a domain back the way it was clears the warning. The one exception is **Allow this domain** in **Test a domain**, which saves the allowed domains list straight away.
+Selecting **Add**, removing a domain, ticking a category or changing any setting on this page changes only what you see. Nothing is enforced until you select **Save Policy**. While the page has changes that are not saved, it shows **Unsaved changes** in the header and **Unsaved changes — Save to apply** beside **Save Policy**. If you try to leave the page, reload it or close the tab with unsaved changes, the console asks you to confirm before your changes are discarded. Putting a domain back the way it was clears the warning. The one exception is **Allow this domain** in **Test a domain**, which saves the allowed domains list straight away.
 
 ### Adding Domains
 
@@ -270,7 +298,7 @@ Enter domain names without the protocol (for example, `example.com` rather than 
 
 ### Removing Domains
 
-Click the remove button next to any domain in the list to delete it, then select **Save Policy**. The domain stays in force until you save.
+Select the remove button next to any domain in the list to delete it, then select **Save Policy**. The domain stays in force until you save.
 
 ### Domain Matching Rules
 
@@ -324,17 +352,17 @@ In a regulated environment, allow only trusted technical resources:
 
 ## Troubleshooting
 
-| Problem                                                                                      | Solution                                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web search returns no results                                                                | If using allowlist mode, ensure you have added enough domains. An empty allowlist blocks all web access.                                                                                                                                            |
-| Agents report web search is unavailable                                                      | The gateway could not reach the search index or could not load this policy. Ask whoever operates your Ellmgate deployment to check that the bundled search service is running.                                                                      |
-| A specific site is blocked but should not be                                                 | Use **Test a domain** to see which rule blocks it, then select **Allow this domain** to add an exception. If a category is wrong, copy the report text it gives you.                                                                                |
-| Policy changes are not taking effect                                                         | Ensure you selected **Save Policy** (the page warns **Unsaved changes — Save to apply** until you do) and that **Enable Web Search Policy** is on. Changes apply to new searches and fetches within about 30 seconds, including in active sessions. |
-| A threat feed update has not taken effect                                                    | Check the **Threat feeds** card. Updates wait for **Activate** unless automatic activation is on, and a feed that is switched off blocks nothing.                                                                                                   |
-| A device blocks every site with **Category list unavailable** or **Threat feed unavailable** | The device has not yet downloaded the category list or threat feed. Check that it can reach the admin console and is signed in; it retries automatically. Your allowed domains and the safety net stay reachable meanwhile.                         |
-| Blocked sites are still reachable                                                            | Check **Enforcement**. In **Observe only** mode nothing is blocked by the domain rules; the activity log shows **Would block** instead.                                                                                                             |
-| The activity log is empty                                                                    | Entries appear once agents search or fetch through the gateway. Check that the gateway can reach the admin console.                                                                                                                                 |
-| Search index health shows **Unknown**                                                        | Set `CONSOLE_TO_GATEWAY_TOKEN` for the admin console, check that `GATEWAY_URL` reaches the gateway, and check that the gateway is running.                                                                                                          |
+| Problem                                                                                      | Solution                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web search returns no results                                                                | If using allowlist mode, ensure you have added enough domains. An empty allowlist blocks all web access.                                                                                                                                               |
+| Agents report web search is unavailable                                                      | Check the status at the top of the page. If the search index is not deployed or cannot be reached, follow its link. Otherwise the gateway could not load this policy; check that it can reach the admin console.                                       |
+| A specific site is blocked but should not be                                                 | Use **Test a domain** to see which rule blocks it, then select **Allow this domain** to add an exception. If a category is wrong, copy the report text it gives you.                                                                                   |
+| Policy changes are not taking effect                                                         | Ensure you selected **Save Policy** (the page warns **Unsaved changes — Save to apply** until you do) and that **Apply the web search policy** is on. Changes apply to new searches and fetches within about 30 seconds, including in active sessions. |
+| A threat feed update has not taken effect                                                    | Check the **Threat feeds** card. Updates wait for **Activate** unless automatic activation is on, and a feed that is switched off blocks nothing.                                                                                                      |
+| A device blocks every site with **Category list unavailable** or **Threat feed unavailable** | The device has not yet downloaded the category list or threat feed. Check that it can reach the admin console and is signed in; it retries automatically. Your allowed domains and the safety net stay reachable meanwhile.                            |
+| Blocked sites are still reachable                                                            | Check **Enforcement**. In **Observe only** mode nothing is blocked by the domain rules; the activity log shows **Would block** instead.                                                                                                                |
+| The activity log is empty                                                                    | Entries appear once agents search or fetch through the gateway. Check that the gateway can reach the admin console.                                                                                                                                    |
+| Search service status is **Unknown**                                                         | Set `CONSOLE_TO_GATEWAY_TOKEN` for the admin console, check that `GATEWAY_URL` reaches the gateway, and check that the gateway is running.                                                                                                             |
 
 ---
 
@@ -343,7 +371,7 @@ In a regulated environment, allow only trusted technical resources:
 - **Start with blocklist mode.** It is less restrictive and easier to manage. Switch to allowlist only if your compliance requirements demand it.
 - **Include subdomains automatically.** You do not need to list every subdomain separately. Adding the root domain covers them all.
 - **Test your policy.** After saving, use **Test a domain** to confirm how the policy treats the sites you care about.
-- **Disabled policy means no restrictions.** If **Enable Web Search Policy** is off, no domain filtering is applied regardless of the lists you have configured.
+- **Disabled policy means no restrictions.** If **Apply the web search policy** is off, no domain filtering is applied regardless of the lists you have configured.
 
 ---
 

@@ -1,10 +1,10 @@
-import { pgTable, uuid, varchar, boolean, timestamp, text, index, unique } from "drizzle-orm/pg-core"
+import { pgTable, uuid, varchar, boolean, timestamp, text, foreignKey, index, unique } from "drizzle-orm/pg-core"
 import { tenantTable } from "./tenant.sql"
 import { integrationAccessKeyTable } from "./integration-access-key.sql"
 
 export const GATEWAY_MCP_TOOL_ALLOWLIST_POLICY_VERSION = "mcp-allowlist-v1" as const
 
-export const gatewayMcpToolAllowlistCapabilityKinds = ["mcp_tool", "function_tool"] as const
+export const gatewayMcpToolAllowlistCapabilityKinds = ["mcp_tool", "function_tool", "client_function"] as const
 
 export type GatewayMcpToolAllowlistCapabilityKind = (typeof gatewayMcpToolAllowlistCapabilityKinds)[number]
 
@@ -30,6 +30,11 @@ export const gatewayMcpToolAllowlistTable = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
+    foreignKey({
+      name: "gateway_mcp_tool_allowlist_scoped_key_fk",
+      columns: [table.tenantId, table.integrationAccessKeyId],
+      foreignColumns: [integrationAccessKeyTable.tenantId, integrationAccessKeyTable.id],
+    }).onDelete("cascade"),
     unique("gateway_mcp_tool_allowlist_tenant_key_cap_uniq").on(
       table.tenantId,
       table.integrationAccessKeyId,

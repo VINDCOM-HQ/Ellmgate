@@ -18,7 +18,7 @@ The transcript is the middle of the screen. It shows your prompts and the agent'
 | Reasoning          | The model's thinking, in a muted style, for models that produce it. Shown by default; `/thinking` hides or shows it.                        |
 | Reply text         | Rendered Markdown: headings, lists, tables, quotes and highlighted code blocks.                                                             |
 | Tool calls         | One block per call with the tool name, its input and its result. File edits show a diff. `/details` hides or shows the detail of each call. |
-| Subagents          | Work handed to a subagent shows as a task. `/tasks` lists them.                                                                             |
+| Subagents          | Work handed to a subagent shows as a task. **Ctrl+T** (`/tasks`) lists them as a tree.                                                      |
 | Errors and retries | A failed call or a provider error is shown in the turn. When the engine retries, the status line shows `⟳ retry` with a countdown.          |
 
 <Screenshot light={tuiChatToolDetailsDark} alt="A TUI turn with its tool calls expanded to show their details." />
@@ -38,7 +38,7 @@ The sidebar, titled **workspace**, has these sections:
 | **PLAN**                   | The agent's to-do list, with how many items are done                 |
 | **CHANGES**                | Files changed in this session, with lines added and removed          |
 | **TOOLS**                  | Recent tool calls: ✔ finished, ✖ failed, ▸ running                 |
-| **AGENTS**                 | Subagents started from this session; ▸ marks the running ones        |
+| **AGENTS**                 | The session's sub-agent tree with each one's status and cost         |
 | **CTX**, **TOK**, **COST** | How full the model's context is, tokens used and the session's spend |
 
 `/sidebar` shows or hides it. It opens by itself when the window is 120 columns or wider.
@@ -50,7 +50,7 @@ The sidebar, titled **workspace**, has these sections:
 The bottom line shows, from left to right:
 
 - **status:** `ready`, `responding` or `awaiting approval`, with a spinner while the agent works.
-- `⚠ N PERM` when permission requests are waiting, and `[N queued]` for queued prompts.
+- `⚠ N PERM` when permission requests are waiting, `⚠ N waiting · Ctrl+L` when a sub-agent's request or a lesson waits for you, and `[N queued]` for queued prompts.
 - The context gauge (`CTX 42%`), which turns amber from 60% and red from 85%, and the spend.
 - `LIMIT REACHED` when you hit a usage limit, `auto-compaction off (set by your organisation)` when your organisation has turned automatic compaction off, and `A11Y` in screen-reader mode.
 - A hint for the keys that apply right now, such as `y allow · a always · n reject`.
@@ -78,9 +78,47 @@ Jumping by message:
 
 When a permission request is waiting below what you are reading, the transcript shows `⚠ 1 approval pending below · G to jump`.
 
+A permission request or question from a sub-agent waits in a **waiting on you** card above the prompt box of the session that started the sub-agent, with a first line such as `Asked by the explore sub-agent`. The prompt box stays usable while it waits. Press **Ctrl+L** to answer it; **Tab** puts it back unanswered. Your answer goes to that sub-agent. The main agent's own requests still open straight away and wait for your answer.
+
 ### Following live output
 
 While a reply streams, the transcript follows it. Scroll up and it stops following: what you are reading stays put while new output arrives below. A **↓ Jump to live** button appears on the bottom border, and reads **↓ New output · jump to live** once something new has arrived. Click it, press **End** or **G** in the transcript, or scroll to the bottom to follow again.
+
+---
+
+## Sub-agents, Checks and the Improvement Loop
+
+### Who is asking
+
+A request names who asks, in dim lines at the top of the card or dialog:
+
+| Line                                                                        | Asked by                                            |
+| --------------------------------------------------------------------------- | --------------------------------------------------- |
+| `Asked by the explore sub-agent`                                            | A sub-agent                                         |
+| ``Harness check `lint` before finishing``                                   | A check script your organisation added to the agent |
+| ``Sub-agent `code-review` started by a harness check after a file changed`` | A reviewer sub-agent a check started                |
+| `Improvement base attempt`                                                  | The loop's first run, with the agent unchanged      |
+| `Improvement attempt 2`                                                     | An attempt with a change the loop proposed          |
+
+### Sub-agent tree
+
+**Ctrl+T** (`/tasks`) lists the open session's sub-agents as a tree: each with its agent, title, status (queued, running, waiting on you, finished, failed, stopped), its cost and the files it may change. **Enter** opens a sub-agent's session; `/parent` comes back. The list and the sidebar's **AGENTS** section update as the sub-agents work.
+
+### Cost
+
+The sidebar's **COST** shows the session's own spend and, once sub-agents have run, the total with them and the spend per persona. The status line shows the total. `/cost` opens the same figures with token counts.
+
+### Check results
+
+When a check your organisation added runs, the conversation shows one line with the outcome, for example ``⚑ ✖ Check `lint` failed (exit 2) · before finishing``. The script's output stays with the agent; the line says only what happened. Results from the open session's sub-agents show too, also when the open session is itself a sub-agent. When you open a session, or the TUI reconnects, the earlier results come back too, each under the message it followed; a result is never shown twice, and one that ran before the oldest message on screen is not shown.
+
+### Improvement loop
+
+`/improve` followed by a task runs the task through the improvement loop. The command is listed only when your organisation has turned the loop on for the open session's agent, the open session is a top-level chat (not a sub-agent) and no loop is already running in it; typed anyway, the TUI says why and puts the task back in the prompt box. The loop can still decline for this session; the TUI then says so, puts the task back and keeps offering `/improve`. While the loop runs, a card above the prompt box shows the phase, each attempt with its status and cost (the base attempt first, then each attempt with a proposed change), and the spend against the loop's limit. When the loop suggests a lesson, the card shows it: **Ctrl+L** opens it, **k** or **Enter** keeps it for later turns, **d** discards it and **Esc** leaves it for later. `/lessons` lists the workspace's lessons (**Enter** on a pending one decides it, **Ctrl+D** deletes one) and `/clear-lessons` removes them all.
+
+### Terminal bell
+
+When something waits for you, the TUI rings the terminal bell once for each new item, if the terminal is not focused. Terminals that report focus stay quiet while you are looking at them; others ring once per item. Your terminal's own bell settings apply.
 
 ---
 

@@ -174,7 +174,8 @@ export async function startBuiltServer(input: {
   const forwardedProto = input.mode === "secure" ? "https" : "http"
   const publicOrigin = `${forwardedProto}://127.0.0.1:${port}`
   const common = {
-    NODE_ENV: "production",
+    NODE_ENV: "test",
+    ELLMGATE_ENV: "development",
     HOST: "127.0.0.1",
     PORT: String(port),
     DATABASE_URL: input.databaseUrl,
@@ -183,7 +184,7 @@ export async function startBuiltServer(input: {
     SECURE_COOKIES: input.mode === "secure" ? "true" : "false",
     ENCRYPTION_KEY: input.encryptionKey,
     ADMIN_CONSOLE_URL: publicOrigin,
-    GATEWAY_URL: "http://127.0.0.1:8787",
+    GATEWAY_URL: "https://127.0.0.1:8787",
     LOG_LEVEL: "warn",
   }
   const appRoot = input.appRoot ?? PACKAGE_ROOT

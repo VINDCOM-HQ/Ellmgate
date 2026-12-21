@@ -3,11 +3,15 @@
     checked = $bindable(false),
     disabled = false,
     label = "",
+    id,
+    describedby,
     onchange,
   }: {
     checked?: boolean
     disabled?: boolean
     label?: string
+    id?: string
+    describedby?: string
     onchange?: (checked: boolean) => void
   } = $props()
 
@@ -21,9 +25,11 @@
 <button
   type="button"
   role="switch"
+  {id}
+  aria-describedby={describedby}
   aria-checked={checked}
   aria-label={label}
-  class="toggle {checked ? 'toggle-on' : 'bg-slate-200 dark:bg-slate-600'}"
+  class="toggle {checked ? 'toggle-on' : 'toggle-off'}"
   {disabled}
   class:opacity-50={disabled}
   class:cursor-not-allowed={disabled}

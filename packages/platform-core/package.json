@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@ellmgate-ai/sdk": "workspace:*",
+    "@noble/hashes": "1.8.0",
     "@ellmgate-ai/web-categories": "workspace:*",
     "zod": "catalog:"
   },

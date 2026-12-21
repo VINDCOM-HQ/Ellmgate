@@ -1,4 +1,5 @@
 import z from "zod"
+import { ReservedGroups } from "../security/reserved-groups"
 
 const departmentCode = z
   .string()
@@ -13,6 +14,17 @@ const costCentre = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/, "Invalid cost centre")
 
 export namespace Department {
+  export const IDP_GROUP_ID_MAX_LENGTH = 255
+
+  export const RESERVED_IDP_GROUP_MESSAGE = "This group name is reserved for the console owner and cannot be used in a rule"
+
+  export const IdpGroupId = z
+    .string()
+    .trim()
+    .min(1)
+    .max(IDP_GROUP_ID_MAX_LENGTH)
+    .refine((group) => !ReservedGroups.isReserved(group), { message: RESERVED_IDP_GROUP_MESSAGE })
+
   export const Status = z.enum(["active", "archived"])
   export type Status = z.infer<typeof Status>
 
@@ -95,7 +107,7 @@ export namespace Department {
       id: z.string().uuid(),
       tenantId: z.string().uuid(),
       departmentId: z.string().uuid(),
-      idpGroupId: z.string().min(1).max(255),
+      idpGroupId: z.string().min(1).max(IDP_GROUP_ID_MAX_LENGTH),
       priority: z.number().int().min(0).default(0),
       enabled: z.boolean().default(true),
       createdAt: z.string().datetime(),
@@ -108,7 +120,7 @@ export namespace Department {
   export const IdpRuleCreate = z
     .object({
       departmentId: z.string().uuid(),
-      idpGroupId: z.string().min(1).max(255),
+      idpGroupId: IdpGroupId,
       priority: z.number().int().min(0).default(0),
       enabled: z.boolean().default(true),
     })

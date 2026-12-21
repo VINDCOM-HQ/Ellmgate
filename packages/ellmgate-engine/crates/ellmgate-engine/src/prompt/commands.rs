@@ -49,10 +49,12 @@ pub async fn session_prompt_async(
 
     if input.get("noReply").and_then(Value::as_bool) != Some(true) {
         let state = state.clone();
+        let client = crate::agent_controls::request_client(&headers);
         tokio::spawn(async move {
             let _lease = lease;
             if let Err(error) =
-                drive_session(&state, &directory, &session_id, &worktree, &cwd).await
+                drive_session_for_client(&state, &directory, &session_id, &worktree, &cwd, client)
+                    .await
             {
                 if crate::turn_gate::refusal_of(&error).is_none() {
                     tracing::warn!(error = %error, "a turn failed while it ran");
@@ -294,7 +296,9 @@ pub(super) async fn run_command(
         user_model,
     } = plan;
     let template_command = cmd.get("template").and_then(Value::as_str).unwrap_or("");
-    let (ruleset, agent_ruleset) = session_rulesets(directory, &agent_name);
+    let (ruleset, agent_ruleset) = session_rulesets(state, directory, session_id, &agent_name);
+    let _scope = crate::delegation::ScopeLease::new(session_id);
+    crate::protected_locations::begin_turn(session_id);
     let block_context = template::BlockContext {
         gate: GateContext {
             directory,

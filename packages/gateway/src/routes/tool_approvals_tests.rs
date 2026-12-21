@@ -129,6 +129,7 @@ async fn an_integration_key_never_answers_an_approval() {
             ip_allowlist: Arc::from([]),
             mcp_server_names: Arc::from([]),
             allow_client_declared_tools: false,
+            client_execution_rules: Default::default(),
             plant_canary_tokens: false,
         },
     );

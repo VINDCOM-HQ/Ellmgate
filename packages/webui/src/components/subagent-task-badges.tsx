@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js"
 import { Portal } from "solid-js/web"
 import { Markdown } from "@ellmgate-ai/ui/files/markdown"
+import { agentHexColor } from "@ellmgate-ai/ui/display/agent-dot"
 
 import { LucideBot } from "@/components/lucide-icons"
 import { WebuiMessageActionTooltip } from "@/components/webui-message-action-tooltip"
@@ -15,8 +16,7 @@ type Props = {
 }
 
 function agentColor(options: ChatAgentOption[], name: string): string | undefined {
-  const color = options.find((a) => a.name === name)?.color
-  return typeof color === "string" && color.length > 0 ? color : undefined
+  return agentHexColor(options.find((a) => a.name === name)?.color)
 }
 
 function statusShort(run: SubagentRun): string {

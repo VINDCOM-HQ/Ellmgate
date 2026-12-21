@@ -31,7 +31,7 @@ function ActionButton(props: { action: BootAction; primary: boolean; onAction: (
 export function BootProblemCard(props: { problem: BootProblem; onAction: (action: BootAction) => void }) {
   const { problem } = props
   return (
-    <div class="eg-failure-wrap">
+    <div class="eg-failure-wrap eg-view-enter">
       <section class="eg-failure eg-boot-problem" aria-labelledby="eg-boot-title">
         <span class="eg-tone-badge eg-tone-badge--lg" data-tone="error">
           <CircleAlertIcon size={18} />

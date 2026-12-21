@@ -25,6 +25,7 @@ pub(crate) mod policy;
 pub(crate) mod protocol;
 pub(crate) mod proved;
 pub(crate) mod record;
+pub(crate) mod replace;
 pub(crate) mod report;
 pub(crate) mod reroot;
 pub(crate) mod routes;

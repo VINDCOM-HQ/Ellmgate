@@ -1,0 +1,77 @@
+services:
+  caddy:
+    image: docker.io/library/caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    environment:
+      ELLMGATE_CONSOLE_HOST: ${ELLMGATE_CONSOLE_HOST:?Set the Console DNS name}
+      ELLMGATE_GATEWAY_HOST: ${ELLMGATE_GATEWAY_HOST:?Set the Gateway DNS name}
+      ELLMGATE_WEBUI_HOST: ${ELLMGATE_WEBUI_HOST:?Set the WebUI DNS name}
+    ports:
+      - "443:443"
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - ${HOST_CADDY_UPSTREAM_CA_FILE:?Set the upstream CA PEM file}:/run/ellmgate/upstream-ca.pem:ro,z
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      tls_edge:
+        ipv4_address: 172.29.253.2
+        aliases:
+          - ${ELLMGATE_CONSOLE_HOST}
+          - ${ELLMGATE_GATEWAY_HOST}
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  admin-console:
+    ports: !reset []
+    networks:
+      tls_edge:
+        ipv4_address: 172.29.253.3
+    environment:
+      ADMIN_CONSOLE_URL: https://${ELLMGATE_CONSOLE_HOST}
+      GATEWAY_URL: https://${ELLMGATE_GATEWAY_HOST}
+      ADDITIONAL_CORS_ORIGINS: https://${ELLMGATE_WEBUI_HOST}
+      ADDRESS_HEADER: x-forwarded-for
+      XFF_DEPTH: "1"
+      PROTOCOL_HEADER: x-forwarded-proto
+      SECURE_COOKIES: "true"
+
+  gateway:
+    ports: !reset []
+    networks:
+      tls_edge:
+        ipv4_address: 172.29.253.4
+    environment:
+      GATEWAY_ADMIN_CONSOLE_URL: https://${ELLMGATE_CONSOLE_HOST}
+      GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL: "false"
+      GATEWAY_ALLOW_INSECURE_OIDC: "false"
+      GATEWAY_TRUSTED_PROXY_CIDRS: 172.29.253.2/32
+      GATEWAY_CORS_ALLOWED_ORIGINS: https://${ELLMGATE_WEBUI_HOST}
+
+  webui:
+    ports: !reset []
+    networks:
+      - tls_edge
+    environment:
+      VITE_ELLMGATE_GATEWAY_URL: https://${ELLMGATE_GATEWAY_HOST}
+      VITE_ELLMGATE_ADMIN_CONSOLE_URL: https://${ELLMGATE_CONSOLE_HOST}
+
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  searxng:
+    ports: !reset []
+
+networks:
+  tls_edge:
+    ipam:
+      config:
+        - subnet: 172.29.253.0/28
+          ip_range: 172.29.253.8/29
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -211,7 +211,7 @@
             {/each}
           </ol>
         {:else if detail.origin === "gateway"}
-          <p class="text-sm text-[var(--ellmgate-text-secondary)]">This conversation was shared from the web app and is viewed there.</p>
+          <p class="text-sm text-[var(--ellmgate-text-secondary)]">Open the link from the person who shared this chat and sign in to the WebUI to read it.</p>
         {:else}
           <p class="text-sm text-[var(--ellmgate-text-secondary)]">
             The transcript is not available to you. It may have expired or been revoked, or the policy limits administrator access.

@@ -7,9 +7,10 @@ services:
         protocol: tcp
         mode: ingress
     environment:
-      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console
+      - DATABASE_URL=postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?sslmode=verify-full
       - REDIS_URL=rediss://redis:6380
       - REQUIRE_REDIS_TLS=true
+      - REDIS_TLS_CA_FILE=/app/certs/deployment-ca.crt
       - NODE_EXTRA_CA_CERTS=/app/certs/deployment-ca.crt
       - SSO_PROVIDER=${SSO_PROVIDER:-}
       - SSO_CLIENT_ID=${SSO_CLIENT_ID:-}
@@ -24,15 +25,15 @@ services:
       - SSO_ADDITIONAL_AUDIENCES=${SSO_ADDITIONAL_AUDIENCES:-}
       - SSO_AGENT_CLIENT_IDS=${SSO_AGENT_CLIENT_IDS:-}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:?ENCRYPTION_KEY must be set}
-      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-http://localhost:3000}
+      - ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-https://localhost:3000}
       - APP_NAME=${APP_NAME:-Ellmgate Admin Console}
       - BRANDING_DIR=/app/branding
       - BRANDING_CUSTOM=${BRANDING_CUSTOM:-}
       - SECURE_COOKIES=${SECURE_COOKIES:-true}
       - PASSWORD_BREACH_LOOKUP=${PASSWORD_BREACH_LOOKUP:-off}
-      - TLS_CERT=${TLS_CERT:-}
-      - TLS_KEY=${TLS_KEY:-}
-      - TLS_CA=${TLS_CA:-}
+      - TLS_CERT=${TLS_CERT:-/run/ellmgate/console/chain.pem}
+      - TLS_KEY=${TLS_KEY:-/run/ellmgate/console/key.pem}
+      - TLS_CA=${TLS_CA:-/app/certs/deployment-ca.crt}
       - BODY_SIZE_LIMIT=${BODY_SIZE_LIMIT:-512K}
       - GATEWAY_TO_CONSOLE_TOKEN=${GATEWAY_TO_CONSOLE_TOKEN:-}
       - CONSOLE_TO_GATEWAY_TOKEN=${CONSOLE_TO_GATEWAY_TOKEN:-}
@@ -67,6 +68,9 @@ services:
       - BWS_ACCESS_TOKEN=${BWS_ACCESS_TOKEN:-}
       - BWS_PROJECT_ID=${BWS_PROJECT_ID:-}
       - UPDATE_CHECK_ENABLED=${UPDATE_CHECK_ENABLED:-}
+      - UPDATE_CATALOG_PUBLIC_JWKS=${UPDATE_CATALOG_PUBLIC_JWKS:-}
+      - GATEWAY_INSTALLED_VERSION=${GATEWAY_INSTALLED_VERSION:-}
+      - WEB_UI_INSTALLED_VERSION=${WEB_UI_INSTALLED_VERSION:-}
       - GITHUB_REPO=${GITHUB_REPO:-}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
       - MODELS_DEV_REFRESH_ENABLED=${MODELS_DEV_REFRESH_ENABLED:-}
@@ -81,8 +85,13 @@ services:
       - MCP_DISCOVERY_SCHEDULER_ENABLED=${MCP_DISCOVERY_SCHEDULER_ENABLED:-}
       - WEB_THREAT_FEED_SCHEDULER_ENABLED=${WEB_THREAT_FEED_SCHEDULER_ENABLED:-}
       - ENROLLMENT_RETENTION_ENABLED=${ENROLLMENT_RETENTION_ENABLED:-}
+      - POSTGRES_TLS_CA_FILE=/run/ellmgate/postgres-ca.pem
+      - ELLMGATE_ENV=production
+      - TLS_HEALTH_SERVER_NAME=admin-console
     volumes:
       - branding:/app/branding
+      - ${HOST_CONSOLE_UPSTREAM_TLS_DIR:-../../certs/console}:/run/ellmgate/console:ro,Z
+      - ${HOST_POSTGRES_TLS_CA_FILE:-../../certs/postgres/ca.pem}:/run/ellmgate/postgres-ca.pem:ro,z
     configs:
       - source: deployment_ca
         target: /app/certs/deployment-ca.crt
@@ -112,13 +121,7 @@ services:
           cpus: "0.5"
           memory: 256M
     healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "-e",
-          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
-        ]
+      test: ["CMD", "bun", "/app/scripts/healthcheck.mjs"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -133,6 +136,9 @@ services:
       POSTGRES_ADMIN_CONSOLE_PASSWORD: ${POSTGRES_ADMIN_CONSOLE_PASSWORD:-}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ${HOST_POSTGRES_TLS_DIR:-../../certs/postgres}:/run/ellmgate/postgres:ro,Z
+      - ${HOST_POSTGRES_TLS_CA_FILE:-../../certs/postgres/ca.pem}:/run/ellmgate/postgres-ca.pem:ro,z
+      - ../../docker/postgres/pg_hba.tls.conf:/run/ellmgate/pg_hba.conf:ro,Z
     configs:
       - source: postgres_init_databases
         target: /docker-entrypoint-initdb.d/init-databases.sh
@@ -156,10 +162,25 @@ services:
           cpus: "0.5"
           memory: 256M
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test:
+        - CMD-SHELL
+        - PGPASSWORD="$${POSTGRES_ADMIN_CONSOLE_PASSWORD:-$$POSTGRES_PASSWORD}" PGSSLMODE=verify-full PGSSLROOTCERT=/run/ellmgate/postgres-ca.pem PGGSSENCMODE=disable psql -X -qAt -h postgres
+          -U admin_console -d admin_console -v ON_ERROR_STOP=1 -c 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()' | grep -qx t
       interval: 10s
       timeout: 5s
       retries: 5
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/run/ellmgate/postgres/chain.pem
+      - -c
+      - ssl_key_file=/run/ellmgate/postgres/key.pem
+      - -c
+      - hba_file=/run/ellmgate/pg_hba.conf
 
   redis:
     image: docker.io/library/redis:7-alpine@sha256:6ab0b6e7381779332f97b8ca76193e45b0756f38d4c0dcda72dbb3c32061ab99

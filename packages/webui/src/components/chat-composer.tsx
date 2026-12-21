@@ -1,3 +1,4 @@
+import "@/styles/chat-surfaces.css"
 import type { Accessor, JSX } from "solid-js"
 import { Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js"
 import { SubagentTaskBadges } from "@/components/subagent-task-badges"
@@ -10,6 +11,7 @@ import { slashTokenAtCaret } from "@/utils/slash-token"
 import type { WebuiHealth } from "@/app-helpers"
 import {
   COMPOSER_TEXTAREA_MIN_HEIGHT_PX,
+  clampComposerTextareaHeight,
   composerTextareaMaxHeightPx,
   persistComposerTextareaMinHeight,
   readStoredComposerTextareaMinHeight,
@@ -65,9 +67,11 @@ export function ChatComposer(props: ChatComposerProps) {
       : COMPOSER_TEXTAREA_MIN_HEIGHT_PX,
   )
 
+  const [textareaMaxHeight, setTextareaMaxHeight] = createSignal(COMPOSER_TEXTAREA_MIN_HEIGHT_PX)
+  const selectedHeight = () => clampComposerTextareaHeight(textareaMinHeight(), textareaMaxHeight())
+
   const sendActive = createMemo(() => {
-    if (props.health().state !== "ok") return false
-    if (props.sending()) return false
+    if (props.disabled() || props.health().state !== "ok" || props.sending()) return false
     const hasText = props.draft().trim().length > 0
     const hasFiles = props.hasAttachments?.() ?? false
     return hasText || hasFiles
@@ -88,8 +92,11 @@ export function ChatComposer(props: ChatComposerProps) {
   onMount(() => {
     const onResize = () => {
       const el = textareaEl
-      if (el) applyTextareaHeight(el)
+      if (!el) return
+      setTextareaMaxHeight(composerTextareaMaxHeightPx(el))
+      applyTextareaHeight(el)
     }
+    onResize()
     window.addEventListener("resize", onResize)
     onCleanup(() => window.removeEventListener("resize", onResize))
   })
@@ -99,7 +106,8 @@ export function ChatComposer(props: ChatComposerProps) {
     e.preventDefault()
     const el = textareaEl
     if (!el) return
-    const handle = e.currentTarget as HTMLButtonElement
+    const handle = e.currentTarget as HTMLDivElement
+    handle.focus({ preventScroll: true })
     handle.setPointerCapture(e.pointerId)
     const startY = e.clientY
     const startHeight = Math.max(el.getBoundingClientRect().height, textareaMinHeight())
@@ -124,6 +132,24 @@ export function ChatComposer(props: ChatComposerProps) {
     handle.addEventListener("pointermove", onMove)
     handle.addEventListener("pointerup", onUp)
     handle.addEventListener("pointercancel", onUp)
+  }
+
+  function resizeFromKeyboard(e: KeyboardEvent) {
+    const el = textareaEl
+    if (!el) return
+    const targets: Record<string, number> = {
+      ArrowUp: selectedHeight() + 24,
+      ArrowDown: selectedHeight() - 24,
+      Home: COMPOSER_TEXTAREA_MIN_HEIGHT_PX,
+      End: textareaMaxHeight(),
+    }
+    const target = targets[e.key]
+    if (typeof target !== "number") return
+    e.preventDefault()
+    const next = clampComposerTextareaHeight(target, textareaMaxHeight())
+    setTextareaMinHeight(next)
+    applyTextareaHeight(el)
+    persistComposerTextareaMinHeight(next)
   }
 
   const [slashOpen, setSlashOpen] = createSignal(false)
@@ -246,16 +272,13 @@ export function ChatComposer(props: ChatComposerProps) {
         </p>
       </Show>
       <Show when={props.dlpNotice?.()}>
-        <p
-          class="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 type-body-sm text-foreground"
-          role="status"
-        >
+        <p class="webui-prompt-warning rounded-md border px-3 py-2 type-body-sm text-foreground" role="status">
           {props.dlpNotice?.()}
         </p>
       </Show>
       <Show when={(props.sealedUnavailableCount?.() ?? 0) > 0}>
         <div
-          class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 type-body-sm text-foreground"
+          class="webui-prompt-warning flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 type-body-sm text-foreground"
           role="status"
         >
           <span>
@@ -266,7 +289,7 @@ export function ChatComposer(props: ChatComposerProps) {
           </span>
           <button
             type="button"
-            class="shrink-0 rounded border border-amber-600/50 px-2 py-1 type-label-sm hover:bg-amber-500/20 disabled:opacity-50"
+            class="webui-prompt-warning-action shrink-0 rounded border px-2 py-1 type-label-sm disabled:opacity-50"
             disabled={props.purgingUnavailable?.() ?? false}
             onClick={() => props.onPurgeUnavailable?.()}
           >
@@ -277,9 +300,9 @@ export function ChatComposer(props: ChatComposerProps) {
       <div class="webui-subagent-composer-stack relative">
         <SubagentTaskBadges runs={props.subagentRuns ?? (() => [])} agentOptions={props.agentOptions ?? (() => [])} />
         <div
-          class="webui-composer-shell relative z-20 flex w-full flex-col gap-3 rounded-[var(--webui-composer-radius)] border border-border bg-[var(--webui-composer-bg)] px-5 py-4 shadow-sm transition-shadow"
+          class="webui-composer-shell webui-prompt relative z-20"
           classList={{
-            "ring-2 ring-blue-400/60": dragOver() && !!props.onAddFiles,
+            "webui-prompt--drag-over": dragOver() && !!props.onAddFiles,
             "webui-composer-shell--resizable": !!props.resizable,
           }}
           onDragOver={(e) => {
@@ -296,10 +319,19 @@ export function ChatComposer(props: ChatComposerProps) {
           }}
         >
           <Show when={props.resizable}>
-            <button
-              type="button"
+            <div
+              role="slider"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-valuemin={Math.round(Math.min(textareaMaxHeight(), COMPOSER_TEXTAREA_MIN_HEIGHT_PX))}
+              aria-valuemax={Math.round(textareaMaxHeight())}
+              aria-valuenow={Math.round(selectedHeight())}
+              aria-valuetext={`${Math.round(selectedHeight())} pixels`}
               class="webui-composer-resize-handle"
-              aria-label="Drag to resize composer"
+              aria-label="Resize message composer"
+              title="Drag or use the up and down arrow keys to resize"
+              aria-keyshortcuts="ArrowUp ArrowDown"
+              onKeyDown={resizeFromKeyboard}
               onPointerDown={onComposerResizePointerDown}
             />
           </Show>
@@ -316,7 +348,8 @@ export function ChatComposer(props: ChatComposerProps) {
               textareaEl = el ?? undefined
               if (el) queueMicrotask(() => applyTextareaHeight(el))
             }}
-            class="webui-scroll max-h-[min(70dvh,36rem)] min-h-[64px] w-full min-w-0 resize-none overflow-hidden border-0 bg-transparent py-3 type-body leading-snug text-foreground outline-none placeholder:text-subtle-foreground focus:ring-0 disabled:opacity-50"
+            class="webui-prompt-input webui-scroll type-body"
+            aria-label="Message"
             placeholder={props.placeholder}
             rows={1}
             value={props.draft()}
@@ -335,6 +368,7 @@ export function ChatComposer(props: ChatComposerProps) {
             onBlur={() => setSlashOpen(false)}
             disabled={props.disabled()}
             onKeyDown={(e) => {
+              if (e.isComposing) return
               if (slashVisible()) {
                 const n = slashMatches().length
                 if (e.key === "ArrowDown") {
@@ -361,7 +395,7 @@ export function ChatComposer(props: ChatComposerProps) {
               }
               if (e.key !== "Enter" || e.shiftKey) return
               e.preventDefault()
-              props.onSend()
+              if (sendActive()) props.onSend()
             }}
             onPaste={(e) => {
               if (!props.onAddFiles) return
@@ -383,18 +417,16 @@ export function ChatComposer(props: ChatComposerProps) {
           <Show when={props.stagedRow}>
             <div class="flex w-full min-w-0 flex-wrap gap-2">{props.stagedRow}</div>
           </Show>
-          <div class="flex w-full min-w-0 flex-wrap items-end gap-3">
+          <div class="webui-prompt-toolbar">
             <Show when={props.leadingToolbar}>
-              <div class="flex min-h-[40px] shrink-0 items-center gap-2">{props.leadingToolbar}</div>
+              <div class="webui-prompt-tools">{props.leadingToolbar}</div>
             </Show>
             <Show when={props.toolbar}>
-              <div class="flex min-h-[40px] min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-                {props.toolbar}
-              </div>
+              <div class="webui-prompt-selectors">{props.toolbar}</div>
             </Show>
-            <div class="flex shrink-0 items-center gap-2 self-end">
+            <div class="webui-prompt-submit">
               <Show when={props.sendLeadingToolbar}>
-                <div class="flex min-h-[40px] items-center gap-2">{props.sendLeadingToolbar}</div>
+                <div class="webui-prompt-voice">{props.sendLeadingToolbar}</div>
               </Show>
               <div class="webui-composer-send-container flex items-center justify-center">
                 <Show

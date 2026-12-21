@@ -7,6 +7,13 @@ import { WebuiNginx } from "./nginx-conf"
 
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..")
 const CONTAINER_SETTINGS = [...WebuiSettings.KEYS, WebuiCsp.EXTRA_CONNECT_SRC, WebuiNginx.HSTS_SETTING].sort()
+const TRANSPORT_SETTINGS = [
+  "ELLMGATE_ENV",
+  WebuiNginx.TLS_CERT_SETTING,
+  WebuiNginx.TLS_KEY_SETTING,
+  WebuiNginx.TLS_HEALTH_NAME_SETTING,
+  WebuiNginx.TLS_HEALTH_CA_SETTING,
+]
 
 function composeWebuiSettings(): string[] {
   const compose = Bun.YAML.parse(readFileSync(join(REPO_ROOT, "docker-compose.yml"), "utf8")) as {
@@ -22,7 +29,7 @@ function envExampleKeys(): Set<string> {
 
 describe("the WebUI container's settings", () => {
   it("are exactly the variables the Compose webui service passes in", () => {
-    expect(composeWebuiSettings()).toEqual(CONTAINER_SETTINGS)
+    expect(composeWebuiSettings()).toEqual([...CONTAINER_SETTINGS, ...TRANSPORT_SETTINGS].sort())
   })
 
   it("are each documented in .env.example", () => {

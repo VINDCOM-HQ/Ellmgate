@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { runInNewContext } from "node:vm"
-import { applyAppearance, readAppearance, resolveMode, type AppearanceTarget } from "@ellmgate-ai/ui/theme"
+import { PALETTES, THEMES, applyTheme, readAppearance, resolveTheme, type AppearanceTarget } from "@ellmgate-ai/ui/theme"
 
 const script = readFileSync(join(import.meta.dir, "../public/appearance-preload.js"), "utf8")
 
@@ -45,16 +45,31 @@ function runPreload(stored: Record<string, string>, systemDark: boolean) {
 function runProvider(stored: Record<string, string>, systemDark: boolean) {
   const root = fakeRoot()
   const appearance = readAppearance(memoryStore(stored))
-  applyAppearance(root.target, resolveMode(appearance.scheme, systemDark), appearance.palette)
+  applyTheme(root.target, resolveTheme(appearance, systemDark))
   return root
 }
+
+const saved = (value: unknown) => ({ "ellmgate-appearance": JSON.stringify(value) })
 
 const CASES: Array<[string, Record<string, string>, boolean]> = [
   ["nothing saved, light system", {}, false],
   ["nothing saved, dark system", {}, true],
-  ["saved dark amber", { "ellmgate-appearance": '{"scheme":"dark","palette":"amber"}' }, false],
-  ["saved system contrast", { "ellmgate-appearance": '{"scheme":"system","palette":"contrast"}' }, true],
-  ["unknown values", { "ellmgate-appearance": '{"scheme":"sepia","palette":"oc-1"}' }, true],
+  ...PALETTES.flatMap<[string, Record<string, string>, boolean]>((palette) => [
+    ["legacy dark " + palette, saved({ scheme: "dark", palette }), false],
+    ["legacy light " + palette, saved({ scheme: "light", palette }), true],
+    ["legacy system " + palette + ", dark system", saved({ scheme: "system", palette }), true],
+    ["legacy system " + palette + ", light system", saved({ scheme: "system", palette }), false],
+  ]),
+  ...THEMES.map<[string, Record<string, string>, boolean]>((theme) => [
+    "theme " + theme,
+    saved({ theme, light: "dusk-light", dark: "dusk-dark" }),
+    true,
+  ]),
+  ["system with chosen pair, dark", saved({ theme: "system", light: "amber-light", dark: "rose-dark" }), true],
+  ["system with chosen pair, light", saved({ theme: "system", light: "amber-light", dark: "rose-dark" }), false],
+  ["theme in the wrong slot", saved({ theme: "system", light: "rose-dark", dark: "aqua-light" }), true],
+  ["unknown theme", saved({ theme: "sepia-dark", light: "aqua-light", dark: "aqua-dark" }), false],
+  ["unknown legacy values", { "ellmgate-appearance": '{"scheme":"sepia","palette":"oc-1"}' }, true],
   ["malformed value", { "ellmgate-appearance": "{oops" }, false],
   ["array value", { "ellmgate-appearance": "[]" }, true],
 ]

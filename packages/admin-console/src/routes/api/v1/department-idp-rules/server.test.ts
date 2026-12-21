@@ -17,21 +17,49 @@ import { License } from "@vindcom/platform-core/schemas/license"
 import { featureAccessMessage } from "@vindcom/platform-core/schemas/license-access"
 import { licenseFeatureRequired } from "@vindcom/platform-core/http/license-refusal"
 import { communityLicenceContext } from "#lib/enterprise-nav-gates.test-fixture.ts"
+import { getTableName, type Table } from "drizzle-orm"
 
 const PATH = "/api/v1/department-idp-rules"
 const HOME_DEPARTMENT_ID = "d1000000-0000-4000-8000-000000000001"
 const FOREIGN_DEPARTMENT_ID = "d9000000-0000-4000-8000-000000000009"
+const ARCHIVED_DEPARTMENT_ID = "d1000000-0000-4000-8000-000000000002"
 const HOME_RULE_ID = "e1000000-0000-4000-8000-000000000001"
+const ARCHIVED_RULE_ID = "e1000000-0000-4000-8000-000000000002"
 const FOREIGN_RULE_ID = "e9000000-0000-4000-8000-000000000009"
+const STALE_ENABLED_RULE_ID = "e1000000-0000-4000-8000-000000000003"
 
 const access = createAccessSimulator()
 const fake = createFakeDb({
   department: [
     { id: HOME_DEPARTMENT_ID, tenantId: HOME_TENANT_ID, status: "active" },
+    { id: ARCHIVED_DEPARTMENT_ID, tenantId: HOME_TENANT_ID, status: "archived" },
     { id: FOREIGN_DEPARTMENT_ID, tenantId: FOREIGN_TENANT_ID, status: "active" },
   ],
   department_idp_rule: [
-    { id: HOME_RULE_ID, tenantId: HOME_TENANT_ID, departmentId: HOME_DEPARTMENT_ID, idpGroupId: "home-group" },
+    {
+      id: HOME_RULE_ID,
+      tenantId: HOME_TENANT_ID,
+      departmentId: HOME_DEPARTMENT_ID,
+      idpGroupId: "home-group",
+      priority: 0,
+      enabled: true,
+    },
+    {
+      id: ARCHIVED_RULE_ID,
+      tenantId: HOME_TENANT_ID,
+      departmentId: ARCHIVED_DEPARTMENT_ID,
+      idpGroupId: "archived-group",
+      priority: 0,
+      enabled: false,
+    },
+    {
+      id: STALE_ENABLED_RULE_ID,
+      tenantId: HOME_TENANT_ID,
+      departmentId: ARCHIVED_DEPARTMENT_ID,
+      idpGroupId: "stale-group",
+      priority: 3,
+      enabled: true,
+    },
     { id: FOREIGN_RULE_ID, tenantId: FOREIGN_TENANT_ID, departmentId: FOREIGN_DEPARTMENT_ID, idpGroupId: "other" },
   ],
 })
@@ -48,7 +76,27 @@ mock.module("#lib/server/audit.ts", () => ({
     audited.push({ status, options })
   },
 }))
-mock.module("#db", () => ({ db: fake.db }))
+const insertRefusal: { error: unknown } = { error: null }
+
+function uniqueGroupViolation(): Error {
+  return Object.assign(new Error("duplicate key value violates unique constraint"), {
+    code: "23505",
+    constraint_name: "department_idp_rule_tenant_group_idx",
+  })
+}
+
+function refusingDb() {
+  const real = fake.db()
+  return {
+    ...real,
+    insert: (table: Table) =>
+      insertRefusal.error !== null && getTableName(table) === "department_idp_rule"
+        ? { values: () => ({ returning: () => Promise.reject(insertRefusal.error) }) }
+        : real.insert(table),
+  }
+}
+
+mock.module("#db", () => ({ db: refusingDb }))
 
 const licence: { tier: "enterprise" | "community"; checks: string[] } = { tier: "enterprise", checks: [] }
 const community = communityLicenceContext()
@@ -96,6 +144,7 @@ async function issuesOf(response: Response): Promise<unknown> {
 }
 
 beforeEach(() => {
+  insertRefusal.error = null
   fake.writes.length = 0
   audited.length = 0
   licence.tier = "enterprise"
@@ -125,11 +174,12 @@ describe("/api/v1/department-idp-rules", () => {
     expect(requiresCsrfCheck(`${PATH}/${HOME_RULE_ID}`, "GET")).toBe(false)
   })
 
-  it("lists only the caller's tenant", async () => {
+  it("lists only the caller's tenant, ordered by priority and then group ID", async () => {
     const response = await list()
     expect(response.status).toBe(200)
+    expect(response.headers.get("Cache-Control")).toBe("no-store")
     const body = (await response.json()) as { data: Array<{ id: string }> }
-    expect(body.data.map((rule) => rule.id)).toEqual([HOME_RULE_ID])
+    expect(body.data.map((rule) => rule.id)).toEqual([ARCHIVED_RULE_ID, HOME_RULE_ID, STALE_ENABLED_RULE_ID])
   })
 
   it("creates a rule with a Location that the item route answers", async () => {
@@ -164,10 +214,43 @@ describe("/api/v1/department-idp-rules", () => {
     expect(fake.writes).toEqual([])
   })
 
+  it("refuses a rule for an archived department with an issue at departmentId and writes nothing", async () => {
+    const response = await create({ ...validRule, departmentId: ARCHIVED_DEPARTMENT_ID })
+    expect(response.status).toBe(400)
+    expect(await issuesOf(response)).toEqual([
+      { path: "departmentId", message: "Department is archived; restore it or choose an active department" },
+    ])
+    expect(fake.writes).toEqual([])
+  })
+
+  it("stores the group ID trimmed", async () => {
+    const response = await create({ ...validRule, idpGroupId: "  engineering  " })
+    expect(response.status).toBe(201)
+    const created = (await response.json()) as { data: { idpGroupId: string } }
+    expect(created.data.idpGroupId).toBe("engineering")
+    expect(fake.writes).toEqual([
+      expect.objectContaining({ op: "insert", values: expect.objectContaining({ idpGroupId: "engineering" }) }),
+    ])
+  })
+
+  it("answers 409 department_idp_rule_exists when another rule already maps the group", async () => {
+    insertRefusal.error = uniqueGroupViolation()
+    const response = await create({ ...validRule, idpGroupId: "home-group" })
+    expect(response.status).toBe(409)
+    const body = (await response.json()) as { error: { code: string; message: string } }
+    expect(body.error).toMatchObject({
+      code: "department_idp_rule_exists",
+      message: "Another rule already maps this identity provider group",
+    })
+    expect(audited).toEqual([])
+  })
+
   it("answers 400 invalid_request to an invalid rule body", async () => {
     for (const body of [
       { ...validRule, departmentId: "x" },
       { ...validRule, idpGroupId: "" },
+      { ...validRule, idpGroupId: "   " },
+      { ...validRule, idpGroupId: "g".repeat(256) },
       { ...validRule, extra: 1 },
     ]) {
       const response = await create(body)
@@ -302,6 +385,31 @@ describe("PATCH and DELETE /api/v1/department-idp-rules/[id]", () => {
     expect(fake.writes).toEqual([])
   })
 
+  it("refuses to switch on a rule whose department is archived and writes nothing", async () => {
+    for (const change of [{ enabled: true }, { enabled: true, priority: 2 }]) {
+      const response = await update(ARCHIVED_RULE_ID, change)
+      expect(response.status).toBe(400)
+      expect(await issuesOf(response)).toEqual([
+        { path: "enabled", message: "Department is archived; restore it or choose an active department" },
+      ])
+    }
+    expect(fake.writes).toEqual([])
+    expect(audited).toEqual([])
+  })
+
+  it("still lets a rule of an archived department be reprioritised while off, and deleted", async () => {
+    expect((await update(ARCHIVED_RULE_ID, { priority: 4 })).status).toBe(200)
+    expect((await update(ARCHIVED_RULE_ID, { enabled: false })).status).toBe(200)
+    expect((await remove(ARCHIVED_RULE_ID)).status).toBe(204)
+  })
+
+  it("lets a rule left on when its department was archived be reprioritised or switched off", async () => {
+    expect((await update(STALE_ENABLED_RULE_ID, { priority: 7 })).status).toBe(200)
+    expect((await update(STALE_ENABLED_RULE_ID, { enabled: false })).status).toBe(200)
+    const refused = await update(STALE_ENABLED_RULE_ID, { enabled: true, priority: 1 })
+    expect(refused.status).toBe(400)
+  })
+
   it("refuses a priority above the limit on create as well", async () => {
     const response = await create({ ...validRule, priority: 1_000_001 })
     expect(response.status).toBe(400)
@@ -309,7 +417,7 @@ describe("PATCH and DELETE /api/v1/department-idp-rules/[id]", () => {
   })
 })
 
-describe("IdP department rules need the Enterprise identity provider licence to change", () => {
+describe("IdP department rules need the Enterprise identity provider licence to read or change", () => {
   async function expectLicenceRefusal(response: Response): Promise<void> {
     expect(response.status).toBe(403)
     const body = (await response.json()) as { error: { code: string; details?: Record<string, unknown> } }
@@ -340,14 +448,20 @@ describe("IdP department rules need the Enterprise identity provider licence to 
     expect(audited).toEqual([])
   })
 
-  it("still lists and reads rules under a Community licence", async () => {
-    expect((await list()).status).toBe(200)
-    expect((await read(HOME_RULE_ID)).status).toBe(200)
-    expect(licence.checks).toEqual([])
+  it("refuses to list or read rules under a Community licence", async () => {
+    await expectLicenceRefusal(await list())
+    await expectLicenceRefusal(await read(HOME_RULE_ID))
+    expect(licence.checks).toEqual(["oidcSso", "oidcSso"])
+  })
+
+  it("refuses to read a rule under a Community licence before revealing whether it exists", async () => {
+    await expectLicenceRefusal(await read(FOREIGN_RULE_ID))
   })
 
   it("answers 401 to an anonymous caller before the licence is checked", async () => {
     access.signOut()
+    expect((await list()).status).toBe(401)
+    expect((await read(HOME_RULE_ID)).status).toBe(401)
     expect((await create(validRule)).status).toBe(401)
     expect((await update(HOME_RULE_ID, { enabled: false })).status).toBe(401)
     expect((await remove(HOME_RULE_ID)).status).toBe(401)
@@ -363,10 +477,12 @@ describe("IdP department rules need the Enterprise identity provider licence to 
     expect(licence.checks).toEqual([])
   })
 
-  it("checks the identity provider licence on every write under an Enterprise licence", async () => {
+  it("checks the identity provider licence on every read and write under an Enterprise licence", async () => {
     licence.tier = "enterprise"
+    expect((await list()).status).toBe(200)
+    expect((await read(HOME_RULE_ID)).status).toBe(200)
     expect((await update(HOME_RULE_ID, { priority: 3 })).status).toBe(200)
     expect((await remove(HOME_RULE_ID)).status).toBe(204)
-    expect(licence.checks).toEqual(["oidcSso", "oidcSso"])
+    expect(licence.checks).toEqual(["oidcSso", "oidcSso", "oidcSso", "oidcSso"])
   })
 })

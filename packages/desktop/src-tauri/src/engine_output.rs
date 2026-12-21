@@ -58,8 +58,9 @@ fn mirror_to_console(stream: Stream, line: &str) {
 pub(crate) fn follow_engine_output(
     mut events: mpsc::Receiver<CommandEvent>,
     output: EngineOutput,
-    mut port_announcement: Option<oneshot::Sender<u16>>,
+    mut announcement: Option<oneshot::Sender<String>>,
 ) {
+    let allow_http = ellmgate_engine_api::launch::allow_development_http_listener();
     tauri::async_runtime::spawn(async move {
         while let Some(event) = events.recv().await {
             let (stream, bytes) = match event {
@@ -69,10 +70,11 @@ pub(crate) fn follow_engine_output(
             };
             let line = String::from_utf8_lossy(&bytes);
             if matches!(stream, Stream::Out)
-                && let Some(port) = ellmgate_engine_api::launch::listening_port(&line)
-                && let Some(listener) = port_announcement.take()
+                && announcement.is_some()
+                && let Some(url) = ellmgate_engine_api::launch::listening_url(&line, allow_http)
+                && let Some(listener) = announcement.take()
             {
-                let _ = listener.send(port);
+                let _ = listener.send(url);
             }
             mirror_to_console(stream, &line);
             output.record(stream, &line);

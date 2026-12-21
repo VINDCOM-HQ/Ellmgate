@@ -16,6 +16,10 @@ pub enum IpcErrorCode {
     SandboxUnavailable,
     AutostartUnavailable,
     WindowUnavailable,
+    PreviewAddressInvalid,
+    PreviewUnavailable,
+    TerminalUnavailable,
+    TerminalRestricted,
 }
 
 impl IpcErrorCode {
@@ -36,6 +40,14 @@ impl IpcErrorCode {
             Self::SandboxUnavailable => "The sandbox settings could not be read or saved.",
             Self::AutostartUnavailable => "Start at sign-in could not be changed.",
             Self::WindowUnavailable => "The main window is not available.",
+            Self::PreviewAddressInvalid => {
+                "Enter a project address on the local machine with a port."
+            }
+            Self::PreviewUnavailable => "The project preview could not be opened or closed.",
+            Self::TerminalUnavailable => "The local terminal could not be reached.",
+            Self::TerminalRestricted => {
+                "The interactive terminal is unavailable under managed execution policy."
+            }
         }
     }
 }
@@ -106,6 +118,10 @@ mod tests {
             IpcErrorCode::SandboxUnavailable,
             IpcErrorCode::AutostartUnavailable,
             IpcErrorCode::WindowUnavailable,
+            IpcErrorCode::PreviewAddressInvalid,
+            IpcErrorCode::PreviewUnavailable,
+            IpcErrorCode::TerminalUnavailable,
+            IpcErrorCode::TerminalRestricted,
         ] {
             let message = code.message();
             assert!(message.ends_with('.'), "{message}");

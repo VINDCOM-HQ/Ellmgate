@@ -100,6 +100,7 @@ pub enum MacPurpose {
     OsLogEntitlement,
     AuditRecordSigning,
     ElevatedGrant,
+    SessionDelegation,
 }
 
 impl MacPurpose {
@@ -115,6 +116,7 @@ impl MacPurpose {
             Self::OsLogEntitlement => "ellmgate-integrity-mac:v1:os-log-entitlement\n",
             Self::AuditRecordSigning => "ellmgate-integrity-mac:v1:audit-record-signing\n",
             Self::ElevatedGrant => "ellmgate-integrity-mac:v1:elevated-grant\n",
+            Self::SessionDelegation => "ellmgate-integrity-mac:v1:session-delegation\n",
         }
     }
 }
@@ -325,6 +327,7 @@ mod tests {
             MacPurpose::OsLogEntitlement,
             MacPurpose::AuditRecordSigning,
             MacPurpose::ElevatedGrant,
+            MacPurpose::SessionDelegation,
         ];
         let macs: Vec<String> = purposes
             .iter()

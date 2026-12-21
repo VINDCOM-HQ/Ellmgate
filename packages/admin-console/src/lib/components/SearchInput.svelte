@@ -11,7 +11,7 @@
 </script>
 
 <div class="relative {maxWidth}">
-  <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+  <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ellmgate-text-secondary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
     <circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" />
   </svg>
   <input
@@ -22,7 +22,7 @@
   />
   {#if value}
     <button
-      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
+      class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ellmgate-text-secondary)] hover:text-[var(--ellmgate-text)] transition-colors"
       onclick={() => { value = "" }}
       aria-label="Clear search"
     >

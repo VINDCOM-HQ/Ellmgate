@@ -55,8 +55,10 @@ describe("console page access", () => {
     expect(openable("Global Administrator")).toEqual([...PAGES].sort())
   })
 
-  it("lets the Global Reader open every page except the wiki review and audit queues", () => {
-    expect(PAGES.filter((page) => !openable("Global Reader").includes(page)).sort()).toEqual([
+  it("lets the Global Reader open every page except sections reserved for administrators", () => {
+    const open = new Set(openable("Global Reader"))
+    expect(PAGES.filter((page) => !open.has(page)).sort()).toEqual([
+      "/releases",
       "/wiki/audit",
       "/wiki/review",
     ])
@@ -81,7 +83,7 @@ describe("console page access", () => {
   ] as const)("lets the %s open its own pages and no platform pages", (name, own) => {
     const open = openable(name)
     for (const page of own) expect(open).toContain(page)
-    for (const page of ["/license", "/settings", "/identity-provider", "/encryption"]) {
+    for (const page of ["/license", "/settings", "/identity-provider"]) {
       expect(open).not.toContain(page)
     }
   })
@@ -107,5 +109,18 @@ describe("sealed-content route", () => {
     const reason = requirement?.kind === "signed_in" ? requirement.reason : ""
     expect(reason).not.toMatch(/viewer/i)
     expect(reason).toContain("redirects")
+  })
+})
+
+describe("old Encryption & Keys route", () => {
+  it("only redirects to Settings, which keeps the platform reader permission", () => {
+    const requirement = pageRequirement("/encryption")
+    expect(requirement?.kind).toBe("signed_in")
+    const reason = requirement?.kind === "signed_in" ? requirement.reason : ""
+    expect(reason).toContain("redirects")
+    expect(reason).toContain("Settings")
+    expect(sidebarNav.some((item) => item.href === "/encryption")).toBe(false)
+    expect(consolePageAllowed("/settings", { view_configuration: true })).toBe(true)
+    expect(consolePageAllowed("/settings", { manage_security: true })).toBe(false)
   })
 })

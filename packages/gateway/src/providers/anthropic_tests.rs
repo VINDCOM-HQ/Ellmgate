@@ -104,6 +104,7 @@ fn message_stop_defaults_to_stop_without_reason() {
 #[test]
 fn maps_stop_reasons() {
     assert_eq!(map_stop_reason(Some("end_turn")), "stop");
+    assert_eq!(map_stop_reason(Some("refusal")), "content_filter");
     assert_eq!(map_stop_reason(Some("stop_sequence")), "stop");
     assert_eq!(map_stop_reason(Some("tool_use")), "tool_calls");
     assert_eq!(map_stop_reason(Some("max_tokens")), "length");
@@ -226,6 +227,7 @@ fn build_body_translates_tools_to_input_schema() {
 #[test]
 fn build_body_translates_assistant_tool_calls() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -260,6 +262,7 @@ fn build_body_translates_assistant_tool_calls() {
 #[test]
 fn build_body_translates_tool_result_to_user_block() {
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "18C and sunny".into(),
         tool_calls: None,
@@ -279,6 +282,7 @@ fn build_body_translates_tool_result_to_user_block() {
 #[test]
 fn build_body_assistant_tool_call_with_text_keeps_text_block() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: "Let me check.".into(),
         tool_calls: Some(vec![ToolCall {
@@ -578,6 +582,7 @@ fn build_body_stays_within_four_cache_breakpoints() {
 #[test]
 fn build_body_marks_cache_control_on_existing_block_array() {
     let tool_result = ChatMessage {
+        reasoning: None,
         role: MessageRole::Tool,
         content: "result text".into(),
         tool_calls: None,
@@ -607,6 +612,7 @@ fn shared_api_keys_are_sent_as_x_api_key() {
 #[test]
 fn build_body_refuses_tool_call_arguments_that_are_not_an_object() {
     let assistant = ChatMessage {
+        reasoning: None,
         role: MessageRole::Assistant,
         content: String::new(),
         tool_calls: Some(vec![ToolCall {
@@ -646,11 +652,13 @@ fn carried_image(name: &str) -> crate::providers::Attachment {
 fn carried_conversation() -> Vec<ChatMessage> {
     vec![
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("earlier-image")],
             ..ChatMessage::text(MessageRole::User, "first question".into())
         },
         ChatMessage::text(MessageRole::Assistant, "first answer".into()),
         ChatMessage {
+            reasoning: None,
             attachments: vec![carried_image("latest-image")],
             ..ChatMessage::text(MessageRole::User, "second question".into())
         },
@@ -685,4 +693,17 @@ fn every_user_message_carries_its_own_attachments() {
     };
     let body = build_body(&request).expect("body");
     assert_each_image_follows_its_own_question(&body);
+}
+
+#[test]
+fn unfinished_or_conflicting_tool_blocks_cannot_finish_successfully() {
+    let mut state = StreamState::default();
+    let start =
+        r#"{"index":0,"content_block":{"type":"tool_use","id":"call","name":"read","input":{}}}"#;
+    assert!(state.handle("content_block_start", start).is_none());
+    assert!(matches!(
+        state.handle("content_block_start", start),
+        Some(Err(_))
+    ));
+    assert!(matches!(state.handle("message_stop", "{}"), Some(Err(_))));
 }

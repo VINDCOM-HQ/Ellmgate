@@ -89,11 +89,13 @@ describe("POST /internal/v1/gateway/audit-events", () => {
     mockFullDetail.mockImplementation(async () => true)
   })
 
-  it("accepts integration attribution fields", async () => {
+  it("keeps integration attribution without personal or client-supplied metadata", async () => {
     const res = await POST({
       request: makeRequest({
         ...baseEvent,
-        actorEmail: "n8n production",
+        actorEmail: "fixture@example.invalid",
+        ipAddress: "192.0.2.4",
+        userAgent: "private-client-label",
         integrationKeyId: "d4444444-4444-4444-8444-444444444444",
         authMethod: "integration_key",
         wireUserHash: "a".repeat(64),
@@ -102,11 +104,16 @@ describe("POST /internal/v1/gateway/audit-events", () => {
     expect(res.status).toBe(202)
     expect(mockInsert).toHaveBeenCalled()
     const payload = mockInsert.mock.calls[0]![0] as {
-      details: { integrationKeyId?: string; authMethod?: string; wireUserHash?: string }
+      actorEmail: string | null
+      ipAddress: string | null
+      details: { integrationKeyId?: string; authMethod?: string; wireUserHash?: string; userAgent?: string }
     }
     expect(payload.details.integrationKeyId).toBe("d4444444-4444-4444-8444-444444444444")
     expect(payload.details.authMethod).toBe("integration_key")
-    expect(payload.details.wireUserHash).toBe("a".repeat(64))
+    expect(payload.details.wireUserHash).toBeUndefined()
+    expect(payload.details.userAgent).toBeUndefined()
+    expect(payload.actorEmail).toBeNull()
+    expect(payload.ipAddress).toBeNull()
   })
 
   it("persists session and LLM tool metadata", async () => {

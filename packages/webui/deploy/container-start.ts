@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process"
 import { readFileSync, writeFileSync } from "node:fs"
+import { request as httpsRequest } from "node:https"
+import { isIP } from "node:net"
 import { posix } from "node:path"
+import { checkServerIdentity } from "node:tls"
 import { WebuiCsp } from "../src/config/content-security-policy"
 import { WebuiNginx } from "./nginx-conf"
 import { WebuiRuntimeConfig } from "./runtime-config"
@@ -50,6 +53,32 @@ export namespace WebuiContainer {
     }
   }
 
+  function healthyTls(env: WebuiCsp.BuildEnv): Promise<boolean> {
+    const name = env[WebuiNginx.TLS_HEALTH_NAME_SETTING] || "localhost"
+    const caPath = env[WebuiNginx.TLS_HEALTH_CA_SETTING]
+    return new Promise((resolve) => {
+      const request = httpsRequest(
+        {
+          host: "127.0.0.1",
+          port: WebuiNginx.LISTEN_PORT,
+          path: "/index.html",
+          servername: isIP(name) ? undefined : name,
+          headers: { Host: isIP(name) === 6 ? `[${name}]` : name },
+          ca: caPath ? readFileSync(caPath) : undefined,
+          rejectUnauthorized: true,
+          checkServerIdentity: (_host, certificate) => checkServerIdentity(name, certificate),
+          signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+        },
+        (response) => {
+          response.resume()
+          resolve(response.statusCode === 200)
+        },
+      )
+      request.on("error", () => resolve(false))
+      request.end()
+    })
+  }
+
   function refusal(error: unknown): string {
     const message = error instanceof Error ? error.message : String(error)
     return `ellmgate-webui refused to start: ${message}\n`
@@ -74,7 +103,13 @@ export namespace WebuiContainer {
   }
 
   export async function main(args: readonly string[], env: WebuiCsp.BuildEnv): Promise<number> {
-    if (args[0] === HEALTH_ARG) return (await healthy(HEALTH_URL)) ? 0 : 1
+    if (args[0] === HEALTH_ARG) {
+      try {
+        return (await (WebuiNginx.tlsFiles(env) ? healthyTls(env) : healthy(HEALTH_URL))) ? 0 : 1
+      } catch {
+        return 1
+      }
+    }
     return await serve(env, IMAGE_PATHS)
   }
 }

@@ -48,6 +48,7 @@ pub enum SignInFailure {
     TrustStoreSetAside,
     EnrolledConsoleMismatch,
     MachinePolicyInvalid,
+    DeviceNotRecognised,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
@@ -170,18 +171,17 @@ async fn complete(
 }
 
 async fn hand_over(app: &AppHandle, signed: OidcTokens) -> Result<SignInState, SignInFailure> {
-    tokens::store(&signed)?;
-    if let Err(failure) = engine::hand_off(
+    engine::hand_off(
         app,
         tokens::bearer_for(&signed),
         true,
         desktop_oidc::authenticated_at(&signed),
     )
-    .await
-    {
-        tokens::forget();
-        return Err(failure);
+    .await?;
+    if let Some(replaced) = tokens::vault().take() {
+        revoke_later(app, replaced);
     }
+    tokens::vault().keep(&signed);
     let handle = tauri::async_runtime::spawn(refresh::run(app.clone()));
     session(app).replace_refresher(Some(handle));
     Ok(tokens::state_of(&signed))
@@ -194,13 +194,50 @@ fn engine_reason(reason: Option<SignOutReason>) -> Option<SignInEndReason> {
     })
 }
 
+async fn revoke_held(app: &AppHandle, held: Option<OidcTokens>) {
+    let (Some(held), Some(method)) = (held, session(app).method().await) else {
+        return;
+    };
+    let _ = tokio::time::timeout(REVOKE_BUDGET, sso::revoke(&method, &held)).await;
+}
+
+fn revoke_later(app: &AppHandle, held: OidcTokens) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { revoke_held(&app, Some(held)).await });
+}
+
+const REVOKE_BUDGET: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub(crate) async fn end_session(app: &AppHandle, code: SessionEndCode) {
     session(app).release_refresher();
     let reason = (code == SessionEndCode::IdpRefused).then_some(SignInEndReason::IdpRefused);
     let _ = engine::sign_out(app, reason).await;
-    tokens::forget();
+    if let Some(held) = tokens::vault().take() {
+        revoke_later(app, held);
+    }
     let _ = SignInEnded { code }.emit(app);
 }
+
+pub(crate) fn discard_saved_sign_in() {
+    tokens::discard_saved();
+}
+
+pub(crate) fn end_at_exit(app: &AppHandle) {
+    let Some(held) = tokens::vault().take() else {
+        return;
+    };
+    session(app).release_refresher();
+    let app = app.clone();
+    tauri::async_runtime::block_on(async move {
+        let ending = async {
+            let _ = engine::sign_out(&app, None).await;
+            revoke_held(&app, Some(held)).await;
+        };
+        let _ = tokio::time::timeout(EXIT_BUDGET, ending).await;
+    });
+}
+
+const EXIT_BUDGET: std::time::Duration = std::time::Duration::from_secs(4);
 
 #[tauri::command]
 #[specta::specta]
@@ -320,33 +357,35 @@ pub async fn sign_out(app: AppHandle, reason: Option<SignOutReason>) -> Result<(
     let session = session(&app);
     let _settled = session.cancel_pending().await;
     session.replace_refresher(None);
+    let held = tokens::vault().take();
     let outcome = engine::sign_out(&app, engine_reason(reason)).await;
-    tokens::forget();
+    revoke_held(&app, held).await;
     outcome
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn sign_in_state() -> SignInState {
-    tokens::load()
-        .ok()
-        .flatten()
-        .map(|stored| tokens::state_of(&stored))
+    tokens::vault()
+        .current()
+        .map(|held| tokens::state_of(&held))
         .unwrap_or_default()
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn resume_sign_in(app: AppHandle) -> Result<SignInState, SignInFailure> {
-    let stored = tokens::load()?.ok_or(SignInFailure::NotSignedIn)?;
+    let held = tokens::vault()
+        .current()
+        .ok_or(SignInFailure::NotSignedIn)?;
     engine::hand_off(
         &app,
-        tokens::bearer_for(&stored),
+        tokens::bearer_for(&held),
         false,
-        desktop_oidc::authenticated_at(&stored),
+        desktop_oidc::authenticated_at(&held),
     )
     .await?;
-    Ok(tokens::state_of(&stored))
+    Ok(tokens::state_of(&held))
 }
 
 #[tauri::command]

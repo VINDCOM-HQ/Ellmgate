@@ -1,6 +1,9 @@
 import { describe, it, expect, mock, afterAll } from "bun:test"
 
 import * as __actualEnv from "#runtime-env"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 mock.module("#runtime-env", () => ({
   ...__actualEnv,
   env: () => ({}),
@@ -304,7 +307,7 @@ describe("integration-access-key helpers", () => {
     const row = {
       id: "key-1",
       tenantId: "tenant-1",
-      tokenHash: "new-hash",
+      tokenHash: await hashIntegrationToken("igk_replayed"),
       previousTokenHash: "old-hash",
       previousTokenExpiresAt: new Date(Date.now() + 60_000),
       rotationReceiptIdempotencyKey: "11111111-1111-4111-8111-111111111111",
@@ -339,6 +342,16 @@ describe("integration-access-key helpers", () => {
         idempotencyKey: row.rotationReceiptIdempotencyKey,
       }),
     ).resolves.toMatchObject({ plaintextToken: "igk_replayed", replayed: true })
+
+    decryptedReceiptToken = "igk_other_key"
+    await expect(
+      rotateIntegrationKeyTokenByCurrentHash({
+        tokenHash: "old-hash",
+        tenantId: "tenant-1",
+        overlapSeconds: 60,
+        idempotencyKey: row.rotationReceiptIdempotencyKey,
+      }),
+    ).rejects.toThrow("rotation receipt is invalid")
 
     decryptedReceiptToken = "corrupt"
     await expect(

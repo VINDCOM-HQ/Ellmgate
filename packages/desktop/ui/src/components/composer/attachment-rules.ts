@@ -10,9 +10,12 @@ export type PasteIntent<T extends ClipboardEntry> =
   | { kind: "unsupported" }
   | { kind: "text" }
 
-export function classifyPaste<T extends ClipboardEntry>(entries: T[]): PasteIntent<T> {
+export function classifyPaste<T extends ClipboardEntry>(
+  entries: T[],
+  acceptedTypes: readonly string[] = ACCEPTED_FILE_TYPES,
+): PasteIntent<T> {
   const files = entries.filter((entry) => entry.kind === "file")
-  const accepted = files.filter((entry) => isAcceptedAttachmentType(entry.type))
+  const accepted = files.filter((entry) => acceptedTypes.includes(entry.type))
   if (accepted.length > 0) return { kind: "attach", entries: accepted }
   if (files.length > 0) return { kind: "unsupported" }
   return { kind: "text" }

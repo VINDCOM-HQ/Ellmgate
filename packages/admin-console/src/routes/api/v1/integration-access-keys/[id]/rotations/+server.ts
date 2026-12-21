@@ -1,7 +1,8 @@
 import { z } from "zod"
+import { withTenantDbTransaction } from "#db"
 import { requireRole } from "#lib/server/auth.ts"
 import { handleError, parseBody, parseInput } from "#lib/server/api-utils.ts"
-import { recordConsoleChange } from "#lib/server/console-change.ts"
+import { recordCredentialChange } from "#lib/server/console-change.ts"
 import { createdOnce } from "#lib/server/created-once.ts"
 import {
   enrichIntegrationKeyInfo,
@@ -27,16 +28,19 @@ export const POST: RequestHandler = async ({ request, params }) => {
       auth,
       { keyId, ...body },
       async () => {
-        const rotated = await rotateIntegrationKeyToken({ keyId, tenantId: auth.tenantId, ...body })
+        const rotated = await withTenantDbTransaction(auth.tenantId, async () => {
+          const result = await rotateIntegrationKeyToken({ keyId, tenantId: auth.tenantId, ...body })
+          await recordCredentialChange(auth, request, 201, {
+            resourceId: keyId,
+            fields: ["tokenHash", "previousTokenHash", "previousTokenExpiresAt", "rotatedAt"],
+            details: result.row.serviceAccountId ? { serviceAccountId: result.row.serviceAccountId } : {},
+          })
+          return result
+        })
         const assignedUsers = await loadAssignedUserSummaries(
           rotated.row.assignedUserId ? [rotated.row.assignedUserId] : [],
         )
         const data = enrichIntegrationKeyInfo(rotated.row, assignedUsers)
-
-        await recordConsoleChange(auth, request, 201, {
-          resourceId: keyId,
-          fields: ["tokenHash", "previousTokenHash", "previousTokenExpiresAt", "rotatedAt"],
-        })
 
         return Response.json(
           { data: { ...data, plaintextToken: rotated.plaintextToken } },

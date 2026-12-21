@@ -244,6 +244,7 @@ pub fn openai_stream_error(error_body: &gateway_core::error::OpenAiErrorEnvelope
 pub fn openai_chat_completion<'a>(
     meta: &'a OpenAiChunkMeta,
     text: &'a str,
+    reasoning: Option<&'a str>,
     tool_calls: &'a [ToolCall],
     usage: &WireUsage,
     finish_reason: &'a str,
@@ -257,6 +258,7 @@ pub fn openai_chat_completion<'a>(
         choices: [CompletionChoice {
             index: 0,
             message: CompletionMessage {
+                reasoning_content: reasoning,
                 role: ASSISTANT,
                 content,
                 refusal: SpecNull,

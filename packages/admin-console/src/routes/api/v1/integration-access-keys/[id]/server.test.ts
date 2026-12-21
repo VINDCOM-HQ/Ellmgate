@@ -7,6 +7,7 @@ const KEY = "b0000000-0000-1000-8000-000000000002"
 const USER = "c0000000-0000-1000-8000-000000000003"
 const ROLE = "d0000000-0000-1000-8000-000000000004"
 const AGENT = "e0000000-0000-1000-8000-000000000005"
+const SERVICE_ACCOUNT = "f0000000-0000-1000-8000-000000000006"
 
 class ApiError extends Error {
   constructor(
@@ -21,6 +22,7 @@ let currentRow: Record<string, unknown> | undefined
 let updateSet: Record<string, unknown> | null
 const hostnameUpdate = mock(async () => undefined)
 const userUpdate = mock(async () => undefined)
+const disableSyntheticUser = mock(async () => undefined)
 
 function transactionDb() {
   const query = {
@@ -37,6 +39,8 @@ function transactionDb() {
   return {
     select: () => query,
     update: () => query,
+    transaction: async (fn: (savepoint: { execute: () => Promise<void> }) => Promise<unknown>) =>
+      fn({ execute: async () => undefined }),
   }
 }
 
@@ -105,6 +109,8 @@ mock.module("#lib/server/audit.ts", () => ({
 let canaryLicensed = true
 const licenceChecks: string[] = []
 mock.module("#lib/server/license-features.ts", () => ({
+  getEffectiveLicenseContext: async () => undefined,
+  hasLicenseFeature: () => false,
   requireLicenseFeature: async (_tenantId: string, feature: string) => {
     licenceChecks.push(feature)
     if (!canaryLicensed) throw new ApiError(403, "license_required")
@@ -112,13 +118,14 @@ mock.module("#lib/server/license-features.ts", () => ({
 }))
 
 mock.module("#lib/server/integration-access-key.ts", () => ({
+  integrationKeyMetadataColumns: {},
   assertAssignableHumanUser: async () => undefined,
   assertValidIpAllowlist: () => undefined,
   assertActivatableMcpServerNames: async () => undefined,
   enrichIntegrationKeyInfo: (row: Record<string, unknown>) => row,
   loadAssignedUserSummaries: async () => new Map(),
   toIntegrationKeyInfo: (row: Record<string, unknown>) => row,
-  disableSyntheticIntegrationUser: async () => undefined,
+  disableSyntheticIntegrationUser: disableSyntheticUser,
 }))
 
 mock.module("#lib/server/integration-service-user.ts", () => ({
@@ -129,12 +136,13 @@ mock.module("#lib/server/integration-service-user.ts", () => ({
 
 const { PATCH, DELETE } = await import("./+server")
 
-function seedRow(revoked = false) {
+function seedRow(revoked = false, serviceAccountId: string | null = null) {
   currentRow = {
     id: KEY,
     tenantId: TENANT,
     actingUserId: USER,
-    assignedUserId: USER,
+    assignedUserId: serviceAccountId ? null : USER,
+    serviceAccountId,
     agentRegistrationId: AGENT,
     label: "n8n",
     roleIds: [ROLE],
@@ -144,6 +152,7 @@ function seedRow(revoked = false) {
     ipAllowlist: ["2001:db8::/32"],
     rateLimitRpm: 120,
     plantCanaryTokens: true,
+    clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }],
     createdBy: USER,
     createdByEmail: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -161,6 +170,21 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
     userUpdate.mockClear()
   })
 
+  it("saves execution rules without re-enabling disabled client tools", async () => {
+    currentRow = { ...currentRow, clientExecutionRules: [], allowClientDeclaredTools: false }
+    const response = await PATCH({
+      request: new Request(`http://localhost/api/v1/integration-access-keys/${KEY}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }] }),
+      }),
+      params: { id: KEY },
+    } as never)
+    expect(response.status).toBe(200)
+    expect(updateSet).toMatchObject({ clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }], allowClientDeclaredTools: false })
+    expect(auditCalls).toHaveLength(1)
+  })
+
   it("preserves omitted lifecycle and governance fields while updating the fleet record in the locked transaction", async () => {
     const res = await PATCH({
       request: new Request(`http://localhost/api/v1/integration-access-keys/${KEY}`, {
@@ -174,6 +198,7 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
     expect(res.status).toBe(200)
     expect(updateSet).toMatchObject({
       label: "new-n8n",
+      clientExecutionRules: [{ tool: "run", operation: "command", path: "job.argv", value: "" }],
       expiresAt: new Date("2030-01-01T00:00:00.000Z"),
       roleIds: [ROLE],
       allowedModelIds: ["openai:gpt-4o"],
@@ -332,12 +357,31 @@ describe("PATCH /api/v1/integration-access-keys/:id", () => {
     expect(hostnameUpdate).not.toHaveBeenCalled()
     expect(userUpdate).not.toHaveBeenCalled()
   })
+
+  it("refuses to reassign a service-account key to a human", async () => {
+    seedRow(false, SERVICE_ACCOUNT)
+    const res = await PATCH({
+      request: new Request(`http://localhost/api/v1/integration-access-keys/${KEY}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignedUserId: USER }),
+      }),
+      params: { id: KEY },
+    } as never)
+
+    expect(res.status).toBe(409)
+    expect(updateSet).toBeNull()
+    expect(userUpdate).not.toHaveBeenCalled()
+    expect(auditCalls).toEqual([])
+  })
 })
 
 describe("DELETE /api/v1/integration-access-keys/:id", () => {
   beforeEach(() => {
     seedRow()
     updateSet = null
+    auditCalls.length = 0
+    disableSyntheticUser.mockClear()
   })
 
   const remove = () =>
@@ -352,15 +396,31 @@ describe("DELETE /api/v1/integration-access-keys/:id", () => {
     expect(await res.text()).toBe("")
     expect(res.headers.get("cache-control")).toBe("no-store")
     expect(updateSet).toMatchObject({ revoked: true, rotationReceiptTokenEnc: null })
+    expect(disableSyntheticUser).toHaveBeenCalledWith(USER)
     expect(auditCalls.at(-1)).toEqual(
       expect.objectContaining({ resourceId: KEY, details: { change: { v: 1, fields: ["revoked"], masked: [] } } }),
     )
+  })
+
+  it("revokes a service-account key without disabling its shared identity", async () => {
+    seedRow(false, SERVICE_ACCOUNT)
+    expect((await remove()).status).toBe(204)
+    expect(updateSet).toMatchObject({ revoked: true, rotationReceiptTokenEnc: null })
+    expect(disableSyntheticUser).not.toHaveBeenCalled()
+    expect(auditCalls).toEqual([
+      expect.objectContaining({
+        resourceId: KEY,
+        details: { serviceAccountId: SERVICE_ACCOUNT, change: { v: 1, fields: ["revoked"], masked: [] } },
+      }),
+    ])
   })
 
   it("answers 204 without writing again for a key that is already revoked", async () => {
     seedRow(true)
     expect((await remove()).status).toBe(204)
     expect(updateSet).toBeNull()
+    expect(disableSyntheticUser).not.toHaveBeenCalled()
+    expect(auditCalls).toEqual([])
   })
 
   it("answers 404 when the key is not in the caller's tenant", async () => {

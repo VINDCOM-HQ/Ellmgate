@@ -11,19 +11,55 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
     ),
     (
         "fixtures/permission/shell-intent-parity-fixtures.json",
-        "8e2bf1cd42e51aa307190faca53ebe37ea9b1c28ce252873d05ca146d978940c",
+        "6edcaf61bbed8363e3a6a88eb470413ed6727ac77916d2a236b4d7a02b8b9979",
+    ),
+    (
+        "harness/builtin/build.json",
+        "ebe1171818d63e1c53f9c6a9f946261ef251f0426c539186679e0987ec439bcf",
+    ),
+    (
+        "harness/builtin/code-review.json",
+        "9846b20be7212bd6999f842b16418390af6a0d50a311588df5e8093fffc23a4a",
+    ),
+    (
+        "harness/builtin/documentation.json",
+        "3745931df31430bd7e41f807f77d965e9c373ba3867f0afaa224adfc381e73ca",
+    ),
+    (
+        "harness/builtin/explore.json",
+        "aec1359e2c0eeef18bc2c8e211448a8359af6d667245285bed1ab3cea4b64742",
+    ),
+    (
+        "harness/builtin/general.json",
+        "dd0dce0f4f0983f6a4f1b8c76f888ff2b913dced4e4cfb5c278f6fbf914d8c57",
+    ),
+    (
+        "harness/builtin/harness.json",
+        "553571a8b807527fd6e60427aa25bcfc5e149ff8a04198e4c6ee6633f76e6bf0",
+    ),
+    (
+        "harness/builtin/orchestrator.json",
+        "88acf3d975d9d1ecc78a3520ceb899af89242acadce7b8da79f81973335fdbf4",
+    ),
+    (
+        "harness/builtin/plan.json",
+        "b43290dce0a820272d5ef58c35cb8db79e31bb6fec0c248549d9cb944b1460a5",
+    ),
+    (
+        "harness/builtin/security-review.json",
+        "68bcdcf05e297d20c58f032d501eff1c7cdf80adb5a56bbcd968982e480666db",
+    ),
+    (
+        "harness/builtin/spec.json",
+        "55f9dc3694f188599685e347861b36db701b2e931e76acfac8b6de667f7e2e45",
+    ),
+    (
+        "harness/builtin/test-writer.json",
+        "422d2b6ee452898b6929be2787935f6a49970279ece6913bc9b79e12c5c156e8",
     ),
     (
         "prompts/agent/compaction.txt",
         "78c2065bfd2bccc7d617695d0cb42c6ed85672e8c2031e9f46a03d1c0cf0759e",
-    ),
-    (
-        "prompts/agent/explore.txt",
-        "a5a5f1521941a6eb98dcdb339baa0a472e520a38a3c64a2565df81d18bab200a",
-    ),
-    (
-        "prompts/agent/harness.txt",
-        "8d95e3012938efb39e1beea7397b189017f9a77e77b86fdfa6fe055ed35e78dc",
     ),
     (
         "prompts/agent/summary.txt",
@@ -38,24 +74,24 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
         "a3285da33c8450dd8f5aa690acae7255bcdf75e0bdf22751d216abef054dea91",
     ),
     (
-        "prompts/system/family-claude.txt",
-        "f149723d7dae09812cbec278c6c4aaf5d8ba5d0897258a74ffcc2579e8cfa2db",
+        "prompts/improvement/composer.txt",
+        "42d2c145d8516b5ad64d231b9bed450468fc3185cd91328e6d0282ede1f7d843",
     ),
     (
-        "prompts/system/family-gemini.txt",
-        "4ee65998e2736457029edbaea8acb7c0079cf91a3b501b3250d87374c2863074",
+        "prompts/improvement/proposer.txt",
+        "e2cab9c5f5cba3880c31b5ad32b63bd767d7cfff7bfe42f4e5358c72048d0d9b",
     ),
     (
-        "prompts/system/family-general.txt",
+        "prompts/improvement/reflector.txt",
+        "b5dc0bfd02d2f32e0dbc06210a50b55407fb0d2736a49ea968713feb76de16d4",
+    ),
+    (
+        "prompts/improvement/selector.txt",
+        "7c4ade174669ed5fc4fb0e6f7130ae76b375a403b5eedf0be2144a74ea61a17a",
+    ),
+    (
+        "prompts/system/default.txt",
         "2029c764747952e76ea68deec67cf334642f03ad65026e087ad04e376c90d9d6",
-    ),
-    (
-        "prompts/system/family-gpt5.txt",
-        "1434a886177aab92e66615d31a62c8d00090ccaf4fb4caca1b19d0375eb8704e",
-    ),
-    (
-        "prompts/system/family-openai.txt",
-        "eb0ea437e29c3acffafe92a8c045133eb28f73b29f9b406b5878d5accc766bd0",
     ),
     (
         "tools/apply_patch.txt",
@@ -131,11 +167,11 @@ const EMBEDDED_ASSETS: &[(&str, &str)] = &[
     ),
     (
         "tools/task.txt",
-        "cb1685628fe5e615b52274d7ee710a7163df03f06453cd72aaed51c74bb86b8f",
+        "8128fc5610e388d52840628c78f9b30b4fa1723b7e88f331a35966eb8aa69b49",
     ),
     (
         "tools/teammate.txt",
-        "b7de259130b4d251bd5bf1b4868133af06e1cb1607ec21ce7756f047291b1904",
+        "9e557e5abdf97f100fba7fe90144f4cd9475aa3b90c7086f6b3ea95df81ff09d",
     ),
     (
         "tools/todowrite.txt",

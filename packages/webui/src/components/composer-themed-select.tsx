@@ -16,7 +16,7 @@ import {
 } from "@/components/composer-select-menu-scroll"
 import { useComposerDropdownPosition } from "@/components/use-composer-dropdown-position"
 
-export type ComposerThemedOption = { value: string; label: string }
+export type ComposerThemedOption = { value: string; label: string; leading?: () => JSX.Element }
 
 export type ComposerThemedGroup = {
   label: string
@@ -172,6 +172,7 @@ export function ComposerThemedSelect(props: ComposerThemedSelectProps): JSX.Elem
                       class={`${COMPOSER_DROPDOWN_ROW_CLASS} ${composerDropdownRowSelectedClass(o.value === props.value)}`}
                       onClick={() => selectValue(o.value)}
                     >
+                      <Show when={o.leading}>{(leading) => leading()()}</Show>
                       <span class="min-w-0 flex-1 whitespace-nowrap">{o.label}</span>
                       <Show when={o.value === props.value}>
                         <span class="ml-auto shrink-0 text-link" aria-hidden="true">

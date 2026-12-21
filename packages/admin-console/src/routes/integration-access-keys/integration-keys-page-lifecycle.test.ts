@@ -35,7 +35,7 @@ describe("integration key lifecycle in the console", () => {
   it("offers Create key only to manage_ai, not to an AI configuration reader", () => {
     expect(canManageIntegrationKeys({ manage_ai: true })).toBe(true)
     expect(canManageIntegrationKeys({ view_configuration: true })).toBe(false)
-    expect(pageFor({ manage_ai: true })).toContain("Create key")
+    expect(pageFor({ manage_ai: true })).toContain('href="/integration-access-keys/new"')
     expect(pageFor({ view_configuration: true })).not.toContain("Create key")
   })
 

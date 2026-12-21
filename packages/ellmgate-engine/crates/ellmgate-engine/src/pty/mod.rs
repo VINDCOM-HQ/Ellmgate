@@ -13,6 +13,7 @@ use crate::AppState;
 use crate::config;
 
 mod output;
+mod policy;
 mod stream;
 
 use output::Output;
@@ -25,7 +26,7 @@ const DEFAULT_COLS: u16 = 80;
 struct Session {
     info: Value,
     directory: String,
-    master: Box<dyn MasterPty + Send>,
+    master: Option<Box<dyn MasterPty + Send>>,
     child: Box<dyn Child + Send + Sync>,
     writer: Arc<Mutex<Box<dyn Write + Send>>>,
     output: Output,
@@ -170,6 +171,33 @@ fn spawn_reader(id: String, mut reader: Box<dyn Read + Send>) {
     });
 }
 
+#[cfg(windows)]
+fn watch_child_exit(id: String) {
+    std::thread::spawn(move || {
+        loop {
+            let closed_master = {
+                let Ok(mut sessions) = registry().lock() else {
+                    return;
+                };
+                let Some(session) = sessions.get_mut(&id) else {
+                    return;
+                };
+                session
+                    .child
+                    .try_wait()
+                    .ok()
+                    .flatten()
+                    .and_then(|_| session.master.take())
+            };
+            if let Some(master) = closed_master {
+                drop(master);
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+}
+
 pub async fn pty_list(State(_state): State<AppState>) -> Response {
     let mut list: Vec<Value> = registry()
         .lock()
@@ -199,6 +227,9 @@ pub async fn pty_create(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if !policy::allows_raw_shell() {
+        return policy::refusal();
+    }
     let directory = config::request_directory(&headers);
     let input = parse_body(&body);
 
@@ -298,7 +329,7 @@ pub async fn pty_create(
     let session = Session {
         info: info.clone(),
         directory: directory.clone(),
-        master,
+        master: Some(master),
         child,
         writer: Arc::new(Mutex::new(writer)),
         output: Output::new(output::SCROLLBACK_BYTES),
@@ -307,6 +338,8 @@ pub async fn pty_create(
         guard.insert(id.clone(), session);
     }
     spawn_reader(id.clone(), reader);
+    #[cfg(windows)]
+    watch_child_exit(id.clone());
     crate::event_hub::publish(
         &directory,
         crate::event_kind::EventKind::TerminalCreated,
@@ -339,7 +372,9 @@ pub async fn pty_update(
         {
             map.insert(String::from("title"), json!(title));
         }
-        if let Some(size) = input.get("size") {
+        if let Some(size) = input.get("size")
+            && let Some(master) = &session.master
+        {
             let rows = size
                 .get("rows")
                 .and_then(Value::as_u64)
@@ -348,7 +383,7 @@ pub async fn pty_update(
                 .get("cols")
                 .and_then(Value::as_u64)
                 .unwrap_or(DEFAULT_COLS as u64) as u16;
-            let _ = session.master.resize(PtySize {
+            let _ = master.resize(PtySize {
                 rows,
                 cols,
                 pixel_width: 0,

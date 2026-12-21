@@ -48,9 +48,10 @@ export const ROUTE_TO_GUIDE: Readonly<Record<string, readonly string[]>> = {
   "/device-enrollment": ["admin-console/device-enrollment"],
   "/console-assistant": ["admin-console/config-packs-and-console-assistant"],
   "/config-packs": ["admin-console/config-packs-and-console-assistant"],
+  "/releases": ["admin-console/upgrade-notes"],
   "/license": ["platform/licensing-and-activation"],
   "/settings": ["admin-console/settings"],
-  "/encryption": ["admin-console/encryption-and-keys", "admin-console/disaster-recovery"],
+  "/settings#encryption": ["admin-console/encryption-and-keys", "admin-console/disaster-recovery"],
 }
 
 export const SIDEBAR_REQUIRED_PAGES: readonly string[] = [

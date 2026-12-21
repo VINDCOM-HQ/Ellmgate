@@ -19,6 +19,7 @@ import { loadGatewayToolAccess, personaPermissionOf, resolveCallerPersona, type 
 import type { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
 import type { PolicySurface } from "@vindcom/platform-core/schemas/policy-surface"
 import { gatewayToolWithheld } from "#lib/server/caller-tool-policy.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export interface GatewayAgentToolsResponse {
   tools: Array<{
@@ -75,8 +76,9 @@ function delegates(caller: CallerPersona): boolean {
 }
 
 async function subagentTaskTool(tenantId: string): Promise<GatewayAgentToolDefinition | undefined> {
-  const rows = await db()
+  const stored = await db()
     .select({
+      id: agentPersonaTable.id,
       name: agentPersonaTable.name,
       description: agentPersonaTable.description,
       specialty: agentPersonaTable.specialty,
@@ -86,6 +88,7 @@ async function subagentTaskTool(tenantId: string): Promise<GatewayAgentToolDefin
     })
     .from(agentPersonaTable)
     .where(eq(agentPersonaTable.tenantId, tenantId))
+  const rows = await EditionLimitState.effectivePersonaRows(tenantId, stored)
   const subagents = filterSubagentPersonas(rows)
   if (subagents.length === 0) return undefined
   return buildTaskToolDefinition(

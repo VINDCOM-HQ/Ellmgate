@@ -71,9 +71,10 @@ Enrolment tokens and links are never accepted as plain arguments. Without --fing
 deployment fingerprint is shown and you confirm it at the terminal; when standard input is not
 a terminal, --fingerprint is required.
 
-sign-in signs this device in to a Community deployment: it asks for your email and, without
+sign-in checks your sign-in to a Community deployment: it asks for your email and, without
 showing it, your password at the terminal, and for a new password when an administrator gave
-you a temporary one. Passwords are never accepted as arguments, files or piped input.";
+you a temporary one. It saves no sign-in; Ellmgate asks you to sign in each time it starts.
+Passwords are never accepted as arguments, files or piped input.";
 
 pub(crate) fn parse<I, S>(args: I) -> Result<Action, String>
 where

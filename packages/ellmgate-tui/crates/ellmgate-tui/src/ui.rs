@@ -20,12 +20,28 @@ mod mouse_tests;
 mod keybinds_tests;
 
 #[cfg(test)]
+#[path = "ui_questions_tests.rs"]
+mod question_tests;
+
+#[cfg(test)]
 #[path = "ui_policy_tests.rs"]
 mod ui_policy_tests;
 
 #[cfg(test)]
 #[path = "ui_policy_screens_tests.rs"]
 mod ui_policy_screens_tests;
+
+#[cfg(test)]
+#[path = "ui_persona_colour_tests.rs"]
+mod persona_colour_tests;
+
+#[cfg(test)]
+#[path = "ui_sub_agent_tests.rs"]
+mod sub_agent_tests;
+
+#[cfg(test)]
+#[path = "ui_harness_tests.rs"]
+mod harness_tests;
 
 fn now_ms() -> u64 {
     std::time::SystemTime::now()
@@ -77,9 +93,15 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
         return;
     }
 
-    let split = Layout::vertical([Constraint::Min(0), Constraint::Length(4)]).split(main_pane);
+    let dock = harness::dock_height(app, main_pane);
+    let split = Layout::vertical([
+        Constraint::Min(0),
+        Constraint::Length(dock),
+        Constraint::Length(4),
+    ])
+    .split(main_pane);
     let transcript_area = split[0];
-    let composer_area = split[1];
+    let composer_area = split[2];
 
     let spinner = app.spinner_char().to_string();
     let pending_call_id = app.pending_tool_call_id().map(str::to_string);
@@ -105,6 +127,7 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
 
     draw_header(frame, rows[0], app, &theme);
     draw_transcript(frame, transcript_area, app, transcript_lines, &theme);
+    harness::draw_dock(frame, split[1], app, &theme);
     {
         let area = composer_area;
         draw_composer(frame, area, app, &theme);
@@ -148,17 +171,19 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
         draw_sidebar(frame, area, app, &theme);
     }
 
-    if let Some(request) = app.permissions.front() {
+    if let Some(request) = app.blocking_permission() {
         draw_permission_modal(
             frame,
             composer_area,
             request,
             &app.permission_stage,
             app.permission_selected,
+            app.request_opened_from_dock(&request.id),
             &theme,
         );
-    } else if let Some(question) = app.questions.front() {
-        draw_question_modal(frame, frame.area(), question, &theme);
+    } else if let Some(question) = app.active_question() {
+        let later = app.request_opened_from_dock(&question.id);
+        draw_question_modal(frame, frame.area(), question, later, &theme);
     } else if let Some(overlay) = &app.overlay {
         match overlay {
             Overlay::Sessions(picker)
@@ -170,6 +195,7 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
             | Overlay::Tasks(picker)
             | Overlay::Timeline(picker)
             | Overlay::List { picker, .. } => draw_picker(frame, frame.area(), picker, &theme),
+            Overlay::Todos(picker) => draw_todos_picker(frame, frame.area(), picker, &theme),
             Overlay::Themes { picker, .. } => draw_picker(frame, frame.area(), picker, &theme),
             Overlay::Mcp(panel) => draw_mcp(frame, frame.area(), panel, &theme),
             Overlay::Login(state) => draw_login(
@@ -193,6 +219,7 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
             Overlay::Exports(panel) => {
                 crate::ui_session_export::draw_exports(frame, frame.area(), panel, &theme)
             }
+            Overlay::Lesson(prompt) => harness::draw_lesson(frame, frame.area(), prompt, &theme),
         }
     } else if app.policy_hold_shown()
         && let Some(view) = app.policy_hold_view()
@@ -201,8 +228,7 @@ pub fn draw(frame: &mut ratatui::Frame, app: &mut AppState) {
     }
 
     if app.overlay.is_none()
-        && app.permissions.is_empty()
-        && app.questions.is_empty()
+        && !app.request_blocks()
         && !app.policy_hold_shown()
         && let Some(view) = app.model_availability_view()
     {
@@ -238,6 +264,8 @@ pub(crate) use workspace::*;
 
 mod policy;
 use policy::*;
+
+mod harness;
 
 #[cfg(test)]
 mod permission_modal_tests {

@@ -45,7 +45,7 @@ function runtimeConfigDevServer(): Plugin {
       server.middlewares.use(RUNTIME_CONFIG_PATH, (_request, response) => {
         response.setHeader("content-type", "text/javascript; charset=utf-8")
         response.setHeader("cache-control", "no-store")
-        response.end(WebuiRuntimeConfig.script(WebuiRuntimeConfig.values(resolved.env)))
+        response.end(WebuiRuntimeConfig.script(WebuiRuntimeConfig.developmentValues(resolved.env)))
       })
     },
   }

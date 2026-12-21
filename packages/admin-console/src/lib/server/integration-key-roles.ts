@@ -3,6 +3,7 @@ import { validationError } from "@vindcom/platform-core/http/api-error"
 import { db } from "#db"
 import { roleTable } from "#schema"
 import { isAdministrativeRole } from "#lib/built-in-roles.ts"
+import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
 
 export namespace IntegrationKeyRoles {
   export const REQUIRED_MESSAGE = "At least one role is required"
@@ -20,6 +21,9 @@ export namespace IntegrationKeyRoles {
 
   export async function assertAssignable(tenantId: string, roleIds: readonly string[]): Promise<void> {
     if (roleIds.length === 0) throw validationError("roleIds", REQUIRED_MESSAGE)
+    if (roleIds.length > IntegrationAccessKey.MAX_ROLE_IDS) {
+      throw validationError("roleIds", `At most ${IntegrationAccessKey.MAX_ROLE_IDS} roles are allowed`)
+    }
     const rows = await db()
       .select({ id: roleTable.id, permissions: roleTable.permissions })
       .from(roleTable)

@@ -1,4 +1,5 @@
-:root {
+:root,
+[data-ellmgate-theme] {
   color-scheme: light;
 
   --background: var(--ellmgate-background);
@@ -22,13 +23,14 @@
   --success: var(--ellmgate-success);
   --warning: var(--ellmgate-warning);
   --info: var(--ellmgate-info);
-  --link: color-mix(in srgb, var(--primary) 70%, #000000);
+  --primary-strong: color-mix(in srgb, var(--primary) 60%, var(--ellmgate-sidebar));
+  --link: color-mix(in srgb, var(--primary) 56%, #000000);
 
   --border: var(--ellmgate-border);
   --border-subtle: color-mix(in srgb, var(--border) 60%, transparent);
   --border-strong: color-mix(in srgb, var(--muted-foreground) 45%, var(--border));
   --input: var(--ellmgate-border);
-  --ring: var(--primary);
+  --ring: var(--primary-strong);
 
   --hover: color-mix(in srgb, var(--foreground) 6%, transparent);
   --pressed: color-mix(in srgb, var(--foreground) 10%, transparent);
@@ -45,6 +47,10 @@
   --warning-soft: color-mix(in srgb, var(--warning) 16%, transparent);
   --destructive-soft: color-mix(in srgb, var(--destructive) 12%, transparent);
   --info-soft: color-mix(in srgb, var(--info) 14%, transparent);
+  --badge-success-text: color-mix(in srgb, var(--success) 70%, var(--foreground));
+  --badge-warning-text: color-mix(in srgb, var(--warning) 60%, var(--foreground));
+  --badge-danger-text: color-mix(in srgb, var(--destructive) 75%, var(--foreground));
+  --badge-info-text: color-mix(in srgb, var(--info) 78%, var(--foreground));
 
   --agent-build: var(--primary);
   --agent-plan: var(--info);
@@ -103,6 +109,18 @@
   --scrim: color-mix(in srgb, var(--ellmgate-sidebar) 35%, transparent);
   --scrim-blur: blur(4px);
   --focus-ring: 0 0 0 2px var(--background), 0 0 0 4px var(--ring);
+  --frame: color-mix(in srgb, var(--ellmgate-sidebar) 11%, var(--background));
+  --frame-foreground: color-mix(in srgb, var(--ellmgate-sidebar) 82%, var(--background));
+  --frame-muted: color-mix(in srgb, var(--ellmgate-sidebar) 68%, var(--background));
+  --frame-hover: color-mix(in srgb, var(--ellmgate-sidebar) 6%, transparent);
+  --frame-active: color-mix(in srgb, var(--primary) 14%, transparent);
+  --frame-accent: color-mix(in srgb, var(--primary) 60%, var(--ellmgate-sidebar));
+  --frame-border: color-mix(in srgb, var(--ellmgate-sidebar) 10%, transparent);
+  --light-trace: var(--frame-accent);
+  --light-trace-glow: 0 0 10px color-mix(in srgb, var(--primary) 55%, transparent);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --press-scale: 0.97;
+  --press-duration: 160ms;
   --depth-float: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-3);
   --depth-overlay: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-4);
   --depth-input: 0 0 0 1px var(--overlay-border), var(--overlay-highlight), var(--elevation-2);
@@ -113,10 +131,12 @@
 
 :root.dark,
 :root[data-theme="dark"],
+[data-ellmgate-theme="dark"],
 html[data-webui-theme="dark"] {
   color-scheme: dark;
 
   --link: var(--primary-hover);
+  --primary-strong: var(--primary);
   --diff-add: #4fd39d;
   --diff-delete: #ff6b6b;
 
@@ -145,9 +165,19 @@ html[data-webui-theme="dark"] {
   --overlay-highlight: inset 0 1px 0 0 color-mix(in srgb, var(--foreground) 9%, transparent);
   --scrim: rgba(2, 6, 14, 0.62);
   --scrim-blur: blur(6px);
+
+  --frame: color-mix(in srgb, var(--background) 74%, #000000);
+  --frame-foreground: color-mix(in srgb, var(--foreground) 86%, var(--background));
+  --frame-muted: var(--muted-foreground);
+  --frame-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --frame-active: color-mix(in srgb, var(--foreground) 9%, transparent);
+  --frame-accent: var(--primary);
+  --frame-border: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-:root[data-palette="aqua"] {
+:root[data-palette="aqua"],
+[data-ellmgate-theme][data-palette="aqua"] {
+  --primary-strong: var(--primary-hover);
   --primary: #0e7fa8;
   --primary-hover: #0b6a8d;
   --primary-foreground: #ffffff;
@@ -157,7 +187,9 @@ html[data-webui-theme="dark"] {
 }
 
 :root.dark[data-palette="aqua"],
-:root[data-theme="dark"][data-palette="aqua"] {
+:root[data-theme="dark"][data-palette="aqua"],
+[data-ellmgate-theme="dark"][data-palette="aqua"] {
+  --primary-strong: var(--primary);
   --primary: #4cc9ee;
   --primary-hover: #7bd9f4;
   --primary-foreground: #07111f;
@@ -166,17 +198,21 @@ html[data-webui-theme="dark"] {
   --link: #7bd9f4;
 }
 
-:root[data-palette="amber"] {
-  --primary: #a86a0b;
+:root[data-palette="amber"],
+[data-ellmgate-theme][data-palette="amber"] {
+  --primary-strong: var(--primary-hover);
+  --primary: #a4670b;
   --primary-hover: #8d5808;
   --primary-foreground: #ffffff;
   --accent: #c2571a;
-  --ring: #a86a0b;
+  --ring: #a4670b;
   --link: #8d5808;
 }
 
 :root.dark[data-palette="amber"],
-:root[data-theme="dark"][data-palette="amber"] {
+:root[data-theme="dark"][data-palette="amber"],
+[data-ellmgate-theme="dark"][data-palette="amber"] {
+  --primary-strong: var(--primary);
   --primary: #f0be64;
   --primary-hover: #f6d08d;
   --primary-foreground: #07111f;
@@ -185,7 +221,55 @@ html[data-webui-theme="dark"] {
   --link: #f6d08d;
 }
 
-:root[data-palette="contrast"] {
+:root[data-palette="indigo"],
+[data-ellmgate-theme][data-palette="indigo"] {
+  --primary-strong: var(--primary-hover);
+  --primary: #5149b6;
+  --primary-hover: #40389a;
+  --primary-foreground: #ffffff;
+  --accent: #6c43ab;
+  --ring: #5149b6;
+  --link: #40389a;
+}
+
+:root.dark[data-palette="indigo"],
+:root[data-theme="dark"][data-palette="indigo"],
+[data-ellmgate-theme="dark"][data-palette="indigo"] {
+  --primary-strong: var(--primary);
+  --primary: #aaa4ff;
+  --primary-hover: #c4bfff;
+  --primary-foreground: #07111f;
+  --accent: #c39af5;
+  --ring: #aaa4ff;
+  --link: #c4bfff;
+}
+
+:root[data-palette="rose"],
+[data-ellmgate-theme][data-palette="rose"] {
+  --primary-strong: var(--primary-hover);
+  --primary: #a52b56;
+  --primary-hover: #8b2248;
+  --primary-foreground: #ffffff;
+  --accent: #a83e61;
+  --ring: #a52b56;
+  --link: #8b2248;
+}
+
+:root.dark[data-palette="rose"],
+:root[data-theme="dark"][data-palette="rose"],
+[data-ellmgate-theme="dark"][data-palette="rose"] {
+  --primary-strong: var(--primary);
+  --primary: #f399b5;
+  --primary-hover: #ffb5ca;
+  --primary-foreground: #07111f;
+  --accent: #f3a58c;
+  --ring: #f399b5;
+  --link: #ffb5ca;
+}
+
+:root[data-palette="contrast"],
+[data-ellmgate-theme][data-palette="contrast"] {
+  --primary-strong: var(--primary-hover);
   --background: #ffffff;
   --foreground: #000000;
   --card: #ffffff;
@@ -209,10 +293,20 @@ html[data-webui-theme="dark"] {
   --inverse-foreground: #ffffff;
   --overlay-border: var(--border);
   --overlay-highlight: inset 0 0 0 0 transparent;
+  --frame: var(--background);
+  --frame-foreground: var(--foreground);
+  --frame-muted: var(--muted-foreground);
+  --frame-hover: var(--hover);
+  --frame-active: var(--selected);
+  --frame-accent: var(--primary);
+  --frame-border: var(--border);
+  --light-trace-glow: 0 0 0 0 transparent;
 }
 
 :root.dark[data-palette="contrast"],
-:root[data-theme="dark"][data-palette="contrast"] {
+:root[data-theme="dark"][data-palette="contrast"],
+[data-ellmgate-theme="dark"][data-palette="contrast"] {
+  --primary-strong: var(--primary);
   --background: #000000;
   --foreground: #ffffff;
   --card: #0a0a0a;
@@ -236,4 +330,12 @@ html[data-webui-theme="dark"] {
   --inverse-foreground: #000000;
   --overlay-border: var(--border);
   --overlay-highlight: inset 0 0 0 0 transparent;
+  --frame: var(--background);
+  --frame-foreground: var(--foreground);
+  --frame-muted: var(--muted-foreground);
+  --frame-hover: var(--hover);
+  --frame-active: var(--selected);
+  --frame-accent: var(--primary);
+  --frame-border: var(--border);
+  --light-trace-glow: 0 0 0 0 transparent;
 }

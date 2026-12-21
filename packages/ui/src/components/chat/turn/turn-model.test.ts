@@ -1,18 +1,19 @@
 import { describe, expect, test } from "bun:test"
-import type { MessageBlock, SessionMessage } from "@ellmgate-ai/sdk"
+import type { MessageBlock, ReplyMessage, SessionMessage } from "@ellmgate-ai/sdk"
 import {
   activityBlock,
   compactionTokenTotal,
   repliesAfter,
   shellCommandBlock,
-  splitReasoning,
+  latestResponse,
+  turnThinking,
   userMessageIndex,
   visibleTurnBlocks,
 } from "./turn-model"
 
 const user = (id: string) => ({ id, role: "user" }) as SessionMessage
 const reply = (id: string, parentId: string, extra: Record<string, unknown> = {}) =>
-  ({ id, role: "assistant", parentId, ...extra }) as SessionMessage
+  ({ id, role: "assistant", parentId, ...extra }) as ReplyMessage
 const block = (fields: Record<string, unknown>) => fields as MessageBlock
 
 describe("message lookup", () => {
@@ -84,20 +85,31 @@ describe("visibleTurnBlocks", () => {
   })
 })
 
-describe("splitReasoning", () => {
-  test("separates non-empty reasoning into its own segments", () => {
-    const blocks = [
-      block({ id: "1", type: "text" }),
-      block({ id: "2", type: "reasoning", text: "think" }),
-      block({ id: "3", type: "reasoning", text: "  " }),
-      block({ id: "4", type: "tool_call" }),
-    ]
-    const segments = splitReasoning(blocks, true)
-    expect(segments.map((segment) => segment.reasoning?.id ?? segment.blocks.map((item) => item.id).join())).toEqual([
-      "1",
-      "2",
-      "4",
-    ])
-    expect(splitReasoning(blocks, false)).toHaveLength(1)
+describe("the visible assistant reply", () => {
+  const messages = [reply("a", "user", { agent: "Review" }), reply("b", "user", { agent: "Build" })]
+  const blocks: Record<string, MessageBlock[]> = {
+    a: [
+      block({ type: "reasoning", text: "First update" }),
+      block({ id: "answer", type: "text", text: "The reply" }),
+    ],
+    b: [
+      block({ type: "reasoning", text: " " }),
+      block({ type: "reasoning", text: "Second update" }),
+      block({ type: "text", text: "internal text", ignored: true }),
+      block({ type: "text", text: "generated", synthetic: true }),
+      block({ type: "text", text: " " }),
+    ],
+  }
+
+  test("keeps the responding persona with its visible text", () => {
+    const selected = latestResponse(messages, (id) => blocks[id])
+    expect(selected?.agent).toBe("Review")
+    expect(selected?.block.id).toBe("answer")
+    expect(latestResponse([reply("a", "user")], (id) => blocks[id])?.agent).toBeUndefined()
+  })
+
+  test("keeps the thinking text in order and outside tool steps", () => {
+    expect(turnThinking(messages, (id) => blocks[id])).toBe("First update\n\nSecond update")
+    expect(visibleTurnBlocks(blocks.a, { messageId: "a", hideBlockId: "answer", hiddenCalls: [] })).toEqual([])
   })
 })

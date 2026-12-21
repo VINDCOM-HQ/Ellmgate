@@ -17,6 +17,7 @@ pub struct Discovery {
     pub issuer: Option<String>,
     pub device_authorization_endpoint: Option<String>,
     pub authorization_challenge_endpoint: Option<String>,
+    pub revocation_endpoint: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -42,6 +43,8 @@ struct DiscoveryDocument {
     device_authorization_endpoint: Option<String>,
     #[serde(default)]
     authorization_challenge_endpoint: Option<String>,
+    #[serde(default)]
+    revocation_endpoint: Option<String>,
 }
 
 fn secure_optional(endpoint: Option<String>, allow_loopback_http: bool) -> Option<String> {
@@ -87,6 +90,7 @@ pub fn parse_document(body: &str, allow_loopback_http: bool) -> Result<Discovery
             allow_loopback_http,
         ),
         authorization_challenge_endpoint: secure_optional(challenge, allow_loopback_http),
+        revocation_endpoint: secure_optional(document.revocation_endpoint, allow_loopback_http),
     })
 }
 
@@ -147,7 +151,7 @@ pub async fn discover(discovery_url: &str) -> Result<Discovery, String> {
     if let Some(found) = cached(discovery_url, now) {
         return Ok(found);
     }
-    let discovery = fetch_for(discovery_url, cfg!(debug_assertions)).await?;
+    let discovery = fetch_for(discovery_url, crate::remote::development_transport()).await?;
     remember(discovery_url, &discovery, now);
     Ok(discovery)
 }

@@ -1,7 +1,8 @@
 import { z } from "zod"
 import { requireRole } from "#lib/server/auth.ts"
-import { recordConsoleChange } from "#lib/server/console-change.ts"
-import { ApiError, createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
+import { recordConsoleChangeAtomically } from "#lib/server/console-change.ts"
+import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
+import { withTenantDbTransaction } from "#db"
 import {
   listGatewayMcpToolAllowlistEntriesForAdmin,
   upsertGatewayMcpToolAllowlistEntry,
@@ -46,26 +47,26 @@ export const POST: RequestHandler = async ({ request }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
     const body = await parseBody(request, createSchema)
-    return await createdOnce("gateway-mcp-tool-allowlists", request, auth, body, async () => {
-      const prior = await listGatewayMcpToolAllowlistEntriesForAdmin({
-        tenantId: auth.tenantId,
-        integrationAccessKeyId: body.integrationAccessKeyId,
-      })
-      const result = await upsertGatewayMcpToolAllowlistEntry({
-        tenantId: auth.tenantId,
-        integrationAccessKeyId: body.integrationAccessKeyId,
-        capabilityKind: body.capabilityKind,
-        capabilityName: body.capabilityName,
-        isAllowed: body.isAllowed,
-        enabled: body.enabled,
-      })
-      if (!result.ok) {
-        throw gatewayStoreRefusal(result.reasonCode)
-      }
-      const before = prior.ok ? (prior.entries.find((entry) => entry.id === result.entry.id) ?? null) : null
-      await recordConsoleChange(auth, request, 201, { resourceId: result.entry.id, before, after: result.entry })
-      return createdResponse(request, result.entry.id, { data: result.entry })
-    })
+    return await createdOnce("gateway-mcp-tool-allowlists", request, auth, body, () =>
+      withTenantDbTransaction(auth.tenantId, async () => {
+        const prior = await listGatewayMcpToolAllowlistEntriesForAdmin({
+          tenantId: auth.tenantId,
+          integrationAccessKeyId: body.integrationAccessKeyId,
+        })
+        const result = await upsertGatewayMcpToolAllowlistEntry({
+          tenantId: auth.tenantId,
+          integrationAccessKeyId: body.integrationAccessKeyId,
+          capabilityKind: body.capabilityKind,
+          capabilityName: body.capabilityName,
+          isAllowed: body.isAllowed,
+          enabled: body.enabled,
+        })
+        if (!result.ok) throw gatewayStoreRefusal(result.reasonCode)
+        const before = prior.ok ? (prior.entries.find((entry) => entry.id === result.entry.id) ?? null) : null
+        await recordConsoleChangeAtomically(auth, request, 201, { resourceId: result.entry.id, before, after: result.entry })
+        return createdResponse(request, result.entry.id, { data: result.entry })
+      }),
+    )
   } catch (e) {
     return handleError(e)
   }

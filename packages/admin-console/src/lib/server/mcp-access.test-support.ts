@@ -35,6 +35,9 @@ function makeDb() {
         where() {
           return builder
         },
+        innerJoin() {
+          return builder
+        },
         orderBy() {
           return builder
         },

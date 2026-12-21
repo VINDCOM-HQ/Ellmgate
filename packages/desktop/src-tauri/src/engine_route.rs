@@ -63,7 +63,10 @@ async fn launch_local(app: &AppHandle) -> EngineRoute {
     let release = release_build();
     let port = engine_port_argument(release, development_port);
     if existing_server_reuse_allowed(release) {
-        let local = format!("http://127.0.0.1:{port}");
+        let local = engine_endpoint::endpoint_for(&crate::engine_process::ListenAddress {
+            hostname: None,
+            port,
+        });
         match engine_endpoint::probe(&local, None).await {
             crate::engine_handshake::Probe::Ready => return EngineRoute::Attached(local),
             crate::engine_handshake::Probe::Refused(refusal) => {

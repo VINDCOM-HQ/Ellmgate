@@ -1,13 +1,9 @@
 import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
+import { BuiltInAgents } from "#lib/built-in-agents.ts"
 
-export const BUILT_IN_AGENT_TOGGLES = [
-  { name: "build", label: "Build (primary)" },
-  { name: "plan", label: "Plan (primary, read-only)" },
-  { name: "general", label: "General-purpose" },
-  { name: "explore", label: "Explore (read-only)" },
-] as const
-
-export const SWITCHABLE_BUILT_IN_AGENTS: readonly string[] = BUILT_IN_AGENT_TOGGLES.map((agent) => agent.name)
+export const SWITCHABLE_BUILT_IN_AGENTS: readonly string[] = BuiltInAgents.ALL.filter((agent) => agent.switchable).map(
+  (agent) => agent.name,
+)
 
 export type DefaultCandidate = { readonly name: string; readonly mode: string; readonly enabled: boolean }
 

@@ -1,9 +1,74 @@
 use std::time::Instant;
+use std::{fs, sync::Arc};
 
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
 use super::*;
+
+#[tokio::test]
+async fn configured_redis_tls_verifies_the_private_ca_and_hostname() {
+    let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()]).unwrap();
+    let path = std::env::temp_dir().join(format!("ellmgate-redis-ca-{}.pem", uuid::Uuid::new_v4()));
+    fs::write(&path, cert.cert.pem()).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let config = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .unwrap()
+    .with_no_client_auth()
+    .with_single_cert(
+        vec![CertificateDer::from_pem_slice(cert.cert.pem().as_bytes()).unwrap()],
+        PrivateKeyDer::from_pem_slice(cert.signing_key.serialize_pem().as_bytes()).unwrap(),
+    )
+    .unwrap();
+    let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
+    let service = tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let acceptor = acceptor.clone();
+            tokio::spawn(async move {
+                let Ok(mut stream) = acceptor.accept(stream).await else {
+                    return;
+                };
+                let mut data = [0; 4096];
+                while let Ok(count) = stream.read(&mut data).await {
+                    if count == 0 {
+                        break;
+                    }
+                    let text = String::from_utf8_lossy(&data[..count]);
+                    let setup = text.matches("\r\nSETINFO\r\n").count();
+                    let mut response = "+OK\r\n".repeat(setup);
+                    if text.contains("\r\nPING\r\n") {
+                        response.push_str("+PONG\r\n");
+                    }
+                    if stream.write_all(response.as_bytes()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let verified = client(&format!("rediss://localhost:{port}"), Some(&path)).unwrap();
+    let wrong_name = client(&format!("rediss://127.0.0.1:{port}"), Some(&path)).unwrap();
+    let unknown_ca = client(&format!("rediss://localhost:{port}"), None).unwrap();
+    let plaintext = client(&format!("redis://localhost:{port}"), Some(&path));
+    let insecure = client(&format!("rediss://localhost:{port}/#insecure"), Some(&path));
+    fs::remove_file(path).unwrap();
+    let mut connection = verified.get_multiplexed_async_connection().await.unwrap();
+    let pong: String = redis::cmd("PING")
+        .query_async(&mut connection)
+        .await
+        .unwrap();
+    assert_eq!(pong, "PONG");
+    assert!(wrong_name.get_multiplexed_async_connection().await.is_err());
+    assert!(unknown_ca.get_multiplexed_async_connection().await.is_err());
+    assert!(plaintext.is_err());
+    assert!(insecure.is_err());
+    service.abort();
+}
 
 #[derive(Clone, Copy)]
 pub(crate) enum Answer {
@@ -78,4 +143,17 @@ async fn a_redis_that_stops_answering_is_unavailable_within_the_response_timeout
     assert!(waited >= RESPONSE_TIMEOUT, "{waited:?}");
     assert!(waited < RESPONSE_TIMEOUT * 4, "{waited:?}");
     Ok(())
+}
+
+#[test]
+fn production_redis_refuses_plaintext_and_insecure_tls() {
+    for url in [
+        "redis://localhost:6379",
+        "redis://redis:6379",
+        "rediss://localhost:6380/#insecure",
+    ] {
+        assert!(client_with_policy(url, None, false).is_err());
+    }
+    assert!(client_with_policy("rediss://localhost:6380", None, false).is_ok());
+    assert!(client_with_policy("redis://localhost:6379", None, true).is_ok());
 }

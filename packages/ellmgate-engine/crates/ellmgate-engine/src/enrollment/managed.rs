@@ -10,6 +10,8 @@ use super::user_key_env::{heartbeat_attestation, system_env};
 use super::verify::{RevocationContext, verify_revocation};
 
 pub(crate) const REVOKED_REASON: &str = "enrollment-revoked";
+pub(crate) const DEVICE_NOT_RECOGNISED_REASON: &str = "device-not-recognised";
+pub(crate) const DEVICE_NOT_RECOGNISED_MESSAGE: &str = "The admin console does not recognise this device's enrolment. It may be a different Ellmgate deployment, or the device was unenrolled there.";
 pub(crate) const REVOKED_MESSAGE: &str =
     "This device's enrolment was revoked by your administrator. Ask IT to re-enrol it.";
 pub(crate) const STATE_UNAVAILABLE_MESSAGE: &str =
@@ -601,6 +603,7 @@ pub(crate) enum Refusal {
     UserKeyRevoked,
     UserKeyRejected,
     EnrolledDeviceRequired,
+    DeviceNotRecognised,
 }
 
 pub(crate) async fn refusal(response: reqwest::Response, proof: Option<AttachedProof>) -> Refusal {
@@ -615,9 +618,10 @@ pub(crate) async fn refusal(response: reqwest::Response, proof: Option<AttachedP
     let Some(proof) = proof else {
         return Refusal::Other;
     };
+    let not_recognised = super::managed_user_key::device_not_recognised(status, &body);
     if status == 401 {
         let Ok(store) = crate::config_trust::trust_store() else {
-            return Refusal::Other;
+            return unrecognised_or_other(not_recognised);
         };
         let rejected = run_blocking(move || {
             super::managed_user_key::proof_rejected_with(&store, &proof, &body, now_seconds())
@@ -627,13 +631,26 @@ pub(crate) async fn refusal(response: reqwest::Response, proof: Option<AttachedP
         return if rejected {
             Refusal::UserKeyRejected
         } else {
-            Refusal::Other
+            unrecognised_or_other(not_recognised)
         };
     }
     match confirm_revocation(proof, header, body).await {
         Revocation::Revoked => Refusal::Revoked,
         Revocation::UserKeyRevoked => Refusal::UserKeyRevoked,
-        Revocation::None => Refusal::Other,
+        Revocation::None => unrecognised_or_other(not_recognised),
+    }
+}
+
+fn unrecognised_or_other(not_recognised: bool) -> Refusal {
+    if not_recognised {
+        tracing::warn!(
+            event = "enrollment_refusal",
+            outcome = "device_not_recognised",
+            "the admin console does not recognise this device's enrolment"
+        );
+        Refusal::DeviceNotRecognised
+    } else {
+        Refusal::Other
     }
 }
 

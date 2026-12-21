@@ -61,6 +61,11 @@ export async function startEngine(options: StartEngineOptions = {}): Promise<Eng
   const child = launch(options, password)
   const url = await awaitEngineReady({
     child,
+    allowDevelopmentHttp:
+      process.env.ELLMGATE_ENV === "development" &&
+      process.env.NODE_ENV !== "production" &&
+      process.env.ELLMGATE_ENGINE_TLS_CERT_FILE === undefined &&
+      process.env.ELLMGATE_ENGINE_TLS_KEY_FILE === undefined,
     timeoutMs: options.readyTimeoutMs ?? DEFAULT_READY_TIMEOUT_MS,
     signal: options.signal,
     onFailure: () => stopEngineTree(child),

@@ -12,7 +12,7 @@ import { MIGRATION_CHAIN_TIMEOUT_MS, SCRATCH_TEARDOWN_TIMEOUT_MS } from "#lib/se
 
 process.env.ENCRYPTION_KEY ??= randomBytes(32).toString("hex")
 process.env.ADMIN_CONSOLE_URL ??= "http://localhost:5173"
-process.env.GATEWAY_URL ??= "http://localhost:8787"
+process.env.GATEWAY_URL ??= "https://gateway.example.invalid"
 
 const available = await scratchPostgresAvailable()
 if (!available) console.warn("[revocation-events.postgres] skipped: needs a local throwaway Postgres test DATABASE_URL")

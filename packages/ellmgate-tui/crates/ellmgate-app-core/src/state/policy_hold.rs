@@ -107,10 +107,7 @@ impl AppState {
     }
 
     pub fn policy_hold_shown(&self) -> bool {
-        self.overlay.is_none()
-            && self.permissions.is_empty()
-            && self.questions.is_empty()
-            && self.policy_hold_view().is_some()
+        self.overlay.is_none() && !self.request_blocks() && self.policy_hold_view().is_some()
     }
 
     pub(crate) fn hold_blocks_send(&mut self) -> bool {

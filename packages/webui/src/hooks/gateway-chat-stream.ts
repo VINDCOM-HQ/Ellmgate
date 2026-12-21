@@ -6,9 +6,14 @@ import { attachmentsOmittedText } from "@/utils/attachment-notice"
 import { policyStopNotice } from "@/utils/policy-turn-notice"
 import { TOOLS_UNAVAILABLE_TEXT } from "@/utils/tools-unavailable-notice"
 import { budgetNoticeText, noticeOnce, type BudgetNotice } from "@/utils/budget-notice"
-import { gatewayChatActivityDetail, gatewayChatActivityLabel } from "@/utils/gateway-chat-activity-status"
+import { gatewayChatActivityDetail, gatewayChatActivityLabel, THINKING_PREVIEW_LIMIT, truncateThinkingPreview } from "@/utils/gateway-chat-activity-status"
 import { reduceSubagentRuns, type SubagentGatewayEvent, type SubagentRun } from "@/utils/subagent-runs"
 import { clearStoredSubagentRuns, writeStoredSubagentRuns } from "@/utils/subagent-runs-storage"
+import { STREAMING_ASSISTANT_ID } from "./gateway-chat-rows"
+
+export type TurnThinkingPreview = { text: string; viewKey: string; manualOpen?: boolean }
+
+const COMPLETED_PREVIEW_LIMIT = 32
 
 export type PendingToolApproval = ToolApprovalRequested & { readonly sessionId: string }
 
@@ -67,6 +72,7 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     modelId: string
     providerId: string
     agent: string
+    attachmentNames: string[]
   } | null>(null)
 
   const [streamingAssistant, setStreamingAssistant] = createSignal<{
@@ -74,9 +80,63 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     content: string
     modelId: string
     providerId: string
+    personaName?: string
   } | null>(null)
 
   const [streamingReasoning, setStreamingReasoning] = createSignal("")
+  const [turnViewKey, setTurnViewKey] = createSignal("")
+  const [liveManualOpen, setLiveManualOpen] = createSignal<boolean>()
+  const [finishedAssistantId, setFinishedAssistantId] = createSignal<string>()
+  const [completedThinking, setCompletedThinking] = createSignal<ReadonlyMap<string, TurnThinkingPreview>>(new Map())
+
+  function thinkingForMessage(messageId: string): TurnThinkingPreview | undefined {
+    if (messageId !== STREAMING_ASSISTANT_ID) return completedThinking().get(messageId)
+    if (streamingAssistant()?.sessionId !== selectedSessionId()) return undefined
+    const text = truncateThinkingPreview(streamingReasoning())
+    return text ? { text, viewKey: turnViewKey(), manualOpen: liveManualOpen() } : undefined
+  }
+
+  function setThinkingOpen(messageId: string, open: boolean): void {
+    if (!thinkingForMessage(messageId)) return
+    if (messageId === STREAMING_ASSISTANT_ID) {
+      setLiveManualOpen(open)
+      const savedId = finishedAssistantId()
+      if (!savedId) return
+      messageId = savedId
+    }
+    setCompletedThinking((previous) => {
+      const saved = previous.get(messageId)
+      if (!saved || saved.manualOpen === open) return previous
+      return new Map(previous).set(messageId, { ...saved, manualOpen: open })
+    })
+  }
+
+  function rememberCompletedThinking(): void {
+    const id = finishedAssistantId()
+    const preview = thinkingForMessage(STREAMING_ASSISTANT_ID)
+    if (!id || !preview) return
+    setCompletedThinking((previous) => {
+      const next = new Map(previous)
+      next.set(id, preview)
+      if (next.size > COMPLETED_PREVIEW_LIMIT) {
+        const oldest = next.keys().next()
+        if (!oldest.done) next.delete(oldest.value)
+      }
+      return next
+    })
+  }
+
+  function retainCompletedThinking(available: Set<string>): void {
+    setCompletedThinking((previous) => {
+      if (Array.from(previous.keys()).every((id) => available.has(id))) return previous
+      return new Map(Array.from(previous).filter(([id]) => available.has(id)))
+    })
+  }
+
+  function forgetCompletedThinking(): void {
+    setCompletedThinking(new Map())
+  }
+
   const [subagentRuns, setSubagentRuns] = createSignal<SubagentRun[]>([])
   const [runningTools, setRunningTools] = createSignal<Array<{ id: string; toolName: string }>>([])
   const [pendingApprovals, setPendingApprovals] = createSignal<readonly PendingToolApproval[]>([])
@@ -100,7 +160,6 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     if (!sending()) return null
     const runningSubagents = subagentRuns().filter((run) => run.status === "running")
     return gatewayChatActivityDetail({
-      streamingReasoning: streamingReasoning(),
       runningSubagents,
       runningTools: runningTools(),
       pendingApprovals: pendingApprovals(),
@@ -155,6 +214,9 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
 
   function finishStreamingTurn(): void {
     setStreamingReasoning("")
+    setTurnViewKey("")
+    setLiveManualOpen(undefined)
+    setFinishedAssistantId(undefined)
     setRunningTools([])
     setPendingApprovals([])
   }
@@ -164,6 +226,7 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     sessionId: string,
     onError: (message: string, code: string | null) => void,
   ): void {
+    if (selectedSessionId() !== sessionId) return
     switch (evt.type) {
       case "delta": {
         const current = streamingAssistant()
@@ -191,11 +254,30 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
         setToolsNotice(TOOLS_UNAVAILABLE_TEXT)
         break
       case "reasoning":
-        setStreamingReasoning((prev) => prev + evt.thinking)
+        if (streamingAssistant()?.sessionId === sessionId) {
+          setStreamingReasoning((prev) => {
+            const remaining = THINKING_PREVIEW_LIMIT + 1 - prev.length
+            if (remaining === 0) return prev
+            const fragment = prev ? evt.thinking : evt.thinking.trimStart()
+            const length = Math.min(remaining, fragment.length)
+            const units = new Array<number>(length)
+            for (let i = 0; i < length; i++) units[i] = fragment.charCodeAt(i)
+            return prev + String.fromCharCode(...units)
+          })
+        }
         break
       case "done":
         showPolicyStop(sessionId, evt.finishReason, evt.refusalClass, evt.policyHold)
-        finishStreamingTurn()
+        if (
+          evt.assistantMessageId && !evt.refusalClass && !evt.policyHold &&
+          (evt.finishReason === "stop" || evt.finishReason === "length" || evt.finishReason === "tool_calls")
+        ) {
+          setFinishedAssistantId(evt.assistantMessageId)
+          setPendingApprovals([])
+          setRunningTools([])
+        } else {
+          finishStreamingTurn()
+        }
         break
       case "usage":
         if (evt.promptTokens > 0) {
@@ -203,8 +285,7 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
         }
         break
       case "error":
-        setRunningTools([])
-        setPendingApprovals([])
+        finishStreamingTurn()
         onError(evt.message, evt.code ?? null)
         break
       case "tool_start":
@@ -249,7 +330,6 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
   function abortStreaming(): void {
     const c = activeController()
     if (c && !c.signal.aborted) c.abort()
-    setActiveController(null)
     setPendingApprovals([])
   }
 
@@ -258,7 +338,14 @@ export function createGatewayChatStream(options: GatewayChatStreamOptions) {
     setOptimisticUser,
     streamingAssistant,
     setStreamingAssistant,
-    setStreamingReasoning,
+    setTurnViewKey,
+    thinkingPreview: () => thinkingForMessage(STREAMING_ASSISTANT_ID)?.text ?? "",
+    thinkingForMessage,
+    setThinkingOpen,
+    finishedAssistantId,
+    rememberCompletedThinking,
+    forgetCompletedThinking,
+    retainCompletedThinking,
     subagentRuns,
     setSubagentRuns,
     activityStatusLabel,

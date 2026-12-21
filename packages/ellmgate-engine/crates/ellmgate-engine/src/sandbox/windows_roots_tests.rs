@@ -24,6 +24,7 @@ fn protected() -> Vec<Protected> {
             sandbox_helper: Some(Path::new(
                 r"C:\Users\u\AppData\Local\Programs\Ellmgate\ellmgate-sandbox.exe",
             )),
+            built_in: &[],
         },
         &env,
     )
@@ -105,6 +106,7 @@ fn the_helper_folder_is_protected_even_when_the_engine_lives_elsewhere() {
             machine_managed: None,
             engine_program: Some(Path::new(r"C:\Program Files\Ellmgate\ellmgate-engine.exe")),
             sandbox_helper: Some(Path::new(r"D:\tools\sandbox\ellmgate-sandbox.exe")),
+            built_in: &[],
         },
         &env,
     );

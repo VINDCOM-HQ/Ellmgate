@@ -127,6 +127,17 @@ pub async fn connect_open_egress(
     port: u16,
     connect_timeout: Duration,
 ) -> Result<UpstreamStream, ConnectError> {
+    if let Some(origin) = config.preview_loopback {
+        let addresses = origin.addresses(host, port).ok_or(ConnectError::Loopback)?;
+        for address in addresses {
+            if let Ok(Ok(stream)) =
+                tokio::time::timeout(connect_timeout, TcpStream::connect(address)).await
+            {
+                return Ok(UpstreamStream::Plain(stream));
+            }
+        }
+        return Err(ConnectError::TcpFailed);
+    }
     if (config.deny_loopback || config.internet_only) && names_this_machine(host) {
         return Err(ConnectError::Loopback);
     }

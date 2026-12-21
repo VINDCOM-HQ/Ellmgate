@@ -249,18 +249,30 @@ pub(super) fn draw_composer(frame: &mut ratatui::Frame, area: Rect, app: &AppSta
         } else {
             "INSERT"
         };
-        format!(" {label} · {mode} ")
+        agent_title(app, label, &format!(" · {mode}"))
     } else if app.shell_mode {
-        String::from(" ! shell command ")
+        Line::from(" ! shell command ")
     } else if let Some(title) = app.busy_title(app.spinner_char()) {
-        title
+        Line::from(title)
     } else {
-        format!(" {label} ")
+        agent_title(app, label, "")
     };
     let block = pane_block(title, app.focus == Focus::Composer, theme);
     let inner = block.inner(area);
     frame.render_widget(block, area);
     frame.render_widget(&app.composer, inner);
+}
+
+fn agent_title(app: &AppState, label: &str, suffix: &str) -> Line<'static> {
+    let text = format!(" {label}{suffix} ");
+    match app.agent_accent(label) {
+        Some(colour) => Line::from(vec![
+            Span::raw(" "),
+            persona_marker(Some(colour)),
+            Span::raw(text),
+        ]),
+        None => Line::from(text),
+    }
 }
 
 pub(super) fn draw_reverse_search(
@@ -390,10 +402,18 @@ pub(super) fn draw_sidebar(frame: &mut ratatui::Frame, area: Rect, app: &AppStat
                     "cancelled" => ("☒", theme.dim),
                     _ => ("☐", theme.dim),
                 };
+                let label = ellmgate_app_core::untrusted_text::plain_text(content, 1000)
+                    .unwrap_or_default();
                 lines.push(Line::from(Span::styled(
-                    format!("  {marker} {}", truncate(content, width.saturating_sub(4))),
+                    format!("  {marker} {}", truncate(&label, width.saturating_sub(4))),
                     style,
                 )));
+            }
+            if todos.len() > 6 {
+                lines.push(Line::styled(
+                    format!("  +{} more · /todos", todos.len() - 6),
+                    theme.dim,
+                ));
             }
         }
 
@@ -438,7 +458,13 @@ pub(super) fn draw_sidebar(frame: &mut ratatui::Frame, area: Rect, app: &AppStat
         }
     }
 
-    let children = app.current_child_sessions();
+    let tree = super::harness::sub_agent_lines(app, width, theme);
+    let children = if tree.is_empty() {
+        app.current_child_sessions()
+    } else {
+        Vec::new()
+    };
+    lines.extend(tree);
     if !children.is_empty() {
         lines.push(Line::from(""));
         lines.push(Line::from(Span::styled(
@@ -474,6 +500,12 @@ pub(super) fn draw_sidebar(frame: &mut ratatui::Frame, area: Rect, app: &AppStat
     }
     if let Some(transcript) = &app.transcript {
         let cost = transcript.total_cost();
+        let cost_lines = super::harness::cost_lines(app, theme).unwrap_or_else(|| {
+            vec![Line::from(Span::styled(
+                format!("COST  ${cost:.4}"),
+                theme.dim,
+            ))]
+        });
         let tok_label = match (transcript.context_used(), app.context_limit()) {
             (Some(used), Some(limit)) => {
                 format!("TOK  {}/{}", human_count(used), human_count(limit))
@@ -482,10 +514,7 @@ pub(super) fn draw_sidebar(frame: &mut ratatui::Frame, area: Rect, app: &AppStat
             (None, _) => format!("TOK  {}", human_count(transcript.total_output_tokens())),
         };
         lines.push(Line::from(Span::styled(tok_label, theme.dim)));
-        lines.push(Line::from(Span::styled(
-            format!("COST  ${cost:.4}"),
-            theme.dim,
-        )));
+        lines.extend(cost_lines);
     }
 
     frame.render_widget(Paragraph::new(lines), inner);
@@ -516,9 +545,17 @@ pub(super) fn draw_footer(frame: &mut ratatui::Frame, area: Rect, app: &AppState
         spans.push(Span::raw(" "));
     }
 
-    let perms = app.pending_permission_count();
+    let perms = app.blocking_permission_count();
     if perms > 0 {
         spans.push(Span::styled(format!("  ⚠ {perms} PERM"), theme.tool_err));
+    }
+
+    let waiting = app.waiting_count();
+    if waiting > 0 && app.blocking_permission().is_none() {
+        spans.push(Span::styled(
+            format!("  ⚠ {waiting} waiting · Ctrl+L"),
+            theme.conn_warn,
+        ));
     }
 
     if app.current_session_held() {
@@ -550,11 +587,13 @@ pub(super) fn draw_footer(frame: &mut ratatui::Frame, area: Rect, app: &AppState
             format!("  CTX {percent}%"),
             context_gauge_style(percent, theme),
         ));
-        if let Some(transcript) = &app.transcript {
-            let cost = transcript.total_cost();
-            if cost > 0.0 {
-                spans.push(Span::styled(format!(" · ${cost:.4}"), theme.dim));
-            }
+        if let Some(cost) = app.session_cost_total()
+            && cost > 0.0
+        {
+            spans.push(Span::styled(
+                format!(" · {}", ellmgate_app_core::harness::cost::usd(cost)),
+                theme.dim,
+            ));
         }
     }
 
@@ -619,7 +658,7 @@ pub(super) fn context_gauge_style(percent: u8, theme: &Theme) -> Style {
 }
 
 pub(super) fn footer_hint(app: &AppState) -> &'static str {
-    if app.pending_permission_count() > 0 {
+    if app.blocking_permission().is_some() {
         app.permission_key_hint()
     } else if let Some(view) = app.policy_hold_view() {
         if view.retry {

@@ -37,15 +37,30 @@ fn every_entry_names_a_refusal_class_the_engine_knows() {
 }
 
 #[test]
-fn every_capability_has_an_entry() {
+fn every_capability_refuses_under_a_class_with_an_entry() {
     for capability in Capability::ALL {
+        let class = crate::tool_refusal::capability_class(capability);
         assert!(
-            exact_entry(capability.name()).is_some(),
+            exact_entry(class.as_str()).is_some(),
             "{}",
             capability.name()
         );
-        assert_eq!(capability.activity(), label(capability.name()));
+        if class.as_str() == capability.name() {
+            assert_eq!(capability.activity(), label(capability.name()));
+        }
     }
+}
+
+#[test]
+fn location_policy_targets_refuse_as_the_file_change_they_are() {
+    assert_eq!(
+        crate::tool_refusal::capability_class(Capability::PersistenceWrite),
+        RefusalClass::FileWrite
+    );
+    assert_eq!(
+        crate::tool_refusal::capability_class(Capability::RootDelete),
+        RefusalClass::FileDelete
+    );
 }
 
 #[test]

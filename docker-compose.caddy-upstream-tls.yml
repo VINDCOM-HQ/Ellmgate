@@ -1,0 +1,176 @@
+services:
+  caddy:
+    environment:
+      ELLMGATE_CADDY_UPSTREAM_TRANSPORT: upstream_tls
+      ELLMGATE_CADDY_CONSOLE_UPSTREAM: https://admin-console:3000
+      ELLMGATE_CADDY_GATEWAY_UPSTREAM: https://gateway:8787
+      ELLMGATE_CADDY_WEBUI_UPSTREAM: https://webui:8080
+    volumes:
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+
+  admin-console:
+    environment:
+      DATABASE_URL: postgresql://admin_console:${POSTGRES_ADMIN_CONSOLE_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/admin_console?sslmode=verify-full
+      GATEWAY_DATABASE_URL: postgresql://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway?sslmode=verify-full
+      POSTGRES_TLS_CA_FILE: /run/ellmgate/postgres-ca.pem
+      TLS_CERT: /run/ellmgate/console/chain.pem
+      TLS_KEY: /run/ellmgate/console/key.pem
+      TLS_CA: /run/ellmgate/upstream-ca.pem
+      TLS_HEALTH_SERVER_NAME: admin-console
+      REDIS_URL: rediss://redis:6380
+      REDIS_TLS_CA_FILE: /app/certs/deployment-ca.crt
+      REQUIRE_REDIS_TLS: "true"
+    volumes:
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:?Set to the PostgreSQL TLS CA certificate bundle}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_CONSOLE_UPSTREAM_TLS_DIR:?Set to the directory holding the Console chain.pem and key.pem}
+        target: /run/ellmgate/console
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+  gateway:
+    environment:
+      GATEWAY_DATABASE_URL: postgres://gateway:${GATEWAY_DB_PASSWORD:-${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}}@postgres:5432/ellmgate_gateway?sslmode=verify-full&sslrootcert=/run/ellmgate/postgres-ca.pem
+      GATEWAY_REDIS_URL: rediss://redis:6380/3
+      GATEWAY_REDIS_CA_FILE: /app/certs/deployment-ca.crt
+      GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS: "false"
+      GATEWAY_TLS_CERT_FILE: /run/ellmgate/gateway/chain.pem
+      GATEWAY_TLS_KEY_FILE: /run/ellmgate/gateway/key.pem
+      GATEWAY_TLS_HEALTH_SERVER_NAME: gateway
+      GATEWAY_TLS_HEALTH_CA_FILE: /run/ellmgate/upstream-ca.pem
+      GATEWAY_METRICS_TLS_CERT_FILE: /run/ellmgate/metrics/chain.pem
+      GATEWAY_METRICS_TLS_KEY_FILE: /run/ellmgate/metrics/key.pem
+    volumes:
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:?Set to the PostgreSQL TLS CA certificate bundle}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_GATEWAY_METRICS_TLS_DIR:?Set to the directory holding the Gateway metrics chain.pem and key.pem}
+        target: /run/ellmgate/metrics
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_GATEWAY_UPSTREAM_TLS_DIR:?Set to the directory holding the Gateway chain.pem and key.pem}
+        target: /run/ellmgate/gateway
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+
+  postgres:
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/run/ellmgate/postgres/chain.pem
+      - -c
+      - ssl_key_file=/run/ellmgate/postgres/key.pem
+      - -c
+      - hba_file=/run/ellmgate/pg_hba.conf
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${POSTGRES_ADMIN_CONSOLE_PASSWORD:-$$POSTGRES_PASSWORD}"
+          PGSSLMODE=verify-full PGSSLROOTCERT=/run/ellmgate/postgres-ca.pem
+          PGGSSENCMODE=disable psql -X -qAt -h postgres -U admin_console -d admin_console -v ON_ERROR_STOP=1
+          -c 'SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()' | grep -qx t
+    volumes:
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_CA_FILE:?Set to the PostgreSQL TLS CA certificate bundle}
+        target: /run/ellmgate/postgres-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
+      - type: bind
+        source: ${HOST_POSTGRES_TLS_DIR:?Set to the directory holding the PostgreSQL chain.pem and key.pem}
+        target: /run/ellmgate/postgres
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ./docker/postgres/pg_hba.tls.conf
+        target: /run/ellmgate/pg_hba.conf
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+
+  redis:
+    command:
+      - redis-server
+      - --port
+      - "0"
+      - --tls-port
+      - "6380"
+      - --tls-cert-file
+      - /tls/redis.crt
+      - --tls-key-file
+      - /tls/redis.key
+      - --tls-ca-cert-file
+      - /tls/ca.crt
+      - --tls-auth-clients
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - allkeys-lru
+  webui:
+    environment:
+      ELLMGATE_WEBUI_TLS_CERT_FILE: /run/ellmgate/webui/chain.pem
+      ELLMGATE_WEBUI_TLS_KEY_FILE: /run/ellmgate/webui/key.pem
+      ELLMGATE_WEBUI_TLS_HEALTH_SERVER_NAME: webui
+      ELLMGATE_WEBUI_TLS_HEALTH_CA_FILE: /run/ellmgate/upstream-ca.pem
+    volumes:
+      - type: bind
+        source: ${HOST_WEBUI_UPSTREAM_TLS_DIR:?Set to the directory holding the WebUI chain.pem and key.pem}
+        target: /run/ellmgate/webui
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_CADDY_UPSTREAM_CA_FILE:?Set to the private CA PEM file for the HTTPS upstreams}
+        target: /run/ellmgate/upstream-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z

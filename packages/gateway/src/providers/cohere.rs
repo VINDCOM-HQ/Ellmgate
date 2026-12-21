@@ -32,6 +32,10 @@ impl CohereProvider {
 
 #[async_trait]
 impl ChatProvider for CohereProvider {
+    fn supports_client_tool_batches(&self) -> bool {
+        true
+    }
+
     async fn chat_stream(
         &self,
         creds: &Credential,
@@ -95,7 +99,7 @@ impl ChatProvider for CohereProvider {
                                 Ok(ev) => state.collect(ev),
                                 Err(_) => {
                                     debug!("cohere event could not be parsed");
-                                    vec![]
+                                    vec![Err(crate::client_tools::invalid_call())]
                                 }
                             }
                         }
@@ -199,6 +203,8 @@ struct ToolAccum {
 #[derive(Default)]
 struct StreamState {
     tool_calls: BTreeMap<u64, ToolAccum>,
+    limits: crate::client_tools::Limits,
+    indexes: std::collections::HashSet<u64>,
     saw_tool_call: bool,
     done_emitted: bool,
 }
@@ -231,45 +237,50 @@ impl StreamState {
                     vec![Ok(ChatEvent::Reasoning { thinking: plan })]
                 }
             }
-            "tool-call-start" => {
-                let Some(idx) = ev.index else { return vec![] };
-                if let Some(frag) = ev
+            "tool-call-start" | "tool-call-delta" => {
+                let Some(idx) = ev.index else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                let Some(frag) = ev
                     .delta
                     .and_then(|d| d.message)
                     .and_then(|m| m.tool_calls)
-                    .and_then(first_tool_call)
-                {
-                    let acc = self.tool_calls.entry(idx).or_default();
-                    if let Some(id) = frag.id {
-                        acc.id = id;
+                    .filter(|calls| calls.len() == 1)
+                    .and_then(|calls| calls.into_iter().next())
+                else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                if ev.event_type == "tool-call-start" {
+                    if !self.limits.begin() || !self.indexes.insert(idx) {
+                        return vec![Err(crate::client_tools::invalid_call())];
                     }
-                    if let Some(f) = frag.function {
-                        if let Some(name) = f.name {
-                            acc.name = name;
-                        }
-                        if let Some(args) = f.arguments {
-                            acc.arguments.push_str(&args);
-                        }
-                    }
+                    self.tool_calls.insert(idx, ToolAccum::default());
                 }
-                vec![]
-            }
-            "tool-call-delta" => {
-                let Some(idx) = ev.index else { return vec![] };
-                if let Some(args) = ev
-                    .delta
-                    .and_then(|d| d.message)
-                    .and_then(|m| m.tool_calls)
-                    .and_then(first_tool_call)
-                    .and_then(|frag| frag.function)
-                    .and_then(|f| f.arguments)
+                let Some(acc) = self.tool_calls.get_mut(&idx) else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                let Some(f) = frag.function else {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                };
+                let id = frag.id.unwrap_or_default();
+                let name = f.name.unwrap_or_default();
+                let args = f.arguments.unwrap_or_default();
+                if !self.limits.charge(id.len() + name.len() + args.len())
+                    || id.len() > 256
+                    || name.len() > 128
+                    || acc.arguments.len() + args.len() > crate::client_tools::MAX_ARGUMENTS
+                    || (!id.is_empty() && !acc.id.is_empty() && id != acc.id)
+                    || (!name.is_empty() && !acc.name.is_empty() && name != acc.name)
                 {
-                    self.tool_calls
-                        .entry(idx)
-                        .or_default()
-                        .arguments
-                        .push_str(&args);
+                    return vec![Err(crate::client_tools::invalid_call())];
                 }
+                if !id.is_empty() {
+                    acc.id = id;
+                }
+                if !name.is_empty() {
+                    acc.name = name;
+                }
+                acc.arguments.push_str(&args);
                 vec![]
             }
             "tool-call-end" => {
@@ -312,7 +323,19 @@ impl StreamState {
                     }));
                 }
 
-                let reason = delta.and_then(|d| d.message).and_then(|m| m.finish_reason);
+                let reason = delta.and_then(|d| {
+                    d.finish_reason
+                        .or_else(|| d.message.and_then(|m| m.finish_reason))
+                });
+                if !self.tool_calls.is_empty()
+                    || (self.saw_tool_call
+                        && !reason.as_deref().is_some_and(|r| {
+                            r.eq_ignore_ascii_case("complete")
+                                || r.eq_ignore_ascii_case("tool_call")
+                        }))
+                {
+                    return vec![Err(crate::client_tools::invalid_call())];
+                }
                 let finish_reason = if self.saw_tool_call {
                     "tool_calls".to_string()
                 } else {
@@ -324,10 +347,6 @@ impl StreamState {
             _ => vec![],
         }
     }
-}
-
-fn first_tool_call(calls: Vec<ToolCallFragment>) -> Option<ToolCallFragment> {
-    calls.into_iter().next()
 }
 
 fn map_finish_reason(reason: Option<&str>) -> String {
@@ -361,6 +380,7 @@ struct CohereEvent {
 
 #[derive(Deserialize)]
 struct Delta {
+    finish_reason: Option<String>,
     #[serde(default)]
     message: Option<DeltaMessage>,
     #[serde(default)]

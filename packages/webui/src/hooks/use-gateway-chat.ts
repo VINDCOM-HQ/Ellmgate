@@ -1,10 +1,12 @@
-import { createEffect, createMemo, createResource, createSignal, on, onCleanup, type Accessor } from "solid-js"
+import { batch, createEffect, createMemo, createResource, createSignal, on, onCleanup, type Accessor } from "solid-js"
 import { codeFromError, messageFromError } from "../utils/gateway-error-message"
 
 import type { EnterpriseConfigContextValue } from "@/context/enterprise-config"
 import {
   createGatewayClient,
   type ClientAttachment,
+  GatewayRequestError,
+  type GatewayChatDelta,
   type GatewayMessage,
   type GatewaySession,
   type GatewayClient,
@@ -22,7 +24,6 @@ import {
   sessionDownloadFile,
 } from "@/utils/chat-export"
 import { buildBranchModel, deepestDescendant, type BranchNav } from "@/utils/branch-tree"
-import { shouldAbortStreamOnSessionChange } from "@/utils/session-stream-abort"
 import { interactiveChatReasoningEffort } from "@/utils/interactive-reasoning-effort"
 import { clearStoredSubagentRuns, readStoredSubagentRuns } from "@/utils/subagent-runs-storage"
 import { createGatewayChatStream, type PendingToolApproval } from "./gateway-chat-stream"
@@ -44,17 +45,12 @@ export type UseGatewayChatOptions = {
   enterprise: EnterpriseConfigContextValue | undefined
 }
 
-export function useGatewayChat(options: UseGatewayChatOptions) {
-  const client: GatewayClient = createGatewayClient({
-    baseUrl: options.baseUrl,
-    enterprise: options.enterprise,
-  })
-
+export function useGatewayChat(options: UseGatewayChatOptions, client: GatewayClient = createGatewayClient(options)) {
   const broadcast = createSessionBroadcast(options.enterprise?.state.user.id ?? "anonymous")
 
   const subagentRunsScope = () => options.enterprise?.state.user.email ?? "anonymous"
 
-  const [selectedSessionId, setSelectedSessionId] = createSignal<string | null>(null)
+  const [selectedSessionId, selectSession] = createSignal<string | null>(null)
 
   const [flowError, setFlowErrorText] = createSignal<string | null>(null)
   const [flowErrorCode, setFlowErrorCode] = createSignal<string | null>(null)
@@ -72,26 +68,23 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
   const [sending, setSending] = createSignal(false)
   const [deletingSessionId, setDeletingSessionId] = createSignal<string | null>(null)
   const [typingRevealMessageId, setTypingRevealMessageId] = createSignal<string | null>(null)
-  const [compacting, setCompacting] = createSignal(false)
+  const [compactingSessions, setCompactingSessions] = createSignal<ReadonlySet<string>>(new Set())
+  const compacting = () => compactingSessions().has(selectedSessionId() ?? "")
   const [livePromptTokens, setLivePromptTokens] = createSignal(0)
-
-  createEffect(
-    on(selectedSessionId, () => {
-      setLivePromptTokens(0)
-      setCompactionNotice(null)
-      setBudgetNotice(null)
-      setAttachmentNotice(null)
-      setPolicyNotice(null)
-      setToolsNotice(null)
-    }),
-  )
 
   const {
     optimisticUser,
     setOptimisticUser,
     streamingAssistant,
     setStreamingAssistant,
-    setStreamingReasoning,
+    thinkingPreview,
+    thinkingForMessage,
+    setThinkingOpen,
+    finishedAssistantId,
+    setTurnViewKey,
+    rememberCompletedThinking,
+    forgetCompletedThinking,
+    retainCompletedThinking,
     subagentRuns,
     setSubagentRuns,
     activityStatusLabel,
@@ -104,7 +97,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     dismissApproval,
     activeController,
     setActiveController,
-    abortStreaming,
+    abortStreaming: abortController,
   } = createGatewayChatStream({
     selectedSessionId,
     sending,
@@ -132,31 +125,64 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     content: string
   } | null>(null)
 
-  const [rawMessages, setRawMessages] = createSignal<GatewayMessage[]>([])
-
   const [branchLeafOverride, setBranchLeafOverride] = createSignal<string | null>(null)
 
   const [regenFromId, setRegenFromId] = createSignal<string | null>(null)
 
-  createEffect(
-    on(
-      selectedSessionId,
-      (nextSessionId, prevSessionId) => {
-        if (shouldAbortStreamOnSessionChange(prevSessionId ?? null, nextSessionId ?? null)) {
-          abortStreaming()
-        }
-        if (nextSessionId) {
-          setSubagentRuns(readStoredSubagentRuns(subagentRunsScope(), nextSessionId))
-        } else {
-          setSubagentRuns([])
-        }
-      },
-      { defer: true },
-    ),
-  )
+  let selectionRevision = 0
+
+  function clearLiveTurn(): void {
+    setSending(false)
+    setOptimisticUser(null)
+    setStreamingAssistant(null)
+    setRegenFromId(null)
+    setEditOverride(null)
+    finishStreamingTurn()
+  }
+
+  function abortStreaming(): void {
+    abortController()
+    clearLiveTurn()
+  }
+
+  function setSelectedSessionId(sessionId: string | null): void {
+    if (selectedSessionId() === sessionId) return
+    selectionRevision++
+    batch(() => {
+      abortStreaming()
+      forgetCompletedThinking()
+      setActiveController(null)
+      setBranchLeafOverride(null)
+      setFlowError(null)
+      setDlpNotice(null)
+      setLivePromptTokens(0)
+      setCompactionNotice(null)
+      setBudgetNotice(null)
+      setAttachmentNotice(null)
+      setPolicyNotice(null)
+      setToolsNotice(null)
+      setSubagentRuns(sessionId ? readStoredSubagentRuns(subagentRunsScope(), sessionId) : [])
+      selectSession(sessionId)
+    })
+  }
+
+  createEffect(on(
+    [() => options.enterprise?.state.user.id, () => options.enterprise?.state.tenant.id],
+    () => setSelectedSessionId(null),
+    { defer: true },
+  ))
+
+  const clearOnPageHide = () => setSelectedSessionId(null)
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", clearOnPageHide)
+    onCleanup(() => window.removeEventListener("pagehide", clearOnPageHide))
+  }
 
   onCleanup(() => {
     abortStreaming()
+    forgetCompletedThinking()
+    setActiveController(null)
+    selectionRevision++
     broadcast.close()
   })
 
@@ -168,18 +194,21 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
   onCleanup(stopListening)
 
   const [rawSessions, setRawSessions] = createSignal<GatewaySession[]>([])
+  let sessionsRequest = 0
   const [sessions, sessionsApi] = createResource<ThreadSession[], true>(
     () => true,
     async (): Promise<ThreadSession[]> => {
+      const request = ++sessionsRequest
+      const revision = selectionRevision
       try {
         const list = await client.listSessions()
-        setFlowError(null)
-        setDlpNotice(null)
-        setRawSessions(list)
-        policyHold.sessionsReloaded()
+        if (request === sessionsRequest) {
+          setRawSessions(list)
+          policyHold.sessionsReloaded()
+        }
         return list.map(gatewaySessionToThread)
       } catch (e) {
-        setFlowError(messageFromError(e))
+        if (request === sessionsRequest && revision === selectionRevision) setFlowError(messageFromError(e))
         return []
       }
     },
@@ -235,24 +264,35 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     setFlowError,
   })
 
-  const [messages, messagesApi] = createResource<SessionMessageRow[] | undefined, string | null>(
-    selectedSessionId,
-    async (sessionId) => {
-      if (!sessionId) {
-        setRawMessages([])
-        return undefined
-      }
-      try {
-        const list = await client.listMessages(sessionId)
-        setRawMessages(list)
-        return list.map((m) => gatewayMessageToRow(m, sessionId))
-      } catch (e) {
+  let historyRequest = 0
+  const [history, messagesApi] = createResource(selectedSessionId, async (sessionId) => {
+    const revision = selectionRevision
+    const request = ++historyRequest
+    let raw: GatewayMessage[] = []
+    let loaded = false
+    try {
+      raw = await client.listMessages(sessionId)
+      loaded = true
+    } catch (e) {
+      if (revision === selectionRevision && request === historyRequest) {
+        if (e instanceof GatewayRequestError && [401, 403, 404].includes(e.status)) {
+          abortStreaming()
+          setActiveController(null)
+          forgetCompletedThinking()
+        }
         setFlowError(messageFromError(e))
-        setRawMessages([])
-        return []
       }
-    },
-  )
+    }
+    return { sessionId, revision, loaded, raw, rows: raw.map((message) => gatewayMessageToRow(message, sessionId)) }
+  })
+
+  const selectedHistory = createMemo(() => {
+    const sid = selectedSessionId()
+    if (!sid) return undefined
+    const snapshot = history.latest
+    return snapshot?.sessionId === sid && snapshot.revision === selectionRevision ? snapshot : undefined
+  })
+  const rawMessages = () => selectedHistory()?.raw ?? []
 
   const sessionActiveLeaf = createMemo<string | null>(() => {
     const sid = selectedSessionId()
@@ -262,6 +302,23 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
 
   const effectiveLeaf = createMemo<string | null>(() => branchLeafOverride() ?? sessionActiveLeaf())
 
+  createEffect(() => {
+    const snapshot = selectedHistory()
+    if (!snapshot) return
+    const savedId = finishedAssistantId()
+    const available = new Set(snapshot.raw
+      .filter((row) => row.role === "assistant" && !row.sealedContentUnavailable)
+      .map((row) => row.id))
+    const savedRow = savedId ? snapshot.raw.find((row) => row.id === savedId) : undefined
+    const awaitingSavedRow = savedId && !savedRow && (activeController() || effectiveLeaf() === savedId)
+    if (snapshot.loaded && awaitingSavedRow) available.add(savedId)
+    retainCompletedThinking(available)
+    const settled = savedId && !activeController() && (!snapshot.loaded || savedRow || effectiveLeaf() !== savedId)
+    if (savedRow?.sealedContentUnavailable || settled) {
+      clearLiveTurn()
+    }
+  })
+
   const branchModel = createMemo(() => buildBranchModel(rawMessages(), effectiveLeaf()))
 
   function branchNavFor(messageId: string): BranchNav | null {
@@ -270,8 +327,8 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
 
   const messagesForDisplay: Accessor<SessionMessageRow[] | undefined> = createMemo(() => {
     const sid = selectedSessionId()
-    const base: SessionMessageRow[] = messages.latest ?? messages() ?? []
-    if (!sid) return base
+    if (!sid) return undefined
+    const base = selectedHistory()?.rows ?? []
 
     const rowsById = new Map(base.map((r) => [r.info.id, r]))
     const pathIds = branchModel().pathIds
@@ -292,16 +349,24 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       if (i >= 0) merged = merged.slice(0, i)
     }
 
+    const finishedId = finishedAssistantId()
+    if (finishedId && merged.some((row) => row.info.role === "assistant" && row.info.id === finishedId)) {
+      if (!thinkingPreview() || thinkingForMessage(finishedId)) return merged
+      merged = merged.filter((row) => row.info.id !== finishedId)
+    }
+
     const optimistic = optimisticUser()
     if (optimistic && optimistic.sessionId === sid) {
       merged.push(
-        buildOptimisticUserRow(sid, optimistic.content, optimistic.modelId, optimistic.providerId, optimistic.agent),
+        buildOptimisticUserRow(
+          sid, optimistic.content, optimistic.modelId, optimistic.providerId, optimistic.agent, optimistic.attachmentNames,
+        ),
       )
     }
 
     const streaming = streamingAssistant()
     if (streaming && streaming.sessionId === sid) {
-      merged.push(buildStreamingAssistantRow(sid, streaming.content, streaming.modelId, streaming.providerId))
+      merged.push(buildStreamingAssistantRow(sid, streaming.content, streaming.modelId, streaming.providerId, streaming.personaName))
     }
     return merged
   })
@@ -316,17 +381,22 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     const siblingId = navInfo.siblings[next]
     if (!siblingId) return
     const newLeaf = deepestDescendant(siblingId, branchModel().children)
+    const revision = selectionRevision
+    if (finishedAssistantId()) {
+      clearLiveTurn()
+      setActiveController(null)
+    }
     setBranchLeafOverride(newLeaf)
     try {
       await client.setActiveLeaf(sessionId, newLeaf)
       broadcast.notify("session.list.changed")
     } catch (e) {
-      setFlowError(messageFromError(e))
+      if (revision === selectionRevision) setFlowError(messageFromError(e))
     } finally {
       try {
         await sessionsApi.refetch()
       } catch {}
-      setBranchLeafOverride(null)
+      if (revision === selectionRevision && branchLeafOverride() === newLeaf) setBranchLeafOverride(null)
     }
   }
 
@@ -338,23 +408,27 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     await messagesApi.refetch()
   }
 
-  async function getAttachmentBlob(messageId: string, attachmentId: string): Promise<Blob> {
-    const sid = selectedSessionId()
-    if (!sid) throw new Error("no active session")
-    return client.getAttachmentBlob(sid, messageId, attachmentId)
+  async function getAttachmentBlob(sessionId: string, messageId: string, attachmentId: string): Promise<Blob> {
+    const revision = selectionRevision
+    if (sessionId !== selectedSessionId()) throw new Error("no active session")
+    const blob = await client.getAttachmentBlob(sessionId, messageId, attachmentId)
+    if (revision !== selectionRevision) throw new Error("session changed")
+    return blob
   }
 
   async function createSession(): Promise<string | null> {
+    const revision = selectionRevision
     setFlowError(null)
     try {
       const row = await client.createSession({ title: "New chat" })
       await sessionsApi.refetch()
+      broadcast.notify("session.list.changed")
+      if (revision !== selectionRevision) return null
       setSelectedSessionId(row.id)
       await messagesApi.refetch()
-      broadcast.notify("session.list.changed")
-      return row.id
+      return selectedSessionId() === row.id ? row.id : null
     } catch (e) {
-      setFlowError(messageFromError(e))
+      if (revision === selectionRevision) setFlowError(messageFromError(e))
       return null
     }
   }
@@ -373,6 +447,63 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     } finally {
       setDeletingSessionId(null)
     }
+  }
+
+  let turnRevision = 0
+  type TurnEventHandler = (event: GatewayChatDelta) => void
+
+  async function runTurn(
+    sessionId: string,
+    request: (handleEvent: TurnEventHandler, signal: AbortSignal) => Promise<void>,
+  ): Promise<boolean> {
+    turnRevision++
+    setTurnViewKey(`thinking-turn-${turnRevision}`)
+    const controller = new AbortController()
+    setActiveController(controller)
+    const ownsTurn = () => selectedSessionId() === sessionId && activeController() === controller
+    const acceptsEvents = () => ownsTurn() && !controller.signal.aborted
+    let failed = false
+    try {
+      await request((event) => {
+        if (failed || !acceptsEvents()) return
+        handleChatStreamEvent(event, sessionId, (message, code) => {
+          failed = true
+          setFlowError(message, code)
+        })
+      }, controller.signal)
+      if (!failed && acceptsEvents()) rememberCompletedThinking()
+    } catch (e) {
+      failed = true
+      if (acceptsEvents()) {
+        finishStreamingTurn()
+        setFlowError(messageFromError(e), codeFromError(e))
+      }
+    }
+    if (controller.signal.aborted && ownsTurn()) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 300))
+    }
+    if (!ownsTurn()) return false
+    try {
+      await messagesApi.refetch()
+      if (ownsTurn()) {
+        await sessionsApi.refetch()
+        broadcast.notify("session.list.changed")
+      }
+    } finally {
+      if (ownsTurn()) {
+        batch(() => {
+          const savedId = finishedAssistantId()
+          const awaitingSavedRow = !failed && !controller.signal.aborted && selectedHistory()?.loaded &&
+            savedId && effectiveLeaf() === savedId && thinkingForMessage(savedId) && !rawMessages().some((row) => row.id === savedId && row.role === "assistant")
+          if (awaitingSavedRow) setSending(false)
+          else clearLiveTurn()
+          setActiveController(null)
+        })
+      } else {
+        failed = true
+      }
+    }
+    return !failed && !controller.signal.aborted
   }
 
   async function sendPrompt(
@@ -426,24 +557,18 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       modelId: model.modelId,
       providerId: model.providerId,
       agent: agent ?? "",
+      attachmentNames: gatewayAttachments.map((attachment) => attachment.filename),
     })
     setStreamingAssistant({
       sessionId,
+      personaName: agent,
       content: "",
       modelId: model.modelId,
       providerId: model.providerId,
     })
-    setStreamingReasoning("")
-
-    onCommitted?.()
-
-    const controller = new AbortController()
-    setActiveController(controller)
-
-    let errored = false
-    let aborted = false
-    try {
-      await client.chatCompletion(
+    return runTurn(sessionId, (handleEvent, signal) => {
+      onCommitted?.()
+      return client.chatCompletion(
         sessionId,
         buildTurnRequest({
           modelId: model.modelId,
@@ -453,42 +578,10 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
           attachments: gatewayAttachments,
           reasoningEffort: interactiveChatReasoningEffort(),
         }),
-        (evt) => {
-          handleChatStreamEvent(evt, sessionId, (message, code) => {
-            errored = true
-            setFlowError(message, code)
-          })
-        },
-        controller.signal,
+        handleEvent,
+        signal,
       )
-    } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") {
-        aborted = true
-      } else {
-        errored = true
-        setFlowError(messageFromError(e), codeFromError(e))
-      }
-    } finally {
-      setSending(false)
-      if (activeController() === controller) setActiveController(null)
-
-      if (aborted) {
-        await new Promise<void>((r) => setTimeout(r, 300))
-      }
-
-      try {
-        await messagesApi.refetch()
-        await sessionsApi.refetch()
-        broadcast.notify("session.list.changed")
-      } catch {
-      } finally {
-        setOptimisticUser(null)
-        setStreamingAssistant(null)
-        finishStreamingTurn()
-      }
-    }
-
-    return !errored
+    })
   }
 
   async function retryByAssistantId(assistantMessageId: string, modelOverride?: string): Promise<void> {
@@ -496,10 +589,13 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     if (!sessionId) return
     if (policyHold.refuseSendWhileHeld(sessionId)) return
 
-    const rows = messages.latest ?? messages() ?? []
+    const rows = selectedHistory()?.rows ?? []
     const target = rows.find((r) => r.info.id === assistantMessageId && r.info.role === "assistant")
     if (!target) return
 
+    const raw = rawMessages()
+    const parentId = raw.find((message) => message.id === assistantMessageId)?.parentId
+    const requestedPersona = raw.find((message) => message.id === parentId && message.role === "user")?.personaName
     const targetModelId = target.info.role === "assistant" ? target.info.modelId : ""
     const targetProviderId = target.info.role === "assistant" ? target.info.providerId : ""
     const effectiveModelId = modelOverride && modelOverride.length > 0 ? modelOverride : targetModelId
@@ -514,53 +610,12 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       sessionId,
       content: "",
       modelId: effectiveModelId,
+      personaName: requestedPersona ?? undefined,
       providerId: targetProviderId,
     })
-    setStreamingReasoning("")
-
-    const controller = new AbortController()
-    setActiveController(controller)
-
-    let errored = false
-    let aborted = false
-    try {
-      await client.retryMessage(
-        sessionId,
-        assistantMessageId,
-        (evt) => {
-          handleChatStreamEvent(evt, sessionId, (message, code) => {
-            errored = true
-            setFlowError(message, code)
-          })
-        },
-        controller.signal,
-        modelOverride,
-      )
-    } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") {
-        aborted = true
-      } else {
-        errored = true
-        setFlowError(messageFromError(e), codeFromError(e))
-      }
-    } finally {
-      setSending(false)
-      if (activeController() === controller) setActiveController(null)
-      if (aborted) {
-        await new Promise<void>((r) => setTimeout(r, 300))
-      }
-      try {
-        await messagesApi.refetch()
-        await sessionsApi.refetch()
-        broadcast.notify("session.list.changed")
-      } catch {
-      } finally {
-        setStreamingAssistant(null)
-        setRegenFromId(null)
-        finishStreamingTurn()
-      }
-    }
-    void errored
+    await runTurn(sessionId, (handleEvent, signal) =>
+      client.retryMessage(sessionId, assistantMessageId, handleEvent, signal, modelOverride),
+    )
   }
 
   async function exportSession(sessionId: string): Promise<void> {
@@ -610,7 +665,7 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     if (!trimmed) return
     if (policyHold.refuseSendWhileHeld(sessionId)) return
 
-    const rows = messages.latest ?? messages() ?? []
+    const rows = selectedHistory()?.rows ?? []
     const target = rows.find((r) => r.info.id === userMessageId && r.info.role === "user")
     if (!target) return
 
@@ -628,50 +683,12 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
       sessionId,
       content: "",
       modelId: effectiveModelId,
+      personaName: target.info.role === "user" ? target.info.agent : undefined,
       providerId: targetProviderId,
     })
-    setStreamingReasoning("")
-
-    const controller = new AbortController()
-    setActiveController(controller)
-
-    let aborted = false
-    try {
-      await client.editMessage(
-        sessionId,
-        userMessageId,
-        trimmed,
-        (evt) => {
-          handleChatStreamEvent(evt, sessionId, (message, code) => {
-            setFlowError(message, code)
-          })
-        },
-        controller.signal,
-        modelOverride,
-      )
-    } catch (e) {
-      if (e instanceof Error && e.name === "AbortError") {
-        aborted = true
-      } else {
-        setFlowError(messageFromError(e), codeFromError(e))
-      }
-    } finally {
-      setSending(false)
-      if (activeController() === controller) setActiveController(null)
-      if (aborted) {
-        await new Promise<void>((r) => setTimeout(r, 300))
-      }
-      try {
-        await messagesApi.refetch()
-        await sessionsApi.refetch()
-        broadcast.notify("session.list.changed")
-      } catch {
-      } finally {
-        setStreamingAssistant(null)
-        setEditOverride(null)
-        finishStreamingTurn()
-      }
-    }
+    await runTurn(sessionId, (handleEvent, signal) =>
+      client.editMessage(sessionId, userMessageId, trimmed, handleEvent, signal, modelOverride),
+    )
   }
 
   function clearTypingReveal(): void {
@@ -719,8 +736,10 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
 
   async function summarizeSession(model: { providerId: string; modelId: string }): Promise<boolean> {
     const sessionId = selectedSessionId()
-    if (!sessionId || !model.modelId) return false
-    setCompacting(true)
+    if (!sessionId || !model.modelId || compacting() || sending()) return false
+    const revision = selectionRevision
+    const startingTurn = turnRevision
+    setCompactingSessions((ids) => new Set([...ids, sessionId]))
     setFlowError(null)
     try {
       const result = await client.summarizeSession(sessionId, {
@@ -728,16 +747,22 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
         modelId: model.modelId,
         auto: false,
       })
-      if (result.promptTokensAfter && result.promptTokensAfter > 0) {
+      if (revision !== selectionRevision) return result.compacted
+      setCompactionNotice(result.compacted ? "Older messages were replaced with a summary." : "No messages were replaced.")
+      if (result.compacted && result.promptTokensAfter != null && startingTurn === turnRevision) {
         setLivePromptTokens(result.promptTokensAfter)
       }
       await messagesApi.refetch()
       return result.compacted
     } catch (e) {
-      setFlowError(messageFromError(e))
+      if (revision === selectionRevision) setFlowError(messageFromError(e))
       return false
     } finally {
-      setCompacting(false)
+      setCompactingSessions((ids) => {
+        const next = new Set(ids)
+        next.delete(sessionId)
+        return next
+      })
     }
   }
 
@@ -745,7 +770,10 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     sessions,
     selectedSessionId,
     setSelectedSessionId,
-    messages,
+    messages: {
+      get state() { return history.state },
+      get loading() { return history.loading },
+    },
     messagesForDisplay,
     refetchMessages,
     getAttachmentBlob,
@@ -809,6 +837,9 @@ export function useGatewayChat(options: UseGatewayChatOptions) {
     subagentRuns,
     activityStatusLabel,
     activityStatusDetail,
+    thinkingPreview,
+    thinkingForMessage,
+    setThinkingOpen,
     pendingApprovals,
     dismissApproval,
     decideToolApproval,

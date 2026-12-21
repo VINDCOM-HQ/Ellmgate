@@ -263,8 +263,8 @@
         },
         {
           "surface": "console-ui",
-          "test": "packages/admin-console/src/lib/components/roles/RolesTable.test.ts",
-          "name": "offers no delete on a custom role the viewer may not change"
+          "test": "packages/admin-console/src/lib/role-actions.test.ts",
+          "name": "offers delete only on custom roles the viewer may change"
         }
       ]
     },
@@ -278,8 +278,8 @@
       "proofs": [
         {
           "surface": "console-ui",
-          "test": "packages/admin-console/src/lib/components/roles/RolesTable.test.ts",
-          "name": "shows a built-in role's name and permissions as a System role with no delete, and offers delete only on custom roles"
+          "test": "packages/admin-console/src/lib/role-actions.test.ts",
+          "name": "lets a Global Administrator change everything except a built-in role's permissions"
         }
       ]
     },

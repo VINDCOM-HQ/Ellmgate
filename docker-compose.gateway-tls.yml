@@ -1,0 +1,45 @@
+services:
+  admin-console:
+    ports: !override
+      - "127.0.0.1:${ADMIN_CONSOLE_PORT:-3000}:3000"
+
+  gateway:
+    environment:
+      GATEWAY_ADMIN_CONSOLE_URL: ${GATEWAY_ADMIN_CONSOLE_URL:?Set to the HTTPS Console URL reachable from the Gateway container}
+      GATEWAY_ALLOW_PLAINTEXT_CONSOLE_URL: "false"
+      GATEWAY_ALLOW_INSECURE_OIDC: "false"
+      GATEWAY_REDIS_URL: rediss://redis:6380/3
+      GATEWAY_REDIS_CA_FILE: /app/certs/deployment-ca.crt
+      GATEWAY_TLS_CERT_FILE: /run/ellmgate/tls/server-chain.pem
+      GATEWAY_TLS_KEY_FILE: /run/ellmgate/tls/server-key.pem
+      GATEWAY_TLS_HEALTH_SERVER_NAME: ${GATEWAY_TLS_HEALTH_SERVER_NAME:?Set to a name or IP in the Gateway serving certificate}
+      GATEWAY_TLS_HEALTH_CA_FILE: ${GATEWAY_TLS_HEALTH_CA_FILE:-}
+      GATEWAY_TRUSTED_PROXY_CIDRS: none
+    volumes:
+      - type: bind
+        source: ${HOST_GATEWAY_TLS_CERT_FILE:?Set the path to the Gateway certificate chain}
+        target: /run/ellmgate/tls/server-chain.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+      - type: bind
+        source: ${HOST_GATEWAY_TLS_KEY_FILE:?Set the path to the Gateway TLS private key}
+        target: /run/ellmgate/tls/server-key.pem
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+
+  webui:
+    ports: !override
+      - "127.0.0.1:${WEBUI_PORT:-4455}:8080"
+
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  searxng:
+    ports: !reset []

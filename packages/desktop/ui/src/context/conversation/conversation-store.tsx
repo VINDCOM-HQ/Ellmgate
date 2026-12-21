@@ -98,10 +98,10 @@ function createConversations() {
   function loadTodo(sessionId: string) {
     const { directory, client, store } = scope()
     const [state, setStore] = store
-    if (state.todo[sessionId] !== undefined) return Promise.resolve()
     return shareTodo(historyKey(directory, sessionId), async () => {
+      const before = state.todo[sessionId]
       const response = await withBackoff(() => client.getSessionPlan({ sessionId }))
-      setStore("todo", sessionId, reconcile(response.data?.data ?? [], { key: "id" }))
+      if (state.todo[sessionId] === before) setStore("todo", sessionId, response.data?.data ?? [])
     })
   }
 

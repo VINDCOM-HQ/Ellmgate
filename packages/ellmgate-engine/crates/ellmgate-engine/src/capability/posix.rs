@@ -36,11 +36,18 @@ pub(super) fn analyse(text: &str, scope: &Scope<'_>) -> Analysis {
     if parsed.opaque {
         analysis.cannot_understand();
     }
+    super::located::grammar::posix_text(text, &mut analysis);
+    let mut listing = Vec::new();
     for simple in &parsed.commands {
+        analysis.listing_feed = std::mem::take(&mut listing);
         classify(simple, scope, &mut analysis);
+        if simple.piped_out {
+            listing = super::located::feeds::posix_roots(command_words(&simple.words));
+        }
     }
+    analysis.listing_feed = Vec::new();
     for body in &parsed.nested {
-        analysis.absorb(scope.nested(body, Dialect::Posix));
+        analysis.absorb_process(scope.nested(body, Dialect::Posix));
     }
     analysis
 }
@@ -71,6 +78,7 @@ fn command_words(words: &[Word]) -> &[Word] {
 }
 
 fn nested_payload(words: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) {
+    analysis.run_code(&super::words::join_raw(words));
     let mut inner = scope.nested(&super::words::join_raw(words), Dialect::Posix);
     if words.iter().any(|word| word.dynamic) {
         inner.cannot_understand();
@@ -90,7 +98,7 @@ fn header_body(words: &[Word]) -> &[Word] {
     }
 }
 
-fn leading_assignments(simple: &Simple, analysis: &mut Analysis) {
+fn leading_assignments(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
     let prefix: Vec<&Word> = simple
         .words
         .iter()
@@ -105,10 +113,22 @@ fn leading_assignments(simple: &Simple, analysis: &mut Analysis) {
         analysis.class(ExecClass::Detached);
         analysis.refuse_read_only("background launch");
     }
+    analysis.command_env = prefix
+        .iter()
+        .filter(|word| is_assignment(word))
+        .filter_map(|word| {
+            word.text
+                .split_once('=')
+                .map(|(name, value)| (name.to_string(), value.to_string(), word.dynamic))
+        })
+        .collect();
     prefix
         .into_iter()
         .filter(|word| is_assignment(word))
-        .for_each(|word| native::assignment_loads_code(word, analysis));
+        .for_each(|word| {
+            super::code::assignment_loads_code(word, analysis);
+            super::code::transport_assignment(word, Some(scope), analysis);
+        });
 }
 
 fn defines(words: &[Word], analysis: &mut Analysis) -> bool {
@@ -137,13 +157,26 @@ fn builtin_assignments(words: &[Word], analysis: &mut Analysis) {
         words[1..]
             .iter()
             .filter(|word| !word.is_flag())
-            .for_each(|word| native::assignment_loads_code(word, analysis));
+            .for_each(|word| super::code::assignment_loads_code(word, analysis));
     }
 }
 
+fn admitted(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) -> bool {
+    let spent = scope.spend(analysis);
+    if spent {
+        super::located::mentions::record(simple, command_words(&simple.words), analysis);
+    }
+    spent
+}
+
 fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
+    if !admitted(simple, scope, analysis) {
+        return;
+    }
+    super::located::changes::track_posix_blocks(simple, &mut analysis.blocks);
+    super::located::grammar::posix_simple(simple, analysis);
     analyse_simple_redirects(simple, analysis);
-    leading_assignments(simple, analysis);
+    leading_assignments(simple, scope, analysis);
     if simple.background {
         analysis.class(ExecClass::Detached);
         analysis.refuse_read_only("background launch");
@@ -165,9 +198,18 @@ fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
     if first.text.ends_with('(') && !first.quoted {
         return;
     }
+    let blocks = analysis.blocks;
+    super::located::changes::posix(simple, words, &blocks, analysis);
+    super::destinations::hidden_code(words, analysis);
     super::readonly::check(Dialect::Posix, words, analysis);
     builtin_assignments(words, analysis);
-    let args = &words[1..];
+    classify_command(simple, words, scope, analysis);
+}
+
+fn classify_command(simple: &Simple, words: &[Word], scope: &Scope<'_>, analysis: &mut Analysis) {
+    let Some((first, args)) = words.split_first() else {
+        return;
+    };
     match first.text.as_str() {
         "eval" if !first.dynamic => {
             analysis.add(Capability::ArbitraryCode);
@@ -178,7 +220,7 @@ fn classify(simple: &Simple, scope: &Scope<'_>, analysis: &mut Analysis) {
         }
         "source" | "." if !first.quoted => match args.first() {
             Some(path) if path.dynamic => analysis.cannot_understand(),
-            Some(path) => analysis.absorb(scope.script(&path.text, None)),
+            Some(path) => analysis.absorb(scope.sourced_script(&path.text, None)),
             None => {}
         },
         "alias" if !first.quoted => {

@@ -8,6 +8,7 @@ import { getEffectiveLicense } from "#lib/server/license-enforcement.ts"
 import { getEffectiveLicenseContext, hasLicenseFeature } from "#lib/server/license-features.ts"
 import { calculateCostMicroCents } from "#lib/server/usage-cost.ts"
 import { PersonaRouting } from "@vindcom/platform-core/agent-persona/routing"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export { calculateCostMicroCents }
 
@@ -100,6 +101,7 @@ async function loadPersona(tenantId: string, agentName: string): Promise<Persona
         eq(agentPersonaTable.tenantId, tenantId),
         eq(agentPersonaTable.name, agentName),
         eq(agentPersonaTable.enabled, true),
+        EditionLimitState.excludingPersonas(await EditionLimitState.pausedPersonaIds(tenantId)),
       ),
     )
     .limit(1)

@@ -231,6 +231,7 @@ fn append_item(messages: Vec<ClientMessage>, item: InputItem) -> Vec<ClientMessa
                     .chain([call])
                     .collect();
                 messages.push(ClientMessage {
+                    reasoning_content: None,
                     tool_calls: Some(calls),
                     ..previous
                 });
@@ -238,6 +239,7 @@ fn append_item(messages: Vec<ClientMessage>, item: InputItem) -> Vec<ClientMessa
             other => {
                 messages.extend(other);
                 messages.push(ClientMessage {
+                    reasoning_content: None,
                     tool_calls: Some(vec![call]),
                     ..text_message("assistant", None)
                 });
@@ -249,6 +251,7 @@ fn append_item(messages: Vec<ClientMessage>, item: InputItem) -> Vec<ClientMessa
 
 fn text_message(role: &str, content: Option<String>) -> ClientMessage {
     ClientMessage {
+        reasoning_content: None,
         role: role.to_string(),
         content,
         tool_calls: None,
@@ -343,6 +346,7 @@ fn parse_message_item(obj: &Map<String, Value>, prefix: &str) -> Result<InputIte
         return Err(refuse(INVALID_VALUE, content_prefix));
     }
     Ok(InputItem::Message(ClientMessage {
+        reasoning_content: None,
         attachments: content.attachments,
         remote_image_urls: content.remote_image_urls,
         ..text_message(role, content.text)

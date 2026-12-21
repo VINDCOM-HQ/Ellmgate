@@ -66,6 +66,32 @@ const LINUX_JOBS = [
 ]
 const RELEASE_CONDITION = "startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release || inputs.version != ''"
 
+describe("Desktop installer sidecars", () => {
+  it("verifies the binaries from this run before assembling the Windows and macOS installers", () => {
+    for (const [producer, consumer, assembly] of [
+      ["windows-sidecars", "installers", "Build the Windows MSI"],
+      ["macos-sidecars", "macos-build", "Pack the unsigned app and binaries"],
+    ]) {
+      expect(needs(consumer)).toContain(producer)
+      expect(job(consumer).if).toBe(job(producer).if)
+      expect(job(producer).outputs?.manifest_sha256).toBe("${{ steps.sidecar-digest.outputs.manifest_sha256 }}")
+      const artifact = producer + "-${{ github.sha }}"
+      expect(uploads(producer)).toContain(artifact)
+
+      const collect = steps(consumer).findIndex((step) => step.with?.name === artifact)
+      const verify = steps(consumer).findIndex((step) => step.name === "Verify the sidecar checksums before packaging")
+      const pack = steps(consumer).findIndex((step) => step.name === assembly)
+      expect(collect).toBeGreaterThanOrEqual(0)
+      expect(verify).toBeGreaterThan(collect)
+      expect(pack).toBeGreaterThan(verify)
+      expect(steps(consumer)[verify]?.env?.SIDECAR_MANIFEST_SHA256).toBe(
+        "${{ needs." + producer + ".outputs.manifest_sha256 }}",
+      )
+      expect(steps(consumer)[verify]?.run).toContain("-c SHA256SUMS")
+    }
+  })
+})
+
 describe("Linux release jobs", () => {
   it("run only for a release, with read-only contents", () => {
     for (const id of LINUX_JOBS) {
@@ -421,8 +447,11 @@ describe("package smoke test script", () => {
     const prepare = start.indexOf('prepare_keyring_folder "$engine_home" "$engine_user" "$@"\n')
     expect(prepare).toBeGreaterThan(start.indexOf("set -- setpriv --reuid"))
     expect(prepare).toBeLessThan(start.indexOf("gnome-keyring-daemon --unlock --components=secrets"))
-    expect(start).toContain('"$engine_bin" "$engine_logs/keyring.log" </dev/null')
-    expect(start).toContain('cat "$engine_logs/keyring.log" "$engine_logs/engine.log" >&2')
+    expect(start).toContain('gnome-keyring-daemon --unlock --components=secrets >"$2" 2>&1')
+    expect(start).toContain('exec "$1" serve --socket "$3" >"$4"')
+    expect(start).toContain('"$engine_bin" "$engine_logs/keyring.log" "$engine_socket" "$engine_logs/engine.stdout" </dev/null')
+    expect(start).toContain('grep -Fxq "ellmgate engine listening on unix:$engine_socket" "$engine_logs/engine.stdout"')
+    expect(start).toContain('cat "$engine_logs/keyring.log" "$engine_logs/engine.stdout" "$engine_logs/engine.log" >&2')
   })
 
   it.skipIf(process.platform === "win32")(

@@ -82,9 +82,10 @@ pub fn client_identity() -> String {
 pub(crate) fn log_refusal(refusal: Refusal) -> LogRefusal {
     match refusal {
         Refusal::Revoked | Refusal::UserKeyRevoked => LogRefusal::Revoked,
-        Refusal::Other | Refusal::UserKeyRejected | Refusal::EnrolledDeviceRequired => {
-            LogRefusal::Refused
-        }
+        Refusal::Other
+        | Refusal::UserKeyRejected
+        | Refusal::EnrolledDeviceRequired
+        | Refusal::DeviceNotRecognised => LogRefusal::Refused,
     }
 }
 
@@ -148,16 +149,17 @@ fn operational_log_console_url() -> Option<String> {
     crate::enrollment::console::console_url_for(ConsoleConsumer::LogShipping)
 }
 
-pub(crate) fn context() -> LogExportContext {
-    LogExportContext {
+pub(crate) fn context() -> Result<LogExportContext, rustls::Error> {
+    let tls = crate::network_trust::tls_config()?;
+    Ok(LogExportContext {
         bearer: Arc::new(runtime_bearer),
         proof: Arc::new(log_export_proof),
-        client_setup: Arc::new(crate::network_proxy::apply),
+        client_setup: Arc::new(move |builder| crate::network_proxy::apply(builder, &tls)),
         export_allowed: crate::config_get::managed_operational_log_export,
         console_url: operational_log_console_url,
         enrollment_blocked: Arc::new(log_export_blocked),
         client: client_identity(),
-    }
+    })
 }
 
 static COMMUNITY: CommunityLogExportHooks = CommunityLogExportHooks;

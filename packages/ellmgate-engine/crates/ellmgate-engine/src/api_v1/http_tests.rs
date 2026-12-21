@@ -33,6 +33,15 @@ mod lists;
 #[path = "http_policy_tests.rs"]
 mod policy;
 
+#[path = "http_lessons_tests.rs"]
+mod lessons;
+
+#[path = "http_sub_agents_tests.rs"]
+mod sub_agents;
+
+#[path = "http_trigger_results_tests.rs"]
+mod trigger_results;
+
 pub(super) const CLIENT: &str = "desktop/0.1.0; api=1; rev=1";
 const USER: &str = "ellmgate:test-password";
 

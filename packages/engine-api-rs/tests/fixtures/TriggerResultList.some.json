@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00101",
+      "sessionId": "sn_root",
+      "event": "before_finish",
+      "action": "run_script",
+      "name": "run-tests",
+      "outcome": "failed",
+      "exitCode": 1,
+      "createdAt": "2026-12-18T01:30:00.000Z",
+      "messageId": "mg_after_root"
+    },
+    {
+      "resultId": "tr_01jcz8k3m5n6p7q8r9s0t00103",
+      "sessionId": "sn_child",
+      "rootSessionId": "sn_root",
+      "event": "file_changed",
+      "action": "delegate_check",
+      "name": "code-review",
+      "outcome": "delegated",
+      "childSessionId": "sn_reviewer",
+      "createdAt": "2026-12-18T01:31:00.000Z"
+    }
+  ]
+}

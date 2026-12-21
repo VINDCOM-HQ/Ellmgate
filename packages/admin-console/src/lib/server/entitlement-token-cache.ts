@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { resolveTenantActivationAccess, syncStoredLicenceStatus } from "#lib/server/license-sync.ts"
 import { EntitlementTokenResponseSchema, type SignedEntitlementToken } from "#lib/server/entitlement-token.ts"
 import { readCappedResponseText } from "#lib/server/capped-response-text.ts"
@@ -69,7 +70,9 @@ function parseBody(text: string | null): unknown {
 }
 
 async function fetchEntitlementToken(activationServerUrl: string, tenantApiKey: string): Promise<FetchResult> {
+  requireHttpTransport(activationServerUrl)
   const response = await fetch(`${activationServerUrl}/api/v1/entitlement/token`, {
+    redirect: "error",
     method: "POST",
     headers: activationRequestHeaders({
       Accept: "application/json",

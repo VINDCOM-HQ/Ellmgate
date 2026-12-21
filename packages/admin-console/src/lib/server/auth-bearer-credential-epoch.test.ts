@@ -13,7 +13,7 @@ const states = new Map<string, State>()
 const stateReads: { tenantId: string; subject: string }[] = []
 const denials: number[] = []
 const verifyInputs: Array<{ nowMs?: number }> = []
-const env = { mode: "local" as "local" | "oidc", tokenSubject: USER_ID }
+const env = { mode: "local" as "local" | "oidc", tokenSubject: USER_ID, idpGroups: [] as string[] }
 
 mock.module("#runtime-env", () => ({
   ...actualRuntimeEnv,
@@ -31,6 +31,7 @@ mock.module("./auth-mode", () => ({
 }))
 mock.module("./principal-subject", () => ({
   resolveIdpSubjectForPrincipal: async () => null,
+  resolveCallerPrincipal: async () => ({ subjectId: null, isOwner: false }),
 }))
 mock.module("./local-issuer-tokens", () => ({
   LocalTokens: {
@@ -58,7 +59,7 @@ mock.module("./enterprise-loader", () => ({
       return {
         userId: IDP_SUBJECT,
         email: "sso@example.test",
-        groups: [],
+        groups: [...env.idpGroups],
         tenantDirectoryId: "directory",
         clientId: "client",
         hasGroupOverage: false,
@@ -123,6 +124,17 @@ beforeEach(() => {
   verifyInputs.length = 0
   env.mode = "local"
   env.tokenSubject = USER_ID
+  env.idpGroups = []
+})
+
+describe("identity provider bearer groups", () => {
+  test("a group named like the console owner group never reaches the caller's roles", async () => {
+    env.mode = "oidc"
+    env.idpGroups = ["ops", "local_admin_group", "LOCAL_ADMIN_GROUP", " local_admin_group "]
+    states.set(`${TENANT_ID}:${IDP_SUBJECT}`, { credentialVersion: 1, tokensValidAfter: EPOCH, enabled: true })
+    const context = await requireAuth(bearerRequest(token({ iat: EPOCH_SECONDS + 60 })))
+    expect(context.roles).toEqual(["ops"])
+  })
 })
 
 describe("console-issued bearer and the credential version", () => {

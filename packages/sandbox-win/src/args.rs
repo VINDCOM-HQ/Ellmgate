@@ -74,6 +74,9 @@ pub struct Args {
     #[arg(long = "protected-path", value_parser = parse_absolute_path, help = "Absolute path no writable folder may be or contain (repeatable)")]
     pub protected_paths: Vec<PathBuf>,
 
+    #[arg(long = "read-path", value_parser = parse_absolute_path, help = "Absolute folder the sandbox account may read and run from but never write (repeatable)")]
+    pub read_paths: Vec<PathBuf>,
+
     #[arg(long = "allow-host", value_parser = parse_host, help = "DNS name or IP literal the egress proxy allows (repeatable, informational)")]
     pub allow_hosts: Vec<String>,
 
@@ -153,6 +156,7 @@ impl Args {
             .chain(std::iter::once(&self.home))
             .chain(self.allow_paths.iter())
             .chain(self.protected_paths.iter())
+            .chain(self.read_paths.iter())
         {
             ensure_absolute_utf16_safe(p).with_context(|| "path validation failed")?;
         }
@@ -196,6 +200,11 @@ impl Args {
                 self.protected_paths
                     .iter()
                     .map(|path| path_option("protected-path", path)),
+            )
+            .chain(
+                self.read_paths
+                    .iter()
+                    .map(|path| path_option("read-path", path)),
             )
             .collect::<Result<Vec<String>>>()?;
         let hosts = self
@@ -613,6 +622,28 @@ mod tests {
         assert!(Args::try_parse_from(relative).is_err());
     }
 
+    #[test]
+    fn read_paths_are_parsed_and_must_be_absolute() {
+        let mut argv = base_argv();
+        argv.extend_from_slice(&["--read-path", r"C:\data\harness-checks", "--", "dir"]);
+        #[cfg(unix)]
+        {
+            let checks = argv.len() - 3;
+            argv[checks] = "/data/harness-checks";
+        }
+        let parsed = Args::try_parse_from(argv).expect("should parse");
+        assert_eq!(parsed.read_paths.len(), 1);
+        assert!(
+            parsed.allow_paths.is_empty(),
+            "a read path is never writable"
+        );
+        for bad in ["harness-checks", r"C:\data\..\harness-checks"] {
+            let mut relative = base_argv();
+            relative.extend_from_slice(&["--read-path", bad, "--", "dir"]);
+            assert!(Args::try_parse_from(relative).is_err(), "{bad}");
+        }
+    }
+
     fn reparsed(args: &Args) -> Args {
         let forwarded = args.forwarded_argv().expect("forwarded argv");
         Args::try_parse_from(std::iter::once(String::from("ellmgate-sandbox")).chain(forwarded))
@@ -638,6 +669,8 @@ mod tests {
             "/extra/two=x",
             "--protected-path",
             "/managed",
+            "--read-path",
+            "/data/harness-checks",
             "--allow-host",
             "API.example.COM",
             "--allow-host",
@@ -656,6 +689,8 @@ mod tests {
             r"D:\extra\two=x",
             "--protected-path",
             r"C:\managed",
+            "--read-path",
+            r"C:\data\harness-checks",
             "--allow-host",
             "API.example.COM",
             "--allow-host",

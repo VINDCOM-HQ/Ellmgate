@@ -88,7 +88,7 @@ describe("GET /api/v1/getting-started", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     const body = gettingStartedResponseSchema.parse(await response.json())
     expect(body.data.setupComplete).toBe(false)
-    expect(body.data.summary).toEqual({ total: 8, complete: 4, requiredTotal: 7, requiredComplete: 4 })
+    expect(body.data.summary).toEqual({ total: 8, complete: 4, requiredTotal: 5, requiredComplete: 3 })
     expect(state.computed).toEqual([{ tenantId: TENANT, flags: state.permissionFlags, dbUserId: "db-user-1" }])
   })
 
@@ -96,14 +96,14 @@ describe("GET /api/v1/getting-started", () => {
     state.permissionFlags = { console_access: true, manage_ai: true }
     const body = gettingStartedResponseSchema.parse(await (await call()).json())
     expect(body.data.tasks.map((task) => task.id)).toEqual(["models", "personas", "mcp"])
-    expect(body.data.summary.requiredTotal).toBe(2)
+    expect(body.data.summary.requiredTotal).toBe(1)
   })
 
   it("reports setup complete when every required task is done, whatever a stored gateway flag says", async () => {
     state.completionFlags = { ...ALL_DONE, gateway: false }
     const body = gettingStartedResponseSchema.parse(await (await call()).json())
     expect(body.data.setupComplete).toBe(true)
-    expect(body.data.summary.requiredComplete).toBe(7)
+    expect(body.data.summary.requiredComplete).toBe(5)
   })
 
   it("treats a caller who can act on no task as set up", async () => {

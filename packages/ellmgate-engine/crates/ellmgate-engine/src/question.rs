@@ -40,6 +40,8 @@ pub async fn ask(
     {
         map.insert(String::from("tool"), tool);
     }
+    let info = crate::delegation::labelled(session_id, info);
+    let info = crate::harness_triggers::label::labelled(info);
     if let Ok(mut guard) = pending().lock() {
         guard.insert(
             id.clone(),
@@ -56,7 +58,9 @@ pub async fn ask(
         crate::event_kind::EventKind::QuestionRequested,
         info,
     );
-    receiver.await.unwrap_or(Outcome::Rejected)
+    crate::delegation::slots::while_waiting(session_id, receiver)
+        .await
+        .unwrap_or(Outcome::Rejected)
 }
 
 pub fn list() -> Vec<Value> {
@@ -99,3 +103,7 @@ pub fn reject_registry(request_id: &str) -> bool {
     }
     dismissed
 }
+
+#[cfg(test)]
+#[path = "question_tests.rs"]
+mod tests;

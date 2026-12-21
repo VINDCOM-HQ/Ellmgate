@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte"
+  import { page } from "$app/state"
+  import { identityProviderGroupsAvailable } from "#lib/identity-provider-groups.ts"
   import { ArrowDown, ArrowUp, Trash2 } from "@lucide/svelte"
   import UserSelect, { type UserOption } from "#lib/components/form/UserSelect.svelte"
   import RoleSelect, { type RoleOption } from "#lib/components/form/RoleSelect.svelte"
@@ -125,8 +127,12 @@
       <li>Otherwise, nothing is written and any existing file is left alone.</li>
     </ol>
     <p class="text-xs text-[var(--ellmgate-text-secondary)]">
-      Roles come from IdP group mapping, which needs SSO (Enterprise Edition). In Community Edition, users get roles by
-      direct role assignment or the tenant default role.
+      {#if identityProviderGroupsAvailable(page.data)}
+        Roles come from IdP group mapping, which needs SSO (Enterprise Edition). In Community Edition, users get roles by
+        direct role assignment or the tenant default role.
+      {:else}
+        Users get roles by direct role assignment on the Roles page, or from roles that apply to everyone.
+      {/if}
     </p>
   </section>
 

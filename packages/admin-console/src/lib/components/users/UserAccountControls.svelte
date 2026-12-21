@@ -6,6 +6,7 @@
 
   let {
     user,
+    passwordDraft = $bindable(false),
     lock,
     canResetPassword,
     toggling,
@@ -15,6 +16,7 @@
     onRestore,
   }: {
     user: User
+    passwordDraft?: boolean
     lock: UserActions.Lock | null
     canResetPassword: boolean
     toggling: boolean
@@ -29,19 +31,19 @@
 </script>
 
 <div class="space-y-3">
-  <div class="flex items-center justify-between p-4 rounded-xl {user.enabled ? 'bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/30' : 'bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/30'}">
+  <div class="alert {user.enabled ? 'alert-success' : 'alert-error'} items-center justify-between p-4">
     <div class="flex items-center gap-3">
       {#if user.enabled}
-        <UserCheck class="h-5 w-5 text-emerald-500" />
+        <UserCheck class="h-5 w-5 shrink-0 text-[var(--ellmgate-success)]" aria-hidden="true" />
         <div>
-          <p class="text-sm font-medium text-emerald-800 dark:text-emerald-200">Active</p>
-          <p class="text-xs text-emerald-600 dark:text-emerald-400">User can access the platform</p>
+          <p class="text-sm font-medium text-[var(--ellmgate-text)]">Active</p>
+          <p class="text-xs text-[var(--ellmgate-text-secondary)]">User can access the platform</p>
         </div>
       {:else}
-        <UserX class="h-5 w-5 text-red-500" />
+        <UserX class="h-5 w-5 shrink-0 text-[var(--ellmgate-error)]" aria-hidden="true" />
         <div>
-          <p class="text-sm font-medium text-red-800 dark:text-red-200">Disabled</p>
-          <p class="text-xs text-red-600 dark:text-red-400">User access is suspended</p>
+          <p class="text-sm font-medium text-[var(--ellmgate-text)]">Disabled</p>
+          <p class="text-xs text-[var(--ellmgate-text-secondary)]">User access is suspended</p>
         </div>
       {/if}
     </div>
@@ -85,7 +87,7 @@
 
   {#if canResetPassword}
     {#key user.id}
-      <ResetPasswordPanel userId={user.id} displayName={user.displayName} />
+      <ResetPasswordPanel bind:hasDraft={passwordDraft} userId={user.id} displayName={user.displayName} />
     {/key}
   {/if}
 

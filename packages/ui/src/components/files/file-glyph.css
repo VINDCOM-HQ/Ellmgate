@@ -3,7 +3,7 @@
   color: var(--muted-foreground);
 
   &:is([data-glyph="folder"], [data-glyph="folder-open"]) {
-    color: var(--primary);
+    color: var(--primary-strong);
   }
 
   &[data-glyph="file-code"] {

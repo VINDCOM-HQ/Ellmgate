@@ -16,6 +16,7 @@ import { modelLimits } from "#lib/server/assistant-compaction-model.ts"
 import { listConsoleAssistantModels, type ConsoleAssistantModelOption } from "#lib/server/assistant-models.ts"
 import { compactAssistantSession, loadAssistantSessionHistory } from "#lib/server/assistant-compaction-run.ts"
 import { driveAssistantTurn, startInBackground } from "#lib/server/assistant-turn-lifecycle.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export type StartAssistantCompactionInput = {
   readonly auth: AuthContext
@@ -52,6 +53,7 @@ async function planCompaction(input: StartAssistantCompactionInput): Promise<Com
         eq(llmConfigTable.providerId, model.providerId),
         eq(llmConfigTable.modelId, model.modelId),
         eq(llmConfigTable.enabled, true),
+        EditionLimitState.excludingModels(await EditionLimitState.pausedModelIds(auth.tenantId)),
       ),
     )
     .limit(1)

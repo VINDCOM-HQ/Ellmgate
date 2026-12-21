@@ -1,4 +1,5 @@
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import type { Sql as PostgresSql } from "postgres"
 
 export type Sql = PostgresSql
@@ -165,7 +166,7 @@ async function main(): Promise<void> {
     process.exit(2)
   }
 
-  const sql = postgres(databaseUrl, { max: 1 })
+  const sql = postgres(databaseUrl, { max: 1, ...postgresTlsOptions(databaseUrl) })
   try {
     const rows = await collectStdioPreflightRows(sql)
     if (process.argv.includes("--json")) {

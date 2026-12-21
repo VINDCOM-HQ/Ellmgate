@@ -86,12 +86,6 @@ pub fn definitions(directory: &str) -> Vec<Value> {
     catalog(directory).tools().iter().map(definition).collect()
 }
 
-fn gateway_is_configured() -> bool {
-    crate::config_get::gateway_url().is_some()
-        || crate::config::development_env("ELLMGATE_GATEWAY_URL")
-            .is_some_and(|value| !value.trim().is_empty())
-}
-
 async fn execute_via_gateway(
     base_url: &str,
     token: &str,
@@ -100,6 +94,7 @@ async fn execute_via_gateway(
     args: &Value,
 ) -> Result<String, String> {
     let client = crate::network_proxy::builder()
+        .map_err(|error| format!("Gateway declarative execution failed: {error}"))?
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(120))
         .build()
@@ -139,10 +134,10 @@ fn gateway_request(
     let idempotency_key = crate::house_headers::request_id().ok_or_else(|| {
         String::from("Gateway declarative execution could not mint a request key")
     })?;
-    crate::house_headers::house(client.post(&url))
+    crate::gateway_device::request(client, reqwest::Method::POST, &url, token)
+        .map_err(|error| error.to_string())?
         .header("content-type", "application/json")
         .header("idempotency-key", idempotency_key)
-        .headers(crate::gateway_device::headers("POST", &url, token))
         .body(serde_json::to_vec(&body).unwrap_or_default())
         .build()
         .map_err(|error| format!("Gateway declarative execution request is invalid: {error}"))
@@ -173,7 +168,8 @@ async fn limited_response(response: reqwest::Response, limit: usize) -> Result<S
 
 pub async fn dispatch(directory: &str, tool_key: &str, args: &Value) -> ToolResult {
     let catalog = catalog(directory);
-    let gateway = gateway_is_configured()
+    let gateway = crate::gateway::configured_base_url()
+        .is_some()
         .then(|| crate::gateway::resolve_endpoint().map_err(|error| error.to_string()));
     dispatch_loaded(&catalog, tool_key, args, gateway).await
 }

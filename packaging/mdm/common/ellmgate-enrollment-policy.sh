@@ -190,6 +190,10 @@ require_root() {
   [ "$(id -u)" -eq 0 ] || fail "must run as root"
 }
 
+owned_by_root() {
+  [ "$(find "$1" -prune -user root -print)" = "$1" ]
+}
+
 writable_by_others() {
   [ -n "$(find "$1" -prune \( -perm -0020 -o -perm -0002 \) -print)" ]
 }
@@ -202,7 +206,7 @@ ensure_directory() {
   fi
   if [ -e "$directory" ]; then
     [ -d "$directory" ] || fail "$directory is not a directory"
-    [ -O "$directory" ] || fail "$directory is not owned by root; remove it and reinstall"
+    owned_by_root "$directory" || fail "$directory is not owned by root; remove it and reinstall"
     if writable_by_others "$directory"; then
       fail "$directory is writable by a group or other users; remove it and reinstall"
     fi
@@ -219,7 +223,7 @@ normalise_record() {
     fail "$record is a symbolic link"
   fi
   if [ -f "$record" ]; then
-    [ -O "$record" ] || fail "$record is not owned by root"
+    owned_by_root "$record" || fail "$record is not owned by root"
     chown "root:$2" "$record"
     chmod 0644 "$record"
   fi
@@ -263,7 +267,7 @@ redeem_token() {
     fail "the Ellmgate CLI $cli is not an executable regular file; the token file has been deleted"
   fi
   cli_directory=$(dirname "$cli")
-  if [ ! -O "$cli" ] || [ ! -O "$cli_directory" ] || writable_by_others "$cli" || writable_by_others "$cli_directory"; then
+  if ! owned_by_root "$cli" || ! owned_by_root "$cli_directory" || writable_by_others "$cli" || writable_by_others "$cli_directory"; then
     rm -f "$token_file"
     fail "the Ellmgate CLI $cli and its directory must be owned by root and not writable by other users; the token file has been deleted"
   fi
@@ -271,7 +275,7 @@ redeem_token() {
     rm -f "$token_file"
     fail "token file $token_file is not a regular file"
   fi
-  if [ ! -O "$token_file" ] || accessible_by_others "$token_file"; then
+  if ! owned_by_root "$token_file" || accessible_by_others "$token_file"; then
     rm -f "$token_file"
     fail "token file $token_file must be owned by root with mode 0400 or 0600; it has been deleted"
   fi
@@ -287,7 +291,7 @@ require_trusted_cli() {
     fail "the Ellmgate CLI $cli is not an executable regular file"
   fi
   cli_directory=$(dirname "$cli")
-  if [ ! -O "$cli" ] || [ ! -O "$cli_directory" ] || writable_by_others "$cli" || writable_by_others "$cli_directory"; then
+  if ! owned_by_root "$cli" || ! owned_by_root "$cli_directory" || writable_by_others "$cli" || writable_by_others "$cli_directory"; then
     fail "the Ellmgate CLI $cli and its directory must be owned by root and not writable by other users"
   fi
 }

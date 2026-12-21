@@ -237,6 +237,9 @@ fn build(
     credentials: Option<Credentials>,
 ) -> Result<ManagedProxy, InvalidProxy> {
     let endpoint = Url::parse(&url).map_err(|_| InvalidProxy)?;
+    if endpoint.scheme() != "https" && !ellmgate_engine_api::launch::development_transport() {
+        return Err(InvalidProxy);
+    }
     let via = with_credentials(&endpoint, credentials.as_ref())?;
     let rules = bypass
         .iter()
@@ -578,31 +581,41 @@ pub fn apply_with(
         }))
 }
 
-fn with_managed_trust(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
-    match crate::network_trust::tls_config() {
-        Ok(config) => builder.use_preconfigured_tls(config),
-        Err(error) => {
-            tracing::warn!(event = "network_trust", %error, "the managed trust store could not be built; the built-in roots are used");
-            builder
-        }
-    }
+fn with_managed_trust(
+    builder: reqwest::ClientBuilder,
+) -> Result<reqwest::ClientBuilder, rustls::Error> {
+    Ok(builder.use_preconfigured_tls(crate::network_trust::tls_config()?))
 }
 
-pub(crate) fn apply(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
-    let builder = builder.user_agent(user_agent());
+pub(crate) fn apply(
+    builder: reqwest::ClientBuilder,
+    tls: &rustls::ClientConfig,
+) -> reqwest::ClientBuilder {
+    let builder = builder
+        .user_agent(user_agent())
+        .https_only(!ellmgate_engine_api::launch::development_transport());
     if bot_worker() {
         return builder;
     }
     ensure_loaded();
     apply_with(
-        with_managed_trust(builder),
+        builder.use_preconfigured_tls(tls.clone()),
         Arc::new(current),
         Arc::new(development),
     )
 }
 
-pub(crate) fn builder() -> reqwest::ClientBuilder {
-    apply(reqwest::Client::builder())
+pub(crate) fn builder() -> Result<reqwest::ClientBuilder, rustls::Error> {
+    ensure_loaded();
+    if TRANSPORT_REFUSED.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(rustls::Error::General(String::from(
+            "configured proxy requires HTTPS outside explicit development",
+        )));
+    }
+    Ok(apply(
+        reqwest::Client::builder(),
+        &crate::network_trust::tls_config()?,
+    ))
 }
 
 pub(crate) fn user_agent() -> &'static str {
@@ -613,8 +626,13 @@ pub(crate) fn user_agent() -> &'static str {
 pub(crate) fn apply_snapshot(
     builder: reqwest::ClientBuilder,
     snapshot: Option<Arc<ManagedProxy>>,
-) -> reqwest::Result<reqwest::ClientBuilder> {
-    let builder = with_managed_trust(builder.no_proxy().user_agent(user_agent()));
+) -> anyhow::Result<reqwest::ClientBuilder> {
+    let builder = with_managed_trust(
+        builder
+            .no_proxy()
+            .user_agent(user_agent())
+            .https_only(!ellmgate_engine_api::launch::development_transport()),
+    )?;
     match snapshot {
         Some(proxy) => Ok(builder.proxy(reqwest::Proxy::all(proxy.via.as_str())?)),
         None => Ok(builder),
@@ -623,7 +641,7 @@ pub(crate) fn apply_snapshot(
 
 pub(crate) fn snapshot_builder(
     snapshot: Option<Arc<ManagedProxy>>,
-) -> reqwest::Result<reqwest::ClientBuilder> {
+) -> anyhow::Result<reqwest::ClientBuilder> {
     apply_snapshot(reqwest::Client::builder(), snapshot)
 }
 
@@ -676,7 +694,7 @@ pub(crate) fn loaded() -> Option<Arc<ManagedProxy>> {
 }
 
 pub(crate) fn upstream_env(proxy: Option<&ManagedProxy>) -> Vec<(&'static str, Option<String>)> {
-    upstream_env_for(proxy, cfg!(debug_assertions))
+    upstream_env_for(proxy, ellmgate_engine_api::launch::development_transport())
 }
 
 pub(crate) fn select_machine_policy(
@@ -691,6 +709,8 @@ pub(crate) fn select_machine_policy(
         None => unscoped(),
     }
 }
+
+static TRANSPORT_REFUSED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 static LOADED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -708,6 +728,28 @@ pub(crate) fn refresh() {
                 .flatten()
         },
     );
+    let configured_proxy = state
+        .config()
+        .get(CONFIG_KEY)
+        .and_then(|value| value.get("url"))
+        .and_then(Value::as_str)
+        .or_else(|| {
+            machine
+                .as_ref()
+                .and_then(|policy| policy.proxy_url.as_deref())
+        });
+    let refused = !ellmgate_engine_api::launch::development_transport()
+        && configured_proxy
+            .is_some_and(|raw| !Url::parse(raw).is_ok_and(|url| url.scheme() == "https"));
+    TRANSPORT_REFUSED.store(refused, std::sync::atomic::Ordering::SeqCst);
+    if refused {
+        tracing::error!(
+            event = "network_proxy",
+            outcome = "refused",
+            "configured proxy requires HTTPS outside explicit development"
+        );
+        return;
+    }
     install(choose_proxy(state.config(), machine.as_ref()).map(with_stored_credentials));
     let machine_authorities = machine
         .map(|policy| policy.trusted_ca_certificates)

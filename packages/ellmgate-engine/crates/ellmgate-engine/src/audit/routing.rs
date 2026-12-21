@@ -98,13 +98,16 @@ pub(crate) fn for_edition(event: DeviceAuditEvent, full_detail: bool) -> Option<
             if matches!(
                 tool.action,
                 ToolCallAction::Allowed | ToolCallAction::Executed
-            ) {
+            ) || super::harness::needs_full_detail(tool.action)
+            {
                 return None;
             }
             tool.machine = reduced_machine(&tool.machine);
             tool.details.pattern = None;
             tool.details.outcome = None;
             tool.details.latency_ms = None;
+            tool.details.cost_micro_usd = None;
+            tool.details.tokens = None;
             Some(DeviceAuditEvent::ToolCall(tool))
         }
         DeviceAuditEvent::Client(mut record) => {

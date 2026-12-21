@@ -19,7 +19,22 @@ export function parseBudgetUsd(value: string | number): number | null {
   return Number(result)
 }
 
-export type BudgetScopeType = "tenant" | "integration_key" | "user" | "role" | "department"
+export function microCentsToUsdInput(microCents: number | null | undefined): string {
+  if (microCents === null || microCents === undefined || microCents <= 0) return ""
+  const whole = Math.floor(microCents / 100_000_000)
+  const fraction = String(microCents % 100_000_000)
+    .padStart(8, "0")
+    .replace(/0+$/, "")
+  return fraction ? `${whole}.${fraction}` : String(whole)
+}
+
+export const BUDGET_SCOPE_TYPES = ["tenant", "user", "role", "department", "integration_key"] as const
+
+export type BudgetScopeType = (typeof BUDGET_SCOPE_TYPES)[number]
+
+export function isBudgetScopeType(value: string): value is BudgetScopeType {
+  return (BUDGET_SCOPE_TYPES as readonly string[]).includes(value)
+}
 
 export type BudgetFormValues = {
   scopeType: BudgetScopeType
@@ -98,4 +113,65 @@ export function budgetScopeLabel(policy: BudgetScopeSubject, names: BudgetScopeN
     default:
       return "Everyone"
   }
+}
+
+export function emptyBudgetForm(integrationKeyId: string | null = null): BudgetFormValues {
+  return {
+    scopeType: integrationKeyId ? "integration_key" : "tenant",
+    integrationAccessKeyId: integrationKeyId ?? "",
+    userId: "",
+    roleId: "",
+    departmentId: "",
+    periodType: "daily",
+    requestLimit: "1000",
+    tokenLimit: "",
+    costUsd: "",
+    provider: "",
+    model: "",
+    hardLimitEnabled: true,
+    enabled: true,
+  }
+}
+
+export type BudgetPolicyRecord = BudgetScopeSubject & {
+  periodType: string
+  requestLimit: number | null
+  tokenLimit: number | null
+  estimatedCostLimitMicroCents: number | null
+  provider: string | null
+  model: string | null
+  hardLimitEnabled: boolean
+  enabled: boolean
+}
+
+export function budgetFormFromPolicy(policy: BudgetPolicyRecord): BudgetFormValues {
+  return {
+    scopeType: isBudgetScopeType(policy.scopeType) ? policy.scopeType : "tenant",
+    integrationAccessKeyId: policy.integrationAccessKeyId ?? "",
+    userId: policy.userId ?? "",
+    roleId: policy.roleId ?? "",
+    departmentId: policy.departmentId ?? "",
+    periodType: policy.periodType === "monthly" ? "monthly" : "daily",
+    requestLimit: policy.requestLimit == null ? "" : String(policy.requestLimit),
+    tokenLimit: policy.tokenLimit == null ? "" : String(policy.tokenLimit),
+    costUsd: microCentsToUsdInput(policy.estimatedCostLimitMicroCents),
+    provider: policy.provider ?? "",
+    model: policy.model ?? "",
+    hardLimitEnabled: policy.hardLimitEnabled,
+    enabled: policy.enabled,
+  }
+}
+
+function budgetName(value: string | null): string {
+  return (value ?? "").trim().toLowerCase()
+}
+
+export function sameBudgetTarget(
+  policy: BudgetScopeSubject & { periodType: string; provider: string | null; model: string | null },
+  form: BudgetFormValues,
+): boolean {
+  if (policy.scopeType !== form.scopeType || policy.periodType !== form.periodType) return false
+  const subject = SUBJECTS[form.scopeType]
+  if (subject && (policy[subject.field] ?? "") !== form[subject.field].trim()) return false
+  return budgetName(policy.provider) === budgetName(form.provider) && budgetName(policy.model) === budgetName(form.model)
 }

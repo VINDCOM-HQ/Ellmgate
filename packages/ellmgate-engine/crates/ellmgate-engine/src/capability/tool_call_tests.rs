@@ -6,7 +6,8 @@ use crate::shell_parser::Intent;
 use crate::tools::ToolContext;
 
 fn ctx() -> ToolContext {
-    let root = std::env::temp_dir().join("ellmgate-capability-tool-call");
+    let root =
+        crate::test_workspace_guard::physical_temp_dir().join("ellmgate-capability-tool-call");
     let root = root.to_string_lossy().replace('\\', "/");
     ToolContext {
         session_id: String::from("capability-tool-call"),

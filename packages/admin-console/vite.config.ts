@@ -51,7 +51,7 @@ const DEV_BOOT_HOLDING_PAGE = `<!DOCTYPE html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Starting Ellmgate Admin Console…</title>
+    <title>Loading Admin Console…</title>
     <style>
       :root { color-scheme: dark light; }
       body {
@@ -88,7 +88,7 @@ const DEV_BOOT_HOLDING_PAGE = `<!DOCTYPE html>
       <img src="${DEV_BOOT_MARK_SRC}" alt="" />
       <span class="sheen"></span>
     </div>
-    <span>Warming up the admin console…</span>
+    <span role="status" aria-live="polite">Loading Admin Console…</span>
     <script>
       (function poll() {
         fetch("${DEV_BOOT_READY_PATH}")
@@ -186,6 +186,7 @@ function kitOutDir(value: string | undefined): string {
 }
 
 export default defineConfig({
+  cacheDir: path.join(__dirname, "node_modules", ".cache", "admin-console-vite"),
   plugins: [
     optionalEnterprisePluginFromEditions(EDITIONS_PATH),
     e2eWikiFixturePlugin(),

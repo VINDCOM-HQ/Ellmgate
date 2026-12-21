@@ -1,4 +1,6 @@
 import { ManagedConfigV2 } from "@vindcom/platform-core/config/managed-config-v2"
+import { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
+import { EngineBuiltInAgents } from "#lib/server/engine-built-in-agents.ts"
 
 type Body = ManagedConfigV2.Body
 type PolicyRule = ManagedConfigV2.PolicyRule
@@ -20,6 +22,7 @@ export type PersonaRow = {
   readonly model: unknown
   readonly routingRules: unknown
   readonly permission: unknown
+  readonly harness: unknown
 }
 
 export type CommandRow = {
@@ -113,7 +116,16 @@ function strategyOf(row: PersonaRow, rules: readonly RoutingRule[]): Persona["mo
 
 const STRATEGIES_WITH_MODEL: ReadonlySet<Persona["modelStrategy"]> = new Set(["fixed", "routed"])
 
-export function persona(row: PersonaRow): Persona | undefined {
+function harnessOf(row: PersonaRow): AgentHarness.Definition | undefined {
+  if (row.harness === null || row.harness === undefined || EngineBuiltInAgents.isEngineBuiltIn(row.name)) {
+    return undefined
+  }
+  const parsed = AgentHarness.Definition.safeParse(row.harness)
+  if (!parsed.success || AgentHarness.mismatchedDigests(parsed.data).length > 0) return undefined
+  return parsed.data
+}
+
+export function persona(row: PersonaRow, apps?: readonly ManagedConfigV2.ClientApp[]): Persona | undefined {
   const role = ROLE_BY_MODE[row.mode]
   if (!role || !filled(row.name) || !filled(row.prompt)) return undefined
   const rules = routingRules(row.routingRules)
@@ -130,6 +142,8 @@ export function persona(row: PersonaRow): Persona | undefined {
     model: STRATEGIES_WITH_MODEL.has(modelStrategy) ? modelRef(row.model) : undefined,
     routingRules: modelStrategy === "routed" ? rules : [],
     permissions: personaPermissionRules(row.permission),
+    harness: harnessOf(row),
+    apps: apps === undefined ? undefined : [...apps],
   }
 }
 

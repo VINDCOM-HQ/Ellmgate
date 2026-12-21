@@ -2,7 +2,6 @@ import type {
   AttachmentBlock,
   MessageBlock,
   PromptMessage,
-  ReasoningBlock,
   ReplyMessage,
   SessionMessage,
   TextBlock,
@@ -13,7 +12,6 @@ import { toolStateMetadata } from "../tool-state"
 
 export type BlocksOf = (messageId: string) => readonly MessageBlock[]
 export type CallRef = { readonly messageId: string; readonly callId: string }
-export type TurnSegment = { reasoning?: ReasoningBlock; blocks: MessageBlock[] }
 
 export function userMessageIndex(messages: readonly SessionMessage[], id: string): number {
   const index = messages.findIndex((message) => message.id === id)
@@ -39,19 +37,22 @@ export function isAttachment(block: MessageBlock | undefined): block is Attachme
   return block?.type === "attachment" && (block.mediaType.startsWith("image/") || block.mediaType === "application/pdf")
 }
 
-export function newestBlock<T extends MessageBlock>(
-  messages: readonly SessionMessage[],
-  blocksOf: BlocksOf,
-  match: (block: MessageBlock) => block is T,
-): T | undefined {
-  for (const message of [...messages].reverse()) {
-    const found = [...blocksOf(message.id)].reverse().find(match)
-    if (found) return found
+export function latestResponse(replies: readonly ReplyMessage[], blocksOf: BlocksOf) {
+  for (const reply of [...replies].reverse()) {
+    const block = blocksOf(reply.id).findLast((block): block is TextBlock =>
+      block.type === "text" && !block.ignored && !block.synthetic && Boolean(block.text?.trim()),
+    )
+    if (block) return { block, agent: reply.agent?.trim() || undefined }
   }
   return undefined
 }
 
-export const isText = (block: MessageBlock): block is TextBlock & { type: "text" } => block.type === "text"
+export function turnThinking(replies: readonly ReplyMessage[], blocksOf: BlocksOf): string {
+  return replies.flatMap((reply) => blocksOf(reply.id).flatMap((block) =>
+    block.type === "reasoning" && block.text?.trim() ? [block.text] : [],
+  )).join("\n\n")
+}
+
 export const isToolCall = (block: MessageBlock): block is ToolCallBlock & { type: "tool_call" } =>
   block.type === "tool_call"
 
@@ -106,28 +107,11 @@ export function visibleTurnBlocks(
   options: { hideBlockId?: string; messageId: string; hiddenCalls: readonly CallRef[] },
 ): MessageBlock[] {
   return blocks.filter((block) => {
+    if (block.type === "reasoning") return false
     if (options.hideBlockId && block.id === options.hideBlockId) return false
     if (block.type !== "tool_call") return true
     return !options.hiddenCalls.some((call) => call.messageId === options.messageId && call.callId === block.callId)
   })
-}
-
-export function splitReasoning(blocks: readonly MessageBlock[], collapse: boolean): TurnSegment[] {
-  if (!collapse) return [{ blocks: [...blocks] }]
-  const segments: TurnSegment[] = []
-  let run: MessageBlock[] = []
-  for (const block of blocks) {
-    if (block.type !== "reasoning") {
-      run.push(block)
-      continue
-    }
-    if (!block.text?.trim()) continue
-    if (run.length > 0) segments.push({ blocks: run })
-    run = []
-    segments.push({ reasoning: block, blocks: [] })
-  }
-  if (run.length > 0) segments.push({ blocks: run })
-  return segments
 }
 
 export function isPrompt(message: SessionMessage | undefined): message is PromptMessage & { role: "user" } {

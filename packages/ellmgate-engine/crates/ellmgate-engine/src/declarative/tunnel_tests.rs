@@ -2,7 +2,10 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+use rcgen::{
+    BasicConstraints, CertificateParams, DistinguishedName, DnType, ExtendedKeyUsagePurpose, IsCa,
+    Issuer, KeyPair,
+};
 use serde_json::json;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -144,14 +147,25 @@ async fn a_pinned_hop_connects_to_the_checked_address_and_keeps_the_hostname() {
 async fn a_pinned_https_hop_verifies_the_hostname_not_the_address() {
     let authority_key = KeyPair::generate().expect("key");
     let mut authority_params = CertificateParams::new(Vec::<String>::new()).expect("params");
+    authority_params.distinguished_name = DistinguishedName::new();
+    authority_params
+        .distinguished_name
+        .push(DnType::CommonName, "Partner Test Root");
     authority_params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     let authority = authority_params
         .self_signed(&authority_key)
         .expect("authority");
     let issuer = Issuer::new(authority_params, authority_key);
     let server_key = KeyPair::generate().expect("key");
-    let server = CertificateParams::new(vec![String::from("api.partner.example")])
-        .expect("params")
+    let mut server_params =
+        CertificateParams::new(vec![String::from("api.partner.example")]).expect("params");
+    server_params.distinguished_name = DistinguishedName::new();
+    server_params
+        .distinguished_name
+        .push(DnType::CommonName, "api.partner.example");
+    server_params.is_ca = IsCa::ExplicitNoCa;
+    server_params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    let server = server_params
         .signed_by(&server_key, &issuer)
         .expect("server certificate");
     let acceptor = {

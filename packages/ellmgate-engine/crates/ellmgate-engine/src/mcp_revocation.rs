@@ -123,14 +123,15 @@ fn stored_credentials(bytes: &[u8], mcp_server_id: &str) -> Result<u64, Revocati
 }
 
 async fn send_to_gateway(
-    request: reqwest::RequestBuilder,
-    method: &str,
+    client: &reqwest::Client,
+    method: reqwest::Method,
     url: &str,
     token: &str,
 ) -> Result<reqwest::Response, RevocationFailure> {
-    let Ok(response) = crate::house_headers::house(request)
+    let request = crate::gateway_device::request(client, method, url, token)
+        .map_err(|_| RevocationFailure::GatewayUnreachable)?;
+    let Ok(response) = request
         .header(header::ACCEPT, "application/json")
-        .headers(crate::gateway_device::headers(method, url, token))
         .timeout(Duration::from_millis(REVOCATION_TIMEOUT_MS))
         .send()
         .await
@@ -205,13 +206,8 @@ async fn send_revocation(
     };
 
     let listing_url = format!("{}/api/v1/mcp-credentials", endpoint.base_url);
-    let listing = send_to_gateway(
-        client.get(&listing_url),
-        "GET",
-        &listing_url,
-        &endpoint.token,
-    )
-    .await?;
+    let listing =
+        send_to_gateway(client, reqwest::Method::GET, &listing_url, &endpoint.token).await?;
     let Ok(bytes) = listing.bytes().await else {
         return Err(RevocationFailure::GatewayUnreachable);
     };
@@ -222,7 +218,7 @@ async fn send_revocation(
         endpoint.base_url,
         encode_path_segment(&mcp_server_id)
     );
-    send_to_gateway(client.delete(&url), "DELETE", &url, &endpoint.token).await?;
+    send_to_gateway(client, reqwest::Method::DELETE, &url, &endpoint.token).await?;
     Ok(RevocationOutcome {
         server_name: requested.to_string(),
         credentials_revoked,

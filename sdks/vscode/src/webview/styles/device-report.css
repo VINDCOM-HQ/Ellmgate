@@ -19,7 +19,7 @@
 }
 
 .eg-device-report-summary:focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--eg-focus);
   outline-offset: 2px;
   border-radius: var(--radius-lg);
 }
@@ -29,7 +29,7 @@
 }
 
 .eg-device-report-status {
-  color: var(--tone-accent);
+  color: var(--tone-text);
 }
 
 .eg-device-report-body {
@@ -68,6 +68,7 @@
   padding: 1px 8px;
   background: var(--raised);
   border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 .eg-device-report-products {

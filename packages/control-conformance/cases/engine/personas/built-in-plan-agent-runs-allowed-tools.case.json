@@ -82,7 +82,7 @@
   },
   "cells": {
     "*": {
-      "replyIncludes": ["The plan agent listed the files and read the page."],
+      "upstreamRequests": 1,
       "toolsSucceeded": ["glob", "webfetch"],
       "toolsFailed": [
         {

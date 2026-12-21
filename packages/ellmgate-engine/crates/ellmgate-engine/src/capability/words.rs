@@ -44,6 +44,14 @@ pub(super) struct Simple {
     pub redirects: Vec<Redirect>,
     pub stdin: Stdin,
     pub background: bool,
+    pub piped_out: bool,
+    pub conditional: bool,
+}
+
+impl Simple {
+    pub fn scoped(&self) -> bool {
+        self.background || self.piped_out || self.stdin == Stdin::Piped
+    }
 }
 
 impl Default for Simple {
@@ -53,6 +61,8 @@ impl Default for Simple {
             redirects: Vec::new(),
             stdin: Stdin::Terminal,
             background: false,
+            piped_out: false,
+            conditional: false,
         }
     }
 }

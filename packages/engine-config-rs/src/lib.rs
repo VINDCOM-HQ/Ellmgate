@@ -1,6 +1,8 @@
 pub mod agents;
 pub mod argument_path;
 pub mod elevated_execution;
+pub mod harness;
+mod harness_rules;
 pub mod logging_section;
 pub mod managed_config;
 pub mod models;
@@ -12,6 +14,7 @@ pub mod rule_id;
 pub mod rule_resolution;
 pub mod runtime_sections;
 pub mod schema;
+mod schema_harness;
 mod schema_sections;
 pub mod sections;
 pub mod security_section;
@@ -21,11 +24,17 @@ pub mod validate;
 mod validate_rules;
 
 pub use agents::{
-    AgentRole, BUILT_IN_AGENTS, BUILT_IN_PRIMARY_AGENTS, ClientApp, DefaultAgents, DefaultEffort,
-    EffortLevel, EffortPolicy, ModelStrategy, Persona, RoutingRule,
+    AgentRole, BUILT_IN_AGENTS, BUILT_IN_PRIMARY_AGENTS, ClientApp, ClientAppName, DefaultAgents,
+    DefaultEffort, EffortLevel, EffortPolicy, ModelStrategy, Persona, RoutingRule,
 };
 pub use elevated_execution::{
     ElevatedBinding, ElevatedExecution, ElevatedMode, PrivilegeEscalation,
+};
+pub use harness::{
+    CUSTOM_PERSONAS_TARGET, CheckInterpreter, CheckScript, DelegationMode, EveryAgent,
+    HarnessDefinition, HarnessDelegation, HarnessImprovement, HarnessLessons, HarnessLimits,
+    ImprovementAgents, ImprovementMode, ImprovementPolicy, SubagentPolicy, Trigger, TriggerAction,
+    TriggerEvent, content_digest,
 };
 pub use logging_section::{
     DebugUntil, LogLevel, LoggingComponent, LoggingComponents, ManagedLogging,

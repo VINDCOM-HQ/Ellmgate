@@ -24,6 +24,31 @@ mock.module("#lib/server/department-auth.ts", () => ({
 }))
 mock.module("#db", () => ({ db: () => ({ select: () => chain(() => results.shift() ?? []) }) }))
 
+const personaCalls: unknown[] = []
+const PERSONA_ZERO = {
+  inputTokens: 0,
+  outputTokens: 0,
+  reasoningTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costMicroCents: 0,
+  requestCount: 0,
+}
+mock.module("#lib/server/persona-usage.ts", () => ({
+  PersonaUsage: {
+    report: async (scope: unknown) => {
+      personaCalls.push(scope)
+      return {
+        rows: [{ personaName: "reviewer", ...PERSONA_ZERO, costMicroCents: 170, requestCount: 3 }],
+        total: { ...PERSONA_ZERO, costMicroCents: 170, requestCount: 3 },
+        unattributed: { ...PERSONA_ZERO, costMicroCents: 1027, requestCount: 4 },
+        period: { ...PERSONA_ZERO, costMicroCents: 1197, requestCount: 7 },
+        attributedSources: ["console_assistant", "admin_chat"],
+      }
+    },
+  },
+}))
+
 const { GET } = await import("./+server")
 
 const read = (query: string) => GET(routeEvent(`http://localhost/api/v1/usage?${query}`))
@@ -31,6 +56,7 @@ const read = (query: string) => GET(routeEvent(`http://localhost/api/v1/usage?${
 beforeEach(() => {
   access.signIn(adminPrincipal())
   results.length = 0
+  personaCalls.length = 0
 })
 
 describe("GET /api/v1/usage", () => {
@@ -96,5 +122,19 @@ describe("GET /api/v1/usage", () => {
   it("accepts the day_model grouping and refuses the kebab-case spelling", async () => {
     expect((await read("from=2026-11-01&to=2026-11-16&groupBy=day_model")).status).toBe(200)
     expect((await read("from=2026-11-01&to=2026-11-16&groupBy=day-model")).status).toBe(400)
+  })
+
+  it("groups by persona with the unattributed usage as its own row and totals from the same events", async () => {
+    access.signIn(principal({ flags: { view_department_usage: true }, departmentIds: [ENGINEERING] }))
+    results.push([{ activeModelCount: 1, costMicroCents: 5, requestCount: 1 }])
+    const response = await read("from=2026-12-01&to=2026-12-18&groupBy=persona")
+    expect(response.status).toBe(200)
+    expect(personaCalls).toEqual([{ tenantId: "a1000000-0000-4000-8000-000000000001", departmentIds: [ENGINEERING] }])
+    const body = (await response.json()) as { data: { rows: Record<string, unknown>[]; total: { costMicroCents: number } } }
+    expect(body.data.rows.map((row) => [row.personaName, row.costMicroCents])).toEqual([
+      ["reviewer", 170],
+      [null, 1027],
+    ])
+    expect(body.data.total.costMicroCents).toBe(1197)
   })
 })

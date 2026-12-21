@@ -37,6 +37,7 @@ function keyRow(overrides: Partial<IntegrationKeyRecord>): IntegrationKeyRecord 
     ipAllowlist: [],
     mcpServerNames: [],
     allowClientDeclaredTools: false,
+    clientExecutionRules: [],
     rateLimitRpm: null,
     createdBy: "admin-1",
     createdByEmail: null,

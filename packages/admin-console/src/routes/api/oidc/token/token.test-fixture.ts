@@ -18,6 +18,7 @@ export const harness = {
   pkceValid: true,
   replayChecks: [] as string[],
   refreshReplayChecks: [] as string[],
+  principalIsOwner: false,
 }
 
 export function resetHarness(): void {
@@ -36,6 +37,7 @@ export function resetHarness(): void {
   harness.pkceValid = true
   harness.replayChecks = []
   harness.refreshReplayChecks = []
+  harness.principalIsOwner = false
 }
 
 class ApiError extends Error {
@@ -60,6 +62,11 @@ export async function installTokenMocks(mocker: Mocker): Promise<void> {
   }))
 
   mocker.module("#lib/server/api-utils.ts", () => ({ ApiError }))
+
+  mocker.module("#lib/server/principal-subject.ts", () => ({
+    resolveIdpSubjectForPrincipal: async () => null,
+    resolveCallerPrincipal: async () => ({ subjectId: null, isOwner: harness.principalIsOwner }),
+  }))
 
   mocker.module("#lib/server/downstream-session.ts", () => ({
     getDownstreamSessionTimeouts: async () => ({ idleTimeoutMinutes: 0, absoluteTimeoutHours: 0 }),

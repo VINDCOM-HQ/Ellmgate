@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { FOREIGN_TENANT_ID, HOME_TENANT_ID, createFakeDb } from "#lib/server/route-access.test-fixture.ts"
+import { useUnlimitedEdition } from "#lib/server/edition-limit.test-support.ts"
+
+useUnlimitedEdition()
 
 const SERVICE_TOKEN = "gateway-service-token-for-tests"
 let assistantNames: ReadonlySet<string> = new Set()

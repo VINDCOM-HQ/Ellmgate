@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use ellmgate_engine_api::catalog::{
     InterleavedField, InterleavedReasoning, InterleavedReasoningField, Modalities, ModelApi,
     ModelCapabilities, ModelCost, ModelInfo, ModelLimits, ModelStatus, ProviderInfo,
     ProviderSource,
 };
+use ellmgate_gateway_api::providers::{ChatProvider, ModelInputModality};
 use serde_json::Value;
 
 use crate::api_v1::body::{Body, data_body};
@@ -150,6 +152,58 @@ fn provider_list(workspace: &Workspace) -> Vec<ProviderInfo> {
         .collect()
 }
 
-pub(crate) async fn list_providers(workspace: Workspace) -> Body<Vec<ProviderInfo>> {
-    data_body(provider_list(&workspace))
+fn apply_gateway_inputs(providers: &mut [ProviderInfo], upstream: &[ChatProvider]) {
+    use ModelInputModality::{Audio, Image, Pdf, Text, Video};
+
+    for provider in providers {
+        let Some(source) = upstream.iter().find(|entry| entry.id == provider.id) else {
+            continue;
+        };
+        for model in &mut provider.models {
+            let Some(input) = source
+                .models
+                .get(&model.id)
+                .and_then(|model| model.input_modalities.as_ref())
+            else {
+                continue;
+            };
+            model.capabilities.input = Modalities {
+                text: input.contains(&Text),
+                audio: input.contains(&Audio),
+                image: input.contains(&Image),
+                video: input.contains(&Video),
+                pdf: input.contains(&Pdf),
+            };
+            model.capabilities.attachments = input.iter().any(|modality| *modality != Text);
+        }
+    }
 }
+
+async fn gateway_inputs() -> Vec<ChatProvider> {
+    let timeout = Duration::from_secs(1);
+    let request = crate::gateway_read::GatewayRead {
+        path: "/api/v1/providers",
+        query: &[],
+        timeout,
+    };
+    tokio::time::timeout(
+        timeout,
+        crate::gateway_read::get_data_with(&crate::gateway::endpoint, request),
+    )
+    .await
+    .ok()
+    .and_then(Result::ok)
+    .unwrap_or_default()
+}
+
+pub(crate) async fn list_providers(workspace: Workspace) -> Body<Vec<ProviderInfo>> {
+    let mut providers = provider_list(&workspace);
+    if providers.iter().any(|provider| !provider.models.is_empty()) {
+        apply_gateway_inputs(&mut providers, &gateway_inputs().await);
+    }
+    data_body(providers)
+}
+
+#[cfg(test)]
+#[path = "providers_tests.rs"]
+mod tests;

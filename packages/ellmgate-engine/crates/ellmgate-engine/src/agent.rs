@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Json;
@@ -9,29 +7,8 @@ use crate::AppState;
 use crate::config;
 use crate::permission::{self, PermVal};
 
-const PROMPT_HARNESS: &str = include_str!("../assets/prompts/agent/harness.txt");
-const PROMPT_EXPLORE: &str = include_str!("../assets/prompts/agent/explore.txt");
-const PROMPT_COMPACTION: &str = include_str!("../assets/prompts/agent/compaction.txt");
-const PROMPT_TITLE: &str = include_str!("../assets/prompts/agent/title.txt");
-const PROMPT_SUMMARY: &str = include_str!("../assets/prompts/agent/summary.txt");
-
 fn action(pattern: &str, action: &str) -> (String, String) {
     (pattern.to_string(), action.to_string())
-}
-
-fn data_glob(sub: &str) -> String {
-    crate::storage::data_dir()
-        .join(sub)
-        .join("*")
-        .to_string_lossy()
-        .replace('\\', "/")
-}
-
-fn relative_data_glob(worktree: &str, sub: &str) -> String {
-    let target = crate::storage::data_dir().join(sub).join("*.md");
-    pathdiff::diff_paths(&target, worktree)
-        .map(|path| path.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_default()
 }
 
 fn defaults(skill_dirs: &[String]) -> Vec<Value> {
@@ -45,8 +22,11 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
     permission::from_config(with_extension_allows(vec![
         ("glob", PermVal::Action("allow")),
         ("grep", PermVal::Action("allow")),
+        (crate::repository_index::NAME, PermVal::Action("allow")),
         ("list", PermVal::Action("allow")),
         ("todoread", PermVal::Action("allow")),
+        (crate::tools::session_view::NAME, PermVal::Action("allow")),
+        ("session_search", PermVal::Action("allow")),
         ("todowrite", PermVal::Action("allow")),
         ("webfetch", PermVal::Action("allow")),
         ("websearch", PermVal::Action("allow")),
@@ -66,7 +46,7 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
         ("bash", PermVal::Action("ask")),
         ("doom_loop", PermVal::Action("ask")),
         ("external_directory", PermVal::Patterns(external)),
-        ("question", PermVal::Action("deny")),
+        ("question", PermVal::Action("allow")),
         ("plan_enter", PermVal::Action("deny")),
         ("plan_exit", PermVal::Action("deny")),
         ("spec_enter", PermVal::Action("deny")),
@@ -76,7 +56,7 @@ fn defaults(skill_dirs: &[String]) -> Vec<Value> {
     ]))
 }
 
-fn with_extension_allows(rules: Vec<(&str, PermVal)>) -> Vec<(&str, PermVal)> {
+pub(crate) fn with_extension_allows(rules: Vec<(&str, PermVal)>) -> Vec<(&str, PermVal)> {
     with_extension_allows_from(crate::tool_seam::hooks(), rules)
 }
 
@@ -99,296 +79,15 @@ fn with_extension_allows_from<'a>(
     rules
 }
 
-fn obj(pairs: Vec<(&str, Value)>) -> Value {
-    let mut map = Map::new();
-    for (key, value) in pairs {
-        map.insert(key.to_string(), value);
-    }
-    Value::Object(map)
-}
-
-fn perm(defaults: &[Value], specific: Vec<(&str, PermVal)>, user: &[Value]) -> Value {
-    let specific = permission::from_config(specific);
-    let has_built_in_deny = specific
-        .iter()
-        .any(|rule| rule.get("action").and_then(Value::as_str) == Some("deny"));
-    let authoritative_tail = if has_built_in_deny {
-        specific.clone()
-    } else {
-        Vec::new()
-    };
-    let merged = permission::merge(vec![
-        defaults.to_vec(),
-        specific,
-        user.to_vec(),
-        authoritative_tail,
-    ]);
-    Value::Array(permission::ensure_truncate_allowed(merged))
-}
-
 fn build_agents(
-    defaults: &[Value],
-    user: &[Value],
-    worktree: &str,
-    harness_prompt: String,
+    ctx: &crate::agent_builtins::Context<'_>,
     custom_agents: Option<&Map<String, Value>>,
 ) -> Value {
-    let build = obj(vec![
-        ("name", json!("build")),
-        (
-            "description",
-            json!("Default agent with every tool available, subject to the permission rules."),
-        ),
-        ("options", json!({})),
-        (
-            "permission",
-            perm(
-                defaults,
-                vec![
-                    ("question", PermVal::Action("allow")),
-                    ("plan_enter", PermVal::Action("allow")),
-                    ("spec_enter", PermVal::Action("allow")),
-                    ("harness_enter", PermVal::Action("allow")),
-                ],
-                user,
-            ),
-        ),
-        ("mode", json!("primary")),
-        ("native", json!(true)),
-    ]);
-
-    let plan = obj(vec![
-        ("name", json!("plan")),
-        (
-            "description",
-            json!("Read-only planning mode; edit tools are switched off."),
-        ),
-        ("options", json!({})),
-        ("readOnlyDelegation", json!(true)),
-        (
-            "permission",
-            perm(
-                defaults,
-                vec![
-                    ("question", PermVal::Action("allow")),
-                    ("plan_exit", PermVal::Action("allow")),
-                    (
-                        "external_directory",
-                        PermVal::Patterns(vec![(data_glob("plans"), String::from("allow"))]),
-                    ),
-                    (
-                        "edit",
-                        PermVal::Patterns(vec![
-                            action("*", "deny"),
-                            action(".ellmgate/plans/*.md", "allow"),
-                            (relative_data_glob(worktree, "plans"), String::from("allow")),
-                        ]),
-                    ),
-                ],
-                user,
-            ),
-        ),
-        ("mode", json!("primary")),
-        ("native", json!(true)),
-    ]);
-
-    let spec = obj(vec![
-        ("name", json!("spec")),
-        (
-            "description",
-            json!(
-                "Spec-Driven Development mode. Structured Requirements → Design → Tasks workflow."
-            ),
-        ),
-        ("options", json!({})),
-        ("readOnlyDelegation", json!(true)),
-        (
-            "permission",
-            perm(
-                defaults,
-                vec![
-                    ("question", PermVal::Action("allow")),
-                    ("spec_exit", PermVal::Action("allow")),
-                    (
-                        "external_directory",
-                        PermVal::Patterns(vec![(data_glob("specs"), String::from("allow"))]),
-                    ),
-                    (
-                        "edit",
-                        PermVal::Patterns(vec![
-                            action("*", "deny"),
-                            action(".ellmgate/specs/*.md", "allow"),
-                            (relative_data_glob(worktree, "specs"), String::from("allow")),
-                        ]),
-                    ),
-                ],
-                user,
-            ),
-        ),
-        ("mode", json!("primary")),
-        ("native", json!(true)),
-    ]);
-
-    let harness = obj(vec![
-        ("name", json!("harness")),
-        (
-            "description",
-            json!(
-                "GAN-inspired 3-agent harness mode. Orchestrates Planner → Generator → Evaluator sprints for complex tasks."
-            ),
-        ),
-        ("options", json!({})),
-        ("prompt", json!(harness_prompt)),
-        (
-            "permission",
-            perm(
-                defaults,
-                vec![
-                    ("question", PermVal::Action("allow")),
-                    ("harness_exit", PermVal::Action("allow")),
-                    ("task", PermVal::Action("allow")),
-                    (
-                        "external_directory",
-                        PermVal::Patterns(vec![(data_glob("harness"), String::from("allow"))]),
-                    ),
-                    (
-                        "edit",
-                        PermVal::Patterns(vec![
-                            action("*", "deny"),
-                            action(".ellmgate/harness/*.md", "allow"),
-                            (
-                                relative_data_glob(worktree, "harness"),
-                                String::from("allow"),
-                            ),
-                        ]),
-                    ),
-                ],
-                user,
-            ),
-        ),
-        ("mode", json!("primary")),
-        ("native", json!(true)),
-    ]);
-
-    let general = obj(vec![
-        ("name", json!("general")),
-        (
-            "description",
-            json!(
-                "Sub-agent for multi-step research and changes. Start several at once to split independent work."
-            ),
-        ),
-        (
-            "permission",
-            perm(
-                defaults,
-                vec![
-                    ("todoread", PermVal::Action("deny")),
-                    ("todowrite", PermVal::Action("deny")),
-                ],
-                user,
-            ),
-        ),
-        ("options", json!({})),
-        ("mode", json!("subagent")),
-        ("native", json!(true)),
-    ]);
-
-    let explore = obj(vec![
-        ("name", json!("explore")),
-        (
-            "permission",
-            perm(
-                defaults,
-                with_extension_allows(vec![
-                    ("*", PermVal::Action("deny")),
-                    ("grep", PermVal::Action("allow")),
-                    ("glob", PermVal::Action("allow")),
-                    ("list", PermVal::Action("allow")),
-                    ("bash", PermVal::Action("allow")),
-                    ("webfetch", PermVal::Action("allow")),
-                    ("websearch", PermVal::Action("allow")),
-                    ("read", PermVal::Action("allow")),
-                    (
-                        "external_directory",
-                        PermVal::Patterns(vec![(
-                            permission::truncate_glob(),
-                            String::from("allow"),
-                        )]),
-                    ),
-                ]),
-                user,
-            ),
-        ),
-        (
-            "description",
-            json!(
-                "Quick read-only sub-agent for finding things in a codebase: files by glob (such as src/**/*.rs), code by keyword, or how a feature works. Say how deep to go: quick, medium or very thorough."
-            ),
-        ),
-        ("prompt", json!(PROMPT_EXPLORE)),
-        ("options", json!({})),
-        ("mode", json!("subagent")),
-        ("native", json!(true)),
-    ]);
-
-    let compaction = obj(vec![
-        ("name", json!("compaction")),
-        ("mode", json!("primary")),
-        ("native", json!(true)),
-        ("hidden", json!(true)),
-        ("prompt", json!(PROMPT_COMPACTION)),
-        (
-            "permission",
-            perm(defaults, vec![("*", PermVal::Action("deny"))], user),
-        ),
-        ("options", json!({})),
-    ]);
-
-    let title = obj(vec![
-        ("name", json!("title")),
-        ("mode", json!("primary")),
-        ("options", json!({})),
-        ("native", json!(true)),
-        ("hidden", json!(true)),
-        ("temperature", json!(0.5)),
-        (
-            "permission",
-            perm(defaults, vec![("*", PermVal::Action("deny"))], user),
-        ),
-        ("prompt", json!(PROMPT_TITLE)),
-    ]);
-
-    let summary = obj(vec![
-        ("name", json!("summary")),
-        ("mode", json!("primary")),
-        ("options", json!({})),
-        ("native", json!(true)),
-        ("hidden", json!(true)),
-        (
-            "permission",
-            perm(defaults, vec![("*", PermVal::Action("deny"))], user),
-        ),
-        ("prompt", json!(PROMPT_SUMMARY)),
-    ]);
-
-    let mut result = Map::new();
-    for entry in [
-        build, plan, spec, harness, general, explore, compaction, title, summary,
-    ] {
-        let name = entry
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-        result.insert(name, entry);
-    }
-
+    let mut result = crate::agent_builtins::agents(ctx);
     if let Some(custom) = custom_agents {
-        merge_custom_agents(&mut result, custom, defaults, user);
+        merge_custom_agents(&mut result, custom, ctx.defaults, ctx.user);
     }
     ensure_truncate_glob_allowed(&mut result);
-
     Value::Array(result.into_values().collect())
 }
 
@@ -409,6 +108,88 @@ const CUSTOM_AGENT_FIELDS: [&str; 13] = [
     "hidden",
 ];
 
+const STATIC_BUILT_IN_FIELDS: [&str; 1] = ["prompt"];
+
+fn keeps_managed_model(result: &mut Map<String, Value>, key: &str, value: &Value) {
+    let strategy = result
+        .get(key)
+        .and_then(|entry| entry.get("modelStrategy"))
+        .and_then(Value::as_str);
+    if strategy == Some("fixed") || strategy == Some("routed") {
+        return;
+    }
+    if let Some(item) = result.get_mut(key).and_then(Value::as_object_mut) {
+        for field in MANAGED_OVERRIDABLE_FIELDS {
+            if let Some(field_value) = value.get(field).filter(|v| !v.is_null()) {
+                item.insert(field.to_string(), field_value.clone());
+            }
+        }
+    }
+}
+
+fn is_static_built_in(key: &str, item: &Map<String, Value>) -> bool {
+    item.get("native").and_then(Value::as_bool) == Some(true) && crate::harness::is_builtin(key)
+}
+
+fn apply_fields(key: &str, item: &mut Map<String, Value>, value: &Value) {
+    let read_only_mode = item.get("readOnlyDelegation").and_then(Value::as_bool) == Some(true)
+        && item.get("native").and_then(Value::as_bool) == Some(true);
+    let fixed = is_static_built_in(key, item);
+    for field in CUSTOM_AGENT_FIELDS {
+        if fixed && STATIC_BUILT_IN_FIELDS.contains(&field) {
+            continue;
+        }
+        if let Some(field_value) = value.get(field).filter(|v| !v.is_null()) {
+            item.insert(field.to_string(), field_value.clone());
+        }
+    }
+    if read_only_mode {
+        item.insert(String::from("readOnlyDelegation"), json!(true));
+    }
+    if let Some(top_p) = value.get("top_p").filter(|v| !v.is_null()) {
+        item.insert(String::from("topP"), top_p.clone());
+    }
+    if let Some(options) = value.get("options") {
+        let existing_options = item.get("options").cloned().unwrap_or_else(|| json!({}));
+        item.insert(
+            "options".into(),
+            config::merge_deep(existing_options, options.clone()),
+        );
+    }
+}
+
+fn merge_persona_permission(item: &mut Map<String, Value>, value: &Value, is_managed: bool) {
+    let existing_permission = item
+        .get("permission")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let persona_permission = value
+        .get("permission")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let persona_rules = permission::from_config_value(&persona_permission);
+    let persona_rules = if is_managed {
+        permission::by_specificity(persona_rules)
+    } else {
+        persona_rules
+    };
+    item.insert(
+        "permission".into(),
+        Value::Array(permission::merge(vec![existing_permission, persona_rules])),
+    );
+}
+
+fn new_custom_entry(key: &str, defaults: &[Value], user: &[Value]) -> Value {
+    json!({
+        "name": key,
+        "mode": "all",
+        "permission": Value::Array(permission::merge(vec![defaults.to_vec(), user.to_vec()])),
+        "options": {},
+        "native": false,
+    })
+}
+
 fn merge_custom_agents(
     result: &mut Map<String, Value>,
     custom: &Map<String, Value>,
@@ -422,79 +203,25 @@ fn merge_custom_agents(
             .and_then(Value::as_bool)
             .unwrap_or(false);
         if existing_managed {
-            let strategy = result
-                .get(key)
-                .and_then(|entry| entry.get("modelStrategy"))
-                .and_then(Value::as_str);
-            if strategy != Some("fixed")
-                && strategy != Some("routed")
-                && let Some(item) = result.get_mut(key).and_then(Value::as_object_mut)
-            {
-                for field in MANAGED_OVERRIDABLE_FIELDS {
-                    if let Some(field_value) = value.get(field).filter(|v| !v.is_null()) {
-                        item.insert(field.to_string(), field_value.clone());
-                    }
-                }
-            }
+            keeps_managed_model(result, key, value);
             continue;
         }
-
         if value.get("disable").and_then(Value::as_bool) == Some(true) {
             result.remove(key);
             continue;
         }
-
         let is_managed = value.get("managed").and_then(Value::as_bool) == Some(true);
-        let entry = result.entry(key.clone()).or_insert_with(|| {
-            json!({
-                "name": key,
-                "mode": "all",
-                "permission": Value::Array(permission::merge(vec![defaults.to_vec(), user.to_vec()])),
-                "options": {},
-                "native": false,
-            })
-        });
+        let entry = result
+            .entry(key.clone())
+            .or_insert_with(|| new_custom_entry(key, defaults, user));
         let Some(item) = entry.as_object_mut() else {
             continue;
         };
-
         if is_managed {
             item.insert("managed".into(), json!(true));
         }
-        for field in CUSTOM_AGENT_FIELDS {
-            if let Some(field_value) = value.get(field).filter(|v| !v.is_null()) {
-                item.insert(field.to_string(), field_value.clone());
-            }
-        }
-        if let Some(top_p) = value.get("top_p").filter(|v| !v.is_null()) {
-            item.insert(String::from("topP"), top_p.clone());
-        }
-        if let Some(options) = value.get("options") {
-            let existing_options = item.get("options").cloned().unwrap_or_else(|| json!({}));
-            item.insert(
-                "options".into(),
-                config::merge_deep(existing_options, options.clone()),
-            );
-        }
-        let existing_permission = item
-            .get("permission")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        let persona_permission = value
-            .get("permission")
-            .cloned()
-            .unwrap_or_else(|| json!({}));
-        let persona_rules = permission::from_config_value(&persona_permission);
-        let persona_rules = if is_managed {
-            permission::by_specificity(persona_rules)
-        } else {
-            persona_rules
-        };
-        item.insert(
-            "permission".into(),
-            Value::Array(permission::merge(vec![existing_permission, persona_rules])),
-        );
+        apply_fields(key, item, value);
+        merge_persona_permission(item, value, is_managed);
     }
 }
 
@@ -540,23 +267,6 @@ fn build_all_with_user(
     let skill_dirs = crate::skills::scan_skill_dirs(directory);
     let defaults = defaults(&skill_dirs);
 
-    let max_sprints = merged
-        .get("experimental")
-        .and_then(|value| value.get("harness"))
-        .and_then(|value| value.get("max_sprints"))
-        .and_then(Value::as_u64)
-        .unwrap_or(5);
-    let max_retries = merged
-        .get("experimental")
-        .and_then(|value| value.get("harness"))
-        .and_then(|value| value.get("max_evaluator_retries"))
-        .and_then(Value::as_u64)
-        .unwrap_or(2);
-    let harness_prompt = PROMPT_HARNESS
-        .replace("{max_sprints}", &max_sprints.to_string())
-        .replace("{max_retries}", &max_retries.to_string());
-
-    let _ = Path::new(&worktree);
     let local_agent = merged.get("agent").cloned().unwrap_or_else(|| json!({}));
     let effective_agent = if include_managed {
         match crate::config_get::managed_agent_override() {
@@ -566,73 +276,86 @@ fn build_all_with_user(
     } else {
         local_agent
     };
-    let custom_agents = effective_agent.as_object();
-    build_agents(&defaults, &user, &worktree, harness_prompt, custom_agents)
+    let ctx = crate::agent_builtins::Context {
+        defaults: &defaults,
+        user: &user,
+        worktree: &worktree,
+    };
+    build_agents(&ctx, effective_agent.as_object())
+}
+
+struct LocalConfig {
+    merged: Value,
+    permission: Value,
+    agents: Value,
+}
+
+fn local_config(directory: &str, governed: bool) -> LocalConfig {
+    let mut merged =
+        crate::config_keys::without_managed_only_keys(config::merged_config(directory));
+    let raw_permission = merged
+        .get("permission")
+        .cloned()
+        .unwrap_or_else(|| json!({}));
+    let raw_agents = merged.get("agent").cloned().unwrap_or_else(|| json!({}));
+    let (permission, agents) = if governed {
+        (
+            crate::managed_authority::narrowing_only(&raw_permission),
+            crate::managed_authority::local_agents_for_enterprise(&raw_agents),
+        )
+    } else {
+        (raw_permission, raw_agents)
+    };
+    if let Some(object) = merged.as_object_mut() {
+        object.insert(String::from("permission"), permission.clone());
+        object.insert(String::from("agent"), agents.clone());
+    }
+    LocalConfig {
+        merged,
+        permission,
+        agents,
+    }
+}
+
+fn user_rules(local_permission: &Value, managed: &ManagedPolicy<'_>) -> Vec<Value> {
+    let mut user = match managed.rules {
+        Some(ordered) => permission::merge(vec![
+            permission::from_config_value(local_permission),
+            permission::from_ordered_rules(ordered),
+        ]),
+        None => permission::from_config_value(&match managed.permission {
+            Some(policy) => config::merge_deep(local_permission.clone(), policy.clone()),
+            None => local_permission.clone(),
+        }),
+    };
+    if let Some(intents) = managed.intents {
+        user.extend(permission::intents_from_config_value(intents));
+    }
+    user
 }
 
 fn build_all(directory: &str) -> Value {
-    let merged = crate::config_keys::without_managed_only_keys(config::merged_config(directory));
     let managed_permission = crate::config_get::managed_permission_override();
     let managed_agents = crate::config_get::managed_agent_override();
     let managed_intents = crate::config_get::managed_permission_intents_override();
     let managed_rules = crate::config_get::managed_permission_rules_override();
-    let governed = managed_permission.is_some()
-        || managed_rules.is_some()
-        || managed_agents.is_some()
-        || managed_intents.is_some();
-    let raw_local_permission = merged
-        .get("permission")
-        .cloned()
-        .unwrap_or_else(|| json!({}));
-    let local_permission = if governed {
-        crate::managed_authority::narrowing_only(&raw_local_permission)
-    } else {
-        raw_local_permission
+    let managed = ManagedPolicy {
+        permission: managed_permission.as_ref(),
+        rules: managed_rules.as_ref(),
+        agents: managed_agents.as_ref(),
+        intents: managed_intents.as_ref(),
     };
-    let mut merged = merged;
-    let local_agents = merged.get("agent").cloned().unwrap_or_else(|| json!({}));
-    let local_agents = if governed {
-        crate::managed_authority::local_agents_for_enterprise(&local_agents)
-    } else {
-        local_agents
-    };
-    if let Some(object) = merged.as_object_mut() {
-        object.insert(String::from("permission"), local_permission.clone());
-        object.insert(String::from("agent"), local_agents.clone());
-    }
-    let effective_permission = match &managed_permission {
-        Some(managed) => config::merge_deep(local_permission.clone(), managed.clone()),
-        None => local_permission.clone(),
-    };
-    let mut user = match &managed_rules {
-        Some(ordered) => permission::merge(vec![
-            permission::from_config_value(&local_permission),
-            permission::from_ordered_rules(ordered),
-        ]),
-        None => permission::from_config_value(&effective_permission),
-    };
-
-    if let Some(managed_permission_intents) = &managed_intents {
-        user.extend(permission::intents_from_config_value(
-            managed_permission_intents,
-        ));
-    }
-
-    let built = build_all_with_user(directory, &merged, user, true);
+    let governed = managed.permission.is_some()
+        || managed.rules.is_some()
+        || managed.agents.is_some()
+        || managed.intents.is_some();
+    let local = local_config(directory, governed);
+    let user = user_rules(&local.permission, &managed);
+    let built = build_all_with_user(directory, &local.merged, user, true);
     if !governed {
         return built;
     }
-    append_authoritative_rules(
-        built,
-        ManagedPolicy {
-            permission: managed_permission.as_ref(),
-            rules: managed_rules.as_ref(),
-            agents: managed_agents.as_ref(),
-            intents: managed_intents.as_ref(),
-        },
-        &local_permission,
-        &local_agents,
-    )
+    append_authoritative_rules(built, managed, &local.permission, &local.agents)
 }
 
 fn agent_permission_rules(agents: Option<&Value>, name: &str) -> Vec<Value> {
@@ -707,6 +430,7 @@ fn append_authoritative_rules(
             .unwrap_or_default(),
     );
     let local_top = permission::from_config_value(local_permission);
+    let delivered = crate::harness::targets::delivered_in(managed.agents);
     for agent in agents.iter_mut() {
         let Some(item) = agent.as_object_mut() else {
             continue;
@@ -721,6 +445,7 @@ fn append_authoritative_rules(
             PERSONA_LAYER,
             false,
         );
+        trailing.extend(crate::harness::rules::builtin_rules(&name, &delivered));
         trailing.extend(tagged_layer(policy.clone(), POLICY_LAYER, true));
         trailing.extend(tagged_managed(intent_denies.clone()));
         trailing.extend(crate::managed_authority::narrowing_rules(&local_top));
@@ -740,7 +465,7 @@ fn append_authoritative_rules(
     Value::Array(agents)
 }
 
-fn enabled_agents(directory: &str) -> Vec<Value> {
+fn switched_on_agents(directory: &str) -> Vec<Value> {
     match build_all(directory) {
         Value::Array(list) => crate::agent_controls::without_disabled_natives(
             list,
@@ -748,6 +473,17 @@ fn enabled_agents(directory: &str) -> Vec<Value> {
         ),
         _ => Vec::new(),
     }
+}
+
+fn enabled_agents(directory: &str) -> Vec<Value> {
+    crate::agent_controls::offered_in_this_app(switched_on_agents(directory))
+}
+
+pub(crate) fn withheld_from_this_app(directory: &str, name: &str) -> bool {
+    switched_on_agents(directory)
+        .iter()
+        .find(|agent| agent.get("name").and_then(Value::as_str) == Some(name))
+        .is_some_and(|agent| !crate::agent_controls::offers_in_this_app(agent))
 }
 
 pub(crate) fn agents_all(directory: &str) -> Vec<Value> {

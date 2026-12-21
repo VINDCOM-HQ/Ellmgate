@@ -6,6 +6,16 @@ use serde::{Deserialize, Serialize};
 pub struct ApprovalRequest {
     pub id: String,
     pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe: Option<crate::improvement::ProbeLabel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness_check: Option<crate::harness::HarnessCheckLabel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness_check_sub_agent: Option<crate::harness::HarnessCheckSubAgentLabel>,
     pub permission: String,
     pub patterns: Vec<String>,
     pub metadata: ApprovalMetadata,
@@ -78,6 +88,16 @@ pub struct QuestionItem {
 pub struct QuestionPrompt {
     pub id: String,
     pub session_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub root_session_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe: Option<crate::improvement::ProbeLabel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness_check: Option<crate::harness::HarnessCheckLabel>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness_check_sub_agent: Option<crate::harness::HarnessCheckSubAgentLabel>,
     pub items: Vec<QuestionItem>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_call: Option<ToolCallRef>,

@@ -163,10 +163,8 @@
         <span class="badge badge-cyan">Enterprise</span>
       </div>
       <p class="mt-0.5 text-sm text-[var(--ellmgate-text-secondary)]">
-        Import live threat intelligence lists to block malware and phishing domains between Ellmgate releases. Each
-        download is checked and held for your review: nothing changes until you select Activate, unless you switch on
-        automatic activation for that feed. Domain names from feeds are never shown here, only counts. Business
-        services on the safety net cannot be blocked by a feed.
+        Block new malware and phishing domains between Ellmgate releases. Each download waits for you to select
+        Activate, unless that feed activates automatically. Only counts are shown, never domain names.
       </p>
     </div>
     {#if feedAccess.manage && !formOpen}

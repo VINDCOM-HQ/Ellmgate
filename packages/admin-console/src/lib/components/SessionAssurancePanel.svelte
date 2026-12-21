@@ -1,7 +1,7 @@
 <script lang="ts">
   import { consoleApiError, consoleFetch } from "#lib/console-fetch.ts"
   import { onMount, untrack } from "svelte"
-  import { Clock } from "@lucide/svelte"
+  import { AlertTriangle, Clock } from "@lucide/svelte"
   import { addToast } from "#lib/stores/toast.svelte.ts"
   import {
     describeSessionAssurance,
@@ -62,7 +62,7 @@
 
 {#if view}
   <div class="card p-4 flex items-start gap-3" data-testid="session-assurance">
-    <Clock class="h-5 w-5 shrink-0 {view.strong ? 'text-emerald-500' : 'text-amber-500'}" />
+    <Clock class="h-5 w-5 shrink-0 {view.strong ? 'text-[var(--ellmgate-success)]' : 'text-[var(--ellmgate-warning)]'}" aria-hidden="true" />
     <div class="space-y-2">
       <p class="text-sm font-medium text-[var(--ellmgate-text)]">Agent session timeouts: {view.title}</p>
       <p class="text-sm text-[var(--ellmgate-text-secondary)]">{view.summary}</p>
@@ -75,12 +75,9 @@
         </p>
       {/if}
       {#if view.pendingText}
-        <div
-          class="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-3 flex flex-wrap items-center gap-3"
-          role="alert"
-          data-testid="session-assurance-pending"
-        >
-          <p class="text-sm font-medium text-amber-700 dark:text-amber-400">{view.pendingText}</p>
+        <div class="alert alert-warning flex-wrap items-center" role="alert" data-testid="session-assurance-pending">
+          <AlertTriangle class="h-4 w-4 shrink-0" aria-hidden="true" />
+          <p class="min-w-0 flex-1 font-medium">{view.pendingText}</p>
           <button
             class="btn-secondary"
             disabled={busy}
@@ -105,21 +102,20 @@
         engine-tracked is blocked until strict mode is off. Available only while your provider sends auth_time.
       </label>
       {#if view.unobservedWarning}
-        <div
-          class="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-3 space-y-2"
-          role="alert"
-          data-testid="session-assurance-unobserved"
-        >
-          <p class="text-sm font-medium text-amber-700 dark:text-amber-400">{view.unobservedWarning}</p>
-          <label class="flex items-center gap-2 text-sm text-[var(--ellmgate-text-secondary)]">
-            <input
-              type="checkbox"
-              bind:checked={acknowledged}
-              disabled={busy}
-              data-testid="session-assurance-acknowledge"
-            />
-            I understand that strict mode may refuse every agent token from this identity provider.
-          </label>
+        <div class="alert alert-warning" role="alert" data-testid="session-assurance-unobserved">
+          <AlertTriangle class="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <div class="min-w-0 flex-1 space-y-2">
+            <p class="font-medium">{view.unobservedWarning}</p>
+            <label class="flex items-center gap-2 text-sm text-[var(--ellmgate-text)]">
+              <input
+                type="checkbox"
+                bind:checked={acknowledged}
+                disabled={busy}
+                data-testid="session-assurance-acknowledge"
+              />
+              I understand that strict mode may refuse every agent token from this identity provider.
+            </label>
+          </div>
         </div>
       {/if}
       <label class="flex flex-col gap-1 text-sm text-[var(--ellmgate-text-secondary)]">

@@ -85,6 +85,7 @@ export const BASE_RPM_REQUIRES: readonly string[] = [
   "dbus-libs",
   "bubblewrap",
   "ca-certificates",
+  "p11-kit-trust",
 ]
 
 export const RPM_SCRIPTLETS = ["pre", "preun", "post", "postun"] as const

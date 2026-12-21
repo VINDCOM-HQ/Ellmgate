@@ -13,6 +13,8 @@ import { EngineContract } from "./engine-contract"
 import { PolicyBlock } from "@vindcom/platform-core/schemas/policy-block"
 import { PolicyRuleId } from "@vindcom/platform-core/schemas/policy-rule-id"
 import { ElevatedExecution } from "@vindcom/platform-core/schemas/elevated-execution"
+import { AgentHarness } from "@vindcom/platform-core/schemas/agent-harness"
+import { ManagedConfigHarness } from "./managed-config-v2-harness"
 
 export namespace ManagedConfigV2 {
   export const FORMAT_VERSION = 2 as const
@@ -51,6 +53,7 @@ export namespace ManagedConfigV2 {
     "missing_routing_rules",
     "effort_out_of_range",
     "invalid_limit",
+    "digest_mismatch",
   ])
   export type IssueCode = z.infer<typeof IssueCode>
 
@@ -118,6 +121,11 @@ export namespace ManagedConfigV2 {
   export const AgentRole = z.enum(["primary", "subagent", "any"])
   export type AgentRole = z.infer<typeof AgentRole>
 
+  export const ClientApp = AgentHarness.ClientApp
+  export type ClientApp = z.infer<typeof ClientApp>
+
+  export const Harness = ManagedConfigHarness
+
   export const Persona = z.strictObject({
     name: z.string(),
     description: z.string().optional(),
@@ -130,11 +138,10 @@ export namespace ManagedConfigV2 {
     model: ModelRef.optional(),
     routingRules: z.array(RoutingRule),
     permissions: z.array(PolicyRule),
+    harness: Harness.Definition.optional(),
+    apps: Harness.ClientApps.optional(),
   })
   export type Persona = z.infer<typeof Persona>
-
-  export const ClientApp = z.enum(["desktop", "tui", "vscode", "webui", "bots"])
-  export type ClientApp = z.infer<typeof ClientApp>
 
   export const DefaultAgents = z.strictObject({
     desktop: z.string().optional(),
@@ -234,6 +241,9 @@ export namespace ManagedConfigV2 {
     trustedCaCertificates: z.array(z.string()).optional(),
     policyBlock: PolicyBlock.Managed.optional(),
     elevatedExecution: ElevatedExecution.Managed.optional(),
+    agentAvailability: Harness.AgentAvailability.optional(),
+    subagentPolicy: Harness.SubagentPolicy.optional(),
+    improvementPolicy: Harness.ImprovementPolicy.optional(),
     extensions: Sections.Extensions,
   })
   export type Body = z.infer<typeof Body>

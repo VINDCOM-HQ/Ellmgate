@@ -1,4 +1,5 @@
 import { nowMs } from "@vindcom/admin-console-core/clock"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 import { and, eq } from "drizzle-orm"
 import { db, withTenantDbTransaction } from "#db"
 import {
@@ -19,6 +20,8 @@ import {
   resolveMcpToolSeverity,
   type McpAnnotationTrust,
 } from "@vindcom/platform-core/schemas/mcp-tool-severity"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
+import { McpPersonaAudience } from "#lib/server/mcp-access-persona-audience.ts"
 
 export type McpAccessSubject =
   | {
@@ -384,6 +387,7 @@ export async function resolveMcpAccess(subject: McpAccessSubject): Promise<McpAc
 
   const principals: McpAccessPrincipal[] = [{ principalType: "tenant_default", principalId: null }]
   const personaId = subject.kind === "agent_persona" ? subject.agentPersonaId : subject.agentPersonaId
+  let personaName: string | undefined
 
   if (personaId) {
     const personaRows = (await db()
@@ -391,12 +395,14 @@ export async function resolveMcpAccess(subject: McpAccessSubject): Promise<McpAc
       .from(agentPersonaTable)
       .where(and(eq(agentPersonaTable.tenantId, tenantId), eq(agentPersonaTable.id, personaId)))) as unknown as Array<{
       id: string
+      name: string
       enabled: boolean
     }>
-    const persona = personaRows[0]
+    const [persona] = await EditionLimitState.effectivePersonaRows(tenantId, personaRows)
     if (!persona) return deniedEverything("unknown", "unknown_principal", liveTools, principals, trustOf)
     if (!persona.enabled) return deniedEverything("disabled", "principal_disabled", liveTools, principals, trustOf)
     principals.push({ principalType: "agent_persona", principalId: personaId })
+    personaName = persona.name
   }
 
   if (subject.kind === "user") {
@@ -407,6 +413,7 @@ export async function resolveMcpAccess(subject: McpAccessSubject): Promise<McpAc
       id: string
       idpUserId: string
       enabled: boolean
+      isOwner: boolean | null
     }>
     const user = userRows[0]
     if (!user) return deniedEverything("unknown", "unknown_principal", liveTools, principals, trustOf)
@@ -416,9 +423,16 @@ export async function resolveMcpAccess(subject: McpAccessSubject): Promise<McpAc
     const roleIds = await resolveMatchedRoleIdsForSubject({
       tenantId,
       subjectId: user.idpUserId,
-      groups: subject.idpGroups ?? [],
+      groups: ReservedGroups.forSubject({ isOwner: user.isOwner, externalGroups: subject.idpGroups }),
     })
     for (const roleId of roleIds) principals.push({ principalType: "role", principalId: roleId })
+    if (
+      personaName !== undefined &&
+      !(await McpPersonaAudience.admits({ tenantId, personaName, userId: user.id, roleIds: [...roleIds] }))
+    ) {
+      const withoutPersona = principals.filter((entry) => entry.principalType !== "agent_persona")
+      return deniedEverything("unknown", "unknown_principal", liveTools, withoutPersona, trustOf)
+    }
 
     const membershipRows = (await db()
       .select()

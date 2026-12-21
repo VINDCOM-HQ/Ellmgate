@@ -74,10 +74,10 @@ export function ModelList(props: { provider?: string; class?: string; onSelect: 
           <div class="flex items-center gap-2 w-full type-body">
             <span class="truncate">{choice.name}</span>
             <Show when={locked()}>
-              <Chip class="text-warning border-warning">{t("models.badge.signIn")}</Chip>
+              <Chip tone="warning">{t("models.badge.signIn")}</Chip>
             </Show>
             <Show when={choice.latest && !locked()}>
-              <Chip>{t("models.badge.newest")}</Chip>
+              <Chip tone="brand">{t("models.badge.newest")}</Chip>
             </Show>
           </div>
         )

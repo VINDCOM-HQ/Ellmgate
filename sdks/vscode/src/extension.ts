@@ -143,8 +143,9 @@ function registerSurfaces(context: vscode.ExtensionContext, build: ReleasePolicy
 }
 
 export async function deactivate() {
-  await ClientAudit.outbox.flush()
+  await ClientAudit.outbox.flush().catch(() => undefined)
   runtime.terminals?.releaseAll()
   releaseSurfaces()
+  await gate.releaseSession().catch(() => undefined)
   if (runtime.enterprise) await gate.cleanup()
 }

@@ -44,6 +44,9 @@ fn decision(session: &str, action: ToolCallAction) -> DeviceAuditEvent {
             class: None,
             blocks: None,
             limit: None,
+            index: None,
+            cost_micro_usd: None,
+            tokens: None,
         },
     })
 }
@@ -225,7 +228,7 @@ fn findings(dir: &Path) -> Finding {
 
 fn integrity_reasons(dir: &Path) -> Vec<String> {
     let mut reasons = Vec::new();
-    store(dir).transact(&mut |state: &mut QueueState| {
+    let persisted = store(dir).transact(&mut |state: &mut QueueState| {
         reasons = state
             .pending
             .iter()
@@ -239,6 +242,7 @@ fn integrity_reasons(dir: &Path) -> Vec<String> {
             })
             .collect();
     });
+    assert!(persisted);
     reasons
 }
 
@@ -272,6 +276,27 @@ fn an_entry_deleted_on_disk_is_reported() {
         }
     });
     assert!(matches!(findings(dir.path()), Finding::Tampered(_)));
+    assert!(dir.remove().is_ok());
+}
+
+#[test]
+fn a_failed_startup_lock_does_not_publish_a_queue_marker() {
+    let dir = scratch();
+    assert!(std::fs::create_dir(dir.path().join(crate::audit::queue::INIT_LOCK_FILE)).is_ok());
+    let mut called = false;
+    assert!(!store(dir.path()).transact(&mut |_| called = true));
+    assert!(!called);
+    assert!(!dir.path().join(LOCK_FILE).exists());
+    assert!(!dir.path().join(QUEUE_FILE).exists());
+    assert!(dir.remove().is_ok());
+}
+
+#[test]
+fn a_legacy_empty_lock_still_reports_a_missing_queue_once() {
+    let dir = scratch();
+    assert!(std::fs::write(dir.path().join(LOCK_FILE), []).is_ok());
+    assert_eq!(integrity_reasons(dir.path()), vec![QUEUE_MISSING]);
+    assert_eq!(integrity_reasons(dir.path()), vec![QUEUE_MISSING]);
     assert!(dir.remove().is_ok());
 }
 

@@ -33,6 +33,7 @@ import { runAssistantReply, type AssistantReplyInput } from "#lib/server/assista
 import { startInBackground } from "#lib/server/assistant-turn-lifecycle.ts"
 import { toAssistantMessage } from "#lib/server/assistant-wire.ts"
 import { describeChat } from "#lib/server/assistant-session-title.ts"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export type StartAssistantTurnInput = {
   readonly auth: AuthContext
@@ -67,6 +68,7 @@ async function enabledModelConfig(tenantId: string, model: AssistantApi.ModelRef
         eq(llmConfigTable.providerId, model.providerId),
         eq(llmConfigTable.modelId, model.modelId),
         eq(llmConfigTable.enabled, true),
+        EditionLimitState.excludingModels(await EditionLimitState.pausedModelIds(tenantId)),
       ),
     )
     .limit(1)

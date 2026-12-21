@@ -114,41 +114,88 @@ impl StoredTurnParameters {
     }
 
     pub(crate) fn seal(&self, kek: &RootKek, authed: &AuthedUser) -> Result<Sealed> {
-        let plaintext = serde_json::to_vec(self).map_err(|error| {
-            GatewayError::Internal(anyhow::anyhow!("turn parameters encode: {error}"))
-        })?;
-        crypto::seal(
-            kek,
-            authed.tenant(),
-            authed.user(),
-            crypto::aad::TURN_PARAMETERS,
-            &plaintext,
-        )
-        .map_err(GatewayError::Internal)
+        seal_metadata(self, kek, authed)
     }
 
-    pub(crate) fn open(
+    pub(crate) fn open_for_owner(
         kek: &RootKek,
-        authed: &AuthedUser,
+        tenant: crate::ids::TenantId,
+        user: crate::ids::UserId,
         ciphertext: &[u8],
         nonce: &[u8],
     ) -> Result<Self> {
-        let unavailable = || GatewayError::BadRequest(BadRequestInfo::new(CONTENT_UNAVAILABLE));
-        let nonce: [u8; 12] = nonce.try_into().map_err(|_| unavailable())?;
-        let sealed = Sealed {
-            ciphertext: ciphertext.to_vec(),
-            nonce,
-        };
-        let plaintext = crypto::open(
-            kek,
-            authed.tenant(),
-            authed.user(),
-            crypto::aad::TURN_PARAMETERS,
-            &sealed,
-        )
-        .map_err(|_| unavailable())?;
-        serde_json::from_slice(&plaintext).map_err(|_| unavailable())
+        open_metadata(kek, tenant, user, ciphertext, nonce)
     }
+}
+
+pub(crate) enum MessageTurnMetadata<'a> {
+    Replay(&'a StoredTurnParameters),
+    ReplyPersona(&'a str),
+}
+
+impl MessageTurnMetadata<'_> {
+    pub(crate) fn seal(&self, kek: &RootKek, authed: &AuthedUser) -> Result<Sealed> {
+        match self {
+            Self::Replay(parameters) => parameters.seal(kek, authed),
+            Self::ReplyPersona(name) => {
+                seal_metadata(&serde_json::json!({ "personaName": name }), kek, authed)
+            }
+        }
+    }
+}
+
+fn seal_metadata(value: &impl Serialize, kek: &RootKek, authed: &AuthedUser) -> Result<Sealed> {
+    let plaintext = serde_json::to_vec(value).map_err(|error| {
+        GatewayError::Internal(anyhow::anyhow!("turn metadata encode: {error}"))
+    })?;
+    crypto::seal(
+        kek,
+        authed.tenant(),
+        authed.user(),
+        crypto::aad::TURN_PARAMETERS,
+        &plaintext,
+    )
+    .map_err(GatewayError::Internal)
+}
+
+fn open_metadata<T: serde::de::DeserializeOwned>(
+    kek: &RootKek,
+    tenant: crate::ids::TenantId,
+    user: crate::ids::UserId,
+    ciphertext: &[u8],
+    nonce: &[u8],
+) -> Result<T> {
+    let unavailable = || GatewayError::BadRequest(BadRequestInfo::new(CONTENT_UNAVAILABLE));
+    let sealed = Sealed {
+        ciphertext: ciphertext.to_vec(),
+        nonce: nonce.try_into().map_err(|_| unavailable())?,
+    };
+    let plaintext = crypto::open(kek, tenant, user, crypto::aad::TURN_PARAMETERS, &sealed)
+        .map_err(|_| unavailable())?;
+    serde_json::from_slice(&plaintext).map_err(|_| unavailable())
+}
+
+pub(crate) fn stored_persona_name(
+    kek: &RootKek,
+    tenant: crate::ids::TenantId,
+    user: crate::ids::UserId,
+    ciphertext: &[u8],
+    nonce: &[u8],
+) -> Option<String> {
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct PersonaFields {
+        persona_id: Option<Uuid>,
+        persona_name: Option<String>,
+    }
+    let fields: PersonaFields = open_metadata(kek, tenant, user, ciphertext, nonce).ok()?;
+    if fields.persona_id.is_some() {
+        return None;
+    }
+    fields
+        .persona_name
+        .map(|name| name.trim().to_owned())
+        .filter(|name| !name.is_empty())
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -269,9 +316,13 @@ pub(crate) async fn load_turn_parameters(
     .await?;
     match row {
         None => Err(GatewayError::NotFound),
-        Some((Some(ciphertext), Some(nonce))) => {
-            StoredTurnParameters::open(kek, authed, &ciphertext, &nonce)
-        }
+        Some((Some(ciphertext), Some(nonce))) => StoredTurnParameters::open_for_owner(
+            kek,
+            authed.tenant(),
+            authed.user(),
+            &ciphertext,
+            &nonce,
+        ),
         Some(_) => Err(GatewayError::BadRequest(BadRequestInfo::new(
             PARAMETERS_UNAVAILABLE,
         ))),

@@ -39,6 +39,8 @@ fn bot_persona(raw: &Value) -> Option<Persona> {
         model: None,
         routing_rules: Vec::new(),
         permissions: Vec::new(),
+        harness: None,
+        apps: None,
     })
 }
 

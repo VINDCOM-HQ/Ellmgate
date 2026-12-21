@@ -55,7 +55,9 @@ pub fn configured(builder: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
 }
 
 pub(crate) fn http_client() -> Option<reqwest::Client> {
-    configured(crate::network_proxy::builder()).build().ok()
+    configured(crate::network_proxy::builder().ok()?)
+        .build()
+        .ok()
 }
 
 fn is_loopback_host(host: &str) -> bool {

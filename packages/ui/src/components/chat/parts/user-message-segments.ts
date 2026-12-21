@@ -12,10 +12,8 @@ const attachmentBlocks = (blocks: readonly MessageBlock[]) =>
 const agentBlocks = (blocks: readonly MessageBlock[]) =>
   blocks.filter((block): block is AgentMentionBlock & { type: "agent_mention" } => block.type === "agent_mention")
 
-export function typedText(blocks: readonly MessageBlock[]): string {
-  const typed = blocks.find((block): block is TextBlock & { type: "text" } => block.type === "text" && !block.synthetic)
-  return typed?.text ?? ""
-}
+export const typedTextBlock = (blocks: readonly MessageBlock[]) =>
+  blocks.find((block): block is TextBlock & { type: "text" } => block.type === "text" && !block.synthetic)
 
 export function viewerAttachments(blocks: readonly MessageBlock[]): AttachmentBlock[] {
   return attachmentBlocks(blocks).filter(opensInViewer)

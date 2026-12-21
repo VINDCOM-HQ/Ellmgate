@@ -14,7 +14,7 @@ function labelledFetch(label: string, calls: string[]): typeof globalThis.fetch 
 }
 
 describe("https transport routing", () => {
-  it("sends https through the secure transport and everything else natively", async () => {
+  it("sends HTTPS through the secure transport and HTTP loopback natively", async () => {
     const calls: string[] = []
     const routed = routeSecureRequests(labelledFetch("native", calls), labelledFetch("secure", calls))
     await routed("https://example.test/a")
@@ -25,6 +25,14 @@ describe("https transport routing", () => {
       "native:http://127.0.0.1:4096/b",
       "secure:https://example.test/c",
     ])
+  })
+
+  it("keeps packaged Desktop assets on the native webview transport", async () => {
+    const calls: string[] = []
+    const routed = routeSecureRequests(labelledFetch("native", calls), labelledFetch("secure", calls))
+    await routed("http://tauri.localhost/assets/fixture.json")
+    await routed("/assets/fixture.json")
+    expect(calls).toEqual(["native:http://tauri.localhost/assets/fixture.json", "native:/assets/fixture.json"])
   })
 })
 

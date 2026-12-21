@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { z } from "zod"
 import { errorBody, type ErrorBody } from "@vindcom/platform-core/http/error-body"
 import { cappedRetryAfterMs } from "@vindcom/platform-core/api/retry-policy"
@@ -240,8 +241,10 @@ export async function fetchActivationServer(
   init: RequestInit,
 ): Promise<Response> {
   try {
+    requireHttpTransport(activationServerUrl)
     return await fetch(`${activationServerUrl}${path}`, {
       ...init,
+      redirect: "error",
       headers: activationRequestHeaders(init.headers),
       signal: init.signal ?? AbortSignal.timeout(ACTIVATION_REQUEST_TIMEOUT_MS),
     })

@@ -27,6 +27,7 @@ pub(crate) fn semantic_issues(config: &ManagedConfigV2, prefix: &str) -> Vec<Iss
         command_agent_issues(config, prefix),
         effort_issues(config.effort_policy.as_ref(), prefix),
         elevated_execution_issues(config.elevated_execution.as_ref(), prefix),
+        crate::harness_rules::harness_config_issues(config, prefix),
     ]
     .into_iter()
     .flatten()
@@ -79,7 +80,11 @@ fn rule_id_issues(rules: &[PolicyRule], base: &str) -> Vec<Issue> {
         .collect()
 }
 
-fn duplicates<'a>(names: impl Iterator<Item = &'a str>, base: &str, field: &str) -> Vec<Issue> {
+pub(crate) fn duplicates<'a>(
+    names: impl Iterator<Item = &'a str>,
+    base: &str,
+    field: &str,
+) -> Vec<Issue> {
     names
         .enumerate()
         .scan(BTreeSet::new(), |seen, (index, name)| {

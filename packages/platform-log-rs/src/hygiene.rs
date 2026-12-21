@@ -4,6 +4,10 @@ use regex::{Captures, Regex};
 
 use crate::redaction::{Finding, Severity};
 
+mod pii;
+
+pub use pii::{contains_personal_data, personal_data_kinds};
+
 pub const MAX_CHUNK_BYTES: usize = 256 * 1024;
 const BOUNDARY_WINDOW_BYTES: usize = 16 * 1024;
 

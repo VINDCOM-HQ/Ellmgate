@@ -9,6 +9,8 @@ import type {
   HostToWebviewMessage,
   LicenseBlockedCode,
   PanelFailureCode,
+  PendingQuestion,
+  SessionPlanItem,
   PromptAttachment,
   SessionSummary,
   SignInMethod,
@@ -19,13 +21,25 @@ import type { z } from "zod"
 import type { zBackgroundProcess, zPolicyHold } from "@ellmgate-ai/sdk/engine-zod"
 import { renderTurnRefusal } from "@ellmgate-ai/sdk/refusal-text"
 import { shadowAiReportView, type ShadowAiReportView } from "@ellmgate-ai/sdk/device-report-view"
+import { askedInSession } from "../panel/sub-agent-request"
 import { accountSuspendedMessage } from "./account-error"
 import { connectionReasonText, panelFailureText, signInFailureText, signInNoticeText } from "./panel-failure-text"
 import { deviceKeyRefusalMessage } from "./device-key-refusal"
 import { securityNotice } from "./security-notice"
 import { budgetNoticeText, noticeOnce } from "@ellmgate-ai/sdk/budget-notice"
-import { attachmentsRefusal, omittedNotice } from "../panel/attachment-rules"
+import { acceptsModelFile } from "@ellmgate-ai/sdk/model-file-input"
+import { attachmentsRefusal, MODEL_ATTACHMENT_MESSAGE, omittedNotice } from "../panel/attachment-rules"
 import { HOLD_SEND_BLOCKED, type ExecutionStatus } from "./policy-text"
+import {
+  initialHarness,
+  reduceHarnessAction,
+  reduceHarnessFrame,
+  reduceHarnessHost,
+  resetHarness,
+  sessionHarness,
+  type HarnessAction,
+  type HarnessState,
+} from "./harness-store"
 import {
   removeBlock,
   snapshotToMessages,
@@ -54,7 +68,7 @@ export type BackgroundProcessView = z.infer<typeof zBackgroundProcess>
 
 export type PolicyHoldView = { readonly action?: z.infer<typeof zPolicyHold>["class"]; readonly pending: boolean }
 
-export interface ChatState {
+export interface ChatState extends HarnessState {
   initialised: boolean
   bootStage: BootStage
   bootProblem?: BootProblem
@@ -66,12 +80,17 @@ export interface ChatState {
   blockedReason?: LicenseBlockedCode
   user?: { email?: string; name?: string }
   messages: TranscriptMessage[]
+  transcriptView: number
   sessions: SessionSummary[]
   activeSessionId?: string
   agents: AgentSummary[]
   selectedAgent?: string
   streaming: boolean
+  liveReasoningMessageId?: string
   awaitingPermission: boolean
+  questions: PendingQuestion[]
+  plan: SessionPlanItem[]
+  questionReply?: { id: string; phase: "pending" | "retry" }
   transcriptFailed: boolean
   failedSessionId?: string
   error?: string
@@ -95,8 +114,11 @@ export interface ChatState {
 }
 
 export type Action =
-  | { kind: "host"; message: HostToWebviewMessage }
+  | { kind: "host"; message: HostToWebviewMessage; receivedAt?: number }
   | { kind: "submit" }
+  | { kind: "improve" }
+  | HarnessAction
+  | { kind: "questionReply"; questionId: string }
   | { kind: "dismissError" }
   | { kind: "removeContext"; index: number }
   | { kind: "addAttachments"; attachments: PromptAttachment[] }
@@ -111,6 +133,7 @@ export type Action =
   | { kind: "cancelStop" }
 
 export const initialState: ChatState = {
+  ...initialHarness,
   initialised: false,
   bootStage: "starting_engine",
   mode: "community",
@@ -118,10 +141,13 @@ export const initialState: ChatState = {
   licenseBlocked: false,
   licenseConfirmed: false,
   messages: [],
+  transcriptView: 0,
   sessions: [],
   agents: [],
   streaming: false,
   awaitingPermission: false,
+  questions: [],
+  plan: [],
   transcriptFailed: false,
   budgetNotices: new Set(),
   context: [],
@@ -135,12 +161,36 @@ export const initialState: ChatState = {
   updateRequired: false,
 }
 
+function switchesSession(state: ChatState, activeId: string | undefined): boolean {
+  return activeId !== undefined && activeId !== state.activeSessionId
+}
+
 export function reduce(state: ChatState, action: Action): ChatState {
   switch (action.kind) {
     case "submit":
       return state.transcriptFailed || sendBlocked(state)
         ? state
-        : { ...state, streaming: true, error: undefined, context: [], attachments: [] }
+        : {
+            ...state,
+            streaming: true,
+            liveReasoningMessageId: undefined,
+            error: undefined,
+            context: [],
+            attachments: [],
+          }
+    case "improve":
+      return reduce(state, { kind: "submit" })
+    case "decideLesson":
+    case "dismissImprovement":
+    case "toggleLessons":
+    case "askClearLessons":
+    case "cancelClearLessons":
+    case "openSubAgent":
+      return reduceHarnessAction(state, action)
+    case "questionReply":
+      return visibleQuestion(state)?.id === action.questionId
+        ? { ...state, questionReply: { id: action.questionId, phase: "pending" } }
+        : state
     case "dismissError":
       return { ...state, error: undefined, notice: undefined }
     case "removeContext":
@@ -161,6 +211,7 @@ export function reduce(state: ChatState, action: Action): ChatState {
       return {
         ...state,
         streaming: true,
+        liveReasoningMessageId: undefined,
         error: undefined,
         policyHold: state.policyHold ? { ...state.policyHold, pending: true } : undefined,
       }
@@ -173,7 +224,7 @@ export function reduce(state: ChatState, action: Action): ChatState {
     case "cancelStop":
       return { ...state, confirmingStop: undefined }
     case "host":
-      return reduceHost(state, action.message)
+      return reduceHost(state, action.message, action.receivedAt)
   }
 }
 
@@ -187,8 +238,16 @@ function forSession(state: ChatState, sessionId: string): boolean {
   return !state.activeSessionId || state.activeSessionId === sessionId
 }
 
+export function ownQuestionWaits(state: ChatState): boolean {
+  return state.questions.some((question) => question.sessionId === state.activeSessionId)
+}
+
+export function visibleQuestion(state: ChatState): PendingQuestion | undefined {
+  return state.questions.find((question) => question.sessionId === state.activeSessionId) ?? state.questions[0]
+}
+
 export function sendBlocked(state: ChatState): boolean {
-  return state.updateRequired || state.policyHold !== undefined
+  return state.updateRequired || state.policyHold !== undefined || ownQuestionWaits(state)
 }
 
 const ELEVATED_CLASS = "elevated_execution"
@@ -216,7 +275,7 @@ function opensFailureCard(state: ChatState, code: PanelFailureCode, sessionId: s
   return !(reloadingOpenSession && state.messages.length > 0)
 }
 
-function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState {
+function reduceHost(state: ChatState, message: HostToWebviewMessage, receivedAt?: number): ChatState {
   switch (message.type) {
     case "panel.initialised":
       return {
@@ -275,6 +334,9 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
         error: message.licenseBlocked ? state.error : undefined,
       }
     case "panel.operation.failed":
+      if (message.code === "improvement_unavailable") {
+        return { ...state, error: panelFailureText(message.code), streaming: false }
+      }
       return opensFailureCard(state, message.code, message.sessionId)
         ? {
             ...state,
@@ -282,6 +344,9 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
             activeSessionId: message.sessionId ?? state.activeSessionId,
             streaming: false,
             awaitingPermission: false,
+            questions: [],
+            plan: [],
+            questionReply: undefined,
             transcriptFailed: true,
             failedSessionId: message.sessionId ?? state.activeSessionId,
           }
@@ -293,7 +358,7 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
           }
     case "session.reset":
       return {
-        ...state,
+        ...resetHarness(state),
         policyHold: undefined,
         backgroundProcesses: [],
         confirmingStop: undefined,
@@ -301,12 +366,22 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
         activeSessionId: undefined,
         streaming: false,
         awaitingPermission: false,
+        questions: [],
+        plan: [],
+        questionReply: undefined,
         transcriptFailed: false,
         failedSessionId: undefined,
         error: undefined,
       }
-    case "session.list.changed":
-      return { ...state, sessions: message.sessions, activeSessionId: message.activeId ?? state.activeSessionId }
+    case "session.list.changed": {
+      const activeSessionId = message.activeId ?? state.activeSessionId
+      return {
+        ...sessionHarness(state, activeSessionId),
+        ...(activeSessionId === state.activeSessionId ? {} : { questions: [], plan: [], questionReply: undefined }),
+        sessions: message.sessions,
+        activeSessionId,
+      }
+    }
     case "device_reports.changed":
       return { ...state, deviceReport: shadowAiReportView(message.reports) }
     case "agent.list.changed":
@@ -319,17 +394,45 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
       }
     case "session.loaded":
       return {
-        ...state,
+        ...sessionHarness(state, message.activeId ?? state.activeSessionId),
         policyHold: message.activeId === state.activeSessionId ? state.policyHold : undefined,
         backgroundProcesses: message.activeId === state.activeSessionId ? state.backgroundProcesses : [],
         messages: snapshotToMessages(message.messages),
+        liveReasoningMessageId: undefined,
+        transcriptView: switchesSession(state, message.activeId) ? state.transcriptView + 1 : state.transcriptView,
         activeSessionId: message.activeId ?? state.activeSessionId,
+        ...(message.activeId === state.activeSessionId ? {} : { questions: [], plan: [], questionReply: undefined }),
         streaming: false,
         awaitingPermission: false,
         transcriptFailed: false,
         failedSessionId: undefined,
         error: undefined,
       }
+    case "session.work.loaded": {
+      if (state.activeSessionId !== message.sessionId) return state
+      const questions =
+        message.questions
+          ?.filter((question) => askedInSession(question, message.sessionId))
+          .sort((a, b) => a.id.localeCompare(b.id)) ?? state.questions
+      return {
+        ...state,
+        questions,
+        plan: message.plan ?? state.plan,
+        questionReply: questions.some((question) => question.id === state.questionReply?.id)
+          ? state.questionReply
+          : undefined,
+      }
+    }
+    case "session.question.reply.finished":
+      if (
+        state.activeSessionId !== message.sessionId ||
+        !state.questions.some((question) => question.id === message.questionId)
+      ) {
+        return state
+      }
+      return message.success
+        ? removeQuestion(state, message.questionId)
+        : { ...state, questionReply: { id: message.questionId, phase: "retry" } }
     case "context.added":
       return { ...state, context: dedupeContext([...state.context, message.context]) }
     case "attachments.added":
@@ -337,7 +440,7 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
     case "attachments.refused":
       return { ...state, error: message.message }
     case "engine.event.received":
-      return reduceFrame(state, message.frame)
+      return reduceHarnessFrame(state, message.frame, receivedAt) ?? reduceFrame(state, message.frame)
     case "policy.hold.changed": {
       if (!forSession(state, message.sessionId)) return state
       const hold = holdView(message.hold)
@@ -356,6 +459,11 @@ function reduceHost(state: ChatState, message: HostToWebviewMessage): ChatState 
       return { ...state, updateRequired: true, streaming: false }
     case "execution.changed":
       return { ...state, execution: message.execution ?? undefined }
+    case "session.agents.loaded":
+    case "lesson.decision.finished":
+    case "lessons.loaded":
+    case "trigger.results.loaded":
+      return reduceHarnessHost(state, message)
   }
 }
 
@@ -372,9 +480,17 @@ function sessionIdOf(frame: EngineFrame): string | undefined {
   return undefined
 }
 
+function asksActiveSession(state: ChatState, frame: EngineFrame): boolean {
+  if (frame.event === "question.requested") return askedInSession(frame.data.question, state.activeSessionId)
+  if (frame.event === "question.answered" || frame.event === "question.dismissed") {
+    return state.questions.some((question) => question.id === frame.data.questionId)
+  }
+  return false
+}
+
 function forActiveSession(state: ChatState, frame: EngineFrame): boolean {
   const sessionId = sessionIdOf(frame)
-  return !sessionId || !state.activeSessionId || sessionId === state.activeSessionId
+  return !sessionId || !state.activeSessionId || sessionId === state.activeSessionId || asksActiveSession(state, frame)
 }
 
 function reduceFrame(state: ChatState, frame: EngineFrame): ChatState {
@@ -386,7 +502,11 @@ function reduceFrame(state: ChatState, frame: EngineFrame): ChatState {
       return { ...state, messages: state.messages.filter((m) => m.id !== frame.data.messageId) }
     case "message.block.changed": {
       const block: WireBlock = frame.data.block
-      return followModeSwitch({ ...state, messages: upsertBlock(state.messages, block) }, block)
+      const liveReasoningMessageId =
+        state.streaming && block.type === "reasoning" && str(block.text)?.trim()
+          ? str(block.messageId)
+          : state.liveReasoningMessageId
+      return followModeSwitch({ ...state, liveReasoningMessageId, messages: upsertBlock(state.messages, block) }, block)
     }
     case "message.block.deleted": {
       const messageId = str(frame.data.messageId)
@@ -413,18 +533,36 @@ function reduceFrame(state: ChatState, frame: EngineFrame): ChatState {
       return once.show ? { ...state, budgetNotices: once.seen, notice: budgetNoticeText(frame.data) } : state
     }
     case "approval.requested":
-    case "question.requested":
       return { ...state, awaitingPermission: true }
+    case "question.requested": {
+      const question = frame.data.question
+      if (!askedInSession(question, state.activeSessionId) || state.questions.some((entry) => entry.id === question.id))
+        return state
+      return { ...state, questions: [...state.questions, question].sort((a, b) => a.id.localeCompare(b.id)) }
+    }
+    case "session.plan.changed":
+      return state.activeSessionId === frame.data.sessionId ? { ...state, plan: frame.data.items } : state
     case "session.policy_blocked": {
       const hold = holdView(frame.data.hold)
       return hold ? { ...state, policyHold: hold, streaming: false } : state
     }
     case "approval.resolved":
+      return { ...state, awaitingPermission: false }
     case "question.answered":
     case "question.dismissed":
-      return { ...state, awaitingPermission: false }
+      return state.questions.some((question) => question.id === frame.data.questionId)
+        ? removeQuestion(state, frame.data.questionId)
+        : state
     default:
       return state
+  }
+}
+
+function removeQuestion(state: ChatState, id: string): ChatState {
+  return {
+    ...state,
+    questions: state.questions.filter((question) => question.id !== id),
+    questionReply: state.questionReply?.id === id ? undefined : state.questionReply,
   }
 }
 
@@ -436,10 +574,22 @@ function followModeSwitch(state: ChatState, block: WireBlock): ChatState {
   return { ...state, selectedAgent: target }
 }
 
+export function selectedFileInput(state: ChatState) {
+  return state.agents.find((agent) => agent.name === state.selectedAgent)?.fileInput
+}
+
+export function hasUnsupportedAttachments(state: ChatState): boolean {
+  const input = selectedFileInput(state)
+  return state.attachments.some((file) => !acceptsModelFile(file.mediaType, input))
+}
+
 function withAttachments(state: ChatState, added: readonly PromptAttachment[]): ChatState {
-  const attachments = [...state.attachments, ...added]
+  const input = selectedFileInput(state)
+  const accepted = added.filter((file) => acceptsModelFile(file.mediaType, input))
+  const attachments = [...state.attachments, ...accepted]
   const refusal = attachmentsRefusal(attachments)
-  return refusal ? { ...state, error: refusal } : { ...state, attachments, error: undefined }
+  if (refusal) return { ...state, error: refusal }
+  return { ...state, attachments, error: accepted.length !== added.length ? MODEL_ATTACHMENT_MESSAGE : undefined }
 }
 
 function dedupeContext(context: ContextRef[]): ContextRef[] {

@@ -71,7 +71,8 @@ impl ProvisionOutcome {
         let refused = error.downcast_ref::<EngineError>()?;
         (refused.status != 0).then(|| Self::Failed {
             reason: refused.code.clone(),
-            message: refused.message.clone(),
+            message: crate::session_bearer::enrolment_refusal_text(refused)
+                .unwrap_or_else(|| refused.message.clone()),
         })
     }
 

@@ -392,17 +392,14 @@ test.describe("MCP governance authored in the Admin Console", () => {
       await page.goto("/mcp-servers", { waitUntil: "domcontentloaded" })
       await expect(page.getByRole("heading", { name: "MCP Servers" })).toBeVisible({ timeout: 30_000 })
 
-      const addServer = page.getByRole("button", { name: "Add Server" }).first()
-      await expect(addServer).toBeEnabled({ timeout: 30_000 })
+      const addServer = page.getByRole("link", { name: "Add Server" })
+      await expect(addServer).toHaveAttribute("href", "/mcp-servers/new")
 
-      const sheet = page.getByRole("dialog")
-      await expect(async () => {
-        if (!(await sheet.isVisible())) await addServer.click()
-        await expect(sheet).toBeVisible({ timeout: 2_000 })
-      }).toPass({ timeout: 30_000 })
-
-      await expect(sheet.locator("#mcp-type")).toHaveCount(0)
-      await expect(sheet.getByLabel("Type", { exact: true })).toHaveCount(0)
+      await addServer.click()
+      await expect(page).toHaveURL(/\/mcp-servers\/new$/)
+      await expect(page.getByLabel("Name", { exact: true })).toBeVisible()
+      await expect(page.locator("#mcp-type")).toHaveCount(0)
+      await expect(page.getByLabel("Type", { exact: true })).toHaveCount(0)
     } finally {
       await sql.end()
     }

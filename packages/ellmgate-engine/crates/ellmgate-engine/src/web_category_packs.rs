@@ -624,6 +624,7 @@ fn fetch_blocking(managed: &Path, sha256: &str) -> Option<VerifiedPack> {
                 .map_err(|error| error.to_string())?;
             runtime.block_on(async {
                 let client = crate::network_proxy::builder()
+                    .map_err(|error| error.to_string())?
                     .build()
                     .map_err(|error| error.to_string())?;
                 fetch_and_store(&client, &source, &managed, &sha).await

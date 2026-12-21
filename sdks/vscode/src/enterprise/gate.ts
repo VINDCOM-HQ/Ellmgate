@@ -13,6 +13,8 @@ import { handleReauthentication } from "../panel/session-expiry"
 import { refreshEndReason } from "../panel/agent-auth-runtime"
 
 import { EllmgateAuthProvider } from "./auth-provider"
+import { extensionLog } from "./extension-log"
+import { processSessionVault, removeLegacySavedSession } from "./session-vault"
 import { ReleasePolicy, type LaunchSetting } from "./release-policy"
 import { SignInConfig } from "./sign-in-config"
 import { SignInFailure } from "./sign-in-failure"
@@ -107,17 +109,16 @@ export async function initialize(context: vscode.ExtensionContext, options: Gate
   _signedInSubject = null
   _authConfig = null
   releaseAuthProvider(context)
+  await removeLegacySavedSession(context, (step, error) =>
+    extensionLog().warn("legacy saved session removal failed", { step, errorName: SignInFailure.logLabel(error) }),
+  )
 
   const config = await readConfig(options)
   if (!config.ok) return { kind: "unconfigured", failure: config.failure }
 
   _authConfig = config.value
-  _authProvider = new EllmgateAuthProvider(context, config.value, options.build, (tokens) =>
-    acceptAccountsSignIn(tokens),
-  )
+  _authProvider = new EllmgateAuthProvider(config.value, options.build, (tokens) => acceptAccountsSignIn(tokens))
   context.subscriptions.push(_authProvider)
-
-  await _authProvider.clearIfPreviousLaunch()
 
   const tokens = await resolveTokens()
   if (!tokens) {
@@ -222,12 +223,21 @@ export function applyProvisionVerdict(verdict: EngineProvision.Verdict): void {
 
 export async function endSession(): Promise<void> {
   ClientAudit.record("logout", "signed_out")
+  await releaseSession()
+}
+
+export async function releaseSession(): Promise<void> {
   if (_refreshTimer) {
     clearTimeout(_refreshTimer)
     _refreshTimer = null
   }
-  await _authProvider?.clearStoredTokens().catch(() => undefined)
   _currentBearerToken = ""
+  const provider = _authProvider
+  if (!provider) {
+    processSessionVault.forget()
+    return
+  }
+  await provider.endSession().catch(() => processSessionVault.forget())
 }
 
 export async function requireReauthentication(
@@ -242,8 +252,8 @@ export async function requireReauthentication(
     dropBearer: () => {
       _currentBearerToken = ""
     },
-    clearStoredTokens: async () => {
-      await _authProvider?.clearStoredTokens()
+    forgetSession: async () => {
+      _authProvider?.forgetSession()
     },
     requireFreshSignIn: () => _authProvider?.requireFreshSignIn(),
     askToSignIn: () => _onReauthRequired.fire(),
@@ -291,7 +301,7 @@ export type RuntimeHandOff = { readonly bearer: string; readonly authenticatedAt
 
 export async function getRuntimeHandOff(): Promise<RuntimeHandOff | undefined> {
   if (!_authProvider) return undefined
-  const tokens = await _authProvider.readStoredTokens()
+  const tokens = _authProvider.currentTokens()
   if (!tokens) return undefined
   const authenticatedAt = tokens.idToken
     ? Reauthentication.authenticatedAtOf(parseJwtClaims(tokens.idToken))
@@ -319,7 +329,7 @@ async function readConfig(options: GateOptions): Promise<ConfigRead> {
 async function resolveTokens(): Promise<TokenSet | null> {
   if (!_authProvider) return null
 
-  const cached = await _authProvider.readStoredTokens()
+  const cached = _authProvider.currentTokens()
 
   if (cached) {
     if (_authProvider.needsRefresh(cached)) {
@@ -342,7 +352,7 @@ async function doRefreshAndSchedule(): Promise<void> {
   if (!_authProvider || !_authConfig) return
 
   try {
-    const tokens = await _authProvider.readStoredTokens()
+    const tokens = _authProvider.currentTokens()
     if (!tokens) {
       _onReauthRequired.fire()
       return
@@ -357,7 +367,7 @@ async function doRefreshAndSchedule(): Promise<void> {
     const refreshed = await _authProvider.refreshTokens(tokens)
     const merged: TokenSet = { ...refreshed, idToken: refreshed.idToken ?? tokens.idToken }
 
-    await _authProvider.writeTokens(merged)
+    if (!_authProvider.replaceTokens(tokens, merged)) return
 
     const newBearer = bearerFor(merged)
     _currentBearerToken = newBearer

@@ -15,7 +15,7 @@ const { default: AgentDetailPage } = await import("../../../routes/agents/[id]/+
 
 const DEVICE = "d1000000-0000-4000-8000-000000000001"
 const USER = "b1000000-0000-4000-8000-000000000001"
-const SHORTCUT = `/elevated-execution?device=${DEVICE}&amp;person=${USER}`
+const SHORTCUT = `/elevated-execution/new?device=${DEVICE}&amp;person=${USER}`
 
 const row: FleetAgentRow = {
   id: "a1000000-0000-4000-8000-000000000001",

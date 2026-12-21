@@ -28,6 +28,14 @@
   --webui-input-bg: var(--card);
   --webui-input-hover: var(--raised-hover);
   --webui-button-primary: var(--primary);
+  --webui-frame: var(--ellmgate-sidebar);
+  --webui-frame-text: #d8e4ef;
+  --webui-frame-muted: #9cafc4;
+  --webui-frame-border: rgb(214 229 241 / 0.12);
+  --webui-frame-hover: rgb(226 236 246 / 0.06);
+  --webui-frame-active: rgb(226 236 246 / 0.10);
+  --webui-frame-accent: var(--ellmgate-primary);
+  --webui-edge-line: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ellmgate-accent) 45%, transparent) 30%, color-mix(in srgb, var(--ellmgate-primary) 40%, transparent) 70%, transparent);
 }
 
 html[data-webui-theme="dim"] {
@@ -77,10 +85,10 @@ html[data-webui-theme="light"] {
 
   --webui-font-size-code: 14px;
 
-  --webui-chat-content-max-width: 64rem;
-  --webui-assistant-message-max-width: 64rem;
+  --webui-chat-content-max-width: 53rem;
+  --webui-assistant-message-max-width: 53rem;
   --webui-user-message-collapsed-height: 5rem;
-  --webui-chat-thread-top-inset: 5rem;
+  --webui-chat-thread-top-inset: 1.5rem;
 
   --webui-scroll-size: 0.375rem;
   --webui-scroll-thumb: color-mix(in srgb, var(--subtle-foreground) 55%, var(--foreground));
@@ -137,21 +145,21 @@ html[data-webui-theme="dark"] {
   --webui-portal-surface-border: rgba(148, 163, 184, 0.16);
   --webui-portal-surface-text: rgba(226, 232, 240, 0.95);
 
-  --webui-user-msg-bg: #111827;
+  --webui-user-msg-bg: #1b2b3b;
   --webui-user-bubble-radius: 18px;
-  --webui-composer-bg: #111827;
-  --webui-composer-radius: 28px;
+  --webui-composer-bg: var(--ellmgate-surface);
+  --webui-composer-radius: 1rem;
   --webui-composer-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(148 163 184 / 0.08);
 
   --background: #111827;
   --webui-surface-strong: #0c1220;
-  --card: #080c14;
+  --card: #0d1726;
 
   --foreground: rgba(226, 232, 240, 0.95);
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --muted-foreground: rgba(226, 232, 240, 0.66);
-  --subtle-foreground: rgba(226, 232, 240, 0.45);
+  --subtle-foreground: #93a5b9;
 
   --border: rgba(148, 163, 184, 0.12);
   --border-strong: rgba(148, 163, 184, 0.17);
@@ -199,10 +207,13 @@ html[data-webui-theme="dark"] {
 html[data-webui-theme="dim"] {
   color-scheme: dark;
 
+  --webui-frame: #191b1b;
+  --webui-frame-text: #e0e1dd;
+  --webui-frame-muted: #abaea7;
   --webui-user-msg-bg: #2a2a29;
   --webui-user-bubble-radius: 18px;
   --webui-composer-bg: #2a2a29;
-  --webui-composer-radius: 28px;
+  --webui-composer-radius: 1rem;
   --webui-composer-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 0 0 1px rgb(245 245 244 / 0.06);
 
   --background: #1f1f1e;
@@ -213,7 +224,7 @@ html[data-webui-theme="dim"] {
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --muted-foreground: rgba(245, 245, 244, 0.66);
-  --subtle-foreground: rgba(245, 245, 244, 0.46);
+  --subtle-foreground: #aaa9a5;
 
   --border: rgba(245, 245, 244, 0.1);
   --border-strong: rgba(245, 245, 244, 0.14);
@@ -260,23 +271,30 @@ html[data-webui-theme="dim"] {
 
 html[data-webui-theme="light"] {
   color-scheme: light;
+  --webui-frame: color-mix(in srgb, var(--ellmgate-sidebar) 11%, var(--ellmgate-background));
+  --webui-frame-text: #233649;
+  --webui-frame-muted: #4b6072;
+  --webui-frame-border: rgb(7 17 31 / 0.13);
+  --webui-frame-hover: rgb(7 17 31 / 0.05);
+  --webui-frame-active: color-mix(in srgb, var(--ellmgate-primary) 14%, transparent);
+  --webui-frame-accent: #08674e;
 
-  --webui-user-msg-bg: #e9e9e6;
+  --webui-user-msg-bg: #e4edf1;
   --webui-user-bubble-radius: 18px;
   --webui-composer-bg: #ffffff;
-  --webui-composer-radius: 28px;
+  --webui-composer-radius: 1rem;
   --webui-composer-shadow:
     0 8px 24px rgb(15 23 42 / 0.08), 0 2px 8px rgb(15 23 42 / 0.06), 0 0 0 1px rgb(15 23 42 / 0.05);
 
-  --background: #fbfbfa;
-  --webui-surface-strong: #e6e6e2;
-  --card: #eeeeeb;
+  --background: var(--ellmgate-background);
+  --webui-surface-strong: #e2e9ef;
+  --card: color-mix(in srgb, var(--ellmgate-background) 48%, var(--ellmgate-surface));
 
   --foreground: #1e293b;
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --muted-foreground: #475569;
-  --subtle-foreground: rgba(71, 85, 105, 0.75);
+  --subtle-foreground: #536477;
 
   --border: rgba(15, 23, 42, 0.12);
   --border-strong: rgba(15, 23, 42, 0.18);
@@ -497,6 +515,22 @@ html[data-webui-theme="light"] {
   background: var(--webui-input-hover);
 }
 
+.webui-chat-theme .webui-composer-agent-badge {
+  --agent-dot-size: 0.4375rem;
+  --webui-agent-badge-cutout: var(--webui-composer-bg);
+
+  position: absolute;
+  right: -0.125rem;
+  bottom: -0.0625rem;
+  box-shadow:
+    0 0 0 1.5px var(--webui-agent-badge-cutout),
+    inset 0 0 0 1px color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+
+.webui-chat-theme .webui-composer-pill:hover .webui-composer-agent-badge {
+  --webui-agent-badge-cutout: var(--webui-input-hover);
+}
+
 .webui-chat-theme .webui-composer-pill--static {
   cursor: default;
 }
@@ -520,23 +554,14 @@ html[data-webui-theme="light"] {
 }
 
 .webui-chat-composer-context-indicators {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  z-index: 40;
-  pointer-events: none;
+  flex: none;
+  margin-inline-start: auto;
 }
 
 .webui-chat-composer-context-indicators__cluster {
-  pointer-events: auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--webui-composer-bg);
-  padding: 0.3rem 0.45rem;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  gap: 0.25rem;
 }
 
 .webui-chat-composer-context-indicators__cluster:empty {
@@ -547,10 +572,25 @@ html[data-webui-theme="light"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
+  min-width: 1.75rem;
   height: 1.75rem;
   border-radius: 9999px;
   color: var(--link);
+}
+
+.webui-chat-composer-context-indicators__icon:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.webui-setting-caption {
+  max-width: min(12rem, 23vw);
+  margin-inline-start: 0.375rem;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .webui-subagent-composer-stack {
@@ -736,6 +776,13 @@ html[data-webui-theme="dim"] .webui-composer-pill .webui-composer-dropdown-trigg
 html[data-webui-theme="light"] .webui-composer-pill .webui-composer-select,
 html[data-webui-theme="light"] .webui-composer-pill .webui-composer-dropdown-trigger {
   color-scheme: light;
+  --webui-frame: color-mix(in srgb, var(--ellmgate-sidebar) 11%, var(--ellmgate-background));
+  --webui-frame-text: #233649;
+  --webui-frame-muted: #4b6072;
+  --webui-frame-border: rgb(7 17 31 / 0.13);
+  --webui-frame-hover: rgb(7 17 31 / 0.05);
+  --webui-frame-active: color-mix(in srgb, var(--ellmgate-primary) 14%, transparent);
+  --webui-frame-accent: #08674e;
 }
 
 .webui-chat-theme .webui-composer-pill .webui-composer-select:focus,
@@ -891,65 +938,155 @@ html[data-webui-theme="light"] .webui-composer-pill .webui-composer-dropdown-tri
   background: var(--webui-hover-subtle);
 }
 
-.webui-chat-theme .webui-chat-hero {
+.webui-workspace-bar {
   position: relative;
-  isolation: isolate;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.375rem clamp(1rem, 3vw, 2.25rem);
+  border-bottom: 1px solid var(--webui-frame-border);
+  background: color-mix(in srgb, var(--card) 84%, var(--webui-frame));
 }
 
-.webui-chat-theme .webui-chat-hero > :not(.webui-hero-backdrop) {
-  position: relative;
-  z-index: 1;
-}
-
-.webui-hero-backdrop {
+.webui-workspace-bar::after {
+  content: "";
   position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: var(--webui-edge-line);
   pointer-events: none;
 }
 
-.webui-hero-backdrop__grid {
-  position: absolute;
-  inset: 0;
-  display: block;
+.webui-workspace-title,
+.webui-reading-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  font-family: var(--ellmgate-font-display);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.webui-workspace-title svg {
+  color: var(--webui-frame-muted);
+}
+
+.webui-workspace-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.webui-mobile-nav-trigger {
+  display: none;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  color: var(--foreground);
+}
+
+.webui-mobile-nav-trigger:hover,
+.webui-reading-back:hover {
+  background: var(--webui-frame-hover);
+}
+
+.webui-mobile-nav-trigger:focus-visible,
+.webui-reading-back:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.webui-chat-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+  background: var(--background);
+}
+
+.webui-welcome {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
   width: 100%;
-  height: 100%;
+  max-width: 48rem;
+  margin: auto;
+  padding-bottom: 1.5rem;
 }
 
-html[data-webui-theme="light"] .webui-hero-backdrop__grid {
-  opacity: 0.85;
-  mix-blend-mode: multiply;
+.webui-reading-heading h1 {
+  margin: 0;
+  font-family: var(--ellmgate-font-display);
+  font-weight: 600;
+  font-size: clamp(1.75rem, 3vw, 2.625rem);
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
-.webui-hero-backdrop__orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
+.webui-thread-composer {
+  padding: 0.375rem 1rem max(0.75rem, env(safe-area-inset-bottom));
 }
 
-.webui-hero-backdrop__orb--primary {
-  width: 500px;
-  height: 500px;
-  top: -120px;
-  right: -100px;
-  background: color-mix(in srgb, var(--webui-brand-primary) 12%, transparent);
+.webui-reading-back {
+  min-height: 2.75rem;
+  padding-inline: 0.625rem;
+  border-radius: 0.5rem;
 }
 
-.webui-hero-backdrop__orb--secondary {
-  width: 400px;
-  height: 400px;
-  bottom: -80px;
-  left: -60px;
-  background: color-mix(in srgb, var(--webui-brand-accent) 10%, transparent);
+.webui-reading-heading {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1.5rem;
 }
 
-html[data-webui-theme="light"] .webui-hero-backdrop__orb--primary {
-  background: color-mix(in srgb, #0f766e 10%, transparent);
+.webui-reading-heading h1 {
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
 }
 
-html[data-webui-theme="light"] .webui-hero-backdrop__orb--secondary {
-  background: color-mix(in srgb, #64748b 8%, transparent);
+@media (max-width: 767px) {
+  .webui-workspace-bar {
+    min-height: 3.25rem;
+    padding-inline: 0.5rem 0.875rem;
+    gap: 0.375rem;
+  }
+
+  .webui-mobile-nav-trigger {
+    display: grid;
+  }
+
+  .webui-workspace-title svg {
+    display: none;
+  }
+
+  .webui-thread-composer {
+    padding-inline: 0.625rem;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .webui-chat-hero {
+    padding-block: 0.625rem;
+  }
+
+  .webui-welcome {
+    gap: 0.625rem;
+    padding-bottom: 0;
+  }
 }
 
 .webui-route-pending {

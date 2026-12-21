@@ -388,10 +388,15 @@ pub(crate) fn primary_attempt_failed(
     match buffered {
         Ok(outcome)
             if outcome.error_detail.as_deref()
-                == Some(super::streaming::ACCOUNTING_FAILURE_MESSAGE) =>
+                == Some(super::streaming::ACCOUNTING_FAILURE_MESSAGE)
+                || outcome.refusal_class.as_deref()
+                    == Some(gateway_core::error::TOOL_NOT_ALLOWED_CODE) =>
         {
             false
         }
+        Err(crate::error::GatewayError::Forbidden(
+            crate::error::ForbiddenReason::ToolNotAllowed,
+        )) => false,
         Err(_) => true,
         Ok(outcome) if outcome.errored => true,
         Ok(outcome)

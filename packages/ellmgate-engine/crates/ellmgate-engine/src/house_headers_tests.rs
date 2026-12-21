@@ -116,7 +116,10 @@ fn every_outbound_house_call_in_the_engine_carries_the_house_headers() {
         let source = std::fs::read_to_string(&path).expect("source");
         let code = production_part(&source);
         let sends = code.contains(".send()") || code.contains(".execute(");
-        if sends && !code.contains("house_headers::house(") {
+        if sends
+            && !code.contains("house_headers::house(")
+            && !code.contains("gateway_device::request(")
+        {
             missing.push(relative);
         }
     }

@@ -4,6 +4,7 @@ import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 hydratePackageDotenvFromDisk(join(import.meta.dir, ".."))
 
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import { drizzle } from "drizzle-orm/postgres-js"
 import { eq, or, sql } from "drizzle-orm"
 import { Encryption } from "@vindcom/platform-core/security/encryption"
@@ -16,7 +17,7 @@ import {
   llmConfigTable,
   agentPersonaTable,
 } from "../src/schema"
-import { EnterpriseAgents } from "@vindcom/platform-core/agents/enterprise-agents"
+import { BuiltInPersonaSeeds } from "../src/lib/server/built-in-persona-seeds"
 import { BUILT_IN_ROLES, GLOBAL_ADMINISTRATOR } from "../src/lib/built-in-roles"
 import { defaultPolicyRows } from "../src/lib/server/default-policies"
 
@@ -82,7 +83,7 @@ if (!SEED_USER_OID) {
   process.exit(1)
 }
 
-const client = postgres(DATABASE_URL, { max: 1 })
+const client = postgres(DATABASE_URL, { max: 1, ...postgresTlsOptions(DATABASE_URL) })
 const db = drizzle(client, {
   schema: {
     tenantTable,
@@ -181,7 +182,6 @@ async function seed() {
     tenantId: tenant!.id,
     name: role.name,
     applicability: role.applicability,
-    entraGroupIds: [] as string[],
     permissions: { ...role.permissions },
     isSystem: true,
   }))
@@ -214,102 +214,7 @@ async function seed() {
   }
 
   writeLine("5. Creating agent personas...")
-  const orchestrator = EnterpriseAgents.getOrchestratorAgent()
-  const personaData = [
-    {
-      tenantId: tenant!.id,
-      name: orchestrator.name,
-      description: orchestrator.description,
-      mode: orchestrator.mode,
-      prompt: orchestrator.prompt,
-      color: orchestrator.color ?? "#4A90D9",
-      hidden: false,
-      permission: orchestrator.permission,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "security-review",
-      description: "Security analysis of code changes. Read-only, identifies OWASP Top 10 vulnerabilities.",
-      mode: "subagent",
-      prompt:
-        "You are the security review agent. Analyze code for security vulnerabilities including OWASP Top 10, injection attacks, authentication issues, and data exposure. You are read-only and cannot modify files.",
-      color: "#E74C3C",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        bash: "deny",
-        edit: "deny",
-        write: "deny",
-      } as Record<string, string | Record<string, string>>,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "code-review",
-      description: "Code quality review. Read-only, identifies bugs, patterns, and improvement opportunities.",
-      mode: "subagent",
-      prompt:
-        "You are the code review agent. Analyze code for quality issues, bugs, anti-patterns, and improvement opportunities. You are read-only and cannot modify files.",
-      color: "#3498DB",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        bash: "deny",
-        edit: "deny",
-        write: "deny",
-      } as Record<string, string | Record<string, string>>,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "documentation",
-      description: "Documentation updates. Can only write to *.md files.",
-      mode: "subagent",
-      prompt:
-        "You are the documentation agent. Write and update documentation files. You can only modify Markdown (.md) files.",
-      color: "#2ECC71",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        edit: { "*.md": "allow", "*": "deny" },
-        write: { "*.md": "allow", "*": "deny" },
-      } as Record<string, string | Record<string, string>>,
-      enabled: true,
-    },
-    {
-      tenantId: tenant!.id,
-      name: "test-writer",
-      description: "Test generation. Can only write to *.test.* and *.spec.* files.",
-      mode: "subagent",
-      prompt:
-        "You are the test writer agent. Generate comprehensive tests for the codebase. You can only modify test files (*.test.* and *.spec.*).",
-      color: "#9B59B6",
-      hidden: false,
-      permission: {
-        "*": "deny",
-        grep: "allow",
-        glob: "allow",
-        list: "allow",
-        read: "allow",
-        edit: { "*.test.*": "allow", "*.spec.*": "allow", "*": "deny" },
-        write: { "*.test.*": "allow", "*.spec.*": "allow", "*": "deny" },
-      } as Record<string, string | Record<string, string>>,
-      enabled: true,
-    },
-  ]
+  const personaData = BuiltInPersonaSeeds.seeds(tenant!.id)
   const personas = await db.insert(agentPersonaTable).values(personaData).returning()
   for (const persona of personas) {
     writeLine(`   Persona: ${persona.name} (mode: ${persona.mode}, enabled: ${persona.enabled})`)

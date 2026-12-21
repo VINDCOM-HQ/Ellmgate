@@ -34,7 +34,7 @@ const fake = createFakeDb({
   ],
 })
 
-mock.module("#db", () => ({ db: fake.db }))
+mock.module("#db", () => ({ db: fake.db, withTenantDbTransaction: fake.withTenantDbTransaction }))
 import * as actualAuth from "#lib/server/auth.ts"
 mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,

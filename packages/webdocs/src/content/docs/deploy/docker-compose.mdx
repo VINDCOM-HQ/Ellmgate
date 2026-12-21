@@ -3,7 +3,7 @@ title: "Install with Docker Compose"
 description: "Install the Admin Console, gateway, PostgreSQL, Redis and the search index with Docker Compose, create the first owner with the one-time setup code, and connect the gateway."
 ---
 
-This is the supported way to install Ellmgate: one host, the repository's `docker-compose.yml`, and a reverse proxy in front for TLS. Podman works the same way with `podman compose`. Check [Requirements](/deploy/requirements) first.
+Install Ellmgate on one host with the repository's `docker-compose.yml` and HTTPS for all client-facing origins. Use a reverse proxy, or terminate TLS at the Gateway with the direct TLS example below. Check [Requirements](/deploy/requirements) first.
 
 ---
 
@@ -59,18 +59,18 @@ Compose refuses to start while a required value is empty, even for a service who
    GATEWAY_URL=https://gateway.example.com
    ```
 
-   `GATEWAY_URL` is REQUIRED: Compose refuses to start the console without it, and the console itself refuses to start unless it is an `http` or `https` origin with no credentials, path, query or fragment. It is the URL users' devices use to reach the gateway. Internal DNS is fine; it need not be internet-facing. Behind a TLS proxy it is the proxy's `https` address. The console sends it to every client in its signed configuration, calls the gateway on it, and registers MCP OAuth callbacks as `<GATEWAY_URL>/mcp/oauth/callback`. Compose passes it only to the console; the gateway has no public URL setting.
+   `GATEWAY_URL` is required. In production it must be an HTTPS origin with no credentials, path, query, or fragment. Use the address clients can reach, including an internal DNS name for a private deployment. The Console sends that origin in signed managed configuration, uses it for its Gateway calls, and registers MCP OAuth callbacks at `<GATEWAY_URL>/mcp/oauth/callback`.
 
    There is no activation setting to fill in. The console always uses the VINDCOM activation service at `https://activation.ellmgate.ai`; it needs outbound HTTPS to that host, as described in [Networking](/deploy/networking).
 
    Behind a reverse proxy, also set `ADDRESS_HEADER`, `XFF_DEPTH` (default `1`), `PROTOCOL_HEADER` and `HOST_HEADER`, as described in [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls). List any WebUI origin in `ADDITIONAL_CORS_ORIGINS`. Compose passes all of these to the console.
 
-5. Keep `SECURE_COOKIES=true`, `ADMIN_REDIS_URL=rediss://redis:6380` and `REQUIRE_REDIS_TLS=true`. Set `SECURE_COOKIES=false` only for a local trial over plain HTTP.
+5. Keep `SECURE_COOKIES=true`, `ADMIN_REDIS_URL=rediss://redis:6380` and `REQUIRE_REDIS_TLS=true`. Production requires native TLS even behind an HTTPS proxy; cookie settings cannot enable plaintext transport.
 6. Keep PostgreSQL and Redis off the network. Their host ports exist for local development; bind them to loopback:
 
    ```bash
    POSTGRES_HOST_PORT=127.0.0.1:5432
-   REDIS_HOST_PORT=127.0.0.1:6379
+   REDIS_HOST_PORT=6380
    ```
 
    If the reverse proxy runs on the same host, bind the console and gateway the same way (`ADMIN_CONSOLE_PORT=127.0.0.1:3000`, `GATEWAY_PORT=127.0.0.1:8787`).
@@ -189,7 +189,7 @@ The gateway accepts tokens only from issuers the console publishes, in a documen
 5. Check it is ready. From the host:
 
    ```bash
-   curl -fsS http://127.0.0.1:8787/ready
+   curl --cacert /path/to/gateway-ca.pem -fsS https://gateway.example.com/ready
    ```
 
    `{"status":"ok"}` means the database, token trust and revocation feed are loaded. A `503` names the failing `dependency`; see [Troubleshooting](/deploy/troubleshooting).
@@ -206,7 +206,43 @@ Docker Compose reads `docker-compose.override.yml` automatically. Use it for any
 
 ## 8. Put It Behind the Reverse Proxy
 
-Terminate TLS for `console.example.com` and `gateway.example.com` in your reverse proxy and forward to ports 3000 and 8787. [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls) has the headers, timeouts and an example configuration.
+### Caddy reverse proxy example
+
+Set `ELLMGATE_CONSOLE_HOST`, `ELLMGATE_GATEWAY_HOST`, and `ELLMGATE_WEBUI_HOST` to DNS names that resolve to the deployment. Use only hostnames in these variables. Keep `GATEWAY_URL` set in `.env` for base file validation. Caddy obtains and renews public certificates for the three names using TLS-ALPN validation when DNS and inbound port 443 meet its ACME requirements. HTTP redirects and HTTP-01 challenges are disabled; port 80 is not published. Its persistent data volume contains private keys and should be protected as secret material.
+
+The example publishes only Caddy's ports. It uses a dedicated network with fixed proxy and service addresses for forwarding and internal route restrictions. If that subnet overlaps your network, update the subnet, address range, service addresses, Gateway trusted proxy CIDR, and Caddy access rules together.
+
+The base Compose stack requires TLS for application, storage, search and metrics connections. Add the Caddy overlay when using Caddy ingress; its upstream connections are verified HTTPS. The upstream TLS and search TLS overlays remain compatible. Place the public part of the private CA in the PEM bundle at `HOST_CADDY_UPSTREAM_CA_FILE`. Set these host paths for the service certificates and keys.
+
+| Setting                         | Expected identity and files                                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST_CONSOLE_UPSTREAM_TLS_DIR` | DNS name `admin-console`, files `chain.pem` and `key.pem`                                                                                    |
+| `HOST_GATEWAY_UPSTREAM_TLS_DIR` | DNS name `gateway`, files `chain.pem` and `key.pem`                                                                                          |
+| `HOST_WEBUI_UPSTREAM_TLS_DIR`   | DNS name `webui`, files `chain.pem` and `key.pem`                                                                                            |
+| `HOST_SEARXNG_UPSTREAM_TLS_DIR` | DNS name `searxng`, files `chain.pem` and an unencrypted PKCS#8 `key.pem` readable by SearXNG's container user                               |
+| `HOST_POSTGRES_TLS_DIR`         | DNS name `postgres`, files `chain.pem` and `key.pem` readable by the PostgreSQL container user, with the private key restricted to that user |
+| `HOST_POSTGRES_TLS_CA_FILE`     | PEM bundle for PostgreSQL verification by the Console and Gateway                                                                            |
+| `HOST_GATEWAY_METRICS_TLS_DIR`  | DNS name used by the metrics scraper, files `chain.pem` and `key.pem`                                                                        |
+
+Keep the CA signing keys offline. Give each service access to its own private key and give the scraper the designated metrics CA. The metrics listener stays on loopback by default. When configuring a remote scraper, keep the listener restricted to the collector network and leave its port unpublished.
+
+The TLS overlays disable the Gateway's plaintext Console and OIDC opt-ins. The upstream TLS overlay also disables plaintext model-provider URLs, including any local providers used with that deployment. The base Compose configuration remains secure in development. Plaintext host-run source processes require `ELLMGATE_ENV=development`; Rust also requires a debug build, and `NODE_ENV=production` vetoes this exception.
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.caddy.yml -f docker-compose.caddy-upstream-tls.yml -f docker-compose.caddy-search-tls.yml --profile all up -d --build
+```
+
+For release images, add `-f docker-compose.release.yml` before the Caddy overlays and use `--no-build` with the immutable Console and Gateway references set. Use Docker Compose 2.24.4 or newer for overlay port handling. Caddy always verifies its TLS upstreams. Redis accepts only TLS in the base configuration. The Console's `REDIS_TLS_CA_FILE` restricts its Redis connections to the mounted deployment CA bundle, including startup and subscriptions. The Gateway configures the same bundle for its Redis connections. Validate the deployed DNS names, certificate chains and transport settings for every service your deployment enables.
+
+### Direct Gateway TLS example
+
+Set the Gateway certificate paths and health check name described in [Reverse Proxy and TLS](/deploy/reverse-proxy-and-tls#gateway-terminating-tls-itself), then run:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.gateway-tls.yml --profile gateway up -d --build
+```
+
+For release images, add the release overlay and use `--no-build` as above. The Gateway host port defaults to loopback. Set `GATEWAY_PORT` to the intended address and port if other machines will connect directly, and restrict that listener to the networks that need it. Use an HTTPS proxy for the Admin Console and, if enabled, WebUI. Apply either the direct Gateway ingress overlay or the Caddy ingress overlay. The direct Gateway example configures the public listener. For production with direct Gateway TLS, also require verified TLS for the Console, PostgreSQL, Redis, search, monitoring, and any additional service connections you enable.
 
 ---
 
@@ -215,6 +251,30 @@ Terminate TLS for `console.example.com` and `gateway.example.com` in your revers
 1. Add a provider and models on **Configuration → AI → Models**. Provider keys stay on the server. See [Models](/admin-console/models).
 2. Create roles and policies. See [Users and Roles](/admin-console/users-and-roles) and [Policies](/admin-console/policies).
 3. Enrol devices with a token or through MDM. See [Device Enrolment](/admin-console/device-enrollment).
+
+---
+
+## Search Index (SearXNG)
+
+AI web search needs the search index, a SearXNG service that runs alongside the gateway and the Admin Console. The gateway is its only client. Without it, web search does not work: agents are told search is unavailable, and the web search policy has no searches to filter. Page fetches do not use it and keep working.
+
+The `gateway` profile starts it as the `searxng` service, and the gateway waits for it to be healthy. To run it:
+
+1. Keep `docker/searxng/settings.yml` from the checkout. To change engines or add `outgoing.proxies`, point `SEARXNG_SETTINGS_FILE` at your own copy.
+2. Put SearXNG's TLS files in `HOST_SEARXNG_UPSTREAM_TLS_DIR` (`./certs/searxng` by default): `chain.pem` for the DNS name `searxng`, and an unencrypted PKCS#8 `key.pem` readable by uid 977. The gateway checks them against the CA in `HOST_CADDY_UPSTREAM_CA_FILE`.
+3. Leave `GATEWAY_WEB_SEARCH_URL` unset in `.env`. Compose then uses `https://searxng:8080`. Set it only if you run SearXNG somewhere else; outside development it must be an `https://` address the gateway can reach.
+4. Start or restart the stack with `docker compose --profile gateway up -d`.
+
+To check it, open **Configuration → Integrations → Web Search** in the Admin Console. The status at the top of the page reads **Web search is working.** when the gateway can reach the index. Otherwise it says what is wrong:
+
+| Status shown                                                       | What to do                                                                                                                                                                          |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web search will not work until the search service is deployed.** | The gateway has no `GATEWAY_WEB_SEARCH_URL`. Follow the steps above.                                                                                                                |
+| **Web search is not working.**                                     | The gateway cannot reach the index, or no search engine is answering. Check `docker compose ps searxng`, `docker compose logs searxng`, the TLS files and `GATEWAY_WEB_SEARCH_URL`. |
+| **Web search is working with fewer sources.**                      | Some search engines stopped answering, often because they are throttling your address. See [Troubleshooting](/deploy/troubleshooting).                                              |
+| **Web search status is unknown.**                                  | The console could not ask the gateway. Check `GATEWAY_URL` and `CONSOLE_TO_GATEWAY_TOKEN` on the console, and that the gateway is running.                                          |
+
+The check runs on the gateway: it reads the index's configuration and never runs a real search. See [Web Search Policy](/admin-console/web-search-policy#search-service-status) for the full list of statuses.
 
 ---
 
@@ -231,7 +291,7 @@ VITE_ELLMGATE_ADMIN_CONSOLE_URL=https://console.example.com
 docker compose --profile webui up -d
 ```
 
-The image reads these when the container starts, so one image serves any deployment. The container refuses to start without `VITE_ELLMGATE_GATEWAY_URL`, or if an address is not `https` (loopback `http` is allowed). It serves on port 8080 (published as `WEBUI_PORT`, 4455 by default) with a strict Content Security Policy, a read-only root filesystem and no shell. Then allow the WebUI's origin on both services in `.env`, and run `docker compose --profile gateway up -d` again:
+The image reads these when the container starts, so one image serves any deployment. The container refuses to start without `VITE_ELLMGATE_GATEWAY_URL`, or if an address is not `https`. Production loopback HTTP is refused. It serves on port 8080 (published as `WEBUI_PORT`, 4455 by default) with a strict Content Security Policy, a read-only root filesystem and no shell. Then allow the WebUI's origin on both services in `.env`, and run `docker compose --profile gateway up -d` again:
 
 ```bash
 ADDITIONAL_CORS_ORIGINS=https://chat.example.com

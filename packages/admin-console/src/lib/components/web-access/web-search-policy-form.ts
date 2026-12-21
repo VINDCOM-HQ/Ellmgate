@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { errorMessageOf } from "@vindcom/platform-core/http/error-body"
 
 export interface WebSearchPolicyForm {
@@ -9,6 +10,46 @@ export interface WebSearchPolicyForm {
   readonly enforcement: "enforce" | "observe"
   readonly recordSearchTerms: boolean
   readonly allowLocalServices: boolean
+}
+
+export const DEFAULT_POLICY_FORM: WebSearchPolicyForm = {
+  mode: "blocklist",
+  blockedDomains: [],
+  blockedCategories: [],
+  allowedDomains: [],
+  enabled: true,
+  enforcement: "enforce",
+  recordSearchTerms: false,
+  allowLocalServices: true,
+}
+
+const PolicyReply = z.object({
+  data: z.object({
+    mode: z.enum(["blocklist", "allowlist"]),
+    blockedDomains: z.array(z.string()),
+    blockedCategories: z.array(z.string()),
+    allowedDomains: z.array(z.string()),
+    enabled: z.boolean(),
+    enforcement: z.enum(["enforce", "observe"]),
+    recordSearchTerms: z.boolean(),
+    allowLocalServices: z.boolean().optional(),
+  }),
+})
+
+export function policyFormFromReply(body: unknown): WebSearchPolicyForm | null {
+  const parsed = PolicyReply.safeParse(body)
+  if (!parsed.success) return null
+  const policy = parsed.data.data
+  return {
+    mode: policy.mode,
+    blockedDomains: policy.blockedDomains,
+    blockedCategories: policy.blockedCategories,
+    allowedDomains: policy.allowedDomains,
+    enabled: policy.enabled,
+    enforcement: policy.enforcement,
+    recordSearchTerms: policy.recordSearchTerms,
+    allowLocalServices: policy.allowLocalServices !== false,
+  }
 }
 
 export function buildPolicyUpdate(form: WebSearchPolicyForm) {

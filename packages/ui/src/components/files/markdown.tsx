@@ -5,7 +5,7 @@ import { isServer } from "solid-js/web"
 import { useSessionDataMaybe } from "../../providers/session-data"
 import { useKitStrings } from "../../providers/kit-strings"
 import { useMarkdownParser } from "../../providers/markdown-parser"
-import { drawDiagrams, listenForCodeCopy, wrapCodeBlocks } from "../../markdown/enhance"
+import { drawDiagrams, listenForCodeCopy, syncTerminalActions, wrapCodeBlocks, type TerminalAction } from "../../markdown/enhance"
 import { filePathFromEvent, linkFilePaths } from "../../markdown/file-paths"
 import { createRenderCache } from "../../markdown/render-cache"
 import { sanitizeMarkdownHtml } from "../../markdown/sanitize"
@@ -29,10 +29,16 @@ function protectsCopyChrome(node: Node): boolean {
   return node.dataset.slot !== "prose-copy" && node.dataset.component !== "prose-code"
 }
 
-type MarkdownSource = { text: string; cacheKey?: string; class?: string; classList?: { [name: string]: boolean } }
+type MarkdownSource = {
+  text: string
+  cacheKey?: string
+  class?: string
+  classList?: { [name: string]: boolean }
+  terminalAction?: TerminalAction
+}
 
 export function Markdown(props: ComponentProps<"div"> & MarkdownSource) {
-  const [own, passthrough] = splitProps(props, ["text", "cacheKey", "class", "classList"])
+  const [own, passthrough] = splitProps(props, ["text", "cacheKey", "class", "classList", "terminalAction"])
   const parser = useMarkdownParser()
   const i18n = useKitStrings()
   const data = useSessionDataMaybe()
@@ -71,6 +77,7 @@ export function Markdown(props: ComponentProps<"div"> & MarkdownSource) {
       onBeforeElUpdated: keepsLiveCodeBlocks,
       onBeforeNodeDiscarded: protectsCopyChrome,
     })
+    syncTerminalActions(container, () => own.terminalAction)
     void drawDiagrams(container)
   })
 

@@ -4,6 +4,7 @@ import { llmConfigTable, memoryConfigTable } from "#schema"
 import { MemoryConfig } from "@vindcom/platform-core/schemas/memory-config"
 import { ApiError } from "#lib/server/api-utils.ts"
 import { validationError } from "@vindcom/platform-core/http/api-error"
+import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 type TenantExecutor = Parameters<Parameters<typeof withTenantDbTransaction>[1]>[0]
 
@@ -113,6 +114,7 @@ export async function isEnabledCatalogueModel(
         eq(llmConfigTable.providerId, model.providerId),
         eq(llmConfigTable.modelId, model.modelId),
         eq(llmConfigTable.enabled, true),
+        EditionLimitState.excludingModels(await EditionLimitState.pausedModelIds(tenantId)),
       ),
     )
     .limit(1)

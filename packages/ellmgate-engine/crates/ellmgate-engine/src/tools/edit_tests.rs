@@ -47,12 +47,9 @@ fn test_ctx(dir: &std::path::Path) -> ToolContext {
 
 #[test]
 fn execute_attaches_a_real_diff_and_filediff_for_an_existing_file() {
-    let mut dir = std::env::temp_dir();
-    dir.push("ellmgate-engine-edit-diff-test");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_workspace_guard::isolated_dir("edit-diff-test");
     let target = dir.join("main.rs");
-    std::fs::write(&target, "fn main() {\n    let x = 1;\n}\n").unwrap();
+    std::fs::write(&target, "    let x = 1;\n").unwrap();
 
     let args = json!({
         "filePath": target.to_string_lossy(),
@@ -85,10 +82,7 @@ fn execute_attaches_a_real_diff_and_filediff_for_an_existing_file() {
 
 #[test]
 fn execute_attaches_diff_against_empty_content_when_creating_a_new_file() {
-    let mut dir = std::env::temp_dir();
-    dir.push("ellmgate-engine-edit-diff-new-file-test");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = crate::test_workspace_guard::isolated_dir("edit-diff-new-file-test");
     let target = dir.join("fresh.txt");
 
     let args = json!({

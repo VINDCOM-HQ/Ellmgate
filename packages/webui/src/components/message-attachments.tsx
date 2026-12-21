@@ -25,6 +25,10 @@ function ImageThumb(props: { att: GatewayAttachment; load: () => Promise<Blob> }
       .load()
       .then((blob) => {
         if (revoked) return
+        if (!isInlineImage(blob.type)) {
+          setFailed(true)
+          return
+        }
         obj = URL.createObjectURL(blob)
         setUrl(obj)
       })
@@ -48,6 +52,7 @@ function ImageThumb(props: { att: GatewayAttachment; load: () => Promise<Blob> }
         <img
           src={url()!}
           alt={props.att.filename}
+          onError={() => setFailed(true)}
           class="max-h-64 max-w-[18rem] rounded-lg border border-border object-contain"
         />
       </Show>
@@ -57,9 +62,11 @@ function ImageThumb(props: { att: GatewayAttachment; load: () => Promise<Blob> }
 
 function FileChip(props: { att: GatewayAttachment; load: () => Promise<Blob> }) {
   const [busy, setBusy] = createSignal(false)
+  const [failed, setFailed] = createSignal(false)
   async function download() {
     if (busy()) return
     setBusy(true)
+    setFailed(false)
     try {
       const blob = await props.load()
       const obj = URL.createObjectURL(blob)
@@ -71,6 +78,7 @@ function FileChip(props: { att: GatewayAttachment; load: () => Promise<Blob> }) 
       a.remove()
       setTimeout(() => URL.revokeObjectURL(obj), 10_000)
     } catch {
+      setFailed(true)
     } finally {
       setBusy(false)
     }
@@ -79,13 +87,15 @@ function FileChip(props: { att: GatewayAttachment; load: () => Promise<Blob> }) 
     <button
       type="button"
       onClick={download}
-      disabled={busy()}
+      disabled={busy() || props.att.sealedContentUnavailable}
       class="inline-flex items-center gap-2 rounded-lg border border-border bg-white/[0.03] px-3 py-2 text-13-regular text-foreground hover:bg-white/[0.06] disabled:opacity-50"
       title={`Download ${props.att.filename}`}
     >
       <span aria-hidden="true">📎</span>
       <span class="max-w-[14rem] truncate">{props.att.filename}</span>
-      <span class="type-body-sm text-subtle-foreground">{formatBytes(props.att.sizeBytes)}</span>
+      <span class="type-body-sm text-subtle-foreground" role="status">
+        {props.att.sealedContentUnavailable || failed() ? "Unavailable" : formatBytes(props.att.sizeBytes)}
+      </span>
     </button>
   )
 }
@@ -97,7 +107,10 @@ export function MessageAttachments(props: Props) {
         {(att) => {
           const load = () => props.load(props.messageId, att.id)
           return (
-            <Show when={isInlineImage(att.mime)} fallback={<FileChip att={att} load={load} />}>
+            <Show
+              when={!att.sealedContentUnavailable && isInlineImage(att.mime)}
+              fallback={<FileChip att={att} load={load} />}
+            >
               <ImageThumb att={att} load={load} />
             </Show>
           )

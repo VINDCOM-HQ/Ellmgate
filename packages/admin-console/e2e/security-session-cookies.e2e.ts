@@ -119,7 +119,8 @@ test.describe("browser session cookies and CSP", () => {
     await expect(async () => {
       const openDialog = page.getByRole("dialog")
       if (await openDialog.isVisible()) await openDialog.getByRole("button", { name: "Close" }).click()
-      await page.getByRole("button", { name: "Sign Out" }).first().click({ timeout: 5_000 })
+      await page.getByRole("button", { name: /^Account menu/ }).click({ timeout: 5_000 })
+      await page.getByRole("menuitem", { name: "Sign Out" }).click({ timeout: 5_000 })
       await page.waitForURL((url) => url.pathname === "/login", { timeout: 10_000 })
     }).toPass({ timeout: 60_000 })
 

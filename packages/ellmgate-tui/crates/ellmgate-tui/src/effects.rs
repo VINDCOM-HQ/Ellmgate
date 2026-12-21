@@ -1,7 +1,7 @@
 use ellmgate_client::{Client, TurnRequest};
 use tokio::sync::mpsc;
 
-use crate::auth_effects::{self, forget_stored_sign_in, runtime_bearer_failure};
+use crate::auth_effects::{self, forget_session, runtime_bearer_failure};
 use crate::list_loader::load_list;
 use crate::state::{self, AppEvent, AppState, Effect};
 use crate::{
@@ -31,18 +31,31 @@ async fn check_live_busy(client: &Client, tx: &mpsc::Sender<AppEvent>, session_i
     }
 }
 
+fn load_questions(client: &Client, tx: &mpsc::Sender<AppEvent>, session_id: String, revision: u64) {
+    let client = client.clone();
+    let tx = tx.clone();
+    tokio::spawn(async move {
+        if let Ok(prompts) = client.list_questions().await {
+            let _ = tx
+                .send(AppEvent::QuestionsLoaded {
+                    session_id,
+                    revision,
+                    prompts,
+                })
+                .await;
+        }
+    });
+}
+
 pub(crate) fn run_effect(
     app: &mut AppState,
     client: &Client,
     tx: &mpsc::Sender<AppEvent>,
     effect: Effect,
 ) {
-    if app.engine_session_only && state::signs_in(&effect) {
-        return;
-    }
     match effect {
         Effect::ForgetStoredSignIn { then_login } => {
-            forget_stored_sign_in(app);
+            forget_session(app);
             if then_login {
                 run_effect(app, client, tx, Effect::StartEnterpriseLogin);
             }
@@ -60,7 +73,11 @@ pub(crate) fn run_effect(
                 let _ = tx.send(event).await;
             });
         }
+        Effect::LoadQuestions(session_id) => {
+            load_questions(client, tx, session_id, app.question_revision());
+        }
         Effect::LoadTranscript(session_id) => {
+            load_questions(client, tx, session_id.clone(), app.question_revision());
             let client = client.clone();
             let tx = tx.clone();
             tokio::spawn(async move {
@@ -133,7 +150,7 @@ pub(crate) fn run_effect(
         Effect::SignOutUser => {
             sign_in_audit::note(sign_in_audit::SIGNED_OUT);
             let runtime_client = client.clone();
-            forget_stored_sign_in(app);
+            forget_session(app);
             let tx = tx.clone();
             tokio::spawn(async move {
                 if let Err(error) = runtime_client
@@ -303,8 +320,11 @@ pub(crate) fn run_effect(
             model,
         } => {
             let client = client.clone();
+            let tx = tx.clone();
             tokio::spawn(async move {
-                let _ = client.compact_session(&session_id, &provider, &model).await;
+                if let Err(error) = client.compact_session(&session_id, &provider, &model).await {
+                    turn_refusal::report_compaction_failure(&tx, &session_id, &error).await;
+                }
             });
         }
         Effect::FindFiles { query } => {
@@ -407,14 +427,28 @@ pub(crate) fn run_effect(
             answers,
         } => {
             let client = client.clone();
+            let tx = tx.clone();
             tokio::spawn(async move {
-                let _ = client.answer_question(&request_id, &answers).await;
+                let accepted = client.answer_question(&request_id, &answers).await.is_ok();
+                let _ = tx
+                    .send(AppEvent::QuestionDelivered {
+                        request_id,
+                        accepted,
+                    })
+                    .await;
             });
         }
         Effect::RejectQuestion { request_id } => {
             let client = client.clone();
+            let tx = tx.clone();
             tokio::spawn(async move {
-                let _ = client.dismiss_question(&request_id).await;
+                let accepted = client.dismiss_question(&request_id).await.is_ok();
+                let _ = tx
+                    .send(AppEvent::QuestionDelivered {
+                        request_id,
+                        accepted,
+                    })
+                    .await;
             });
         }
         Effect::RunCommand {
@@ -473,7 +507,6 @@ pub(crate) fn run_effect(
         Effect::SaveHistory(contents) => local_effects::save_history(app, contents),
         Effect::SaveDrafts(contents) => local_effects::save_drafts(app, contents),
         Effect::ResolveAuth => auth_effects::resolve_auth(client, tx),
-        Effect::ProbeEngineSession => crate::attach_reuse::probe_engine_session(client, tx),
         Effect::StartEnterpriseLogin => auth_effects::start_enterprise_login(app, client, tx),
         Effect::CancelEnterpriseLogin => {
             if auth_effects::cancel_enterprise_login() {
@@ -481,7 +514,6 @@ pub(crate) fn run_effect(
             }
         }
         Effect::RefreshTokens => auth_effects::refresh_tokens(app, client, tx),
-        Effect::ResumeLocalSignIn => crate::local_sign_in_effects::resume(app, client, tx),
         Effect::SubmitLocalSignIn(step) => {
             crate::local_sign_in_effects::submit(app, client, tx, step)
         }
@@ -498,5 +530,6 @@ pub(crate) fn run_effect(
             session_id,
             process_id,
         } => crate::policy_effects::stop_background_process(client, tx, session_id, process_id),
+        Effect::Harness(effect) => crate::harness_effects::run(client, tx, effect),
     }
 }

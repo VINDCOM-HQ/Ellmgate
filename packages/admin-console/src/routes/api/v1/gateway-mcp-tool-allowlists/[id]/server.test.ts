@@ -10,6 +10,7 @@ import {
 import { requiresCsrfCheck } from "#lib/server/request-path.ts"
 import * as actualAuth from "#lib/server/auth.ts"
 import * as actualAudit from "#lib/server/audit.ts"
+import * as actualDb from "#db"
 import { describeItemReadSemantics } from "#lib/server/item-read-semantics.test-support.ts"
 
 const access = createAccessSimulator()
@@ -27,6 +28,10 @@ mock.module("#lib/server/auth.ts", () => ({
   ...actualAuth,
   requireAuth: access.requireAuth,
   requireRole: access.requireRole,
+}))
+mock.module("#db", () => ({
+  ...actualDb,
+  withTenantDbTransaction: async (_tenantId: string, fn: () => Promise<unknown>) => fn(),
 }))
 mock.module("#lib/server/audit.ts", () => ({
   ...actualAudit,
@@ -113,7 +118,7 @@ describe("DELETE /api/v1/gateway-mcp-tool-allowlists/:id", () => {
         resourceId: HOME_ID,
         forceLog: true,
         details: expect.objectContaining({
-          change: { v: 1, fields: ["capabilityKind", "capabilityNameNormalised", "isAllowed"], masked: [] },
+          change: { v: 1, fields: ["capabilityKind", "capabilityNameNormalised", "isAllowed"], masked: ["capabilityNameNormalised"] },
         }),
       }),
     )

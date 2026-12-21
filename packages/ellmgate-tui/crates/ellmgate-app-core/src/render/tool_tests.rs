@@ -8,7 +8,7 @@ fn part(json: &str) -> MessageBlock {
 }
 
 #[test]
-fn assistant_header_shows_the_agent_name_titlecased_with_the_agent_suffix() {
+fn assistant_header_identifies_the_recorded_builtin_persona() {
     let theme = Theme::dusk();
     assert_eq!(
         header_line("assistant", Some("plan"), &theme).to_string(),
@@ -21,11 +21,11 @@ fn assistant_header_shows_the_agent_name_titlecased_with_the_agent_suffix() {
 }
 
 #[test]
-fn assistant_header_defaults_to_build_agent_when_no_agent_is_recorded() {
+fn assistant_header_uses_a_neutral_label_when_no_persona_is_recorded() {
     let theme = Theme::dusk();
     assert_eq!(
         header_line("assistant", None, &theme).to_string(),
-        "▎ Build Agent"
+        "▎ Assistant"
     );
 }
 

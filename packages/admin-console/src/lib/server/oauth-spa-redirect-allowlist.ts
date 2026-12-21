@@ -1,3 +1,4 @@
+import { developmentTransport, requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { env } from "#runtime-env"
 import { configuredAdditionalOrigins } from "#lib/server/configured-origins.ts"
 import { loopbackWebuiOrigins } from "#lib/server/loopback-webui-origins.ts"
@@ -16,7 +17,7 @@ export function spaOAuthAllowedOrigins(): Set<string> {
       origins.add(origin)
     }
   } catch {}
-  if (process.env.NODE_ENV === "development") {
+  if (developmentTransport()) {
     for (const o of [
       "http://localhost:1420",
       "http://localhost:3000",
@@ -34,6 +35,7 @@ export function isAllowedSpaOAuthRedirectUri(redirectUri: string): boolean {
   try {
     const u = new URL(redirectUri)
     if (u.pathname !== "/auth/callback") return false
+    if (redirectUri !== "tauri://localhost/auth/callback") requireHttpTransport(redirectUri)
     return spaOAuthAllowedOrigins().has(u.origin)
   } catch {
     return false

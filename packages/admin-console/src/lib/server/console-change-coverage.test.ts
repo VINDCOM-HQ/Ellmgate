@@ -5,7 +5,8 @@ import { join, relative, sep } from "node:path"
 const SRC_DIR = join(import.meta.dir, "..", "..")
 const ROUTES_DIR = join(SRC_DIR, "routes")
 
-const CHANGE_CALL = /\brecordConsoleChange(?:Atomically)?\(|\brecordAuditEntryChange\(|\bconsoleChangeSink\(/
+const CHANGE_CALL =
+  /\brecordConsoleChange(?:Atomically)?\(|\brecordAuditEntryChange\(|\brecordCredentialChange\(|\bconsoleChangeSink\(/
 
 const VALUE_HELPERS = /\bauditDiff\(|\bauditSnapshot\(/
 

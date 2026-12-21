@@ -161,8 +161,10 @@ export class ConsoleClient {
   }
 
   async action(page: string, name: string, fields: Readonly<Record<string, string>>): Promise<ApiResult> {
+    const query =
+      page === "/wiki" || page.startsWith("/wiki/") ? new URLSearchParams({ op: name }).toString() : `/${name}`
     const response = await sourcedFetch(
-      `${this.base}${page}?/${name}`,
+      `${this.base}${page}?${query}`,
       {
         method: "POST",
         redirect: "manual",

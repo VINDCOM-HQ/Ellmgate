@@ -1,3 +1,4 @@
+import { integrationKeyToolChanges, applyIntegrationKeyToolChanges } from "#lib/server/integration-key-tool-changes.ts"
 import { nowMs } from "@vindcom/admin-console-core/clock"
 import { z } from "zod"
 import { and, eq } from "drizzle-orm"
@@ -6,11 +7,12 @@ import { integrationAccessKeyTable } from "#schema"
 import { requireRole } from "#lib/server/auth.ts"
 import { requireCanaryPlantingAuthority } from "#lib/server/integration-key-canary-authority.ts"
 import { handleError, parseBody, parseInput, ApiError } from "#lib/server/api-utils.ts"
-import { recordConsoleChange } from "#lib/server/console-change.ts"
+import { recordCredentialChange } from "#lib/server/console-change.ts"
 import { IntegrationAccessKey } from "@vindcom/platform-core/schemas/integration-access-key"
 import {
   disableSyntheticIntegrationUser,
   enrichIntegrationKeyInfo,
+  integrationKeyMetadataColumns,
   loadAssignedUserSummaries,
   assertAssignableHumanUser,
   assertValidIpAllowlist,
@@ -41,7 +43,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
     const id = parseInput(KeyId, params.id)
     const [row] = await withTenantDbTransaction(auth.tenantId, (tx) =>
       tx
-        .select()
+        .select(integrationKeyMetadataColumns)
         .from(integrationAccessKeyTable)
         .where(and(eq(integrationAccessKeyTable.id, id), eq(integrationAccessKeyTable.tenantId, auth.tenantId)))
         .limit(1),
@@ -60,7 +62,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
     const id = parseInput(KeyId, params.id)
-    const body = await parseBody(request, IntegrationAccessKey.Update.strict())
+    const body = await parseBody(request, IntegrationAccessKey.Update.extend({ toolRules: integrationKeyToolChanges.optional() }).strict())
     if (body.plantCanaryTokens !== undefined) {
       await requireLicenseFeature(auth.tenantId, "basicSecretScanning")
     }
@@ -78,6 +80,9 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       if (existing.revoked) {
         throw new ApiError(409, "cannot update a revoked integration access key")
       }
+      if (existing.approvalId) {
+        throw new ApiError(409, "self-issued keys use their approved settings")
+      }
       await requireCanaryPlantingAuthority(request, existing.plantCanaryTokens, body.plantCanaryTokens)
 
       if (body.roleIds) {
@@ -85,6 +90,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
       }
 
       if (body.assignedUserId) {
+        if (existing.serviceAccountId) throw new ApiError(409, "service account keys cannot be reassigned")
         await assertAssignableHumanUser(auth.tenantId, body.assignedUserId)
       }
 
@@ -121,6 +127,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
           rotationIntervalHours:
             body.rotationIntervalHours === undefined ? existing.rotationIntervalHours : body.rotationIntervalHours,
           mcpServerNames: body.mcpServerNames ?? existing.mcpServerNames,
+          clientExecutionRules: body.clientExecutionRules ?? existing.clientExecutionRules,
           allowClientDeclaredTools:
             body.allowClientDeclaredTools === undefined
               ? existing.allowClientDeclaredTools
@@ -142,25 +149,22 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
         await disableSyntheticIntegrationUser(existing.actingUserId)
       }
 
-      return { existing, row: row! }
+      await applyIntegrationKeyToolChanges(auth, request, id, body.toolRules ?? [])
+      await recordCredentialChange(auth, request, 200, { resourceId: row!.id, before: existing, after: row! })
+      if (existing.plantCanaryTokens !== row!.plantCanaryTokens) {
+        await recordCredentialChange(auth, request, 200, {
+          action: "integration_access_key.canary_planting_changed",
+          resource: "integration_access_key",
+          resourceId: row!.id,
+          before: existing,
+          after: row!,
+          keys: ["plantCanaryTokens"],
+        })
+      }
+      return row!
     })
-    const { existing, row } = updated
-
-    const assignedUsers = await loadAssignedUserSummaries(row.assignedUserId ? [row.assignedUserId] : [])
-
-    await recordConsoleChange(auth, request, 200, { resourceId: row.id, before: existing, after: row })
-    if (existing.plantCanaryTokens !== row.plantCanaryTokens) {
-      await recordConsoleChange(auth, request, 200, {
-        action: "integration_access_key.canary_planting_changed",
-        resource: "integration_access_key",
-        resourceId: row.id,
-        before: existing,
-        after: row,
-        keys: ["plantCanaryTokens"],
-      })
-    }
-
-    return Response.json({ data: enrichIntegrationKeyInfo(row, assignedUsers) })
+    const assignedUsers = await loadAssignedUserSummaries(updated.assignedUserId ? [updated.assignedUserId] : [])
+    return Response.json({ data: enrichIntegrationKeyInfo(updated, assignedUsers) })
   } catch (e) {
     return handleError(e)
   }
@@ -170,7 +174,7 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
   try {
     const auth = await requireRole(request, "manage_ai")
     const id = parseInput(KeyId, params.id)
-    const existing = await withTenantDbTransaction(auth.tenantId, async (tx) => {
+    await withTenantDbTransaction(auth.tenantId, async (tx) => {
       const [row] = await tx
         .select()
         .from(integrationAccessKeyTable)
@@ -181,25 +185,19 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
         throw new ApiError(404, "integration access key not found")
       }
 
-      if (!row.revoked) {
-        await tx
-          .update(integrationAccessKeyTable)
-          .set(REVOKED_KEY_VALUES)
-          .where(and(eq(integrationAccessKeyTable.id, id), eq(integrationAccessKeyTable.tenantId, auth.tenantId)))
-      }
-      return row
-    })
-
-    await disableSyntheticIntegrationUser(existing.actingUserId)
-
-    if (existing.agentRegistrationId) {
-      await clearIntegrationAgentHeartbeat(existing.agentRegistrationId)
-    }
-
-    await recordConsoleChange(auth, request, 204, {
-      resourceId: existing.id,
-      before: existing,
-      after: existing.revoked ? existing : { ...existing, ...REVOKED_KEY_VALUES },
+      if (row.revoked) return
+      await tx
+        .update(integrationAccessKeyTable)
+        .set(REVOKED_KEY_VALUES)
+        .where(and(eq(integrationAccessKeyTable.id, id), eq(integrationAccessKeyTable.tenantId, auth.tenantId)))
+      if (!row.serviceAccountId) await disableSyntheticIntegrationUser(row.actingUserId)
+      if (row.agentRegistrationId) await clearIntegrationAgentHeartbeat(row.agentRegistrationId)
+      await recordCredentialChange(auth, request, 204, {
+        resourceId: row.id,
+        before: row,
+        after: { ...row, ...REVOKED_KEY_VALUES },
+        details: row.serviceAccountId ? { serviceAccountId: row.serviceAccountId } : {},
+      })
     })
 
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })

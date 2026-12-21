@@ -3,9 +3,9 @@ import { createEffect, createMemo } from "solid-js"
 import { defineScopedContext } from "@ellmgate-ai/ui/providers/scoped-context"
 import { createStoredState } from "@/utils/stored-state"
 import { resolveTone } from "@/utils/chime-tones"
-import { DEFAULT_PREFERENCES, fontVariables, type Preferences } from "./defaults"
+import { DEFAULT_PREFERENCES, appFont as validAppFont, fontVariables, type Preferences } from "./defaults"
 
-export { monoFontFamily } from "./defaults"
+export { appFontFamily } from "./defaults"
 export type { AlertToggles, Preferences, ChimeTones } from "./defaults"
 
 type Section = Exclude<keyof Preferences, "keybinds">
@@ -30,15 +30,16 @@ function createPreferences() {
   createEffect(() => {
     if (typeof document === "undefined") return
     const style = document.documentElement.style
-    for (const [name, value] of Object.entries(fontVariables(store.appearance?.font))) style.setProperty(name, value)
+    for (const [name, value] of Object.entries(fontVariables(store.appearance?.appFont, store.appearance?.font))) {
+      style.setProperty(name, value)
+    }
   })
 
   const [autoSave, setAutoSave] = option("general", "autoSave")
-  const [releaseNotes, setReleaseNotes] = option("general", "releaseNotes")
-  const [startup, setStartup] = option("updates", "startup")
   const [alwaysOnTop, setAlwaysOnTop] = option("desktop", "alwaysOnTop")
   const [fontSize, setFontSize] = option("appearance", "fontSize")
-  const [font, setFont] = option("appearance", "font")
+  const [savedAppFont, setAppFont] = option("appearance", "appFont")
+  const appFont = createMemo(() => validAppFont(savedAppFont()))
   const [notifyAgent, setNotifyAgent] = option("notifications", "agent")
   const [notifyPermissions, setNotifyPermissions] = option("notifications", "permissions")
   const [notifyErrors, setNotifyErrors] = option("notifications", "errors")
@@ -56,10 +57,9 @@ function createPreferences() {
     get current() {
       return store
     },
-    general: { autoSave, setAutoSave, releaseNotes, setReleaseNotes },
-    updates: { startup, setStartup },
+    general: { autoSave, setAutoSave },
     desktop: { alwaysOnTop, setAlwaysOnTop },
-    appearance: { fontSize, setFontSize, font, setFont },
+    appearance: { fontSize, setFontSize, appFont, setAppFont },
     keybinds: {
       get: (action: string) => store.keybinds?.[action],
       set: (action: string, keybind: string) => setStore("keybinds", action, keybind),

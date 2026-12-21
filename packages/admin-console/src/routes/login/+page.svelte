@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { BrowserSessionClient } from "#lib/browser-session-client.ts"
   import { imageFallback } from "#lib/image-fallback.ts"
+  import { BrowserSessionClient } from "#lib/browser-session-client.ts"
   import { onMount } from "svelte"
   import { page } from "$app/state"
   import TronGrid from "#lib/components/TronGrid.svelte"
@@ -65,6 +65,7 @@
     window.location.href = `${authUrl}?${params.toString()}`
   }
 
+  let logoError = $state(false)
   const authMode = $derived(page.data.authMode ?? "oidc")
   let showBreakGlass = $state(false)
   let localEmail = $state("")
@@ -127,7 +128,6 @@
 
   const rawError = $derived(page.url.searchParams.get("error"))
   const error = $derived(rawError ? (ERROR_MESSAGES[rawError] ?? "Authentication failed. Please try again.") : null)
-  let logoError = $state(false)
 
   const REASON_MESSAGES: Record<string, { message: string; type: "info" | "success" }> = {
     unauthenticated: { message: "Your session has expired. Please sign in again.", type: "info" },
@@ -200,8 +200,8 @@
       </div>
 
       <div class="login-intro-copy">
-        <h1 id="login-intro-heading">Enterprise AI governance</h1>
-        <p>Configure models, enforce policies, and review agent activity from one console.</p>
+        <h1 id="login-intro-heading">Every model, agent and policy, governed from one console.</h1>
+        <p>Decide which models your teams can use, what their agents may do, and see the record of everything that happened.</p>
       </div>
 
       <p class="login-intro-footer">
@@ -212,8 +212,8 @@
     <section class="login-form-column" aria-labelledby="login-form-heading">
       <div class="login-card">
         <div class="login-header">
-          <h2 id="login-form-heading">Welcome back</h2>
-          <p>Sign in to access the management console.</p>
+          <h2 id="login-form-heading">Sign in</h2>
+          <p>Use your administrator account to continue.</p>
         </div>
 
         {#if reasonBanner}
@@ -245,7 +245,7 @@
             {/if}
             <label class="login-field">
               <span>Email</span>
-              <input type="email" bind:value={localEmail} autocomplete="username" required />
+              <input type="email" bind:value={localEmail} autocomplete="username" placeholder="you@example.com" required />
             </label>
             <label class="login-field">
               <span>Password</span>
@@ -259,7 +259,6 @@
 
         {#if authMode === "local"}
           {@render localForm()}
-          <p class="login-hint">Community edition.<br />Local administrator sign-in.</p>
         {:else}
         <button onclick={handleLogin} class="login-button">
           {#if idpType === "entra"}
@@ -301,418 +300,12 @@
           <p class="login-hint">Only the owner account can sign in locally while an identity provider is configured.</p>
         {/if}
         {/if}
-      </div>
 
-      <p class="login-footer">
-        {#if authMode === "local"}
-          Secured by local sign-in
-        {:else}
-          Secured by {providerLabel}
-        {/if}
-      </p>
+        <div class="login-meta">
+          <span class="login-meta-edition">{authMode === "local" ? "Community edition" : "Enterprise edition"}</span>
+          <span>{authMode === "local" ? "Local accounts" : `Single sign-on: ${providerLabel}`}</span>
+        </div>
+      </div>
     </section>
   </main>
 </div>
-
-<style>
-  .login-page {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    min-height: 100dvh;
-    background: var(--ellmgate-sidebar, #080c14);
-  }
-
-  .login-breakglass {
-    margin-top: 1rem;
-    background: none;
-    border: none;
-    color: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 80%, white);
-    font-size: 0.8125rem;
-    cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 2px;
-    opacity: 0.75;
-  }
-  .login-breakglass:hover {
-    opacity: 1;
-  }
-
-  .login-page-orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(80px);
-    pointer-events: none;
-    z-index: 0;
-  }
-  .login-page-orb-1 {
-    width: 500px;
-    height: 500px;
-    top: -120px;
-    right: -100px;
-    background: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 12%, transparent);
-  }
-  .login-page-orb-2 {
-    width: 400px;
-    height: 400px;
-    bottom: -80px;
-    left: -60px;
-    background: color-mix(in srgb, var(--ellmgate-accent, #21b6c7) 10%, transparent);
-  }
-
-  .login-page-watermark {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-    overflow: hidden;
-  }
-
-  .login-watermark-logo {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: min(52vw, 26rem);
-    max-width: none;
-    height: auto;
-    opacity: 0.12;
-    user-select: none;
-    transform: translate(12%, 14%);
-    transform-origin: 100% 100%;
-  }
-
-  .login-watermark-fallback {
-    position: absolute;
-    right: 2rem;
-    bottom: 2rem;
-    width: 5rem;
-    height: 5rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 1.25rem;
-    background: color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 12%, transparent);
-    color: var(--ellmgate-primary, #3fbf8f);
-    font-size: 2rem;
-    font-weight: 700;
-    opacity: 0.35;
-  }
-
-  .login-shell {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2.5rem;
-    width: 100%;
-    max-width: 1080px;
-    padding: clamp(1.5rem, 4vw, 3.5rem);
-  }
-
-  @media (min-width: 1024px) {
-    .login-shell {
-      flex-direction: row;
-      align-items: center;
-      gap: clamp(2.5rem, 6vw, 5rem);
-    }
-  }
-
-  .login-intro {
-    display: flex;
-    flex-direction: column;
-    gap: 1.5rem;
-    flex: 1;
-    min-width: 0;
-  }
-
-  @media (min-width: 1024px) {
-    .login-intro {
-      max-width: 520px;
-    }
-  }
-
-  .login-product-id {
-    display: flex;
-    align-items: center;
-    gap: 0.875rem;
-    cursor: default;
-    user-select: none;
-  }
-
-  .login-product-copy {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-  }
-
-  .login-product-subtitle {
-    font-size: 0.8125rem;
-    font-weight: 400;
-    line-height: 1.4;
-    color: #64748b;
-  }
-
-  .login-intro-copy h1 {
-    margin: 0;
-    font-size: clamp(1.625rem, 3vw, 1.875rem);
-    font-weight: 700;
-    color: white;
-    line-height: 1.2;
-    letter-spacing: -0.025em;
-  }
-
-  .login-intro-copy p {
-    margin: 0.75rem 0 0;
-    font-size: 1rem;
-    color: #94a3b8;
-    line-height: 1.55;
-    max-width: 420px;
-  }
-
-
-
-
-  .login-intro-footer {
-    margin: 0.5rem 0 0;
-    font-size: 0.75rem;
-    color: #475569;
-  }
-
-  @media (max-width: 1023px) {
-    .login-intro-footer {
-      display: none;
-    }
-  }
-
-  .login-form-column {
-    width: 100%;
-    max-width: 380px;
-    flex-shrink: 0;
-  }
-
-  @media (min-width: 1024px) {
-    .login-form-column {
-      margin-left: auto;
-    }
-  }
-
-  @media (max-width: 1023px) {
-    .login-form-column {
-      max-width: none;
-    }
-  }
-
-  .login-card {
-    background: var(--ellmgate-surface, white);
-    border: 1px solid var(--ellmgate-border, #e2e8f0);
-    border-radius: 16px;
-    padding: 2.5rem;
-    box-shadow:
-      0 1px 3px rgba(0, 0, 0, 0.04),
-      0 8px 24px rgba(0, 0, 0, 0.06);
-  }
-
-  :global(.dark) .login-card {
-    background: color-mix(in srgb, var(--ellmgate-surface, #111827) 88%, transparent);
-    border-color: color-mix(in srgb, var(--ellmgate-border, #1e3a32) 50%, transparent);
-    box-shadow:
-      0 1px 3px rgba(0, 0, 0, 0.2),
-      0 8px 24px rgba(0, 0, 0, 0.3);
-  }
-
-  .login-header {
-    margin-bottom: 2rem;
-  }
-
-  .login-header h2 {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--ellmgate-text, #0f172a);
-  }
-
-  .login-header p {
-    margin-top: 0.375rem;
-    font-size: 0.875rem;
-    color: var(--ellmgate-text-secondary, #64748b);
-  }
-
-  :global(.dark) .login-header h2 {
-    color: var(--ellmgate-text, white);
-  }
-
-  :global(.dark) .login-header p {
-    color: var(--ellmgate-text-secondary, #94a3b8);
-  }
-
-  .login-error {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    margin-bottom: 1.25rem;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--ellmgate-error, #ef4444) 8%, white);
-    border: 1px solid color-mix(in srgb, var(--ellmgate-error, #ef4444) 25%, white);
-    color: var(--ellmgate-error, #dc2626);
-    font-size: 0.8125rem;
-  }
-
-  .login-error-icon {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
-
-  :global(.dark) .login-error {
-    background: color-mix(in srgb, var(--ellmgate-error, #dc2626) 10%, transparent);
-    border-color: color-mix(in srgb, var(--ellmgate-error, #dc2626) 30%, transparent);
-    color: var(--ellmgate-error, #f87171);
-  }
-
-  .login-reason {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    margin-bottom: 1.25rem;
-    border-radius: 10px;
-    background: color-mix(in srgb, #60a5fa 8%, white);
-    border: 1px solid color-mix(in srgb, #93c5fd 25%, white);
-    color: #1d4ed8;
-    font-size: 0.8125rem;
-  }
-
-  .login-reason-success {
-    background: color-mix(in srgb, #22c55e 8%, white);
-    border-color: color-mix(in srgb, #22c55e 25%, white);
-    color: #15803d;
-  }
-
-  :global(.dark) .login-reason {
-    background: color-mix(in srgb, #60a5fa 10%, transparent);
-    border-color: color-mix(in srgb, #93c5fd 30%, transparent);
-    color: #93c5fd;
-  }
-
-  :global(.dark) .login-reason-success {
-    background: color-mix(in srgb, #22c55e 10%, transparent);
-    border-color: color-mix(in srgb, #22c55e 30%, transparent);
-    color: #86efac;
-  }
-
-  .login-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    font-size: 0.8125rem;
-    color: var(--ellmgate-text-secondary, #9bb0c7);
-  }
-
-  .login-field input {
-    padding: 0.625rem 0.875rem;
-    border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    background: var(--ellmgate-surface, #172033);
-    color: var(--ellmgate-text, #eef3f7);
-    font-size: 0.875rem;
-    transition: border-color 0.15s;
-  }
-
-  .login-field input:hover {
-    border-color: rgba(255, 255, 255, 0.32);
-  }
-
-  .login-field input:focus {
-    outline: none;
-    border-color: var(--ellmgate-primary, #3fbf8f);
-  }
-
-  .login-button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    width: 100%;
-    padding: 0.75rem 1.25rem;
-    border-radius: 10px;
-    border: none;
-    background: var(--ellmgate-primary, #3fbf8f);
-    color: var(--primary-foreground, var(--ellmgate-primary-foreground, #07111f));
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s;
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 20%, transparent);
-  }
-
-  .login-button:hover {
-    filter: brightness(1.1);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 30%, transparent);
-    transform: translateY(-1px);
-  }
-
-  .login-button:active {
-    filter: brightness(0.9);
-    transform: translateY(0);
-    box-shadow: 0 1px 2px color-mix(in srgb, var(--ellmgate-primary, #3fbf8f) 20%, transparent);
-  }
-
-  .login-ms-logo {
-    width: 18px;
-    height: 18px;
-  }
-
-  .login-divider {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 1.5rem 0;
-  }
-
-  .login-divider::before,
-  .login-divider::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--ellmgate-border, #e2e8f0);
-  }
-
-  .login-divider span {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #94a3b8;
-  }
-
-  :global(.dark) .login-divider::before,
-  :global(.dark) .login-divider::after {
-    background: color-mix(in srgb, var(--ellmgate-border, #334155) 50%, transparent);
-  }
-
-  .login-hint {
-    margin-top: 1.25rem;
-    font-size: 0.8125rem;
-    color: var(--ellmgate-text-secondary, #64748b);
-    line-height: 1.45;
-    text-align: center;
-    text-wrap: balance;
-    max-width: 100%;
-  }
-
-  :global(.dark) .login-hint {
-    color: var(--ellmgate-text-secondary, #94a3b8);
-  }
-
-  .login-footer {
-    margin-top: 1.5rem;
-    text-align: center;
-    font-size: 0.6875rem;
-    color: #64748b;
-  }
-</style>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test"
 import type { MessageBlock } from "@ellmgate-ai/sdk"
-import { mentionsIn, splitAtMentions, typedText, viewerAttachments } from "./user-message-segments"
+import { mentionsIn, splitAtMentions, typedTextBlock, viewerAttachments } from "./user-message-segments"
 
 const ids = { id: "bk", sessionId: "sn", messageId: "mg", order: 0 }
 
@@ -67,8 +67,8 @@ describe("user message blocks", () => {
   ]
 
   it("reads the first text the user typed", () => {
-    expect(typedText(blocks)).toBe("typed by the user")
-    expect(typedText([textBlock("only synthetic", true)])).toBe("")
+    expect(typedTextBlock(blocks)?.text).toBe("typed by the user")
+    expect(typedTextBlock([textBlock("only synthetic", true)])).toBeUndefined()
   })
 
   it("shows images and PDFs as attachments", () => {

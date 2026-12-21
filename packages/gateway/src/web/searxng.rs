@@ -1,8 +1,10 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use anyhow::{Context, Result as ConfigResult, anyhow, ensure};
 use serde::{Deserialize, Serialize};
 
+use crate::outbound::{ExtraRoots, OutboundNetwork};
 use crate::web::error::{Unavailability, WebError};
 use crate::web::policy::WebPolicy;
 use crate::web::request::SearchRequest;
@@ -13,6 +15,118 @@ pub const MAX_SNIPPET_CHARS: usize = 500;
 pub const ADULT_CATEGORY: &str = "adult";
 const SEARCH_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_SEARCH_BODY_BYTES: usize = 4 * 1024 * 1024;
+pub const SEARCH_REQUIRE_TLS_ENV: &str = "GATEWAY_WEB_SEARCH_REQUIRE_TLS";
+pub const SEARCH_CA_FILE_ENV: &str = "GATEWAY_WEB_SEARCH_CA_FILE";
+
+#[derive(Debug, Clone, Default)]
+pub(crate) struct SearchTransport {
+    https_only: bool,
+    roots: ExtraRoots,
+}
+
+impl SearchTransport {
+    pub(crate) fn from_settings(
+        url: Option<&str>,
+        require_tls: Option<&str>,
+        ca_file: Option<&str>,
+    ) -> ConfigResult<Self> {
+        Self::from_policy(
+            url,
+            require_tls,
+            ca_file,
+            gateway_core::transport_policy::development(),
+        )
+    }
+
+    fn from_policy(
+        url: Option<&str>,
+        require_tls: Option<&str>,
+        ca_file: Option<&str>,
+        development: bool,
+    ) -> ConfigResult<Self> {
+        let https_only = match require_tls.map(str::trim) {
+            Some("true") => true,
+            None | Some("" | "false") => false,
+            Some(_) => return Err(anyhow!("{SEARCH_REQUIRE_TLS_ENV} must be true or false")),
+        };
+        let ca_file = ca_file.map(str::trim).filter(|path| !path.is_empty());
+        let configured_tls = https_only || ca_file.is_some();
+        let https_only = configured_tls || !development;
+        if configured_tls {
+            ensure!(
+                url.is_some(),
+                "GATEWAY_WEB_SEARCH_URL must be set when search TLS is configured"
+            );
+        }
+        if let Some(raw) = url {
+            let url = reqwest::Url::parse(raw).context("invalid search index URL")?;
+            ensure!(
+                matches!(url.scheme(), "http" | "https"),
+                "unsupported search index URL scheme"
+            );
+            if https_only {
+                ensure!(
+                    url.scheme() == "https",
+                    "GATEWAY_WEB_SEARCH_URL must use HTTPS when search TLS is configured"
+                );
+                ensure!(
+                    url.host_str().is_some()
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.query().is_none()
+                        && url.fragment().is_none(),
+                    "the HTTPS search index URL must have a host and contain no user information, query or fragment"
+                );
+            }
+        }
+        let roots = ca_file
+            .map(ExtraRoots::load)
+            .transpose()
+            .map_err(|_| {
+                anyhow!("{SEARCH_CA_FILE_ENV} must point to a readable PEM certificate bundle")
+            })?
+            .unwrap_or_default();
+        ensure!(
+            roots.only_current_authorities(),
+            "{SEARCH_CA_FILE_ENV} must contain only currently valid certificate authorities"
+        );
+        Ok(Self { https_only, roots })
+    }
+
+    pub(crate) fn from_env(url: Option<&str>) -> ConfigResult<Self> {
+        let setting = |name| match std::env::var(name) {
+            Ok(value) => Ok(Some(value)),
+            Err(std::env::VarError::NotPresent) => Ok(None),
+            Err(std::env::VarError::NotUnicode(_)) => Err(anyhow!("{name} must be UTF-8")),
+        };
+        Self::from_settings(
+            url,
+            setting(SEARCH_REQUIRE_TLS_ENV)?.as_deref(),
+            setting(SEARCH_CA_FILE_ENV)?.as_deref(),
+        )
+    }
+
+    fn builder(&self, network: &OutboundNetwork) -> reqwest::ClientBuilder {
+        let builder = if self.roots.certificates().is_empty() {
+            network.client_builder()
+        } else {
+            network.client_builder_with_roots(&self.roots)
+        };
+        builder
+            .https_only(self.https_only || !gateway_core::transport_policy::development())
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(SEARCH_TIMEOUT)
+    }
+
+    pub(crate) fn client(&self) -> Result<reqwest::Client, WebError> {
+        self.builder(crate::outbound::current())
+            .build()
+            .map_err(|error| {
+                tracing::warn!(error = %error.without_url(), "the search index client could not be created");
+                index_unavailable(Unavailability::ClientUnavailable)
+            })
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -168,14 +282,7 @@ pub fn parse_searxng(body: &[u8]) -> Result<ParsedSearch, WebError> {
 }
 
 pub fn search_client() -> Result<reqwest::Client, WebError> {
-    crate::outbound::client_builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(SEARCH_TIMEOUT)
-        .build()
-        .map_err(|error| {
-            tracing::warn!(error = %error.without_url(), "the search index client could not be created");
-            index_unavailable(Unavailability::ClientUnavailable)
-        })
+    SearchTransport::default().client()
 }
 
 pub fn enabled_engines(config: &SearxngConfig, category: &str) -> HashSet<String> {

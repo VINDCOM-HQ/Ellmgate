@@ -5,7 +5,8 @@ import { defineConfig, type ServerOptions } from "vite"
 const DEV_PORT = 1420
 const HMR_PORT = 1421
 
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/
+const SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/
 const RELEASE_FILE = new URL("../../release/version.json", import.meta.url)
 
 function checkedVersion(value: unknown, source: string): string {
@@ -35,6 +36,13 @@ export default defineConfig({
   esbuild: { keepNames: true },
   publicDir: "./ui/public",
   clearScreen: false,
-  define: { __APP_VERSION__: JSON.stringify(desktopVersion()) },
+  define: {
+    __APP_VERSION__: JSON.stringify(desktopVersion()),
+    "import.meta.env.VITE_ELLMGATE_ENV": JSON.stringify(
+      process.env.ELLMGATE_ENV === "development" && process.env.NODE_ENV !== "production"
+        ? "development"
+        : "production",
+    ),
+  },
   server: devServer(process.env.TAURI_DEV_HOST),
 })

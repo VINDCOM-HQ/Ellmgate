@@ -1,3 +1,4 @@
+import { requireHttpTransport } from "@vindcom/platform-core/http/transport-policy"
 import { z } from "zod"
 import { env } from "#runtime-env"
 import { houseHeaders } from "#lib/server/request-correlation.ts"
@@ -46,6 +47,7 @@ export function isGatewayReadyReply(status: number, body: unknown): boolean {
 
 async function fetchReady(url: string, fetchImpl: GatewayReadyFetch, timeoutMs: number): Promise<boolean> {
   try {
+    requireHttpTransport(url)
     const response = await fetchImpl(url, {
       method: "GET",
       redirect: "error",

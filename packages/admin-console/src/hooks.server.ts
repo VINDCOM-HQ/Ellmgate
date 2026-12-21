@@ -7,6 +7,7 @@ import { db } from "#db"
 import { isSecureCookies } from "#runtime-env"
 import { ensureTenant } from "#lib/server/auto-provision.ts"
 import { upsertIdpBearerUser } from "#lib/server/idp-bearer-user.ts"
+import { isReservedHumanIdentity } from "#lib/server/service-principal.ts"
 import { loadEnterpriseOidcLogin } from "#lib/server/enterprise-loader.ts"
 import { ssoEnvConfigured } from "#lib/server/auth-mode.ts"
 import { SessionStore } from "#lib/server/session-store.ts"
@@ -63,6 +64,7 @@ import {
 import { csrfCookieName, sessionCookieName } from "#lib/server/session-cookies.ts"
 import { HSTS_HEADER, SECURITY_HEADERS, withBaselineHeaders } from "#lib/server/baseline-headers.ts"
 import { OidcToken } from "@vindcom/enterprise-core/oidc/token-validation"
+import { ReservedGroups } from "@vindcom/platform-core/security/reserved-groups"
 
 export { isGuardedPath, requiresCsrfCheck }
 
@@ -360,9 +362,10 @@ async function handleRequest({ event, resolve }: Parameters<Handle>[0]): Promise
             const userId = claims.userId
             const email = claims.email
             const displayName = claims.displayName ?? email.split("@")[0] ?? "User"
+            const groups = ReservedGroups.withoutReserved(claims.groups)
 
-            if (directoryId) {
-              const dbTenantId = await ensureTenant(directoryId, claims.idpType, claims.groups ?? [], userId ?? null)
+            if (directoryId && !isReservedHumanIdentity(userId)) {
+              const dbTenantId = await ensureTenant(directoryId, claims.idpType, groups, userId ?? null)
               event.locals.tenantId = dbTenantId
               requestSubject = userId ?? undefined
 
@@ -373,7 +376,7 @@ async function handleRequest({ event, resolve }: Parameters<Handle>[0]): Promise
                     subject: userId,
                     email,
                     displayName,
-                    groups: claims.groups ?? [],
+                    groups,
                   })
                 } catch (upsertError) {
                   logger.warn("bearer user provisioning failed", {

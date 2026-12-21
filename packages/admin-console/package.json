@@ -1,6 +1,6 @@
 {
   "name": "@vindcom/admin-console",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN ../../licence.md",
@@ -34,6 +34,8 @@
   "dependencies": {
     "@node-rs/argon2": "2.0.2",
     "@opentelemetry/api": "1.9.0",
+    "@vindcom/admin-console-core": "workspace:*",
+    "@vindcom/platform-core": "workspace:*",
     "dompurify": "3.5.0",
     "dotenv": "17.4.1",
     "ioredis": "5.6.1",
@@ -57,9 +59,7 @@
     "@tailwindcss/vite": "4.3.3",
     "@types/bun": "catalog:",
     "@types/node": "catalog:",
-    "@vindcom/admin-console-core": "workspace:*",
     "@vindcom/enterprise-core": "workspace:*",
-    "@vindcom/platform-core": "workspace:*",
     "ai": "catalog:",
     "clsx": "2.1.1",
     "drizzle-kit": "0.31.11",
@@ -71,7 +71,7 @@
     "tailwind-merge": "3.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
-    "vite": "8.3.5",
+    "vite": "8.3.8",
     "yaml": "2.9.1",
     "zod": "catalog:"
   },

@@ -52,10 +52,11 @@ struct Attempt {
 }
 
 pub fn estimate_tokens(conversation: &[ChatMessage]) -> u32 {
-    let chars: usize = conversation
-        .iter()
-        .map(|message| message.content.chars().count())
-        .sum();
+    estimate_text_tokens(conversation.iter().map(|message| message.content.as_str()))
+}
+
+pub(super) fn estimate_text_tokens<'a>(messages: impl Iterator<Item = &'a str>) -> u32 {
+    let chars: usize = messages.map(|text| text.chars().count()).sum();
     u32::try_from(chars.div_ceil(CHARS_PER_TOKEN)).unwrap_or(u32::MAX)
 }
 
@@ -341,6 +342,7 @@ async fn meter(
                     client_id: request.authed.client_id().map(str::to_string),
                     client_type: request.authed.client_type().map(str::to_string),
                     usage_source: request.authed.usage_source().map(str::to_string),
+                    persona_name: None,
                     idempotency_key: UsageRecord::new_idempotency_key(),
                     occurred_at: crate::clock::now()
                         - chrono::Duration::milliseconds(

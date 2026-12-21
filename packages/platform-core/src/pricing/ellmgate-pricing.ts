@@ -1,4 +1,5 @@
 import type { License } from "@vindcom/platform-core/schemas/license"
+import { COMMUNITY_EDITION_LIMITS, communityLimitsSentence, communityLimitsSummary } from "./edition-limits"
 
 export const ELLMGATE_CONTACT_URL = "https://vindcom.com/contact"
 
@@ -101,11 +102,11 @@ export const ELLMGATE_COMMUNITY_BASELINE: readonly PricingBaselineEntry[] = [
   },
   {
     label: "Models, personas and routing",
-    description: "Per-role model approval, per-model pricing and optional persona routing rules",
+    description: `Per-role model approval, per-model pricing and optional persona routing rules. Community includes up to ${COMMUNITY_EDITION_LIMITS.models} models and the built-in personas plus ${COMMUNITY_EDITION_LIMITS.customPersonas} custom personas; Enterprise has no limit`,
   },
   {
     label: "Roles, policies and scopes",
-    description: "Tool and resource policies at user, department, project and enterprise scope",
+    description: `Tool and resource policies at user, department, project and enterprise scope. Community includes up to ${COMMUNITY_EDITION_LIMITS.policies} policies with any number of rules each; Enterprise has no limit`,
   },
   {
     label: "Remote MCP servers",
@@ -198,13 +199,13 @@ export const ELLMGATE_PRICING_EDITIONS: readonly PricingEdition[] = [
     name: "Community",
     priceLabel: "$0",
     priceDetail: "Free to self-host",
-    summary:
-      "Fair-code edition: admin console, gateway, and agent fleet on your own infrastructure. No agent seat cap, no enabled-model cap.",
+    summary: `Fair-code edition: admin console, gateway, and agent fleet on your own infrastructure. No agent seat cap; ${communityLimitsSummary()}.`,
     highlights: [
       "Core admin console, gateway, and agent fleet",
       "Tamper-evident audit trail and local diagnostic logs",
       "Console assistant for administrators",
       "MCP, personas, skills, and policies",
+      `Up to ${COMMUNITY_EDITION_LIMITS.models} models, ${COMMUNITY_EDITION_LIMITS.customPersonas} custom personas and ${COMMUNITY_EDITION_LIMITS.policies} policies`,
       "Fair-code licence for internal use",
     ],
     ctaLabel: "Activate Community",
@@ -220,6 +221,7 @@ export const ELLMGATE_PRICING_EDITIONS: readonly PricingEdition[] = [
       "A feature entitlement for your whole deployment, adding identity, compliance and observability. Agent fleet size is never gated by edition.",
     highlights: [
       "Everything in Community",
+      "Unlimited models, custom personas and policies",
       "Single sign-on through your identity provider",
       "Content scanning, data protection and the advisor",
       "HiveMind Wiki (coming soon)",
@@ -235,6 +237,10 @@ export const ELLMGATE_PRICING_EDITIONS: readonly PricingEdition[] = [
 ]
 
 export const ELLMGATE_PRICING_FAQ: readonly PricingFaqEntry[] = [
+  {
+    question: "What are the Community limits?",
+    answer: `${communityLimitsSentence()} The built-in personas never count, and a policy can hold any number of rules. If a deployment goes over a limit, for example when an Enterprise licence ends, nothing is deleted: the oldest models and custom personas stay in use, the newer ones are paused until you remove some or activate Enterprise, and every policy stays enforced.`,
+  },
   {
     question: "What is the HiveMind Wiki?",
     answer:
@@ -270,4 +276,4 @@ export const ELLMGATE_PRICING_TAGLINE =
   "Fair-code Community is free to self-host today. Enterprise, adding identity, compliance and observability across your whole deployment, is launching soon."
 
 export const ELLMGATE_PRICING_FOOTNOTE =
-  "Fair-code, self-hosted and single-tenant · Two editions: Community and Enterprise · Enterprise pricing will be announced at launch · Agent fleet and model count never gated by edition"
+  "Fair-code, self-hosted and single-tenant · Two editions: Community and Enterprise · Enterprise pricing will be announced at launch · Agent fleet size never gated by edition"

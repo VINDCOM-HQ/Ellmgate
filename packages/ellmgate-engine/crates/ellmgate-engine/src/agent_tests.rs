@@ -449,7 +449,7 @@ fn a_managed_custom_persona_permission_merges_with_the_agent_defaults() {
 }
 
 #[test]
-fn a_managed_override_can_change_a_native_agents_prompt() {
+fn a_managed_override_cannot_change_a_native_agents_prompt() {
     let _guard = lock_for_test();
     let list = with_managed_config(
         r#"{"agent": {"explore": {"prompt": "custom explore prompt", "managed": true}}}"#,
@@ -460,9 +460,12 @@ fn a_managed_override_can_change_a_native_agents_prompt() {
         .iter()
         .find(|agent| agent.get("name").and_then(Value::as_str) == Some("explore"))
         .expect("the native `explore` agent must still be present");
+    let instructions = crate::harness::builtin::agent("explore")
+        .map(|agent| agent.instructions.clone())
+        .expect("explore is built in");
     assert_eq!(
         explore.get("prompt").and_then(Value::as_str),
-        Some("custom explore prompt")
+        Some(instructions.as_str())
     );
     assert_eq!(
         explore.get("mode").and_then(Value::as_str),
@@ -855,4 +858,33 @@ fn the_community_hooks_add_no_default_allow() {
         vec![("websearch", PermVal::Action("allow"))],
     );
     assert_eq!(rule_names(&rules), vec!["websearch"]);
+}
+
+#[test]
+fn plan_and_spec_stay_read_only_whatever_an_override_says() {
+    let _guard = lock_for_test();
+    let directory =
+        std::env::temp_dir().join(format!("ellmgate-agent-read-only-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).unwrap_or_else(|error| panic!("{error}"));
+    let directory_name = directory.to_string_lossy().into_owned();
+    let override_text = r#"{"agent": {"plan": {"readOnlyDelegation": false}, "spec": {"readOnlyDelegation": false}}}"#;
+    let (developer, managed) = with_developer_override(override_text, || {
+        let developer = (
+            agent_get(&directory_name, "plan"),
+            agent_get(&directory_name, "spec"),
+        );
+        let managed = with_managed_config(override_text, "read-only", || {
+            agent_get(&directory_name, "plan")
+        });
+        (developer, managed)
+    });
+    std::fs::remove_dir_all(&directory).unwrap_or_else(|error| panic!("{error}"));
+    for agent in [developer.0, developer.1, managed] {
+        let agent = agent.unwrap_or_else(|| panic!("the built-in agent resolves"));
+        assert_eq!(
+            agent.get("readOnlyDelegation").and_then(Value::as_bool),
+            Some(true),
+            "{agent}"
+        );
+    }
 }

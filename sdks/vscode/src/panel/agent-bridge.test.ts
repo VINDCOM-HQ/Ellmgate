@@ -79,9 +79,44 @@ describe("engine API v1 requests", () => {
     })
   })
 
-  it("lists only primary agents", async () => {
+  it("lists only primary agents, with the improvement offer the engine recorded", async () => {
     const client = bridge(routed({ listAgentProfiles: () => replay(recordedExchange("listAgentProfiles", "build")) }))
-    expect(await client.listAgents()).toEqual([{ name: "build", description: undefined }])
+    expect(await client.listAgents()).toEqual([{ name: "build", description: undefined, improvementOffered: true }])
+  })
+
+  it("uses the model catalogue to expose each agent's supported attachment types", async () => {
+    const input = { text: true, image: false, audio: false, video: false, pdf: false }
+    const model = (id: string, image: boolean) => ({
+      id, providerId: "test", api: { id, url: "", package: "" }, name: id,
+      capabilities: {
+        temperature: false, reasoning: false, toolCalls: true, attachments: image,
+        input: { ...input, image }, output: input, interleavedReasoning: false,
+      },
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      limits: { contextTokens: 10, outputTokens: 10 },
+      status: "active", headers: {}, releaseDate: "", variants: [],
+    })
+    const ref = (modelId: string) => ({ providerId: "test", modelId })
+    const profile = { mode: "primary", toolRules: [] }
+    const client = bridge(routed({
+      listAgentProfiles: () => Response.json({ data: [
+        { ...profile, name: "default", isDefault: true },
+        { ...profile, name: "vision", model: ref("image") },
+        { ...profile, name: "mixed", model: ref("image"), modelStrategy: "routed",
+          routingRules: [{ conditions: [], model: ref("text") }] },
+      ] }),
+      listProviders: () => Response.json({ data: [{
+        id: "test", name: "Test", source: "configuration", envVars: [],
+        defaultModelId: "text", models: [model("text", false), model("image", true)],
+      }] }),
+      getEffectiveSettings: () => Response.json({ data: { defaultModel: null } }),
+    }))
+    const agents = await client.listComposerAgents()
+    expect(agents.map(({ name, fileInput }) => [name, fileInput])).toEqual([
+      ["default", { image: false, pdf: false }],
+      ["vision", { image: true, pdf: false }],
+      ["mixed", { image: false, pdf: false }],
+    ])
   })
 
   it("loads every message of a session through the v1 message list", async () => {
@@ -108,6 +143,49 @@ describe("engine API v1 requests", () => {
     const { messages } = await client.loadSession(SESSION_ID)
     expect(recorded.map((request) => request.query.cursor ?? "")).toEqual(["", "older"])
     expect(messages.map((entry) => entry.order)).toEqual([1, 2, 3, 4])
+  })
+
+  it("sends /compact to the verified session using its last reply model, followed by an ordinary turn", async () => {
+    const client = bridge(routed({
+      listMessages: () => replay(recordedExchange("listMessages", "turn")),
+      compactSession: () => replay(recordedExchange("compactSession", "manual")),
+      startTurn: accepted,
+    }))
+    await client.loadSession(SESSION_ID)
+    await client.submitPrompt("/compact", [], "different-persona")
+    await client.submitPrompt("continue", [])
+    expect(operations()).toEqual(["listMessages", "listMessages", "compactSession", "startTurn"])
+    expect(recorded[2].body).toEqual({ providerId: "anthropic", modelId: "claude-sonnet", automatic: false })
+    expect(recorded[2].headers["Idempotency-Key"]).toBeTruthy()
+    expect(recorded[3].body).toEqual({ blocks: [{ type: "text", text: "continue" }] })
+  })
+
+  it("does not submit a turn for /compact without a verified session, reply model, or after a session switch", async () => {
+    let switchSession = false
+    const client = bridge(routed({listMessages: () => {
+      if (switchSession) client.newSession()
+      return Response.json({data: [], nextCursor: null})
+    }}))
+    await expect(client.submitPrompt("/compact", [])).rejects.toThrow()
+    expect(operations()).toEqual([])
+    await client.loadSession(SESSION_ID)
+    await expect(client.submitPrompt("/compact", [])).rejects.toThrow()
+    await expect(client.submitPrompt("/compact", [{ path: "sample.md" }])).rejects.toThrow()
+    switchSession = true
+    await expect(client.submitPrompt("/compact", [])).rejects.toThrow()
+    expect(operations()).toEqual(["listMessages", "listMessages", "listMessages"])
+  })
+
+  it("preserves the Engine policy refusal when manual compaction is denied", async () => {
+    const client = bridge(routed({
+      listMessages: () => replay(recordedExchange("listMessages", "turn")),
+      compactSession: () => replay(recordedExchange("startTurn", "policy-hold")),
+    }))
+    await client.loadSession(SESSION_ID)
+    const error = await client.submitPrompt("/compact", []).catch((value: unknown) => value)
+    expect(error).toBeInstanceOf(EngineRefusalError)
+    expect((error as EngineRefusalError).code).toBe("policy_hold")
+    expect(operations()).toEqual(["listMessages", "listMessages", "compactSession"])
   })
 
   it("starts a turn with text blocks and the chosen agent", async () => {
@@ -155,6 +233,28 @@ describe("engine API v1 requests", () => {
       /larger, or more numerous, than the gateway accepts/,
     )
     expect(operations()).toEqual([])
+  })
+
+  it("starts an improvement with the same blocks as a turn and a fresh idempotency key", async () => {
+    const client = bridge(routed({
+      createSession: created,
+      startImprovement: () => replay(recordedExchange("startImprovement", "accepted")),
+    }))
+    await client.startImprovement("Fix it", [{ path: "src/a.ts" }], "build")
+    expect(operations()).toEqual(["createSession", "startImprovement"])
+    expect(recorded[1].body).toEqual({ blocks: [{ type: "text", text: "Fix it\n\n@src/a.ts" }], agent: "build" })
+    expect(recorded[1].headers["Idempotency-Key"] ?? recorded[1].headers["idempotency-key"]).toBeString()
+  })
+
+  it("keeps the improvement_unavailable code when the persona does not offer the loop", async () => {
+    const client = bridge(routed({
+      createSession: created,
+      startImprovement: () => replay(recordedExchange("startImprovement", "unavailable")),
+    }))
+    const failure = await client.startImprovement("Fix it", []).catch((error: unknown) => error)
+    expect(failure).toBeInstanceOf(EngineRefusalError)
+    expect((failure as EngineRefusalError).code).toBe("improvement_unavailable")
+    expect((failure as EngineRefusalError).status).toBe(409)
   })
 
   it("tells the host which session became active", async () => {
@@ -315,6 +415,64 @@ describe("engine API v1 requests", () => {
     expect((failure as EngineRefusalError).code).toBe("allow_always_not_permitted")
   })
 
+  it("opens a recorded edit using the engine-approved session, message, block and file index", async () => {
+    const exchange = recordedExchange("getMessage", "reply")
+    const body = exchange.response.body as { data: { id: string; blocks?: unknown[] } }
+    const slash = "/work/src/edit.ts"
+    const patch = "--- old\n+++ new\n@@ -30,1 +30,1 @@\n-old\n+new\n"
+    const blockId = "bk_01jcz8k3m5n6p7q8r9s0t00001"
+    const ref = { sessionId: SESSION_ID, messageId: body.data.id, blockId, fileIndex: 0 }
+    const client = bridge(routed({
+      listMessages: () => replay(recordedExchange("listMessages", "turn")),
+      getMessage: () => Response.json({ data: { ...body.data, blocks: [{
+        id: blockId, sessionId: SESSION_ID, messageId: body.data.id, order: 0, type: "tool_call", callId: "edit-1",
+        toolName: "edit", executor: "engine", progress: {
+          status: "succeeded", title: "src/edit.ts", output: "Done", input: {},
+          startedAt: "2024-11-14T02:06:40.050Z", endedAt: "2024-11-14T02:06:41.005Z",
+          metadata: { kind: "edit", filePath: slash, diff: patch, diffStats: { additions: 1, deletions: 1 } },
+        },
+      }] } }),
+    }))
+    expect(await client.modelChange(ref)).toBeUndefined()
+    expect(recorded).toHaveLength(0)
+    await client.loadSession(SESSION_ID)
+    expect(await client.modelChange(ref)).toEqual({
+      summary: { ...ref, path: slash, label: "src/edit.ts", change: "update", additions: 1, deletions: 1 },
+      contents: { patch },
+    })
+    expect(recorded[1].headers["x-ellmgate-workspace"]).toBe(encodeURIComponent(WORKSPACE))
+    expect(await client.modelChange({ ...ref, fileIndex: 1 })).toBeUndefined()
+    expect(await client.modelChange({ ...ref, blockId: "bk_01jcz8k3m5n6p7q8r9s0t00009" })).toBeUndefined()
+    client.newSession()
+    expect(await client.modelChange(ref)).toBeUndefined()
+    expect(recorded.filter((request) => request.operationId === "getMessage")).toHaveLength(3)
+  })
+
+  it("discards a change response if the session changed and was reopened during the request", async () => {
+    const exchange = recordedExchange("getMessage", "reply")
+    const body = exchange.response.body as { data: { id: string } }
+    const blockId = "bk_01jcz8k3m5n6p7q8r9s0t00001"
+    const response = Promise.withResolvers<Response>()
+    const client = bridge((operation) => operation === "getMessage"
+      ? response.promise
+      : replay(recordedExchange("listMessages", "turn")),
+    )
+    await client.loadSession(SESSION_ID)
+    const ref = { sessionId: SESSION_ID, messageId: body.data.id, blockId, fileIndex: 0 }
+    const awaitingChange = client.modelChange(ref)
+    await client.loadSession("sn_01jcz8k3m5n6p7q8r9s0t00009")
+    await client.loadSession(SESSION_ID)
+    response.resolve(Response.json({ data: { ...body.data, blocks: [{
+      id: blockId, sessionId: SESSION_ID, messageId: body.data.id, order: 0, type: "tool_call", callId: "edit-1",
+      toolName: "edit", executor: "engine", progress: {
+        status: "succeeded", title: "src/edit.ts", output: "Done", input: {},
+        startedAt: "2024-11-14T02:06:40.050Z", endedAt: "2024-11-14T02:06:41.005Z",
+        metadata: { kind: "edit", filePath: "/work/src/edit.ts", diff: "+new", diffStats: { additions: 1, deletions: 0 } },
+      },
+    }] } }))
+    expect(await awaitingChange).toBeUndefined()
+  })
+
   it("reads session changes for a message", async () => {
     const client = bridge(
       routed({
@@ -339,6 +497,57 @@ describe("engine API v1 requests", () => {
 })
 
 describe("AgentBridge questions", () => {
+  it("hydrates model plans and only the verified chat's pending questions", async () => {
+    const another = "sn_01jcz8k3m5n6p7q8r9s0t00002"
+    const question = (sessionId: string, suffix: string) => ({
+      id: "qn_01jcz8k3m5n6p7q8r9s0t0000" + suffix,
+      sessionId,
+      items: [{ text: "What do you prefer?", heading: "", choices: [] }],
+    })
+    const plan = [{ id: "plan_1", content: "Run tests", priority: "high", status: "in_progress" }]
+    const client = bridge(routed({
+      listMessages: () => Response.json({ data: [], nextCursor: null }),
+      listQuestions: () => Response.json({ data: [question(SESSION_ID, "1"), question(another, "2")] }),
+      getSessionPlan: () => Response.json({ data: plan }),
+    }))
+    expect(await client.pendingQuestions(another)).toBeUndefined()
+    expect(operations()).toEqual([])
+    await client.loadSession(SESSION_ID)
+    expect(await client.pendingQuestions(SESSION_ID)).toEqual([question(SESSION_ID, "1")])
+    expect(await client.sessionPlan(SESSION_ID)).toEqual(plan)
+    client.newSession()
+    expect(await client.sessionPlan(SESSION_ID)).toBeUndefined()
+    expect(operations()).toEqual(["listMessages", "listQuestions", "getSessionPlan"])
+  })
+
+  it("includes the questions the open chat's sub-agents asked", async () => {
+    const question = (sessionId: string, suffix: string) => ({
+      id: "qn_01jcz8k3m5n6p7q8r9s0t0000" + suffix,
+      sessionId,
+      items: [{ text: "Which folder?", heading: "", choices: [] }],
+    })
+    const child = { ...question("sn_01jcz8k3m5n6p7q8r9s0t00009", "3"), rootSessionId: SESSION_ID, agent: "explore" }
+    const client = bridge(routed({
+      listMessages: () => Response.json({ data: [], nextCursor: null }),
+      listQuestions: () => Response.json({ data: [question(SESSION_ID, "1"), child] }),
+    }))
+    await client.loadSession(SESSION_ID)
+    expect(await client.pendingQuestions(SESSION_ID)).toEqual([question(SESSION_ID, "1"), child])
+  })
+
+  it("discards pending questions if the active chat changes during hydration", async () => {
+    let complete = (response: Response) => { void response }
+    const wait = new Promise<Response>((resolve) => { complete = resolve })
+    const client = bridge(routed({
+      listMessages: () => Response.json({ data: [], nextCursor: null }),
+      listQuestions: () => wait,
+    }))
+    await client.loadSession(SESSION_ID)
+    const request = client.pendingQuestions(SESSION_ID)
+    await client.loadSession("sn_01jcz8k3m5n6p7q8r9s0t00002")
+    complete(Response.json({ data: [] }))
+    expect(await request).toBeUndefined()
+  })
   it("answers with one list of labels per question", async () => {
     const client = bridge(routed({ answerQuestion: () => replay(recordedExchange("answerQuestion", "basic")) }))
     await client.replyQuestion("qn_01jcz8k3m5n6p7q8r9s0t00001", [["SQLite"]])
@@ -440,6 +649,32 @@ describe("mainAgentsFrom", () => {
       { name: "compaction", mode: "primary", hidden: true, toolRules: [], options: {} },
     ])
     expect(mainAgentsFrom(raw)).toEqual([{ name: "build", description: undefined }])
+  })
+
+  it("passes on an agent's colour only when it is a six digit hex colour", () => {
+    const raw = page([
+      { name: "build", mode: "primary", color: "#22C55E", toolRules: [], options: {} },
+      { name: "plan", mode: "primary", color: "#22c55e;background:url(x)", toolRules: [], options: {} },
+      { name: "review", mode: "primary", color: "", toolRules: [], options: {} },
+    ])
+    expect(mainAgentsFrom(raw)).toEqual([
+      { name: "build", description: undefined, color: "#22C55E" },
+      { name: "plan", description: undefined },
+      { name: "review", description: undefined },
+    ])
+  })
+
+  it("marks only the agents whose persona offers the improvement loop to this person", () => {
+    const raw = page([
+      { name: "build", mode: "primary", improvementOffered: true, toolRules: [], options: {} },
+      { name: "plan", mode: "primary", improvementOffered: false, toolRules: [], options: {} },
+      { name: "review", mode: "primary", toolRules: [], options: {} },
+    ])
+    expect(mainAgentsFrom(raw)).toEqual([
+      { name: "build", description: undefined, improvementOffered: true },
+      { name: "plan", description: undefined },
+      { name: "review", description: undefined },
+    ])
   })
 
   it("returns [] for a page that does not match the engine contract", () => {

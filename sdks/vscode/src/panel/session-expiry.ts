@@ -23,7 +23,7 @@ export function isSessionExpiredReply(status: number, body: string): boolean {
 
 export type FreshSignInSteps = {
   readonly dropBearer: () => void
-  readonly clearStoredTokens: () => Promise<void>
+  readonly forgetSession: () => Promise<void>
   readonly requireFreshSignIn: () => void
   readonly askToSignIn: () => void
 }
@@ -34,7 +34,7 @@ export type ReauthenticationSteps = FreshSignInSteps & {
 
 export async function forceFreshSignIn(steps: FreshSignInSteps): Promise<void> {
   steps.dropBearer()
-  await steps.clearStoredTokens().catch(() => undefined)
+  await steps.forgetSession().catch(() => undefined)
   steps.requireFreshSignIn()
   steps.askToSignIn()
 }
@@ -49,6 +49,6 @@ export async function handleReauthentication(
     return
   }
   steps.dropBearer()
-  await steps.clearStoredTokens().catch(() => undefined)
+  await steps.forgetSession().catch(() => undefined)
   steps.explainSignInNotAccepted(Reauthentication.SIGN_IN_NOT_ACCEPTED_MESSAGE)
 }

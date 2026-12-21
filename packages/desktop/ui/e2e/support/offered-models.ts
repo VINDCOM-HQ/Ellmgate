@@ -47,8 +47,8 @@ export function offeredProviderList(): ProviderList {
 
 const isProviderListing = (url: URL) => url.pathname.endsWith(PROVIDERS_PATH)
 
-export async function offerTestModels(page: Page): Promise<void> {
-  const body = JSON.stringify(offeredProviderList())
+export async function offerTestModels(page: Page, models = offeredProviderList()): Promise<void> {
+  const body = JSON.stringify(models)
   await page.route(isProviderListing, async (route: Route) => {
     if (route.request().method() !== "GET") return route.fallback()
     return route.fulfill({ status: 200, contentType: "application/json", body })

@@ -1,5 +1,7 @@
 [data-component="tile"] {
   --card-tone: var(--border);
+  --card-tint: var(--inset);
+  --card-glyph: var(--muted-foreground);
 
   display: flex;
   flex-direction: column;
@@ -7,28 +9,36 @@
   padding: 6px 12px;
   overflow: clip;
   border: 1px solid var(--card-tone);
-  border-radius: var(--radius-md);
-  background: var(--inset);
+  border-radius: var(--radius-lg);
+  background: var(--card-tint);
+  color: var(--foreground);
 
   &[data-tone="error"] {
-    --card-tone: color-mix(in srgb, var(--destructive) 40%, transparent);
-    background: var(--destructive-soft);
-    color: var(--destructive);
+    --card-tone: color-mix(in srgb, var(--destructive) 35%, transparent);
+    --card-tint: color-mix(in srgb, var(--destructive) 8%, var(--card));
+    --card-glyph: var(--destructive);
     font-size: var(--type-sm);
   }
 
   &[data-tone="warning"] {
-    --card-tone: color-mix(in srgb, var(--warning) 40%, transparent);
-    background: var(--warning-soft);
+    --card-tone: color-mix(in srgb, var(--warning) 42%, transparent);
+    --card-tint: color-mix(in srgb, var(--warning) 11%, var(--card));
+    --card-glyph: var(--badge-warning-text);
   }
 
   &[data-tone="success"] {
-    --card-tone: color-mix(in srgb, var(--success) 40%, transparent);
-    background: var(--success-soft);
+    --card-tone: color-mix(in srgb, var(--success) 35%, transparent);
+    --card-tint: color-mix(in srgb, var(--success) 9%, var(--card));
+    --card-glyph: var(--badge-success-text);
   }
 
   &[data-tone="info"] {
-    --card-tone: color-mix(in srgb, var(--info) 40%, transparent);
-    background: var(--info-soft);
+    --card-tone: color-mix(in srgb, var(--info) 35%, transparent);
+    --card-tint: color-mix(in srgb, var(--info) 9%, var(--card));
+    --card-glyph: var(--badge-info-text);
+  }
+
+  &:not([data-tone="neutral"]) [data-component="glyph"] {
+    color: var(--card-glyph);
   }
 }

@@ -19,6 +19,9 @@ describe("PolicyCapabilities", () => {
       "git_destructive",
       "destructive_io",
       "disk_write_bulk",
+      "persistence_write",
+      "root_delete",
+      "credential_store_write",
     ])
   })
 
@@ -232,10 +235,10 @@ describe("PolicyCapabilities read-only allow-list", () => {
 
   it("names exactly the POSIX programs the design admits and none it refuses", () => {
     const names = list.shell.posix.map((entry) => entry.name)
-    for (const refused of ["awk", "less", "more", "vi", "vim", "nano", "python", "node", "bash", "sh", "xargs"]) {
+    for (const refused of ["vi", "vim", "nano", "bash", "sh", "curl", "wget", "perl", "ruby"]) {
       expect(names).not.toContain(refused)
     }
-    for (const admitted of ["ls", "cat", "find", "sed", "sort", "uniq", "rg", "jq", "env", "command"]) {
+    for (const admitted of ["ls", "cat", "find", "sed", "sort", "uniq", "rg", "jq", "env", "command", "awk", "less", "xargs"]) {
       expect(names).toContain(admitted)
     }
   })
@@ -262,6 +265,34 @@ describe("PolicyCapabilities read-only allow-list", () => {
         ),
       ]
       for (const denied of program.deniedFlags ?? []) expect(listed).not.toContain(denied)
+    }
+  })
+
+  it("admits language runtimes only for their version query", () => {
+    for (const name of ["node", "python", "rustc", "java", "dotnet"]) {
+      const program = list.shell.posix.find((entry) => entry.name === name)
+      expect(program?.maxOperands).toBe(0)
+      expect(program?.requiredAnyFlag?.length ?? 0).toBeGreaterThan(0)
+    }
+  })
+
+  it("admits remote tools only through read subcommands", () => {
+    const names = (programs: readonly PolicyCapabilities.ReadOnlyProgram[] | undefined): string[] =>
+      (programs ?? []).map((entry) => entry.name)
+    const tool = (name: string) => list.shell.posix.find((entry) => entry.name === name)
+    expect(names(tool("docker")?.subcommands)).not.toContain("run")
+    expect(names(tool("kubectl")?.subcommands)).not.toContain("apply")
+    expect(names(tool("helm")?.subcommands)).not.toContain("install")
+    expect(names(tool("gh")?.subcommands?.find((entry) => entry.name === "pr")?.subcommands)).not.toContain("merge")
+    expect(names(tool("aws")?.subcommands?.find((entry) => entry.name === "s3")?.subcommands)).toEqual(["ls"])
+  })
+
+  it("gives every nested subcommand its own allowed and refused example", () => {
+    const nested = (programs: readonly PolicyCapabilities.ReadOnlyProgram[]): PolicyCapabilities.ReadOnlyProgram[] =>
+      programs.flatMap((entry) => [entry, ...nested(entry.subcommands ?? [])])
+    for (const program of nested(list.shell.posix)) {
+      expect(program.examples.allowed.length).toBeGreaterThan(0)
+      expect(program.examples.denied.length).toBeGreaterThan(0)
     }
   })
 

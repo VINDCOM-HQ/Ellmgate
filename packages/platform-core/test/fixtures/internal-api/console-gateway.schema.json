@@ -99,6 +99,45 @@
             "allowClientDeclaredTools": {
               "type": "boolean"
             },
+            "clientExecutionRules": {
+              "maxItems": 32,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                  },
+                  "operation": {
+                    "type": "string",
+                    "enum": [
+                      "command",
+                      "script",
+                      "program",
+                      "action"
+                    ]
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}(?:\\.[a-zA-Z0-9_-]{1,64}){0,5}$"
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-zA-Z0-9_+.-]*$"
+                  }
+                },
+                "required": [
+                  "tool",
+                  "operation",
+                  "path",
+                  "value"
+                ],
+                "additionalProperties": false
+              }
+            },
             "plantCanaryTokens": {
               "type": "boolean"
             }
@@ -4510,6 +4549,17 @@
       ],
       "additionalProperties": false
     },
+    "gateway.integrationKeys.mcpAllowlist.query": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "capabilityKind": {
+          "type": "string",
+          "const": "client_function"
+        }
+      },
+      "additionalProperties": false
+    },
     "gateway.integrationKeys.mcpAllowlist.response": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -4528,6 +4578,12 @@
               "items": {
                 "type": "string"
               }
+            },
+            "blocklistEntries": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "required": [
@@ -4540,6 +4596,26 @@
       },
       "required": [
         "data"
+      ],
+      "additionalProperties": false
+    },
+    "gateway.integrationKeys.observedClientTools.request": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "toolNames": {
+          "minItems": 1,
+          "maxItems": 64,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "required": [
+        "toolNames"
       ],
       "additionalProperties": false
     },
@@ -5499,6 +5575,12 @@
           "enum": [
             "evaluation"
           ]
+        },
+        "personaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
         },
         "occurredAt": {
           "type": "string",

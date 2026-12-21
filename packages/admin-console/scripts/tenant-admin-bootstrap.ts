@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { join } from "node:path"
 import postgres from "postgres"
+import { postgresTlsOptions } from "@vindcom/admin-console-core/postgres-tls"
 import { hydratePackageDotenvFromDisk } from "./hydrate-package-dotenv.mjs"
 
 hydratePackageDotenvFromDisk(join(import.meta.dir, ".."))
@@ -24,7 +25,7 @@ type Nomination = {
   status: "nominated" | "assigned" | "already_satisfied" | "blocked_no_user"
 }
 
-const client = postgres(DATABASE_URL, { max: 1 })
+const client = postgres(DATABASE_URL, { max: 1, ...postgresTlsOptions(DATABASE_URL) })
 
 try {
   const blocked = (await client`
