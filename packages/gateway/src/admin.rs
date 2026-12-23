@@ -188,7 +188,18 @@ impl AdminClient for HttpAdminClient {
     }
 
     async fn fetch_credential(&self, tenant: TenantId, provider_id: &str) -> Result<Credential> {
-        self.fetch_credential_http(tenant, provider_id).await
+        self.fetch_credential_http(tenant, provider_id, None).await
+    }
+
+    async fn fetch_model_credential(
+        &self,
+        tenant: TenantId,
+        provider_id: &str,
+        model_id: &str,
+    ) -> Result<Credential> {
+        let model_id = (provider_id == "ollama").then_some(model_id);
+        self.fetch_credential_http(tenant, provider_id, model_id)
+            .await
     }
 
     async fn post_audit(&self, event: AuditEvent) -> Result<()> {

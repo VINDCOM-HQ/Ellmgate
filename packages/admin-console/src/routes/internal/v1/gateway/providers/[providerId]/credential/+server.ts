@@ -5,7 +5,8 @@ import { requireGatewayService } from "#lib/server/gateway-auth.ts"
 import { handleError, ApiError } from "#lib/server/api-utils.ts"
 import { gatewayDeploymentTenantId } from "#lib/server/gateway-tenant.ts"
 import { resolveTenantProviderCredential } from "#lib/server/gateway/provider-credential.ts"
-import { internalData } from "#lib/server/internal-reply.ts"
+import { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
+import { internalData, internalQuery } from "#lib/server/internal-reply.ts"
 import type { RequestHandler } from "./$types"
 import { signAuditRow } from "#lib/server/audit-signing.ts"
 import {
@@ -14,7 +15,7 @@ import {
   systemAuditDetails,
 } from "@vindcom/admin-console-core/system-audit-actor"
 
-export const GET: RequestHandler = async ({ request, params }) => {
+export const GET: RequestHandler = async ({ request, params, url }) => {
   try {
     requireGatewayService(request)
 
@@ -24,7 +25,12 @@ export const GET: RequestHandler = async ({ request, params }) => {
       throw validationError("providerId", "Must be 1 to 128 characters")
     }
 
-    const lookup = await resolveTenantProviderCredential(tenantId, providerId)
+    const { modelId } = internalQuery("gateway.providers.credential", GatewayCatalogueApi.ProviderCredentialQuery, url)
+    if (modelId !== undefined && providerId !== "ollama") {
+      throw validationError("modelId", "Provide an Ollama model ID of 1 to 255 characters.")
+    }
+
+    const lookup = await resolveTenantProviderCredential(tenantId, providerId, modelId)
 
     if (!lookup.providerConfigured) {
       throw new ApiError(404, "provider not configured for tenant")
@@ -33,8 +39,6 @@ export const GET: RequestHandler = async ({ request, params }) => {
     if (!lookup.credential) {
       throw new ApiError(404, "no shared credential for this provider")
     }
-
-    const { apiKey, baseUrl, apiVersion } = lookup.credential
 
     await db()
       .insert(auditTrailTable)
@@ -48,11 +52,7 @@ export const GET: RequestHandler = async ({ request, params }) => {
         }),
       )
 
-    return internalData("gateway.providers.credential", {
-      apiKey,
-      ...(baseUrl ? { baseUrl } : {}),
-      ...(apiVersion ? { apiVersion } : {}),
-    })
+    return internalData("gateway.providers.credential", lookup.credential)
   } catch (e) {
     return handleError(e)
   }

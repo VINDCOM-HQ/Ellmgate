@@ -21,6 +21,7 @@ pub mod mcp_server_purge;
 pub mod messages;
 pub mod models;
 pub mod observability_admin;
+pub(crate) mod ollama_connection;
 pub mod openai_compat;
 pub mod personas;
 pub mod responses;

@@ -55,7 +55,14 @@ impl OpenAiProvider {
         })
     }
 
-    async fn resolve_root(&self, creds: &Credential) -> Result<String, ProviderError> {
+    pub(super) fn with_http(&self, http: reqwest::Client) -> Self {
+        Self {
+            http,
+            endpoint: self.endpoint,
+        }
+    }
+
+    pub(super) async fn resolve_root(&self, creds: &Credential) -> Result<String, ProviderError> {
         let root = api_root(creds.base_url.as_deref(), &self.endpoint)
             .ok_or(ProviderError::NotConfigured(PROVIDER_BASE_URL_REQUIRED))?;
         validate_base_url(

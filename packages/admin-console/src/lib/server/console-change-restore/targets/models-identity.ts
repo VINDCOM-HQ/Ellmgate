@@ -28,7 +28,7 @@ import { IdentityProviderStore } from "../../identity-provider-store"
 import { getEffectiveLicenseContext } from "../../license-features"
 import { modelOptionsToStore } from "../../license-guard-pure"
 import { assertModelWriteAllowed } from "../../license-models-guard"
-import { UNSUPPORTED_PROVIDER_MESSAGE } from "../../llm-config-validator"
+import { UNSUPPORTED_PROVIDER_MESSAGE, validateProviderConfig } from "../../llm-config-validator"
 import { loadLoggingSettings, saveLoggingSettings } from "../../logging-settings"
 import { ModelConfigUpdate } from "../../model-config-update"
 import { loadNetworkProxySettings, saveNetworkProxySettings } from "../../network-proxy-settings"
@@ -148,6 +148,7 @@ async function applyModel(input: ConsoleRestore.Input): Promise<ConsoleRestore.A
     {},
     "llm_config.provider_config",
   )
+  if (body.providerId !== undefined) validateProviderConfig(providerConfig, body.providerId)
   const license = await getEffectiveLicenseContext(tenantId)
   const submittedOptions = body.modelOptions ?? {}
   await assertModelWriteAllowed(license, tenantId, {

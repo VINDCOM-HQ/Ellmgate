@@ -81,7 +81,7 @@ async function compactUnderTurn(
   const history = await loadAssistantSessionHistory(input.session.id)
   const lastUserMessage = [...history].reverse().find((message) => message.role === "user")
   if (!lastUserMessage) return
-  const limits = await modelLimits(plan.model.providerId, plan.model.modelId)
+  const limits = await modelLimits(plan.model.providerId, plan.model.modelId, plan.providerConfig)
   await compactAssistantSession({
     auth: input.auth,
     userId: input.userId,

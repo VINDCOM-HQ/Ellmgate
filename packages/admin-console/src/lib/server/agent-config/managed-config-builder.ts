@@ -17,7 +17,7 @@ import { resolveCallerControls, withControlRules } from "#lib/policy-controls/re
 import { controlRuleId } from "#lib/server/policy-rule-ids.ts"
 import { filterAgentCatalogModels } from "#lib/agent-catalog-model-utils.ts"
 import { findModelLimit, getModelsDevData } from "#lib/server/models-dev.ts"
-import { withModelLimit } from "#lib/server/model-limits.ts"
+import { configuredModelLimit, withModelLimit } from "#lib/server/model-limits.ts"
 import { providerDefaults } from "#lib/server/provider-default-model.ts"
 import { toAgentMemoryPayload } from "#lib/server/memory-config-store.ts"
 import { loadAgentMemoryPolicy } from "#lib/server/memory-policy-store.ts"
@@ -216,7 +216,11 @@ async function assemble(
                 modelId: model.modelId,
                 reasoning: reasons(model.modelOptions),
               },
-              findModelLimit(modelsDevData, model.providerId, model.modelId),
+              configuredModelLimit(
+                model.providerId,
+                model.providerConfig,
+                findModelLimit(modelsDevData, model.providerId, model.modelId),
+              ),
             ),
           )
           return mapped ? [mapped] : []

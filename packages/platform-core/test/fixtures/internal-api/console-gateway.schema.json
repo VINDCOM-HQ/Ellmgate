@@ -4619,6 +4619,18 @@
       ],
       "additionalProperties": false
     },
+    "gateway.providers.credential.query": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "additionalProperties": false
+    },
     "gateway.providers.credential.response": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -4637,6 +4649,22 @@
             "apiVersion": {
               "type": "string",
               "minLength": 1
+            },
+            "ollamaTransport": {
+              "type": "string",
+              "enum": [
+                "openai-compatible",
+                "native"
+              ]
+            },
+            "ollamaContextTokens": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 262144
+            },
+            "ollamaCaPem": {
+              "type": "string",
+              "maxLength": 16384
             }
           },
           "required": [
@@ -9119,6 +9147,47 @@
           "required": [
             "protectedResource",
             "authorizationServer"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "console.ollama.connectionCheck.request": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "modelId"
+      ],
+      "additionalProperties": false
+    },
+    "console.ollama.connectionCheck.response": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "reachable",
+                "unavailable"
+              ]
+            }
+          },
+          "required": [
+            "status"
           ],
           "additionalProperties": false
         }

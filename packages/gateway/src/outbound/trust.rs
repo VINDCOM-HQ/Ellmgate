@@ -59,6 +59,33 @@ impl ExtraRoots {
         Ok(roots)
     }
 
+    pub(crate) fn parse_scoped_ca(bundle: &str) -> Result<Self, OutboundError> {
+        let context = "provider CA";
+        if bundle.len() > 64 * 1024 {
+            return Err(OutboundError::CaTooLarge {
+                path: context.into(),
+            });
+        }
+        let roots = Self::parse(context, bundle.as_bytes())?;
+        if roots.ders.len() > 8 {
+            return Err(OutboundError::CaTooLarge {
+                path: context.into(),
+            });
+        }
+        for (index, der) in roots.ders.iter().enumerate() {
+            let invalid = || OutboundError::CaCertificateInvalid {
+                path: context.into(),
+                position: index + 1,
+            };
+            let (remaining, certificate) =
+                x509_parser::parse_x509_certificate(der).map_err(|_| invalid())?;
+            if !remaining.is_empty() || !certificate.is_ca() || !certificate.validity().is_valid() {
+                return Err(invalid());
+            }
+        }
+        Ok(roots)
+    }
+
     fn with_block(self, path: &str, position: usize, block: &Pem) -> Result<Self, OutboundError> {
         if block.label.contains("PRIVATE KEY") {
             return Err(OutboundError::CaPrivateKey {

@@ -257,11 +257,16 @@ export namespace GatewayCatalogueApi {
     }),
   })
 
+  export const ProviderCredentialQuery = z.strictObject({ modelId: z.string().min(1).max(255).optional() })
+
   export const ProviderCredentialResponse = z.strictObject({
     data: z.strictObject({
       apiKey: z.string().min(1),
       baseUrl: z.string().min(1).optional(),
       apiVersion: z.string().min(1).optional(),
+      ollamaTransport: LlmConfig.OllamaTransport.optional(),
+      ollamaContextTokens: LlmConfig.OllamaContextTokens.optional(),
+      ollamaCaPem: z.string().max(16_384).optional(),
     }),
   })
 
@@ -470,6 +475,7 @@ export namespace GatewayCatalogueApi {
     gateway("providers.credential", {
       method: "GET",
       path: "/internal/v1/gateway/providers/{providerId}/credential",
+      query: ProviderCredentialQuery,
       response: ProviderCredentialResponse,
       responseKind: "json",
     }),

@@ -272,9 +272,14 @@ impl HttpAdminClient {
         &self,
         tenant: TenantId,
         provider_id: &str,
+        model_id: Option<&str>,
     ) -> Result<Credential> {
         let url = self.console_url(tenant, &format!("/providers/{}/credential", provider_id))?;
-        let response = crate::request_correlation::house(self.http.get(&url))
+        let request = match model_id {
+            Some(id) => self.http.get(&url).query(&[("modelId", id)]),
+            None => self.http.get(&url),
+        };
+        let response = crate::request_correlation::house(request)
             .header("authorization", self.bearer())
             .send()
             .await
@@ -301,6 +306,13 @@ impl HttpAdminClient {
             .await
             .map_err(|e| GatewayError::Internal(anyhow::anyhow!("cred parse: {e}")))?;
         let mut cred = Credential::new(SecretString::from(body.api_key));
+        if provider_id == "ollama" {
+            cred.ollama = crate::providers::OllamaConnection {
+                transport: body.ollama_transport,
+                context_tokens: body.ollama_context_tokens,
+                ca_pem: body.ollama_ca_pem,
+            };
+        }
         if let Some(url) = body.base_url {
             cred = cred.with_base_url(url);
         }

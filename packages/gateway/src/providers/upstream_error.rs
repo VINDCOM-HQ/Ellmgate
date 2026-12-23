@@ -29,6 +29,7 @@ const RETRY_HINT_MARKER: &str = "try again in ";
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorDialect {
     OpenAi,
+    Ollama,
     Anthropic,
     Google,
     Cohere,
@@ -113,6 +114,11 @@ struct CohereErrorReply {
     message: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+struct OllamaErrorReply {
+    error: String,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpstreamError {
     code: Option<String>,
@@ -173,6 +179,9 @@ impl UpstreamError {
         match dialect {
             ErrorDialect::OpenAi => serde_json::from_slice::<OpenAiErrorReply>(body)
                 .map(|reply| Self::from(reply.error))
+                .unwrap_or_default(),
+            ErrorDialect::Ollama => serde_json::from_slice::<OllamaErrorReply>(body)
+                .map(|reply| Self::new(None, None, None, Some(reply.error)))
                 .unwrap_or_default(),
             ErrorDialect::Anthropic => serde_json::from_slice::<AnthropicErrorReply>(body)
                 .map(|reply| Self::new(None, reply.error.kind, None, reply.error.message))

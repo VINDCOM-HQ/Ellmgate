@@ -92,6 +92,11 @@ export namespace ConsoleCalleeApi {
   export type WebSearchHealth = z.infer<typeof WebSearchHealth>
   export const WebSearchHealthResponse = z.strictObject({ data: WebSearchHealth })
 
+  export const OllamaConnectionCheckRequest = z.strictObject({ modelId: z.string().min(1).max(255) })
+  export const OllamaConnectionCheckResponse = z.strictObject({
+    data: z.strictObject({ status: z.enum(["reachable", "unavailable"]) }),
+  })
+
   const url = z.string().min(1).max(2048)
   const names = z.array(z.string().max(2048)).max(128)
   export const McpAuthorizationDiscoveryRequest = z.strictObject({
@@ -160,6 +165,13 @@ export namespace ConsoleCalleeApi {
       path: "/internal/v1/console/mcp-authorization-discoveries",
       request: McpAuthorizationDiscoveryRequest,
       response: McpAuthorizationDiscoveryResponse,
+      responseKind: "json",
+    }),
+    console("ollama.connectionCheck", {
+      method: "POST",
+      path: "/internal/v1/console/ollama/connection-check",
+      request: OllamaConnectionCheckRequest,
+      response: OllamaConnectionCheckResponse,
       responseKind: "json",
     }),
     console("webSearch.health", {

@@ -11,6 +11,7 @@ use crate::deployment_tenant::Envelope as DeploymentEnvelope;
 use crate::routes::mcp_authorization_discovery::DiscoveryRequestBody;
 use crate::routes::mcp_oauth::client::WireClientEnvelope;
 use crate::routes::mcp_server_purge::PurgeServerCredentialsBody;
+use crate::routes::ollama_connection::ConnectionRequest;
 use crate::trusted_issuers::model::TrustedIssuersDocument;
 
 const EVALUATIONS: &str = "the Enterprise evaluations contract owns these bodies";
@@ -592,6 +593,13 @@ pub(super) const ROUTES: &[Coverage] = &[
         checks: &[
             Reads("/request", read::<DiscoveryRequestBody>),
             Emits("/response", sample::authorization_discovery),
+        ],
+    },
+    Coverage {
+        id: "console.ollama.connectionCheck",
+        checks: &[
+            Reads("/request", read::<ConnectionRequest>),
+            Emits("/response", sample::ollama_connection_check),
         ],
     },
     Coverage {

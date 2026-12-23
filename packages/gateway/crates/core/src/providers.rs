@@ -14,12 +14,28 @@ pub enum CredentialAuthType {
     DeviceCode,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum OllamaTransport {
+    #[default]
+    OpenaiCompatible,
+    Native,
+}
+
+#[derive(Clone, Default)]
+pub struct OllamaConnection {
+    pub transport: OllamaTransport,
+    pub context_tokens: Option<u32>,
+    pub ca_pem: Option<String>,
+}
+
 #[derive(Clone)]
 pub struct Credential {
     key: SecretString,
     pub base_url: Option<String>,
     pub api_version: Option<String>,
     pub auth_type: CredentialAuthType,
+    pub ollama: OllamaConnection,
 }
 
 impl Credential {
@@ -29,6 +45,7 @@ impl Credential {
             base_url: None,
             api_version: None,
             auth_type: CredentialAuthType::default(),
+            ollama: OllamaConnection::default(),
         }
     }
 

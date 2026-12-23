@@ -271,7 +271,11 @@ async fn generate_title_llm(
 
     let cred = ctx
         .admin
-        .fetch_credential(ctx.authed.tenant(), &model_info.provider_id)
+        .fetch_model_credential(
+            ctx.authed.tenant(),
+            &model_info.provider_id,
+            &model_info.model_id,
+        )
         .await?;
 
     let req = ChatRequest {

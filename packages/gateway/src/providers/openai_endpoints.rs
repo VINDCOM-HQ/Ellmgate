@@ -49,16 +49,16 @@ impl OpenAiEndpoint {
 pub const OPENAI: OpenAiEndpoint =
     OpenAiEndpoint::official("https://api.openai.com/v1", &[".openai.com"]);
 
+pub(super) const OLLAMA: OpenAiEndpoint =
+    OpenAiEndpoint::operator_hosted().with_reasoning_history("reasoning");
+
 pub const OPENAI_FAMILY_ENDPOINTS: [(&str, OpenAiEndpoint); 14] = [
     ("openai", OPENAI),
     (
         "openai-compatible",
         OpenAiEndpoint::operator_hosted().with_reasoning_history("reasoning_content"),
     ),
-    (
-        "ollama",
-        OpenAiEndpoint::operator_hosted().with_reasoning_history("reasoning"),
-    ),
+    ("ollama", OLLAMA),
     (
         "groq",
         OpenAiEndpoint::hosted("https://api.groq.com/openai/v1", &[".groq.com"]),

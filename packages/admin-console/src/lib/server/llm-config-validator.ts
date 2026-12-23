@@ -2,7 +2,9 @@ import { validationError } from "@vindcom/platform-core/http/api-error"
 import { UrlValidation } from "@vindcom/platform-core/security/url-validation"
 import { isGatewaySupportedProvider } from "@vindcom/platform-core/security/gateway-providers"
 import { logger } from "./server-logger"
-import { ProviderAuthTypeSchema } from "@vindcom/platform-core/schemas/llm-config"
+import { TrustedCa } from "@vindcom/platform-core/schemas/trusted-ca"
+import { TrustedCaInspect } from "@vindcom/platform-core/security/trusted-ca-inspect"
+import { LlmConfig, ProviderAuthTypeSchema } from "@vindcom/platform-core/schemas/llm-config"
 
 export const UNSUPPORTED_PROVIDER_MESSAGE =
   'This provider is not supported by the gateway. An on-prem runtime (e.g. Ollama) is configured as "openai-compatible" with a Base URL.'
@@ -17,6 +19,50 @@ function assertSupportedProviderAuthType(authType: unknown): void {
   }
 }
 
+function validateOllamaSettings(config: Record<string, unknown>, providerId: string | undefined): void {
+  const { ollamaTransport: transport, ollamaContextTokens: context, ollamaCaPem: ca, baseURL, apiKey } = config
+  if (transport === undefined && context == null && ca == null) return
+  if (providerId !== "ollama" || (transport !== undefined && !LlmConfig.OllamaTransport.safeParse(transport).success)) {
+    throw validationError("providerConfig.ollamaTransport", "Select a supported transport for Ollama.")
+  }
+  if (context != null && (transport !== "native" || !LlmConfig.OllamaContextTokens.safeParse(context).success)) {
+    throw validationError("providerConfig.ollamaContextTokens", "Native Ollama context must be between 1 and 262144 tokens.")
+  }
+  if (transport !== "native" && ca == null) return
+
+  const url = typeof baseURL === "string" ? URL.parse(baseURL) : null
+  if (!url || url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw validationError("providerConfig.baseURL", "Enter the HTTPS URL of the authenticated Ollama proxy.")
+  }
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    throw validationError("providerConfig.apiKey", "Enter the Ollama proxy bearer token.")
+  }
+  if (ca == null) return
+  const parsed = TrustedCa.Pem.safeParse(ca)
+  if (!parsed.success || !TrustedCaInspect.evaluate(parsed.data).ok) {
+    throw validationError("providerConfig.ollamaCaPem", "Provide one valid public CA certificate in PEM format.")
+  }
+}
+
+export function validateOllamaEndpointChange(
+  existing: Record<string, unknown>,
+  next: Record<string, unknown>,
+  update: LlmConfig.ProviderConfigInput | undefined,
+): void {
+  const hasScopedSettings = [existing, next].some((config) =>
+    config.ollamaTransport === "native" || typeof config.ollamaCaPem === "string"
+  )
+  if (!hasScopedSettings) return
+  const origin = (value: unknown) => typeof value === "string" ? URL.parse(value)?.origin : undefined
+  if (origin(existing.baseURL) === origin(next.baseURL)) return
+  if (!update?.apiKey?.trim()) {
+    throw validationError("providerConfig.apiKey", "Re-enter the bearer token for the new Ollama origin.")
+  }
+  if (typeof existing.ollamaCaPem === "string" && update.ollamaCaPem === undefined) {
+    throw validationError("providerConfig.ollamaCaPem", "Provide the CA for the new origin or switch to standard trust.")
+  }
+}
+
 export function validateProviderConfig(config: Record<string, unknown>, providerId?: string): void {
   if (providerId !== undefined && !isGatewaySupportedProvider(providerId)) {
     throw validationError("providerId", UNSUPPORTED_PROVIDER_MESSAGE)
@@ -24,6 +70,7 @@ export function validateProviderConfig(config: Record<string, unknown>, provider
 
   const authType = config.authType
   assertSupportedProviderAuthType(authType)
+  validateOllamaSettings(config, providerId)
 
   const rawBaseUrl =
     typeof config.baseURL === "string"

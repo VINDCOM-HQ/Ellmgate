@@ -1083,7 +1083,7 @@ npm packages (246):
   diff 8.0.3  |  BSD-3-Clause  |  https://github.com/kpdecker/jsdiff
   dompurify 3.5.0  |  (MPL-2.0 OR Apache-2.0)  |  https://github.com/cure53/DOMPurify
   elkjs 0.9.3  |  EPL-2.0  |  https://github.com/kieler/elkjs
-  es-toolkit 1.47.0  |  MIT  |  https://github.com/toss/es-toolkit
+  es-toolkit 1.53.1  |  MIT  |  https://github.com/toss/es-toolkit
   fuzzysort 3.1.0  |  MIT  |  https://github.com/farzher/fuzzysort
   hachure-fill 0.5.2  |  MIT  |  https://github.com/pshihn/hachure-fill
   hast-util-to-html 9.0.5  |  MIT  |  syntax-tree/hast-util-to-html
@@ -1577,6 +1577,51 @@ This codebase contains a modified portion of code from the TC39 Temporal proposa
     OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
     SUCH DAMAGE.
 
+--------------------------------------------------------------------------------
+NOTICE 2, used by:
+  es-toolkit 1.53.1
+--------------------------------------------------------------------------------
+
+es-toolkit
+
+Parts of the test suite and compatibility layer in es-toolkit/compat are
+derived from Lodash (https://github.com/lodash/lodash).
+
+Lodash copyright notice and MIT permission notice:
+
+Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
+
+Based on Underscore.js, copyright Jeremy Ashkenas,
+DocumentCloud and Investigative Reporters & Editors <http://underscorejs.org/>
+
+This software consists of voluntary contributions made by many
+individuals. For exact contribution history, see the revision history
+available at https://github.com/lodash/lodash
+
+The following license applies to all parts of this software except as
+documented below:
+
+====
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of this software and associated documentation files (the
+"Software"), to deal in the Software without restriction, including
+without limitation the rights to use, copy, modify, merge, publish,
+distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to
+the following conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 ================================================================================
 4. Licence texts
 ================================================================================
@@ -1809,6 +1854,8 @@ Licence text 1, used by:
       Copyright (c) magic-akari
   embed_plist 1.2.2
       Copyright (c) 2020 Nikolai Vazquez
+  es-toolkit 1.53.1
+      Copyright (c) 2024 Viva Republica, Inc.
   fax 0.2.6
   fax_derive 0.2.0
   fdeflate 0.3.7
@@ -8263,35 +8310,6 @@ limitations under the License.
 
 --------------------------------------------------------------------------------
 Licence text 44, used by:
-  es-toolkit 1.47.0
-      Copyright (c) 2024 Viva Republica, Inc
-      Copyright OpenJS Foundation and other contributors
---------------------------------------------------------------------------------
-
-MIT License
-
-Parts of the test suite and compatibility layer in `es-toolkit/compat` are derived from Lodash (https://github.com/lodash/lodash) by the OpenJS Foundation (https://openjsf.org/) and Underscore.js by Jeremy Ashkenas, DocumentCloud and Investigative Reporters & Editors (http://underscorejs.org/)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
---------------------------------------------------------------------------------
-Licence text 45, used by:
   global-hotkey 0.8.0
 --------------------------------------------------------------------------------
 
@@ -8316,7 +8334,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/global-hotkey.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 46, used by:
+Licence text 45, used by:
   group 0.14.0
       copyright assignment is required to contribute to the "group" library.
 --------------------------------------------------------------------------------
@@ -8336,7 +8354,7 @@ license, shall be dual licensed as above, without any additional terms or
 conditions.
 
 --------------------------------------------------------------------------------
-Licence text 47, used by:
+Licence text 46, used by:
   hashlink 0.12.2
   hashlink 0.8.4
 --------------------------------------------------------------------------------
@@ -8369,7 +8387,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 48, used by:
+Licence text 47, used by:
   hyper-rustls 0.27.7
 --------------------------------------------------------------------------------
 
@@ -8384,7 +8402,7 @@ respectively.  You may use this software under the terms of any
 of these licenses, at your option.
 
 --------------------------------------------------------------------------------
-Licence text 49, used by:
+Licence text 48, used by:
   hyper-rustls 0.27.7
       Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>
   hyper-rustls 0.27.9
@@ -8413,7 +8431,7 @@ ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 50, used by:
+Licence text 49, used by:
   icu_collections 2.1.1
       Copyright © 2020-2024 Unicode, Inc.
   icu_collections 2.2.0
@@ -8538,7 +8556,7 @@ Portions of ICU4X may have been adapted from ICU4C and/or ICU4J.
 ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation and others.
 
 --------------------------------------------------------------------------------
-Licence text 51, used by:
+Licence text 50, used by:
   import-meta-resolve 4.2.0
       Copyright (c) Titus Wormer <mailto:tituswormer@gmail.com>
       Copyright Node.js contributors. All rights reserved.
@@ -8617,7 +8635,7 @@ IN THE SOFTWARE.
 """
 
 --------------------------------------------------------------------------------
-Licence text 52, used by:
+Licence text 51, used by:
   landlock 0.4.7
       Copyright 2020 Mickaël Salaün
 --------------------------------------------------------------------------------
@@ -8629,7 +8647,7 @@ option. All files in the project carrying such notice may not be
 copied, modified, or distributed except according to those terms.
 
 --------------------------------------------------------------------------------
-Licence text 53, used by:
+Licence text 52, used by:
   libm 0.2.16
       Copyright (c) 2018 Jorge Aparicio
       copyright:
@@ -8891,7 +8909,7 @@ have been licensed under extremely permissive terms.
 Copyright notices are retained in src/* files where relevant.
 
 --------------------------------------------------------------------------------
-Licence text 54, used by:
+Licence text 53, used by:
   linux-raw-sys 0.12.1
   linux-raw-sys 0.4.15
 --------------------------------------------------------------------------------
@@ -8926,7 +8944,7 @@ is licensed under:
 at your option.
 
 --------------------------------------------------------------------------------
-Licence text 55, used by:
+Licence text 54, used by:
   lodash-es 4.18.1
       Copyright OpenJS Foundation and other contributors <https://openjsf.org/>
 --------------------------------------------------------------------------------
@@ -8978,7 +8996,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 
 --------------------------------------------------------------------------------
-Licence text 56, used by:
+Licence text 55, used by:
   marked 16.4.2
       Copyright (c) 2018+, MarkedJS (https://github.com/markedjs/)
       Copyright (c) 2011-2018, Christopher Jeffrey (https://github.com/chjj/)
@@ -9031,7 +9049,7 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 
 --------------------------------------------------------------------------------
-Licence text 57, used by:
+Licence text 56, used by:
   minimal-lexical 0.2.1
       Copyright (c) 2009 The Go Authors. All rights reserved.
 --------------------------------------------------------------------------------
@@ -9073,7 +9091,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Licence text 58, used by:
+Licence text 57, used by:
   minisign-verify 0.3.0
       Copyright (c) 2019-2025 Frank Denis
       Copyright (c) 2006-2009 Graydon Hoare
@@ -9136,7 +9154,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 59, used by:
+Licence text 58, used by:
   muda 0.20.0
 --------------------------------------------------------------------------------
 
@@ -9161,7 +9179,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/muda.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 60, used by:
+Licence text 59, used by:
   notify 6.1.1
 --------------------------------------------------------------------------------
 
@@ -9208,7 +9226,7 @@ For these and/or other purposes and motivations, and without any expectation of 
      d. Affirmer understands and acknowledges that Creative Commons is not a party to this document and has no duty or obligation with respect to this CC0 or use of the Work.
 
 --------------------------------------------------------------------------------
-Licence text 61, used by:
+Licence text 60, used by:
   ntapi 0.4.3
 --------------------------------------------------------------------------------
 
@@ -9231,7 +9249,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 62, used by:
+Licence text 61, used by:
   open 5.3.3
       Copyright © `2015` `Sebastian Thiel`
 --------------------------------------------------------------------------------
@@ -9261,7 +9279,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 63, used by:
+Licence text 62, used by:
   option-ext 0.2.0
   selectors 0.38.0
 --------------------------------------------------------------------------------
@@ -9641,7 +9659,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
   defined by the Mozilla Public License, v. 2.0.
 
 --------------------------------------------------------------------------------
-Licence text 64, used by:
+Licence text 63, used by:
   rand 0.10.2
       copyright assignment is required to contribute to the Rand project.
   rand 0.10.3
@@ -9679,7 +9697,7 @@ The Rand project includes code from the Rust project
 published under these same licenses.
 
 --------------------------------------------------------------------------------
-Licence text 65, used by:
+Licence text 64, used by:
   rand_core 0.10.1
       copyright assignment is required to contribute to the Rand project.
 --------------------------------------------------------------------------------
@@ -9694,7 +9712,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 --------------------------------------------------------------------------------
-Licence text 66, used by:
+Licence text 65, used by:
   ring 0.17.14
 --------------------------------------------------------------------------------
 
@@ -9709,7 +9727,7 @@ See src/polyfill/once_cell/LICENSE-APACHE and src/polyfill/once_cell/LICENSE-MIT
 for the license to code that was sourced from the once_cell project.
 
 --------------------------------------------------------------------------------
-Licence text 67, used by:
+Licence text 66, used by:
   rustix 0.38.44
   rustix 1.1.6
 --------------------------------------------------------------------------------
@@ -9744,7 +9762,7 @@ is licensed under:
 at your option.
 
 --------------------------------------------------------------------------------
-Licence text 68, used by:
+Licence text 67, used by:
   rustls-native-certs 0.8.4
   rustls-native-certs 0.8.5
 --------------------------------------------------------------------------------
@@ -9760,7 +9778,7 @@ respectively.  You may use this software under the terms of any
 of these licenses, at your option.
 
 --------------------------------------------------------------------------------
-Licence text 69, used by:
+Licence text 68, used by:
   rustls-webpki 0.103.16
       Copyright 2015 Brian Smith.
   rustls-webpki 0.103.17
@@ -9786,7 +9804,7 @@ The files under third-party/chromium are licensed as described in
 third-party/chromium/LICENSE.
 
 --------------------------------------------------------------------------------
-Licence text 70, used by:
+Licence text 69, used by:
   rw 1.3.3
       Copyright (c) 2014-2016, Michael Bostock
 --------------------------------------------------------------------------------
@@ -9818,7 +9836,7 @@ NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
 EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Licence text 71, used by:
+Licence text 70, used by:
   serial2 0.2.37
       Copyright 2021, Maarten de Vries <maarten@de-vri.es>
 --------------------------------------------------------------------------------
@@ -9836,7 +9854,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 --------------------------------------------------------------------------------
-Licence text 72, used by:
+Licence text 71, used by:
   serial2 0.2.37
       Copyright (c) 2021, Maarten de Vries <maarten@de-vri.es>
 --------------------------------------------------------------------------------
@@ -9865,7 +9883,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Licence text 73, used by:
+Licence text 72, used by:
   seroval 1.6.12
   seroval-plugins 1.6.12
 --------------------------------------------------------------------------------
@@ -9879,7 +9897,7 @@ The above copyright notice and this permission notice (including the next paragr
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 74, used by:
+Licence text 73, used by:
   siphasher 1.0.1
       Copyright 2012-2016 The Rust Project Developers.
       Copyright 2016-2024 Frank Denis.
@@ -9894,7 +9912,7 @@ http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 option.
 
 --------------------------------------------------------------------------------
-Licence text 75, used by:
+Licence text 74, used by:
   tao 0.37.2
 --------------------------------------------------------------------------------
 
@@ -9918,7 +9936,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tao.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 76, used by:
+Licence text 75, used by:
   tauri-winrt-notification 0.8.1
 --------------------------------------------------------------------------------
 
@@ -9943,7 +9961,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/winrt-notification.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 77, used by:
+Licence text 76, used by:
   tinyvec_macros 0.1.1
       (C) 2020 Tomasz "Soveu" Marx
 --------------------------------------------------------------------------------
@@ -9967,7 +9985,7 @@ freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 --------------------------------------------------------------------------------
-Licence text 78, used by:
+Licence text 77, used by:
   tray-icon 0.25.1
 --------------------------------------------------------------------------------
 
@@ -9992,7 +10010,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/tray-icon.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 79, used by:
+Licence text 78, used by:
   typenum 1.19.0
   typenum 1.20.1
 --------------------------------------------------------------------------------
@@ -10000,7 +10018,7 @@ Licence text 79, used by:
 MIT OR Apache-2.0
 
 --------------------------------------------------------------------------------
-Licence text 80, used by:
+Licence text 79, used by:
   unicode-bidi 0.3.18
 --------------------------------------------------------------------------------
 
@@ -10014,7 +10032,7 @@ carrying such notice may not be copied, modified, or distributed except
 according to those terms.
 
 --------------------------------------------------------------------------------
-Licence text 81, used by:
+Licence text 80, used by:
   unicode-ident 1.0.22
       Copyright © 1991-2023 Unicode, Inc.
 --------------------------------------------------------------------------------
@@ -10058,7 +10076,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 
 --------------------------------------------------------------------------------
-Licence text 82, used by:
+Licence text 81, used by:
   untrusted 0.9.0
 --------------------------------------------------------------------------------
 
@@ -10077,7 +10095,7 @@ Licence text 82, used by:
 // OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 --------------------------------------------------------------------------------
-Licence text 83, used by:
+Licence text 82, used by:
   utf8_iter 1.0.4
       Copyright Mozilla Foundation
 --------------------------------------------------------------------------------
@@ -10124,7 +10142,7 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
 
 --------------------------------------------------------------------------------
-Licence text 84, used by:
+Licence text 83, used by:
   webpki-root-certs 1.0.11
   webpki-roots 1.0.11
   webpki-roots 1.0.12
@@ -10193,7 +10211,7 @@ of Data, including for example machine learning models and models'
 insights.
 
 --------------------------------------------------------------------------------
-Licence text 85, used by:
+Licence text 84, used by:
   window-vibrancy 0.8.1
 --------------------------------------------------------------------------------
 
@@ -10218,7 +10236,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/window-vibrancy.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 86, used by:
+Licence text 85, used by:
   wry 0.57.1
 --------------------------------------------------------------------------------
 
@@ -10244,7 +10262,7 @@ PackageDownloadLocation: git+ssh://github.com/tauri-apps/wry.git
 Creator: Person: Daniel Thompson-Yvetot
 
 --------------------------------------------------------------------------------
-Licence text 87, used by:
+Licence text 86, used by:
   yaml-rust2 0.8.1
 --------------------------------------------------------------------------------
 
@@ -10259,7 +10277,7 @@ Code modifications starting with commit `1d71a23b151dcc12b289d0f06d8207dd9c76421
 Redistributions of this Work must include licenses of both Chen Yuheng and Ethiraric.
 
 --------------------------------------------------------------------------------
-Licence text 88, used by:
+Licence text 87, used by:
   zerocopy 0.8.28
       Copyright 2019 The Fuchsia Authors.
   zerocopy 0.8.55
@@ -10294,7 +10312,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 --------------------------------------------------------------------------------
-Licence text 89, used by:
+Licence text 88, used by:
   zune-core 0.5.1
   zune-jpeg 0.5.15
 --------------------------------------------------------------------------------

@@ -154,6 +154,18 @@ The console checks every Base URL when you save. A Base URL must be an HTTPS add
 
 Hosts on the console allowlist may use `http:` or `https:`. Cloud metadata addresses are always refused.
 
+### Ollama chat models
+
+Choose **Ollama (self-hosted)** in the normal model form. Use the HTTPS address of the Ollama proxy as reachable from Gateway, enter the proxy's bearer token as the **API Key**, and enter the exact Ollama model tag. Keep each enabled Ollama tag unique so Gateway can select its connection and credential.
+
+- Choose **Native Ollama** to set an **Ollama context window** on chat requests. Leave it blank to use Ollama's configured default. A larger window needs more memory. The proxy must expose Ollama's native chat endpoint.
+- Choose **OpenAI-compatible** to use the existing compatibility endpoint. To change the window in that mode, set it in an Ollama Modelfile and enter the resulting model tag. See [Ollama's context size instructions](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size).
+- Choose **Private CA certificate** if the proxy uses a private issuer. Paste one approved, public PEM CA certificate. Gateway adds that CA for this model's HTTPS connection and still verifies the hostname. Choose **Standard Gateway trust** to remove the extra CA.
+
+After you save and enable a model, open it and select **Test Gateway connection**. Gateway checks that the saved credential can read the model's metadata. The proxy must expose `/api/show` for native Ollama, or `/v1/models/{model}` for the compatibility API. Send a chat message to verify inference and the model’s available context.
+
+The private CA for an Ollama proxy is separate from the CA your clients use to reach the Admin Console.
+
 ---
 
 ## Pricing

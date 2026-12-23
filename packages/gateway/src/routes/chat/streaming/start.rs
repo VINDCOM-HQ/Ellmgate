@@ -16,7 +16,11 @@ pub(crate) async fn start_stream(
 
     let cred = params
         .admin
-        .fetch_credential(params.authed.tenant(), &params.selected.provider_id)
+        .fetch_model_credential(
+            params.authed.tenant(),
+            &params.selected.provider_id,
+            &params.selected.model_id,
+        )
         .await?;
 
     let output_bound = params.max_tokens.unwrap_or_else(|| {
@@ -239,7 +243,11 @@ pub(crate) async fn start_step_stream(
 
     let cred = params
         .admin
-        .fetch_credential(params.authed.tenant(), &params.selected.provider_id)
+        .fetch_model_credential(
+            params.authed.tenant(),
+            &params.selected.provider_id,
+            &params.selected.model_id,
+        )
         .await?;
 
     let output_bound = params.max_tokens.unwrap_or_else(|| {

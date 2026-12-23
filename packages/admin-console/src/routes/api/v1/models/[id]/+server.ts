@@ -5,7 +5,7 @@ import { llmConfigTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { parseBody, parseInput, handleError, apiErrorResponse } from "#lib/server/api-utils.ts"
-import { UNSUPPORTED_PROVIDER_MESSAGE, validateProviderConfig } from "#lib/server/llm-config-validator.ts"
+import { UNSUPPORTED_PROVIDER_MESSAGE, validateOllamaEndpointChange, validateProviderConfig } from "#lib/server/llm-config-validator.ts"
 import { isGatewaySupportedProvider } from "@vindcom/platform-core/security/gateway-providers"
 import { ConfigPublisher } from "#lib/server/config-publisher.ts"
 import { LlmConfig } from "@vindcom/platform-core/schemas/llm-config"
@@ -84,7 +84,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     const updateData: Record<string, unknown> = { ...columnUpdates }
     let modelOptionsPatch: { modelOptions?: Record<string, unknown> } = {}
 
-    if (body.providerConfig !== undefined) {
+    if (body.providerConfig !== undefined || body.providerId !== undefined) {
       const [existing] = await db()
         .select({
           providerId: llmConfigTable.providerId,
@@ -104,9 +104,11 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
           {},
           "llm_config.provider_config",
         )
-        const mergedConfig = mergeProviderConfigUpdate(existingConfig, body.providerConfig)
+        const mergedConfig = mergeProviderConfigUpdate(existingConfig, body.providerConfig ?? {})
 
-        validateProviderConfig(mergedConfig, body.providerId ?? existing.providerId)
+        const providerId = body.providerId ?? existing.providerId
+        validateOllamaEndpointChange(existingConfig, mergedConfig, body.providerConfig)
+        validateProviderConfig(mergedConfig, providerId)
 
         const license = await getEffectiveLicenseContext(auth.tenantId)
         await assertModelWriteAllowed(license, auth.tenantId, {
@@ -127,8 +129,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
     } else if (
       body.enabled !== undefined ||
       body.pricing !== undefined ||
-      body.modelOptions !== undefined ||
-      body.providerId !== undefined
+      body.modelOptions !== undefined
     ) {
       const [existing] = await db()
         .select({

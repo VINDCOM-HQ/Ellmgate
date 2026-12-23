@@ -6,6 +6,7 @@ use super::azure::AzureOpenAiProvider;
 use super::bedrock::BedrockProvider;
 use super::cohere::CohereProvider;
 use super::google::GoogleGeminiProvider;
+use super::ollama::OllamaProvider;
 use super::openai::OpenAiProvider;
 use super::openai_endpoints::OPENAI_FAMILY_ENDPOINTS;
 use super::vertex::VertexProvider;
@@ -13,7 +14,12 @@ use super::vertex::VertexProvider;
 pub fn build_registry() -> Result<ProviderRegistry, reqwest::Error> {
     let mut providers = ProviderRegistry::new();
     for (id, endpoint) in OPENAI_FAMILY_ENDPOINTS {
-        providers.insert(id, Arc::new(OpenAiProvider::for_endpoint(endpoint)?));
+        let provider = OpenAiProvider::for_endpoint(endpoint)?;
+        if id == "ollama" {
+            providers.insert(id, Arc::new(OllamaProvider::new(provider)?));
+        } else {
+            providers.insert(id, Arc::new(provider));
+        }
     }
     providers.insert("anthropic", Arc::new(AnthropicProvider::new()?));
     providers.insert("google", Arc::new(GoogleGeminiProvider::new()?));

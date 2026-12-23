@@ -4,6 +4,7 @@ import {
   CLOUDFLARE_PRIVACY_URL,
   COMPANY_PRIVACY_URL,
   GITHUB_PRIVACY_URL,
+  ENTERPRISE_DOWNLOADS_URL,
   ICO,
   LEGAL_ENTITY,
   OAIC,
@@ -43,7 +44,7 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
 <LegalPage
   title="Privacy policy - Ellmgate"
   heading="Privacy policy"
-  description="How VINDCOM collects, uses, shares and protects personal information for the Ellmgate website, documentation and licence activation service, under the Privacy Act 1988 (Cth)."
+  description="How VINDCOM collects, uses, shares and protects personal information for the Ellmgate website, documentation, licence activation and Enterprise Downloads."
   version={PRIVACY_VERSION}
   lastUpdated={PRIVACY_LAST_UPDATED}
   sections={sections}
@@ -51,9 +52,10 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
   <div class="legal-summary">
     <p class="m-0"><strong>In short</strong></p>
     <ul>
-      <li>Ellmgate is self-hosted. Your prompts, code, files, model responses and user accounts stay in your deployment, and we never receive them.</li>
-      <li>We keep no record of your visit to this website or the documentation: no request logs, no cookies, and no analytics, advertising or tracking scripts. Cloudflare, which hosts both, handles your IP address to deliver the pages.</li>
+      <li>Ellmgate is self-hosted. VINDCOM does not receive your prompts, code, files, model responses or user accounts as part of operating the software. Your organisation controls the deployment and the model providers it connects to.</li>
+      <li>Cloudflare handles website traffic for delivery and security. We use its traffic reports and cookieless Web Analytics to understand how our sites are used.</li>
       <li>When you activate a licence, we receive a contact email, your organisation or deployment name, the console's web address and version, and the IP addresses of the administrator and the console.</li>
+      <li>Enterprise Downloads uses Microsoft sign-in and checks your organisation’s download permissions before providing access.</li>
       <li>The Contact and Request a demo links open the contact form on vindcom.com, which the VINDCOM privacy policy covers.</li>
       <li>We do not sell personal information and we do not send marketing emails unless you ask us to.</li>
     </ul>
@@ -62,25 +64,25 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
   <section id="about">
     <h2>About this policy</h2>
     <p>
-      This policy explains how {LEGAL_ENTITY.name} ("we", "us" or
-      "our"), handles personal information. We are bound by the <em>Privacy Act 1988</em> (Cth) and the Australian
-      Privacy Principles (APPs), and this policy is our APP privacy policy.
+      This policy explains how {LEGAL_ENTITY.name} ("we", "us" or "our") handles personal information. We follow
+      the Australian Privacy Principles (APPs) and comply with the <em>Privacy Act 1988</em> (Cth) where it applies.
     </p>
     <p>It covers personal information we handle through:</p>
     <ul>
       <li>this website, ellmgate.ai, and the documentation at docs.ellmgate.ai;</li>
       <li>the Ellmgate licence activation service that your Admin Console contacts to activate and check a licence;</li>
-      <li>Enterprise licence requests, quotes, billing and support; and</li>
+      <li>Enterprise licence requests, quotes, billing and support;</li>
+      <li>the <a href={ENTERPRISE_DOWNLOADS_URL}>Enterprise Downloads portal</a> and managed downloads; and</li>
       <li>emails, security reports and other messages you send us.</li>
     </ul>
     <p>
-      {LEGAL_ENTITY.name} is an Australian business and the operator of Ellmgate, ellmgate.ai and docs.ellmgate.ai. Where
-      the EU or UK General Data Protection Regulation applies, we are the controller of the information this policy
-      describes.
+      {LEGAL_ENTITY.name} is an Australian business and operates the sites and services covered by this policy.
+      Where the EU or UK General Data Protection Regulation applies, we are the controller of the information this
+      policy describes.
     </p>
     <p>
       Our company website, vindcom.com, and its contact form are covered by the{" "}
-      <a href={COMPANY_PRIVACY_URL}>VINDCOM privacy policy</a>. The two policies are written to match.
+      <a href={COMPANY_PRIVACY_URL}>VINDCOM privacy policy</a>.
     </p>
     <p>
       "Personal information" has the meaning in the Privacy Act: information or an opinion about an identified
@@ -91,9 +93,10 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
   <section id="self-hosted">
     <h2>Your self-hosted deployment</h2>
     <p>
-      Ellmgate runs on infrastructure you control. Everything your deployment stores, including people's accounts,
-      prompts, code, files, model responses, usage records, audit logs and wiki content, stays in your deployment. We
-      do not host it, we cannot see it and we never receive it.
+      Ellmgate runs on infrastructure your organisation controls. VINDCOM does not host your deployment or receive its
+      user accounts, prompts, code, files, model responses, usage records, audit logs or wiki content as part of
+      operating the software. If you send us information in a support request or security report, we handle what you
+      choose to send as described below.
     </p>
     <p>
       Your organisation decides what its deployment collects and is responsible for that information under the
@@ -101,9 +104,8 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
       that organisation how it handles your information.
     </p>
     <p>
-      The only information a deployment sends us is the licence information described below. Model calls go from
-      your deployment to the model providers you configure, under your own agreements with them, and never through
-      us.
+      Your deployment contacts us for licensing and, if configured, managed Enterprise downloads. Model calls go from
+      your deployment to the providers your organisation configures, under its agreements with them.
     </p>
   </section>
 
@@ -112,10 +114,11 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
 
     <h3>When you visit the website or documentation</h3>
     <p>
-      We collect nothing. The website and documentation are hosted on Cloudflare, which handles your IP address to
-      deliver the pages and protect the sites from attacks, and keeps security records about that traffic under its own
-      <a href={CLOUDFLARE_PRIVACY_URL}>privacy policy</a>. We have not turned on request logging or analytics for either
-      site, so we do not receive your IP address, browser or the pages you read.
+      Cloudflare hosts the website and documentation. It processes your IP address and request information to deliver
+      pages and protect the sites from abuse. We use aggregate traffic and security statistics. On pages where
+      Cloudflare Web Analytics runs, it measures information such as the page visited, the referring page,
+      browser or device type, approximate country and page performance. We use its aggregate reports to understand
+      use and improve the sites. See <a href={CLOUDFLARE_PRIVACY_URL}>Cloudflare’s privacy policy</a>.
     </p>
     <p>
       Neither site has a form. The Contact and Request a demo links take you to the contact form on vindcom.com. What
@@ -130,7 +133,7 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
       <li>the organisation name set in the console;</li>
       <li>the web address the administrator used to open the console, and the console's software version;</li>
       <li>the IP address the administrator was connecting to the console from; and</li>
-      <li>the licence key and a random identifier for the deployment.</li>
+      <li>the deployment identifier and, if you enter an existing licence key, that key.</li>
     </ul>
     <p>
       We also record the public IP address the request comes from, and derive an approximate country or region from
@@ -154,6 +157,20 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
     <p>
       We invoice your organisation. We keep the billing contact's name and email address, the details on each invoice
       and a record of each payment. We do not take card payments online and never receive card numbers.
+    </p>
+
+    <h3 id="enterprise-downloads">When you use Enterprise Downloads</h3>
+    <p>
+      We use the email address you enter to route your sign-in and pass it to Microsoft Entra as a sign-in hint.
+      Microsoft verifies your sign-in. We receive identifiers for your verified account and the issuing Microsoft
+      directory. For staff sign-in, we also check the relevant account and administrator role information. You need a
+      verified account and the relevant customer membership and permissions to access restricted downloads.
+    </p>
+    <p>
+      We keep customer membership and access records. For managed downloads we record information such as the customer
+      and deployment identifiers, the release channel, the package or version, and the time. For a browser download,
+      the audit record also contains the account identifier and its issuer. We use these records to provide and
+      secure access, support customers and investigate problems.
     </p>
 
     <h3>When you contact us</h3>
@@ -181,8 +198,10 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
     <h2>How we collect it</h2>
     <p>We collect personal information:</p>
     <ul>
-      <li>directly from you, when you email us, request a licence or buy one; and</li>
-      <li>from your Admin Console, automatically, when an administrator activates a licence and when the console checks in.</li>
+      <li>directly from you when you contact us, request or buy a licence, or enter your email for Downloads sign-in;</li>
+      <li>from Microsoft Entra and the access records associated with your organisation when you sign in to Downloads;</li>
+      <li>through Cloudflare when you visit our sites; and</li>
+      <li>from your deployment when it activates or checks a licence, or requests restricted Enterprise packages.</li>
     </ul>
     <p>
       The email address comes from the console sign-in of the administrator who activates the licence, so that
@@ -199,7 +218,8 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
       <li>detect and prevent licence misuse, fraud and abuse, for example a licence key copied to another deployment;</li>
       <li>respond to requests, provide support and tell you about your licence, such as an upcoming expiry;</li>
       <li>quote, invoice, take payment and keep the financial records the law requires;</li>
-      <li>keep our website, documentation and activation service secure, available and working properly; and</li>
+      <li>verify sign-in and download permissions, deliver packages and investigate problems or misuse;</li>
+      <li>understand website usage and keep our sites and services secure and available; and</li>
       <li>meet our legal obligations and establish, exercise or defend legal claims.</li>
     </ul>
     <p>
@@ -231,9 +251,9 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
   <section id="cookies">
     <h2>Cookies and local storage</h2>
     <p>
-      This website does not set cookies and does not use analytics, advertising, session-recording or social media
-      tracking. Our fonts and scripts are served with the pages, so visiting a page does not send your details to
-      font or script providers.
+      Cloudflare Web Analytics measures site use without setting analytics cookies. Enterprise Downloads uses
+      short-lived cookies to complete sign-in and maintain your session. Microsoft may also use cookies during
+      sign-in under its <a href="https://www.microsoft.com/privacy/privacystatement">privacy statement</a>.
     </p>
     <p>
       The documentation saves your light or dark theme choice in your browser's local storage so it is remembered next
@@ -248,8 +268,8 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
     <p>We share personal information only with:</p>
     <ul>
       <li><strong>Our hosting provider</strong>, which runs the server for the activation service in Australia;</li>
-      <li><strong>Cloudflare</strong>, which hosts this website and the documentation and handles the IP address of each visit to deliver the pages;</li>
-      <li><strong>Microsoft</strong>, which provides our email and staff sign-in services;</li>
+      <li><strong>Cloudflare</strong>, which hosts the website and documentation and provides traffic analytics and security services;</li>
+      <li><strong>Microsoft</strong>, which provides email, Azure hosting and Entra sign-in for staff and customers;</li>
       <li><strong>Our professional advisers</strong>, such as accountants, auditors and lawyers, where they need it to advise us;</li>
       <li><strong>Government agencies, regulators, courts and law enforcement</strong>, where the law requires or authorises it; and</li>
       <li><strong>A buyer or successor</strong> of our business or the Ellmgate product, who would have to handle it under this policy.</li>
@@ -262,28 +282,28 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
   <section id="overseas">
     <h2>Overseas disclosure</h2>
     <p>
-      We host the activation service in Australia, and our email and staff sign-in data is held in Australia. We do not
-      send personal information overseas ourselves. Cloudflare serves this website and the documentation from its
-      global network, so your visit may be handled in a data centre outside your country. Microsoft, which provides our email and staff sign-in, may access
-      data held in Australia from other countries to support and secure its services, under its contractual
-      commitments to us.
+      The activation and Enterprise Downloads applications and their Azure storage are hosted in Australia East.
+      Activation database backups are replicated to Australia Southeast. Cloudflare’s global network may process
+      website traffic overseas, including in the United States. Microsoft may process email and identity information
+      outside Australia to provide, secure or support those services. The Enterprise Downloads customer directory is
+      registered in Australia without the option that limits storage of certain identity data to Australia.
     </p>
     <p>
-      Before we disclose personal information overseas, we take reasonable steps to make sure the recipient handles it
-      consistently with the Australian Privacy Principles. For information from the European Economic Area or the
-      United Kingdom, Cloudflare and Microsoft protect transfers under their data processing terms, which include the
-      European Commission's standard contractual clauses and the UK addendum, and under the EU-US Data Privacy
-      Framework and its UK extension where they are certified. Email <a href={privacyMailto}>{PRIVACY_EMAIL}</a> for a
-      copy of the safeguards.
+      Before we disclose personal information overseas, we take reasonable steps to ensure the recipient handles it
+      consistently with the Australian Privacy Principles. See the published data protection terms from
+      <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare</a> and
+      <a href="https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA">Microsoft</a>
+      for the transfer safeguards they offer. <a href={privacyMailto}>Contact us</a> for information about the safeguards
+      for a particular transfer.
     </p>
   </section>
 
   <section id="outside-australia">
     <h2>If you are outside Australia</h2>
     <p>
-      Our customers can be anywhere, but we are an Australian business and we hold the information described in this
-      policy in Australia. If you activate a licence or contact us from another country, your information comes to
-      Australia and we handle it under Australian law and this policy.
+      VINDCOM is based in Australia. If you access our services from another country, we handle your information
+      under this policy and the laws that apply. See <a href="#overseas">Overseas disclosure</a> for information
+      about where our providers may process it.
     </p>
     <p>
       If the privacy law where you are, such as the EU or UK General Data Protection Regulation, gives you rights over
@@ -314,13 +334,13 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
     <h2>Your rights in the United States</h2>
     <p>
       We do not sell or share personal information, as US state privacy laws such as the California Consumer Privacy
-      Act define those terms. We do not use it for targeted advertising or profiling, and we do not collect sensitive
-      personal information. You can ask what we hold about you, and ask us to correct or delete it, as set out in{" "}
+      Act define those terms. We do not use it for targeted advertising or profiling, and we do not ask for sensitive
+      personal information through these services. You can ask what we hold about you, and ask us to correct or delete it, as set out in{" "}
       <a href="#access">Access and correction</a>. We will not treat you differently for asking.
     </p>
     <p>
-      Do Not Track and Global Privacy Control: the website and documentation do not track you across sites or over
-      time, so they treat every visit the same way whether or not your browser sends either signal.
+      We use analytics for site measurement. Browser privacy signals do not stop the processing needed to
+      deliver or protect a service.
     </p>
   </section>
 
@@ -344,7 +364,8 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
     <h2>How long we keep it</h2>
     <p>
       We keep personal information only for as long as we need it for the purposes in this policy or as the law
-      requires. When we no longer need it, we delete it or de-identify it.
+      requires. When we no longer need it and the law does not require us to keep it, we take reasonable steps to
+      delete or de-identify it.
     </p>
     <div class="legal-table-wrap">
       <table>
@@ -357,19 +378,31 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
         <tbody>
           <tr>
             <td>Licence and activation records, including the registrant's email and console details</td>
-            <td>While the licence is active, then 7 years</td>
+            <td>While the licence is active, then at least 7 years from the last relevant licence activity. Unlinked licence requests are normally removed after 7 years.</td>
           </tr>
           <tr>
             <td>Invoices and payment records</td>
-            <td>7 years after the transaction, as Australian tax and corporations law requires</td>
+            <td>For the applicable financial and business recordkeeping periods</td>
           </tr>
           <tr>
             <td>Support and other emails</td>
-            <td>Until the matter is resolved, then up to 7 years where they form part of our business records</td>
+            <td>As needed to respond, keep business records, resolve disputes or meet legal obligations</td>
+          </tr>
+          <tr>
+            <td>Enterprise Downloads memberships and audit records</td>
+            <td>While needed to administer access, provide support, investigate security incidents or meet legal obligations</td>
+          </tr>
+          <tr>
+            <td>Activation database backups</td>
+            <td>The database has a 35-day backup window. Separate backup files are eligible for deletion after 35 days.</td>
+          </tr>
+          <tr>
+            <td>Cloudflare Web Analytics reports</td>
+            <td>Cloudflare makes reports available for the preceding six months</td>
           </tr>
           <tr>
             <td>Security audit records of the activation service</td>
-            <td>At least 90 days, and longer only while needed to investigate a security incident or meet a legal obligation</td>
+            <td>At least 90 days. Some records may remain longer for audit delivery, investigations or legal obligations.</td>
           </tr>
         </tbody>
       </table>
@@ -378,28 +411,27 @@ const privacyMailto = `mailto:${PRIVACY_EMAIL}?subject=Privacy`
 
   <section id="automated">
     <h2>Automated decisions</h2>
-    <p>
-      The activation service uses a computer program to make some decisions about licences. We explain them here so
-      you know what the program decides and what a person decides.
-    </p>
     <ul>
       <li>
-        <strong>Decisions the program makes on its own:</strong> whether a licence key is genuine, current and not
-        revoked, and so whether a deployment's licensed features are switched on.
+        <strong>Licence activation and status:</strong> our software decides whether a deployment can receive or use a
+        licence and whether its licensed features are available. It uses the licence key or deployment identifier,
+        the associated activation and licence records, and the recorded expiry, revocation or suspension status.
       </li>
       <li>
-        <strong>Decisions the program helps a person make:</strong> it flags a check-in that comes from a different
-        country or region than the activation did, and a person on our team reviews the flag before any action is
-        taken. The flag never switches off a licence by itself.
+        <strong>Licence misuse review:</strong> our software compares the approximate region of the activation with
+        the region derived from the IP address of a later check-in. A difference creates an audit flag that staff can
+        review when investigating suspected misuse. The flag alone does not reject the check-in or disable a licence.
       </li>
       <li>
-        <strong>Information the program uses:</strong> the licence key, the deployment identifier, the check-in
-        history, and the IP address and approximate region of the activation and each check-in.
+        <strong>Enterprise download access:</strong> our software uses the account identifier and issuer received at
+        sign-in, the customer membership record and the organisation’s deployment and release permissions to allow or
+        refuse access to restricted downloads. The software applies those recorded permissions at the time of the
+        request. Authorised staff can grant or remove customer membership.
       </li>
     </ul>
     <p>
-      If you think an automated licence decision is wrong, <a href={privacyMailto}>contact us</a> and a person on our
-      team will review it.
+      If you think a licence or download access decision is wrong, <a href={privacyMailto}>contact us</a> to ask us
+      to review it.
     </p>
   </section>
 

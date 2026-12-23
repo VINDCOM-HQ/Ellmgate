@@ -1,7 +1,7 @@
 {
   "publisher": "vindcom",
   "name": "ellmgate",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "displayName": "Ellmgate",
   "description": "Chat with the Ellmgate agent in VS Code, governed by your organisation's Admin Console",
   "categories": [
@@ -355,6 +355,7 @@
     "cross-spawn": "7.1.2",
     "diff": "8.0.3",
     "glob": "14.0.6",
+    "parse5": "8.1.1",
     "serialize-javascript": "7.1.3"
   },
   "trustedDependencies": []

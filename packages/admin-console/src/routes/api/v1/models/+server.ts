@@ -5,6 +5,7 @@ import { llmConfigTable } from "#schema"
 import { requireAuth, requireRole } from "#lib/server/auth.ts"
 import { recordConsoleChange } from "#lib/server/console-change.ts"
 import { createdResponse, handleError, parseBody } from "#lib/server/api-utils.ts"
+import { mergeProviderConfigUpdate } from "#lib/provider-auth.ts"
 import { validateProviderConfig } from "#lib/server/llm-config-validator.ts"
 import { getEffectiveLicenseContext } from "#lib/server/license-features.ts"
 import { assertModelWriteAllowed } from "#lib/server/license-models-guard.ts"
@@ -61,19 +62,20 @@ export const POST: RequestHandler = async ({ request }) => {
     const auth = await requireRole(request, "manage_ai")
     const body = await parseBody(request, createModelSchema)
     return await createdOnce("models", request, auth, body, async () => {
-      validateProviderConfig(body.providerConfig, body.providerId)
+      const providerConfig = mergeProviderConfigUpdate({}, body.providerConfig)
+      validateProviderConfig(providerConfig, body.providerId)
       const license = await getEffectiveLicenseContext(auth.tenantId)
       await assertModelWriteAllowed(license, auth.tenantId, {
         enabled: body.enabled,
-        providerConfig: body.providerConfig,
+        providerConfig,
         pricing: body.pricing,
         modelOptions: body.modelOptions,
         isUpdate: false,
       })
 
       const providerConfigEnc =
-        Object.keys(body.providerConfig).length > 0
-          ? await encryptTenantField(body.providerConfig, auth.tenantId, "llm_config.provider_config")
+        Object.keys(providerConfig).length > 0
+          ? await encryptTenantField(providerConfig, auth.tenantId, "llm_config.provider_config")
           : null
 
       const model = await db().transaction(async (tx) => {

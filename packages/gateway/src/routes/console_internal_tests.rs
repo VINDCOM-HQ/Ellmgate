@@ -27,6 +27,7 @@ fn the_router_registers_each_listed_route_once() {
         "SESSION_MESSAGES_PATH",
         "MCP_CREDENTIAL_PURGES_PATH",
         "WEB_SEARCH_HEALTH_PATH",
+        "OLLAMA_CONNECTION_CHECK_PATH",
         "MCP_AUTHORIZATION_DISCOVERIES_PATH",
     ] {
         assert_eq!(router.matches(name).count(), 1, "{name}");

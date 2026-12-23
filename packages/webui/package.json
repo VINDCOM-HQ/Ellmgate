@@ -1,6 +1,6 @@
 {
   "name": "@ellmgate-ai/webui",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN ../../licence.md",

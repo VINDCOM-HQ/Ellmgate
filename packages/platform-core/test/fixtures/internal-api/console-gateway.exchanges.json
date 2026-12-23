@@ -1538,6 +1538,16 @@
         }
       }
     },
+    "console.ollama.connectionCheck": {
+      "request": {
+        "modelId": "gemma4:lab"
+      },
+      "response": {
+        "data": {
+          "status": "reachable"
+        }
+      }
+    },
     "console.webSearch.health": {
       "response": {
         "data": {

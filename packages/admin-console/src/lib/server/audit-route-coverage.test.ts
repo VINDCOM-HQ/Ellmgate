@@ -67,6 +67,8 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   "api/v1/assistant/sessions/[sessionId]/compactions/+server.ts": CHAT_SESSION,
   "api/v1/config-packs/previews/+server.ts": READ_ONLY_POST,
   "api/v1/identity-provider/connection-tests/+server.ts": READ_ONLY_POST,
+  "api/v1/models/[id]/connection-check/+server.ts":
+    "read-only model probe: the credential service audits credential access separately",
   "api/v1/model-pricing/resolutions/+server.ts": READ_ONLY_POST,
   "api/v1/web-search/domain-tests/+server.ts": READ_ONLY_POST,
   "internal/v1/gateway/integration-access-key-rotation-checks/+server.ts": READ_ONLY_POST,

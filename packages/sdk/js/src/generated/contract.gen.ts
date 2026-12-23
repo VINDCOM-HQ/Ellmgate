@@ -1,6 +1,6 @@
 export const ENGINE_API_VERSION = 1
 export const ENGINE_API_REVISION = 1
-export const PRODUCT_VERSION = "1.2.0"
+export const PRODUCT_VERSION = "1.2.1"
 export const ENGINE_ERROR_STATUSES = {
   agent_not_available: [409],
   allow_always_not_permitted: [409],

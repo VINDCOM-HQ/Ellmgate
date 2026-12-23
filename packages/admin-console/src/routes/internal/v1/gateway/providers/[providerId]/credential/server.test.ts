@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test"
 import { ApiError } from "@vindcom/platform-core/http/api-error"
 import { mockAuditSigningKey } from "#lib/server/audit-signing.test-support.ts"
+import { routeEvent } from "#lib/server/route-access.test-fixture.ts"
 
 mockAuditSigningKey()
 
@@ -18,7 +19,7 @@ mock.module("#lib/server/gateway-tenant.ts", () => ({ gatewayDeploymentTenantId:
 mock.module("#lib/server/gateway/provider-credential.ts", () => ({
   resolveTenantProviderCredential: async (_tenantId: string, providerId: string) =>
     providerId === "openai"
-      ? { providerConfigured: true, credential: { apiKey: API_KEY, baseUrl: null, apiVersion: null } }
+      ? { providerConfigured: true, credential: { apiKey: API_KEY } }
       : { providerConfigured: false, credential: null },
 }))
 mock.module("#db", () => ({
@@ -34,8 +35,8 @@ mock.module("#db", () => ({
 const { GET } = await import("./+server")
 
 async function call(providerId: string) {
-  const request = new Request(`https://console.example.internal/internal/v1/gateway/providers/${providerId}/credential`)
-  return (await GET({ request, params: { providerId } } as never)) as Response
+  const url = `https://console.example.internal/internal/v1/gateway/providers/${providerId}/credential`
+  return GET(routeEvent(url, {}, { providerId }))
 }
 
 beforeEach(() => {

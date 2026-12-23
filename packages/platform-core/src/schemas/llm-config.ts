@@ -1,4 +1,5 @@
 import z from "zod"
+import { TrustedCa } from "./trusted-ca"
 import { ModelPricing } from "./model-pricing"
 
 export const ModelTypeSchema = z.enum([
@@ -161,6 +162,9 @@ export namespace LlmConfig {
 
   export type ModelOptions = z.infer<typeof ModelOptions>
 
+  export const OllamaTransport = z.enum(["openai-compatible", "native"])
+  export const OllamaContextTokens = z.number().int().min(1).max(262_144)
+
   export const ProviderConfig = z
     .object({
       apiKey: z.string().optional(),
@@ -170,6 +174,9 @@ export namespace LlmConfig {
       deploymentName: z.string().optional(),
       extraHeaders: z.record(z.string(), z.string()).default({}),
       authType: ProviderAuthTypeSchema.optional(),
+      ollamaTransport: OllamaTransport.optional(),
+      ollamaContextTokens: OllamaContextTokens.optional(),
+      ollamaCaPem: TrustedCa.Pem.optional(),
     })
     .meta({ ref: "LlmProviderConfig" })
 
@@ -181,6 +188,9 @@ export namespace LlmConfig {
     deploymentName: z.string().optional(),
     extraHeaders: z.record(z.string(), z.string()).optional(),
     authType: ProviderAuthTypeSchema.optional(),
+    ollamaTransport: OllamaTransport.optional(),
+    ollamaContextTokens: OllamaContextTokens.nullable().optional(),
+    ollamaCaPem: TrustedCa.Pem.nullable().optional(),
   })
   export type ProviderConfigInput = z.infer<typeof ProviderConfigInput>
 
@@ -205,6 +215,8 @@ export namespace LlmConfig {
     const result: Record<string, unknown> = { ...config }
     const hasApiKey = typeof config.apiKey === "string" && config.apiKey.length > 0
     delete result.apiKey
+    delete result.ollamaCaPem
+    if (typeof config.ollamaCaPem === "string") result.hasOllamaCa = true
     result.hasApiKey = hasApiKey
     if (config.extraHeaders && typeof config.extraHeaders === "object") {
       const headers = config.extraHeaders as Record<string, unknown>

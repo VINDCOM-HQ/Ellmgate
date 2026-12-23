@@ -7,6 +7,7 @@ pub(crate) mod cohere_body;
 pub mod common;
 pub mod google;
 pub(crate) mod google_body;
+pub(crate) mod ollama;
 pub mod openai;
 pub(crate) mod openai_body;
 pub mod openai_endpoints;

@@ -27,5 +27,10 @@ export function modelsWithUsableCredentials<T extends { enabled: boolean; provid
 }
 
 export function mergeProviderConfigUpdate(existing: ProviderConfig, update: ProviderConfig): ProviderConfig {
-  return { ...existing, ...update }
+  const { ollamaCaPem, ollamaContextTokens, ...config } = { ...existing, ...update }
+  return {
+    ...config,
+    ...(ollamaCaPem == null ? {} : { ollamaCaPem }),
+    ...(ollamaContextTokens == null ? {} : { ollamaContextTokens }),
+  }
 }

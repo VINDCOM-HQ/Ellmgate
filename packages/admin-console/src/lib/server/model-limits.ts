@@ -15,6 +15,24 @@ export function toModelLimit(meta: CatalogueModelMeta): LlmConfig.ModelLimit | u
   return input === undefined ? { context, output } : { context, output, input }
 }
 
+export function configuredModelLimit(
+  providerId: string,
+  config: Record<string, unknown>,
+  catalogue: LlmConfig.ModelLimit | undefined,
+): LlmConfig.ModelLimit | undefined {
+  if (providerId !== "ollama" || config.ollamaTransport !== "native") return catalogue
+  const context = LlmConfig.OllamaContextTokens.safeParse(config.ollamaContextTokens)
+  if (!context.success) return catalogue
+
+  const output = Math.min(catalogue?.output ?? FALLBACK_GATEWAY_MODEL_LIMIT.output, Math.floor(context.data / 4))
+  const input = catalogue?.input
+  return {
+    context: context.data,
+    output,
+    ...(input === undefined ? {} : { input: Math.min(input, context.data - output) }),
+  }
+}
+
 export function withModelLimit<T extends object>(
   entry: T,
   limit: LlmConfig.ModelLimit | undefined,

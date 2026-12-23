@@ -6,7 +6,7 @@ import { readTenantField } from "#lib/server/secret-fields.ts"
 import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 import { getModelsDevData, findModelInfo, findModelLimit, findProviderInfo } from "#lib/server/models-dev.ts"
 import { inCreationOrder, providerDefaultModelId } from "#lib/server/provider-default-model.ts"
-import { FALLBACK_GATEWAY_MODEL_LIMIT } from "#lib/server/model-limits.ts"
+import { configuredModelLimit, FALLBACK_GATEWAY_MODEL_LIMIT } from "#lib/server/model-limits.ts"
 import { effectiveInputModalities, withInputModalities } from "#lib/server/model-input-modalities.ts"
 import { GatewayCatalogueApi } from "@vindcom/platform-core/internal-api/gateway-catalogue"
 import { matchRolesForTenantSubject } from "#lib/server/subject-role-resolution.ts"
@@ -77,7 +77,11 @@ export async function buildChatProviders(
         name: findProviderInfo(modelsDevData, providerId)?.name ?? providerId,
         models: Object.fromEntries(
           models.map((m) => {
-            const limit = findModelLimit(modelsDevData, m.providerId, m.modelId) ?? FALLBACK_GATEWAY_MODEL_LIMIT
+            const limit = configuredModelLimit(
+              m.providerId,
+              m.providerConfig,
+              findModelLimit(modelsDevData, m.providerId, m.modelId),
+            ) ?? FALLBACK_GATEWAY_MODEL_LIMIT
             const info = findModelInfo(modelsDevData, m.providerId, m.modelId)
             return [
               m.modelId,

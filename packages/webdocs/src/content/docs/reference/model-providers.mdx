@@ -50,7 +50,7 @@ The gateway sends calls only to each vendor's own domains. A base URL on another
 | `GATEWAY_ALLOW_PRIVATE_PROVIDER_HOSTS=true` | The host resolves to a private or loopback address               |
 | `GATEWAY_ALLOW_HTTP_PROVIDER_HOSTS=true`    | The URL is `http://` (allowed only to private addresses)         |
 
-The console checks base URLs too: list a private host in `ELLMGATE_OUTBOUND_ALLOWLIST` on the console. Cloud metadata addresses are always refused. If an `ollama` or `openai-compatible` base URL has no path, the gateway adds `/v1`.
+The console checks base URLs too: list a private host in `ELLMGATE_OUTBOUND_ALLOWLIST` on the console. Cloud metadata addresses are always refused. For OpenAI-compatible routes, the gateway adds `/v1` when the base URL has no path. For native Ollama chat, use the HTTPS proxy base URL and see [Ollama chat models](/admin-console/models#ollama-chat-models).
 
 ---
 

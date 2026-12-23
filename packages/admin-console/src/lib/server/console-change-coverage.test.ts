@@ -77,6 +77,7 @@ const NOT_A_SETTING: Readonly<Record<string, string>> = {
   "api/v1/assistant/sessions/[sessionId]/compactions/+server.ts": CHAT_SESSION,
   "api/v1/config-packs/previews/+server.ts": READ_ONLY_POST,
   "api/v1/identity-provider/connection-tests/+server.ts": READ_ONLY_POST,
+  "api/v1/models/[id]/connection-check/+server.ts": READ_ONLY_POST,
   "api/v1/model-pricing/resolutions/+server.ts": READ_ONLY_POST,
   "api/v1/web-search/domain-tests/+server.ts": READ_ONLY_POST,
   "api/v1/audit-trail/fingerprints/+server.ts": READ_ONLY_POST,

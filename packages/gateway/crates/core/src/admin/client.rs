@@ -62,6 +62,15 @@ pub trait AdminClient: Send + Sync + 'static {
 
     async fn fetch_credential(&self, tenant: TenantId, provider_id: &str) -> Result<Credential>;
 
+    async fn fetch_model_credential(
+        &self,
+        tenant: TenantId,
+        provider_id: &str,
+        _model_id: &str,
+    ) -> Result<Credential> {
+        self.fetch_credential(tenant, provider_id).await
+    }
+
     async fn post_audit(&self, event: AuditEvent) -> Result<()>;
 
     async fn post_session_crypto_audit(&self, event: SessionCryptoAuditEvent) -> Result<()>;

@@ -256,7 +256,7 @@ async fn post_embeddings_inner(
     };
 
     let cred = admin
-        .fetch_credential(authed.tenant(), &selected.provider_id)
+        .fetch_model_credential(authed.tenant(), &selected.provider_id, &selected.model_id)
         .await?;
 
     let budget_input = inputs

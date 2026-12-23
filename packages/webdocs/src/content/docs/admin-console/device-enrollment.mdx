@@ -107,6 +107,8 @@ The dialog fills in the console address and the fingerprint. `ellmgate-tui` is o
 - Windows (PowerShell): `& "$env:ProgramFiles\Ellmgate\ellmgate-tui.exe" enroll <console> --token-stdin --fingerprint <fingerprint>`
 - macOS: `"/Library/Application Support/ellmgate/bin/ellmgate-tui" enroll <console> --token-stdin --fingerprint <fingerprint>`
 
+If you cloned the repository, use the [source-build enrolment instructions for your operating system](/build/run-from-source#9-enrol-your-development-device). The commands shown in the Console use the packaged install path. On macOS and Linux, source builds use machine enrolment.
+
 For a **Bulk (MDM rollout)** token the dialog shows only the MDM route and no enrolment link: the installer redeems the token as SYSTEM or root with `ellmgate-engine enroll --machine --token-file <path>` (see [MDM Deployment](/admin-console/mdm-deployment)), and each user who then signs in on the machine registers their own device key. Do not hand a bulk token to device owners: a bulk redemption is a machine enrolment, so under **Require enrolled device → Enforce** a person who used it from the Desktop app, VS Code or the TUI would be refused, and a token that requires a machine attestation key refuses them outright. Create a **Single device** token for one person's device instead.
 
 Every client shows the deployment fingerprint before it saves anything; it must match the dialog and the **This deployment** card. One enrolment covers the Desktop app, VS Code and the TUI for that user on the device. Send the token over a trusted channel, or put it in your MDM package as a protected file; never put it in a policy or on a command line.

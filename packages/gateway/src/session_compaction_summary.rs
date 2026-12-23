@@ -171,7 +171,7 @@ async fn run_attempt(request: &SummaryRequest<'_>, model: &ModelInfo) -> Result<
     })?;
     let cred = request
         .admin
-        .fetch_credential(request.authed.tenant(), &model.provider_id)
+        .fetch_model_credential(request.authed.tenant(), &model.provider_id, &model.model_id)
         .await?;
 
     let messages: Vec<ChatMessage> = std::iter::once(ChatMessage::text(

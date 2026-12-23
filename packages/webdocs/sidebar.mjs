@@ -25,6 +25,7 @@ export const sidebar = [
     items: [
       page("deploy/requirements"),
       page("deploy/docker-compose", "Install with Docker Compose"),
+      page("deploy/local-community-macos"),
       page("deploy/reverse-proxy-and-tls", "Reverse Proxy and TLS"),
       page("deploy/networking"),
       page("deploy/scaling-and-high-availability", "Scaling and Availability"),

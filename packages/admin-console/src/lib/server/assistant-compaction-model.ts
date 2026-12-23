@@ -6,6 +6,7 @@ import { readTenantField } from "#lib/server/secret-fields.ts"
 import { findModelInfo, getModelsDevData } from "#lib/server/models-dev.ts"
 import type { ConsoleAssistantModelOption } from "#lib/server/assistant-models.ts"
 import { providerCanCallModel } from "#lib/provider-auth.ts"
+import { configuredModelLimit } from "#lib/server/model-limits.ts"
 import { EditionLimitState } from "#lib/server/edition-limit-state.ts"
 
 export const DEFAULT_ASSISTANT_CONTEXT_LIMIT = 128_000
@@ -34,12 +35,17 @@ export function isSameModel(target: CompactionTarget, model: MemoryConfig.ModelR
   return target.providerId === model.providerId && target.modelId === model.modelId
 }
 
-export async function modelLimits(providerId: string, modelId: string): Promise<{ context: number; output: number }> {
+export async function modelLimits(
+  providerId: string,
+  modelId: string,
+  providerConfig: Record<string, unknown> = {},
+): Promise<{ context: number; output: number }> {
   const meta = findModelInfo(await getModelsDevData(), providerId, modelId)
-  return {
+  const fallback = {
     context: meta?.limit?.context ?? DEFAULT_ASSISTANT_CONTEXT_LIMIT,
     output: meta?.limit?.output ?? DEFAULT_ASSISTANT_OUTPUT_LIMIT,
   }
+  return configuredModelLimit(providerId, providerConfig, fallback) ?? fallback
 }
 
 async function enabledProviderConfig(
@@ -78,7 +84,7 @@ export async function resolveAssistantCompactionTarget(input: ResolveCompactionT
   }
   const providerConfig = await enabledProviderConfig(input.tenantId, model)
   if (!providerConfig) return input.session
-  const limits = await modelLimits(model.providerId, model.modelId)
+  const limits = await modelLimits(model.providerId, model.modelId, providerConfig)
   return {
     providerId: model.providerId,
     modelId: model.modelId,

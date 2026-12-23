@@ -291,7 +291,11 @@ impl SubagentTurn<'_> {
                 ))?;
         let credential = self
             .admin
-            .fetch_credential(self.auth.tenant(), &selected.provider_id)
+            .fetch_model_credential(
+                self.auth.tenant(),
+                &selected.provider_id,
+                &selected.model_id,
+            )
             .await?;
         let reservation = gateway_core::usage_meter::reserve_auxiliary_usage(
             self.admin.as_ref(),

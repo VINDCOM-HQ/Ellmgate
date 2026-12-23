@@ -2,6 +2,14 @@
 
 All notable changes to Ellmgate are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every artefact of a release carries the same product version and the release is tagged `ellmgate-v<version>` ([the Ellmgate documentation](https://docs.ellmgate.ai)). Operator steps for an upgrade, when a release needs any, are in [MIGRATION.md](MIGRATION.md).
 
+## 1.2.1
+
+- Configure the context window for native Ollama chat models in the Admin Console.
+- Use a private CA certificate for an authenticated Ollama endpoint while keeping HTTPS hostname verification enabled. Test the saved connection from Gateway.
+- Follow clearer Community setup, source-client enrolment and certificate trust instructions.
+
+[Read the full 1.2.1 release notes](release/notes/1.2.1.md).
+
 ## 1.2.0
 
 - Desktop groups chats by project, searches message text, and adds a dedicated Changes view shared with VS Code.

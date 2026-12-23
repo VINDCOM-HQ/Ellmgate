@@ -25,6 +25,7 @@ use crate::routes::mcp_server_purge::{
     PurgeServerCredentialsPayload, UpstreamRevocationOutcome, UpstreamRevocationReport,
 };
 use crate::routes::observability_admin::ConsoleSessionMessage;
+use crate::routes::ollama_connection::{ConnectionReport, ConnectionStatus};
 use crate::web::health::{CategoryHealth, HealthReason, HealthStatus, SearchIndexHealth};
 
 const FIRST: &str = "11111111-1111-4111-8111-111111111111";
@@ -559,6 +560,14 @@ pub(super) fn authorization_discovery() -> Value {
                     "authorization_response_iss_parameter_supported": true
                 }),
             },
+        },
+    })
+}
+
+pub(super) fn ollama_connection_check() -> Value {
+    emitted(DataEnvelope {
+        data: ConnectionReport {
+            status: ConnectionStatus::Reachable,
         },
     })
 }

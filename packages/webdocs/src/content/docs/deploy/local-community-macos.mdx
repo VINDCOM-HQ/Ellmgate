@@ -1,0 +1,263 @@
+---
+title: "Test Community Edition on macOS"
+description: "Run the public Community release images with Docker Desktop and verified local HTTPS, then create the first owner and connect the Gateway."
+---
+
+Use this walkthrough for a disposable Community Edition deployment on one Mac. It uses the released Admin Console, Gateway and WebUI images from Docker Hub. For a deployment with its own DNS and certificates, follow [Install with Docker Compose](/deploy/docker-compose).
+
+## Get a matching release
+
+Start Docker Desktop. On Apple silicon, enable x86-64 emulation in Docker Desktop if the release images are amd64-only. The overlay below selects `linux/amd64` for the three Community images tested with v1.2.0. For a release that publishes native images for your Mac, omit all four `platform` entries.
+
+Pick a stable tag from the [public releases](https://github.com/VINDCOM-HQ/Ellmgate/releases). Use the same version for the checkout and the images. The Git tag includes `v`, while the image tag omits it.
+
+```bash
+release=v1.2.0
+git clone --branch "$release" --depth 1 https://github.com/VINDCOM-HQ/Ellmgate.git ellmgate-local
+cd ellmgate-local
+chmod 700 .
+```
+
+Run the remaining commands from this disposable checkout. Keep its `.env`, private keys, setup code and recovery key out of Git.
+
+## Configure local addresses and generate secrets
+
+This example uses ports 3000, 8787 and 4455 on the Mac for the Console, Gateway and WebUI. Before starting, make ports 3000 and 8787 available on the Mac. If you move the WebUI to a different host port, update both CORS origins and the browser URL. The database, cache and search ports also bind to the Mac's loopback interface.
+
+```bash
+umask 077
+cat > .env <<ENV
+DOCKER_TAG=${release#v}
+DOCKER_IMAGE_ADMIN_CONSOLE=vindcomofficial/ellmgate-admin-console-community
+DOCKER_IMAGE_GATEWAY=vindcomofficial/ellmgate-gateway-community
+DOCKER_IMAGE_WEBUI=vindcomofficial/ellmgate-webui-community
+POSTGRES_PASSWORD=$(openssl rand -hex 32)
+ENCRYPTION_KEY=$(openssl rand -hex 32)
+GATEWAY_ENCRYPTION_KEY=$(openssl rand -hex 32)
+GATEWAY_TO_CONSOLE_TOKEN=$(openssl rand -hex 32)
+CONSOLE_TO_GATEWAY_TOKEN=$(openssl rand -hex 32)
+ADMIN_SETUP_TOKEN=$(openssl rand -hex 32)
+SEARXNG_SECRET=$(openssl rand -hex 32)
+ADMIN_CONSOLE_URL=https://console.localhost:3000
+ADMIN_CONSOLE_PORT=127.0.0.1:3000
+GATEWAY_URL=https://gateway.localhost:8787
+GATEWAY_PORT=127.0.0.1:8787
+WEBUI_PORT=127.0.0.1:4455
+ADDITIONAL_CORS_ORIGINS=https://chat.localhost:4455
+GATEWAY_CORS_ALLOWED_ORIGINS=https://chat.localhost:4455
+VITE_ELLMGATE_ADMIN_CONSOLE_URL=https://console.localhost:3000
+VITE_ELLMGATE_GATEWAY_URL=https://gateway.localhost:8787
+POSTGRES_HOST_PORT=127.0.0.1:55431
+REDIS_HOST_PORT=56381
+SEARXNG_PORT=58888
+GATEWAY_EXTRA_CA_FILE=/app/certs/deployment-ca.crt
+ENV
+```
+
+## Issue local TLS certificates
+
+Use OpenSSL 3. The Console and Gateway verify the deployment CA and the server name. Certificates include the Compose service names used inside Docker and the browser names used on the Mac. Keep the signing key under `certs/authority`. Compose only mounts the per-service folders and the public CA.
+
+```bash
+mkdir -p certs/authority certs/trust
+chmod 700 certs certs/authority
+openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 90 \
+  -subj /CN=ellmgate-local-ca \
+  -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -addext 'subjectKeyIdentifier=hash' \
+  -keyout certs/authority/deployment-ca.key \
+  -out certs/trust/deployment-ca.crt
+
+issue_local_leaf() {
+  service="$1"
+  names="$2"
+  mkdir -p "certs/$service"
+  openssl req -new -newkey rsa:2048 -nodes \
+    -subj "/CN=$service" -keyout "certs/$service/key.pem" \
+    -out "certs/authority/$service.csr"
+  printf '%s\n' "subjectAltName=$names" 'basicConstraints=critical,CA:FALSE' \
+    'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' \
+    'authorityKeyIdentifier=keyid:always' 'subjectKeyIdentifier=hash' \
+    > "certs/authority/$service.ext"
+  openssl x509 -req -sha256 -days 30 \
+    -in "certs/authority/$service.csr" -extfile "certs/authority/$service.ext" \
+    -CA certs/trust/deployment-ca.crt -CAkey certs/authority/deployment-ca.key \
+    -CAserial certs/authority/deployment-ca.srl -CAcreateserial \
+    -out "certs/$service/chain.pem"
+}
+
+issue_local_leaf console 'DNS:admin-console,DNS:console.localhost'
+issue_local_leaf gateway 'DNS:gateway,DNS:gateway.localhost'
+issue_local_leaf metrics 'DNS:gateway'
+issue_local_leaf webui 'DNS:webui,DNS:chat.localhost'
+issue_local_leaf postgres 'DNS:postgres'
+issue_local_leaf redis 'DNS:redis'
+issue_local_leaf searxng 'DNS:searxng'
+mv certs/redis/key.pem certs/redis/redis.key
+cp certs/redis/chain.pem certs/redis/redis.crt
+cp certs/trust/deployment-ca.crt certs/redis/ca.crt
+cp certs/trust/deployment-ca.crt certs/postgres/ca.pem
+chmod 755 certs/console certs/gateway certs/metrics certs/webui \
+  certs/postgres certs/redis certs/searxng certs/trust
+chmod 644 certs/*/chain.pem certs/*/key.pem certs/redis/redis.key \
+  certs/redis/redis.crt certs/redis/ca.crt certs/postgres/ca.pem \
+  certs/trust/deployment-ca.crt
+chmod 600 certs/authority/deployment-ca.key
+```
+
+The generated leaf keys are readable by their service accounts through Docker Desktop's individual read-only mounts. The parent directories remain owner-only on the Mac. The PostgreSQL overlay also copies its leaf key into the container with PostgreSQL's required ownership and permissions.
+
+Before opening the Console, choose how you will trust the public CA. For regular use, [configure the login Keychain](#trust-the-ca-for-normal-launches). For a disposable test with no macOS trust changes, see [Supply the CA at launch](#supply-the-ca-at-launch-for-a-development-test). Use `curl --cacert certs/trust/deployment-ca.crt` for terminal checks. Certificate and hostname verification stay enabled.
+
+## Create the Docker Desktop overlay
+
+Save this as `compose.macos.yml`. The relay lets the Console use the same Gateway address as the Mac. Bun resolves `gateway.localhost` to loopback inside the Console container. The relay listens on that container's loopback only and passes TLS bytes through to the Gateway Docker service.
+
+```yaml
+services:
+  admin-console:
+    platform: linux/amd64
+    networks:
+      backend:
+        aliases:
+          - console.localhost
+  gateway:
+    platform: linux/amd64
+    networks:
+      backend:
+        aliases:
+          - gateway.localhost
+  webui:
+    platform: linux/amd64
+  postgres:
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -m 0600 -o postgres -g postgres /run/ellmgate/postgres/key.pem /tmp/ellmgate-postgres.key
+        exec docker-entrypoint.sh "$$@"
+      - --
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - ssl_cert_file=/run/ellmgate/postgres/chain.pem
+      - -c
+      - ssl_key_file=/tmp/ellmgate-postgres.key
+      - -c
+      - hba_file=/run/ellmgate/pg_hba.conf
+  console-gateway-loopback:
+    image: ${DOCKER_IMAGE_ADMIN_CONSOLE}:${DOCKER_TAG}
+    platform: linux/amd64
+    entrypoint: ["bun", "/run/ellmgate/gateway-loopback.mjs"]
+    network_mode: service:admin-console
+    depends_on:
+      admin-console:
+        condition: service_started
+        restart: true
+    volumes:
+      - ./gateway-loopback.mjs:/run/ellmgate/gateway-loopback.mjs:ro
+    read_only: true
+    restart: unless-stopped
+```
+
+Save this as `gateway-loopback.mjs` in the checkout.
+
+```js
+import { createServer, createConnection } from "node:net"
+
+function forward(client) {
+  const gateway = createConnection({ host: "gateway", port: 8787 })
+  client.on("error", () => gateway.destroy())
+  gateway.on("error", () => client.destroy())
+  client.on("close", () => gateway.destroy())
+  gateway.on("close", () => client.destroy())
+  client.pipe(gateway).pipe(client)
+}
+
+for (const host of ["127.0.0.1", "::1"]) {
+  createServer(forward)
+    .on("error", (error) => {
+      console.error(error.message)
+      process.exit(1)
+    })
+    .listen({ host, port: 8787 })
+}
+```
+
+## Start the Console and WebUI
+
+Use a dedicated Compose project name so the test gets its own database and cache volumes.
+
+```bash
+local_ellmgate() {
+  docker compose -p ellmgate-macos-test -f docker-compose.yml -f compose.macos.yml --profile all "$@"
+}
+
+chmod 644 gateway-loopback.mjs
+local_ellmgate config --quiet
+local_ellmgate pull
+local_ellmgate up -d --wait --wait-timeout 180 --no-build --pull never admin-console webui
+local_ellmgate ps
+curl --cacert certs/trust/deployment-ca.crt https://console.localhost:3000/api/v1/setup
+```
+
+When the Console is healthy and setup is available, open [first-run setup](https://console.localhost:3000/setup). Copy the value of `ADMIN_SETUP_TOKEN` from your local `.env` into **Setup code**, then create the owner and save the recovery key as instructed.
+
+## Connect the Gateway
+
+1. Sign in as the owner. Open **System → Settings → Config signing**. Opening this section generates the first signing key.
+2. Select **Copy pin value** and add the entire `kid:publicKey` value as `GATEWAY_CONFIG_TRUST_ANCHOR` in `.env`. This is the Console's public key pin.
+3. Start the Gateway and the local relay. Then check both sides of the connection.
+
+```bash
+local_ellmgate up -d --wait --wait-timeout 180 --no-build --pull never gateway console-gateway-loopback
+curl --cacert certs/trust/deployment-ca.crt https://gateway.localhost:8787/ready
+local_ellmgate exec -T admin-console bun -e '
+  const response = await fetch(new URL("/ready", process.env.GATEWAY_URL), {
+    signal: AbortSignal.timeout(750),
+  })
+  const body = await response.json()
+  if (response.status !== 200 || body.status !== "ok") process.exit(1)
+  console.log("Console can reach Gateway")
+'
+```
+
+Wait for `{"status":"ok"}` from the Gateway before refreshing the Console. Gateway readiness does not verify inference. Activate a Community licence in **System → License**, then configure a model and its access policy before testing model traffic in [WebUI](https://chat.localhost:4455/). Activation contacts the VINDCOM activation service. To try the native clients from your clone, follow [Build and enrol your development device](/build/run-from-source#9-enrol-your-development-device). The Console’s package-installed TUI command uses a different path from the binaries built in the checkout.
+
+## Sign in from the source-built TUI
+
+Machine enrolment can use the deployment CA from machine policy. The TUI sign-in client opens its own HTTPS connection for OpenID Connect discovery. If enrolment succeeds and sign-in says **Could not reach the admin console**, check that the sign-in client also trusts the CA.
+
+### Trust the CA for normal launches
+
+1. In the checkout where you generated the certificates, identify the public CA file, `certs/trust/deployment-ca.crt`. Check its SHA-256 fingerprint against the copy from your deployment administrator, or the CA you just generated for this test.
+
+   ```sh
+   openssl x509 -in certs/trust/deployment-ca.crt -noout -fingerprint -sha256
+   ```
+
+2. Open Keychain Access, select **login**, and add that public certificate. Open the certificate’s **Trust** settings and choose **Always Trust** for **Secure Sockets Layer (SSL)**. Use your organisation's managed trust settings on managed Macs. See Apple's guides to [adding a certificate](https://support.apple.com/guide/keychain-access/kyca2431/mac) and [changing certificate trust](https://support.apple.com/guide/keychain-access/kyca11871/mac).
+3. Close and reopen the TUI as your normal user. Other apps that read your login Keychain can also trust certificates issued by this CA. Remove the disposable CA from that Keychain when testing ends.
+
+Import the public CA certificate only. Keep the CA private key out of the Keychain and out of any client setup instructions. A deployment using a publicly trusted certificate generally needs no extra CA import.
+
+### Supply the CA at launch for a development test
+
+From the repository root, launch the TUI with the CA file for this one process:
+
+```sh
+env -u SSL_CERT_DIR \
+  SSL_CERT_FILE="$PWD/certs/trust/deployment-ca.crt" \
+  ./packages/ellmgate-tui/target/debug/ellmgate-tui
+```
+
+Use the absolute CA path if your deployment files are elsewhere. This supplies the sign-in client's TLS roots for the process, so do not point it at a local-only bundle when the deployment also needs a public identity provider. It does not add trust to the browser or modify the Mac's Keychain. For WebUI without importing the CA, use the browser's supported, isolated trust configuration. See [Choose how to trust HTTPS](/build/run-from-source#choose-how-to-trust-https) for the shared platform guidance.
+
+## Stop or reset the test
+
+Run `local_ellmgate down` to stop the deployment while keeping its data. For a fresh owner setup, use a new Compose project name and generate a new setup code. Stop the old project before reusing its ports. Use `local_ellmgate down --volumes` only when you intend to permanently delete that specific test project's local data.

@@ -4,6 +4,10 @@ import type { ModelType } from "@vindcom/platform-core/schemas/llm-config"
 export interface ProviderConfig {
   hasApiKey?: boolean
   baseURL?: string
+  hasOllamaCa?: boolean
+  ollamaTransport?: "openai-compatible" | "native"
+  ollamaContextTokens?: number | null
+  ollamaCaPem?: string | null
   [key: string]: unknown
 }
 
@@ -110,6 +114,11 @@ export interface ModelForm {
   hasExistingKey: boolean
   replacingKey: boolean
   baseURL: string
+  ollamaTransport: "openai-compatible" | "native"
+  ollamaContextTokens: string
+  ollamaCaPem: string
+  ollamaCaConfigured: boolean
+  usePrivateOllamaCa: boolean
   apiVersion: string
   selectedRoleIds: string[]
   pricingOverride: boolean
@@ -305,6 +314,11 @@ export const DEFAULT_FORM: ModelForm = {
   hasExistingKey: false,
   replacingKey: false,
   baseURL: "",
+  ollamaTransport: "openai-compatible",
+  ollamaContextTokens: "",
+  ollamaCaPem: "",
+  ollamaCaConfigured: false,
+  usePrivateOllamaCa: false,
   apiVersion: "",
   selectedRoleIds: [],
   pricingOverride: false,

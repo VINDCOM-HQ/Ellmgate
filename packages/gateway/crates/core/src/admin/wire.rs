@@ -120,6 +120,12 @@ pub struct McpToolAllowlist {
 pub struct ProviderCredential {
     pub api_key: String,
     #[serde(default)]
+    pub ollama_transport: crate::providers::OllamaTransport,
+    #[serde(default)]
+    pub ollama_context_tokens: Option<u32>,
+    #[serde(default)]
+    pub ollama_ca_pem: Option<String>,
+    #[serde(default)]
     pub base_url: Option<String>,
     #[serde(default)]
     pub api_version: Option<String>,

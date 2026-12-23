@@ -18,7 +18,7 @@ Everything on this page is a development build. Development builds read developm
 | Admin Console               | `bun run --cwd packages/admin-console dev` | `http://localhost:5000`                     |
 | Gateway                     | `cargo run` in `packages/gateway`          | `http://localhost:8787`                     |
 | WebUI                       | `bun run dev:webui`                        | `http://localhost:4455`                     |
-| TUI                         | `bun run dev:tui-rs`                       | Your terminal                               |
+| TUI                         | [Build and run the TUI](#tui)              | Your terminal                               |
 | Desktop app                 | `bun run dev:desktop`                      | A window; its web UI is served on port 1420 |
 | VS Code extension           | `bun run dev` in `sdks/vscode`             | An Extension Development Host window        |
 | Engine on its own           | `bun run serve:agent`                      | `http://127.0.0.1:4096`                     |
@@ -332,33 +332,115 @@ The example already points the WebUI at the gateway on `http://localhost:8787` a
 
 ## 9. Enrol Your Development Device
 
-The TUI, Desktop app and VS Code extension refuse to work until the device is enrolled with the console, exactly as installed clients do. One enrolment covers all three on your account.
+| What you want to test | What to do first |
+| --- | --- |
+| WebUI | Sign in in the browser. Skip device enrolment and continue to [Run the Apps](#10-run-the-apps). |
+| TUI, Desktop or VS Code from a public clone | Build the native sidecars once, then follow the enrolment instructions for your operating system below. |
+| A packaged install | Follow [Enrolment and Sign-in](/getting-started/enrol-and-sign-in) and use the installed binary path shown by the Console. |
 
-1. In the console, open **System → Device enrolment**, click **Create token**, choose **Single device** and copy the token. Note the deployment fingerprint the dialog shows.
+The build, enrolment and everyday launch are separate steps. Build and run as your normal user. Administrator privileges are needed only for device setup.
 
-2. Build the development clients first, from a normal shell that is not elevated. In your clone run:
+### Choose how to trust HTTPS
 
-   ```powershell
-   bun run dev:tui-rs
-   ```
+Before opening the browser or signing in to a native client, make sure its HTTPS connections trust the certificates used by the Console and Gateway. Trust a private CA through a source you can verify. Compare the public CA certificate's fingerprint with the one supplied by your administrator, and import only the public certificate.
 
-   The first run builds the debug engine, the network proxy and the TUI, which takes several minutes. When the TUI opens, quit it; it cannot be used until the device is enrolled. Building from a normal shell keeps the build folders owned by your account.
+For repeat use, have your administrator distribute the approved CA through the platform trust configuration. For a local test, choose the narrowest trust store appropriate for your application.
 
-3. Enrol from an elevated shell, which reuses that build. On Windows, open PowerShell with **Run as administrator**, go to your clone and run:
+| Platform | Where to configure regular trust |
+| --- | --- |
+| macOS | [Login Keychain for the local test user](/deploy/local-community-macos#trust-the-ca-for-normal-launches), or the organisation's managed CA trust for managed devices. |
+| Windows | [Current user certificate store](https://learn.microsoft.com/en-us/powershell/module/pki/import-certificate) for a local test, or administrator-managed machine trust for organisation devices. |
+| Linux | Your distribution's trust store, such as [Ubuntu's CA trust instructions](https://ubuntu.com/server/docs/security-trust-store/). |
 
-   ```powershell
-   bun run --cwd packages/ellmgate-tui dev -- enroll http://localhost:5000 --token-stdin
-   ```
+Machine policy's CA settings are used for enrolment and engine requests. The TUI's sign-in client separately needs a trusted issuer for OpenID Connect discovery.
 
-   Paste the token when asked; it is not shown. An elevated PowerShell keeps your own profile, so the enrolment belongs to your account. Use the elevated shell only for this command.
+For a disposable native TUI source test, you can provide a PEM CA bundle at launch. Save it in a location you control. On macOS and Linux:
 
-4. Check that the console address and the fingerprint match the **This deployment** card on the console, then confirm.
+```sh
+env -u SSL_CERT_DIR SSL_CERT_FILE="/absolute/path/to/development-ca.pem" \
+  ./packages/ellmgate-tui/target/debug/ellmgate-tui
+```
 
-Enrolling a device needs administrator rights, in development too. On macOS and Linux an enrolment run with `sudo` belongs to root, not to your account, and development builds run as root would also build into root's folders, so do not run them with `sudo`. To use the TUI, Desktop app or VS Code extension from source on macOS or Linux, have the machine enrolled for every account with `--machine` and the machine policy described in [MDM Deployment](/admin-console/mdm-deployment). The WebUI in step 8 needs no enrolment on any platform.
+For a Windows source test, use a fresh PowerShell window. Close it when you finish testing to discard these environment settings.
 
-A debug engine accepts a plain `http://` console only on a loopback address (`localhost`, `127.0.0.1` or `::1`). A release engine needs `https://`.
+```powershell
+Remove-Item Env:SSL_CERT_DIR -ErrorAction SilentlyContinue
+$env:SSL_CERT_FILE = (Resolve-Path .\certs\trust\deployment-ca.crt).Path
+& .\packages\ellmgate-tui\target\debug\ellmgate-tui.exe
+```
 
-`bun run --cwd packages/ellmgate-tui dev -- enrollment status` shows the result. See [Enrolment and Sign-in](/getting-started/enrol-and-sign-in) for how enrolment and sign-in work.
+The supplied bundle can replace the sign-in client's usual TLS roots, so include any other required issuers or use the normal trust store when testing an external identity provider. This option leaves certificate and hostname verification enabled and applies only to the process launched from that environment. Browsers use their own trust configuration.
+
+### Build the Community TUI once
+
+From the public clone, run these commands as your normal user. The Bun build step stages the native engine and sandbox proxy beside the TUI. Cargo builds the TUI itself. The finished Rust binaries can be launched directly.
+
+```sh
+bun run --cwd packages/ellmgate-tui bundle-engine
+cd packages/ellmgate-tui
+cargo build --locked -p ellmgate-tui --bin ellmgate-tui
+cd ../..
+```
+
+The default output is `packages/ellmgate-tui/target/debug`. The Console can also show a command for an installed TUI under `/Library/Application Support/ellmgate/bin` on macOS. Use the output from your clone for source builds.
+
+### macOS and Linux
+
+1. In **System → Device enrolment → This deployment**, copy the HTTPS Console URL, the **Deployment ID**, and the **Configuration-signing key** as `kid:publicKey`. The fingerprint in the packaged TUI command is a separate value.
+2. Have the device administrator install [machine policy](/admin-console/mdm-deployment) with those three values. If the Console uses a private CA, include it in the policy's trusted CA certificates or use your platform’s managed CA trust. Keep TLS verification enabled.
+3. In **System → Device enrolment**, create a **Bulk (MDM rollout)** token limited to one device. Leave machine attestation off for macOS and Linux.
+4. Run this block from the repository root. Paste the token when Terminal prompts. The block checks the raw token format, then requests administrator approval and stages the files in a root-only directory. It keeps your existing machine policy.
+
+```bash
+bash <<'ELLmGATE_ENROL'
+set -euo pipefail
+engine="$PWD/packages/ellmgate-tui/target/debug/ellmgate-engine"
+test -x "$engine"
+case "$(uname -s)" in
+  Darwin) staging_parent=/private/tmp ;;
+  Linux) staging_parent=/var/tmp ;;
+  *) exit 2 ;;
+esac
+
+printf 'Paste your Bulk enrolment token and press Return: '
+IFS= read -r -s enrol_token </dev/tty
+printf '\n'
+if ! printf '%s' "$enrol_token" | LC_ALL=C grep -Eq '^egt_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$'; then
+  printf '%s\n' 'Expected a complete Bulk enrolment token.' >&2
+  exit 2
+fi
+
+sudo -v
+staging_dir=$(sudo -n mktemp -d "$staging_parent/ellmgate-enrol.XXXXXXXX")
+staged_engine="$staging_dir/ellmgate-engine"
+staged_helper="$staging_dir/ellmgate-keychain-helper"
+token_file="$staging_dir/token"
+trap 'sudo -n rm -f -- "$token_file" "$staged_engine" "$staged_helper"; sudo -n rmdir -- "$staging_dir"' EXIT
+sudo -n chmod 700 "$staging_dir"
+sudo -n install -m 755 "$engine" "$staged_engine"
+if [ "$(uname -s)" = Darwin ] && [ -x "${engine%/*}/ellmgate-keychain-helper" ]; then
+  sudo -n install -m 755 "${engine%/*}/ellmgate-keychain-helper" "$staged_helper"
+fi
+sudo -n install -m 600 /dev/null "$token_file"
+printf '%s\n' "$enrol_token" | sudo -n tee "$token_file" >/dev/null
+unset enrol_token
+sudo -n "$staged_engine" enroll --machine --token-file "$token_file"
+ELLmGATE_ENROL
+```
+
+The block removes its temporary files after the engine returns. To check the result, run `./packages/ellmgate-tui/target/debug/ellmgate-tui enrollment status` as your normal user.
+
+Machine enrolment applies to the Mac or Linux device and is available to the clients run by your normal account. A per-account enrolment performed with `sudo` belongs to root. An existing machine policy for another Console must be updated by the device administrator before enrolling against this Console.
+
+### Windows
+
+In **System → Device enrolment**, create a **Single device** token. From PowerShell opened with **Run as administrator**, run the built TUI from the repository root:
+
+```powershell
+& .\packages\ellmgate-tui\target\debug\ellmgate-tui.exe enroll http://localhost:5000 --token-stdin
+```
+
+Paste the token and compare the Console address and fingerprint with **This deployment** in the Console before confirming. Use the HTTPS URL if your development Console is served over HTTPS. Plain HTTP is supported only for a loopback Console in a debug build.
 
 ---
 
@@ -368,11 +450,15 @@ Sign in to each app with your email and password. The apps take their models, pe
 
 ### TUI
 
-```bash
-bun run dev:tui-rs
+After building and enrolling, launch the compiled TUI from your normal shell.
+
+```sh
+./packages/ellmgate-tui/target/debug/ellmgate-tui
 ```
 
-`bun run dev` does the same. Before it starts the TUI, it builds the debug engine and network proxy, then waits for the engine to answer its health check. Development settings go in `packages/ellmgate-tui/.env`; copy `packages/ellmgate-tui/.env.example`. Only debug builds read it, and the engine the TUI starts inherits it. `ELLMGATE_ADMIN_CONSOLE_URL=http://localhost:5000` there tells a debug engine where the console is before the device is enrolled.
+On Windows, run `& .\packages\ellmgate-tui\target\debug\ellmgate-tui.exe` from PowerShell. Keep the sidecars beside the TUI. If you change the source, repeat the build step. The native TUI and its sidecars do not need Bun to launch.
+
+Desktop and VS Code use the device enrolment you completed above. Use their source launch commands below to build and open each app.
 
 ### Desktop App
 

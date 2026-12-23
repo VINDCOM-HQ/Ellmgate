@@ -41,6 +41,8 @@
   let loadError = $state("")
   let formError = $state("")
   let baseline = $state("")
+  let checkedConnection = $state<{ config: string; status: "checking" | "reachable" | "unavailable" } | null>(null)
+
   const snapshot = $derived(JSON.stringify({ ...form, showModelOptions: false }))
   const dirty = $derived(!loading && !loadError && baseline !== snapshot)
   const canUseAdvancedModelConfig = $derived(page.data.licenseFeatureAccess?.customModels === "available")
@@ -126,6 +128,11 @@
       hasExistingKey: model.providerConfig.hasApiKey === true,
       replacingKey: false,
       baseURL: (model.providerConfig.baseURL as string) ?? "",
+      ollamaTransport: model.providerConfig.ollamaTransport === "native" ? "native" : "openai-compatible",
+      ollamaContextTokens: model.providerConfig.ollamaContextTokens?.toString() ?? "",
+      ollamaCaPem: "",
+      ollamaCaConfigured: model.providerConfig.hasOllamaCa === true,
+      usePrivateOllamaCa: model.providerConfig.hasOllamaCa === true,
       apiVersion: (model.providerConfig.apiVersion as string) ?? "",
       selectedRoleIds: model.allowedRoleIds ?? [],
       pricingOverride: model.pricing !== null,
@@ -192,10 +199,27 @@
     return opts
   }
 
+  async function checkOllamaConnection() {
+    if (!editingId || dirty || !form.enabled || checkedConnection?.status === "checking") return
+    const config = snapshot
+    checkedConnection = { config, status: "checking" }
+    try {
+      const response = await consoleFetch(`/api/v1/models/${encodeURIComponent(editingId)}/connection-check`, { method: "POST" })
+      const result = response.ok ? await response.json() : null
+      checkedConnection = { config, status: result?.data?.status === "reachable" ? "reachable" : "unavailable" }
+    } catch {
+      checkedConnection = { config, status: "unavailable" }
+    }
+  }
+
   async function handleSave() {
     const pricingResult = buildPricingOverride(form)
     if (!pricingResult.ok) {
       formError = pricingResult.error
+      return
+    }
+    if (form.providerId === "ollama" && form.usePrivateOllamaCa && !form.ollamaCaConfigured && !form.ollamaCaPem.trim()) {
+      formError = "Paste the public CA certificate or select standard trust."
       return
     }
     if (saving) return
@@ -204,7 +228,14 @@
     try {
       const providerConfig: ProviderConfig = {}
       if (form.apiKey) providerConfig.apiKey = form.apiKey
-      if (form.baseURL) providerConfig.baseURL = form.baseURL
+      if (form.baseURL) providerConfig.baseURL = form.baseURL.trim()
+      if (form.providerId === "ollama") {
+        providerConfig.ollamaTransport = form.ollamaTransport
+        providerConfig.ollamaContextTokens =
+          form.ollamaTransport === "native" && form.ollamaContextTokens ? Number(form.ollamaContextTokens) : null
+        if (!form.usePrivateOllamaCa) providerConfig.ollamaCaPem = null
+        else if (form.ollamaCaPem.trim()) providerConfig.ollamaCaPem = form.ollamaCaPem.trim()
+      }
       if (form.apiVersion && form.providerId.toLowerCase().includes("azure")) providerConfig.apiVersion = form.apiVersion
 
       if (form.providerId.toLowerCase().includes("bedrock")) {
@@ -263,6 +294,23 @@
   {#if loading}<p role="status">Loading model settings…</p>
   {:else if loadError}<div role="alert" class="card space-y-4 p-6"><p>{loadError}</p><button class="btn-secondary" onclick={loadData}>Retry</button><a href="/models" class="btn-ghost">Back to models</a></div>
   {:else}
+    {#if form.providerId === "ollama" && editingId}
+      <section class="card flex flex-wrap items-center gap-3 p-4" aria-label="Ollama connection">
+        <button type="button" class="btn-secondary" onclick={checkOllamaConnection}
+          disabled={dirty || !form.enabled || checkedConnection?.status === "checking"}>Test Gateway connection</button>
+        <span role="status" class="text-sm text-[var(--muted-foreground)]">
+          {#if dirty || !form.enabled}
+            Save an enabled model to test its connection.
+          {:else if checkedConnection?.config === snapshot}
+            {#if checkedConnection.status === "checking"}Checking the saved connection…
+            {:else if checkedConnection.status === "reachable"}Gateway reached the configured Ollama model.
+            {:else}Gateway couldn’t verify this model. Check the proxy URL, bearer token, CA and model tag.{/if}
+          {:else}
+            Checks access to the saved model without running inference.
+          {/if}
+        </span>
+      </section>
+    {/if}
     <ModelFormFields bind:form {editingId} {saving} {formError} {availableRoles} {visibleProviders} {isLlmModelForm} {canUseAdvancedModelConfig} {cataloguePricing} {handleOpenaiRegionChange} {buildModelOptionsPreview} {toggleModelRoleId} {handleSave} />
   {/if}
 </div>

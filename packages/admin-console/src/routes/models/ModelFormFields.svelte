@@ -203,9 +203,15 @@
     </div>
     {#if form.authType === "api_key"}
       <div>
-        <label for="model-api-key" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">API Key</label>
-        {@render apiKeyField("model-api-key", "Provider API key (e.g. sk-ant-...)")}
-        <p class="mt-1 text-xs text-[var(--muted-foreground)]">This key is distributed to agents via enterprise config. It is encrypted at rest and never returned to this page.</p>
+        <label for="model-api-key" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">
+          {form.providerId === "ollama" ? "Ollama proxy bearer token" : "API Key"}
+        </label>
+        {@render apiKeyField("model-api-key", form.providerId === "ollama" ? "Bearer token" : "Provider API key (e.g. sk-ant-...)")}
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">
+          {form.providerId === "ollama"
+            ? "Gateway uses the bearer token to connect to the saved endpoint. The Console encrypts it and hides it after saving."
+            : "This key is distributed to agents via enterprise config. It is encrypted at rest and never returned to this page."}
+        </p>
       </div>
     {/if}
     <div>
@@ -214,16 +220,55 @@
       </label>
       <input
         id="model-base-url"
-        type="text"
+        type="url"
         value={form.baseURL}
-        placeholder={form.providerId === "ollama" ? "http://ollama.internal:11434" : "Custom API endpoint (leave empty for default)"}
+        placeholder={form.providerId === "ollama" ? "https://ollama.example.com:11443" : "Custom API endpoint (leave empty for default)"}
         class="input-field font-mono"
         oninput={(e) => { form = { ...form, baseURL: e.currentTarget.value } }}
       />
       {#if form.providerId === "ollama"}
-        <p class="mt-1 text-xs text-[var(--muted-foreground)]">Host root of your self-hosted Ollama, with or without a trailing <code>/v1</code>. A private/HTTP host must be allowlisted via <code>ELLMGATE_OUTBOUND_ALLOWLIST</code> (admin console) and <code>GATEWAY_ALLOWED_PROVIDER_HOSTS</code> (gateway).</p>
+        <p class="mt-1 text-xs text-[var(--muted-foreground)]">Use the HTTPS address of the authenticated Ollama proxy as reachable from Gateway. Private hosts require operator approval in the Console and Gateway outbound configuration.</p>
       {/if}
     </div>
+    {#if form.providerId === "ollama"}
+      <div>
+        <label for="model-ollama-transport" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Ollama API</label>
+        <select id="model-ollama-transport" class="input-field" value={form.ollamaTransport}
+          onchange={(event) => { form = { ...form, ollamaTransport: event.currentTarget.value === "native" ? "native" : "openai-compatible" } }}>
+          <option value="openai-compatible">OpenAI-compatible</option>
+          {#if form.modelType === "llm"}<option value="native">Native Ollama</option>{/if}
+        </select>
+        {#if form.ollamaTransport === "native"}
+          <label for="model-ollama-context" class="mt-3 block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Ollama context window (tokens)</label>
+          <input id="model-ollama-context" type="number" min="1" max="262144" step="1" class="input-field"
+            value={form.ollamaContextTokens} aria-describedby="model-ollama-context-help"
+            oninput={(event) => { form = { ...form, ollamaContextTokens: event.currentTarget.value } }} />
+          <p id="model-ollama-context-help" class="mt-1 text-xs text-[var(--muted-foreground)]">Leave blank to use Ollama’s configured default. Larger windows require more memory.</p>
+        {:else}
+          <p class="mt-1 text-xs text-[var(--muted-foreground)]">Set the context window in Ollama and use its configured model tag here.</p>
+        {/if}
+      </div>
+      <div>
+        <label for="model-ollama-trust" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">Ollama certificate trust</label>
+        <select id="model-ollama-trust" class="input-field" value={form.usePrivateOllamaCa ? "private" : "standard"}
+          onchange={(event) => { form = { ...form, usePrivateOllamaCa: event.currentTarget.value === "private" } }}>
+          <option value="standard">Standard Gateway trust</option>
+          <option value="private">Private CA certificate</option>
+        </select>
+        {#if form.usePrivateOllamaCa}
+          <label for="model-ollama-ca" class="mt-3 block text-sm font-medium text-[var(--ellmgate-text)] mb-1">
+            {form.ollamaCaConfigured ? "Replace CA certificate (PEM)" : "CA certificate (PEM)"}
+          </label>
+          <textarea id="model-ollama-ca" class="input-field font-mono" rows="4" maxlength="16384"
+            value={form.ollamaCaPem} aria-describedby="model-ollama-ca-help"
+            oninput={(event) => { form = { ...form, ollamaCaPem: event.currentTarget.value } }}></textarea>
+          <p id="model-ollama-ca-help" class="mt-1 text-xs text-[var(--muted-foreground)]">
+            {form.ollamaCaConfigured ? "Leave blank to keep the saved certificate." : "Paste the public certificate of your approved CA."}
+            Gateway still verifies the endpoint hostname.
+          </p>
+        {/if}
+      </div>
+    {/if}
     {#if form.providerId.toLowerCase().includes("azure")}
       <div>
         <label for="model-api-version" class="block text-sm font-medium text-[var(--ellmgate-text)] mb-1">API Version (optional)</label>

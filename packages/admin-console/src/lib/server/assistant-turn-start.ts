@@ -108,7 +108,7 @@ async function preflight(input: StartAssistantTurnInput): Promise<Preflight> {
   if (!providerCanCallModel(providerConfig)) {
     throw new ApiError(403, "Provider has no credentials configured", "provider_not_configured")
   }
-  const limits = await modelLimits(model.providerId, model.modelId)
+  const limits = await modelLimits(model.providerId, model.modelId, providerConfig)
   const contextPolicy = await loadAssistantContextPolicy(auth.tenantId)
   const history = await loadAssistantSessionHistory(session.id)
   const overflowMessage = preflightOverflowMessage({
